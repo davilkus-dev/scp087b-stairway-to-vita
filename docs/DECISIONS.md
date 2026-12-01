@@ -75,10 +75,12 @@ to bake shaders. vitaGL tries to load the compiler at start-up but continues wit
 Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
 **Hardware result (2026-12-01):** S-5 passed on the owner's PS Vita Slim (latest SoC
-revision, as reported). Shader Baker exported the triangle program, and Graphics Probe drew
-the moving triangle with `libshacccg.suprx` renamed. The owner also observed both frame-history
-panes and saw the right pane freeze. The native-scale 1× vs 4× comparison and NPOT DXT upload
-checks are pending on hardware.
+revision, as reported). Shader Baker turned red with `libshacccg.suprx` renamed and green
+with it in place. Graphics Probe drew the moving triangle with the compiler renamed (S-5).
+The right history pane froze and resumed as expected, and the 4× MSAA triangle was visibly
+smoother than the 1× control at native pixel scale (S-1). For both DXT1 and DXT5, the 960×540
+panels matched the 1024×512 controls, including the DXT5 alpha stripe (S-2). These visual
+checks cover base-level nearest sampling. Frame cost, linear filtering and mipmaps were not measured.
 
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
