@@ -134,3 +134,8 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" dg_permissions.txt
     ${GAME_RESOURCES}
 )
+
+option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics probe VPKs" OFF)
+if(VITA_GRAPHICS_PROBE)
+  add_subdirectory(tools/graphics_probe)
+endif()

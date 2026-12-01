@@ -1,6 +1,8 @@
 # shader_baker — to-do
 
-Developer-only tool, not yet written. It bakes the game's shaders into precompiled binaries so
+The [graphics probe](../graphics_probe/README.md) implements a developer-only baker for one
+triangle program. The full game shader set and manifest are future work. The baker will compile
+the game's shaders into precompiled binaries so
 the game never compiles shaders at runtime and players do not need `libshacccg.suprx`
 (decision D-101 in `docs/DECISIONS.md`).
 
