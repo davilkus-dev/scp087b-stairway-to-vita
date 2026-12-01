@@ -1,0 +1,127 @@
+#include "runtime.h"
+
+#include <psp2/appmgr.h>
+#include <psp2/ctrl.h>
+#include <psp2/kernel/processmgr.h>
+#include <psp2/kernel/threadmgr.h>
+#include <psp2/power.h>
+
+#include <utility>
+
+namespace platform {
+namespace {
+
+// AppMgr's documented version for its 0x80-byte state. Activation, deactivation and
+// quit are present in the reference headers but were not named in older VitaSDK headers.
+constexpr std::uint32_t kAppStateVersion = 0x03600011;
+constexpr int kAppActivate = 0x10000001;
+constexpr int kAppDeactivate = 0x10000002;
+constexpr int kAppQuit = 0x20000001;
+
+} // namespace
+
+std::uint64_t MonotonicMicros() {
+    return static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
+}
+
+void WaitForEvents(std::uint32_t micros) {
+    sceKernelDelayThreadCB(micros);
+}
+
+void KeepScreenAwake() {
+    sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DEFAULT);
+}
+
+int InitPad() {
+    return sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
+}
+
+PadState ReadPad() {
+    SceCtrlData sample{};
+    if (sceCtrlPeekBufferPositive(0, &sample, 1) <= 0) {
+        return {};
+    }
+    return {sample.buttons, sample.lx, sample.ly, sample.rx, sample.ry};
+}
+
+int Lifecycle::Init() {
+    callback_ = sceKernelCreateCallback("game_power", 0, OnPowerEvent, this);
+    if (callback_ < 0) {
+        return callback_;
+    }
+    const int result = scePowerRegisterCallback(callback_);
+    if (result < 0) {
+        sceKernelDeleteCallback(callback_);
+        callback_ = -1;
+    }
+    return result;
+}
+
+Lifecycle::~Lifecycle() {
+    if (callback_ >= 0) {
+        scePowerUnregisterCallback(callback_);
+        sceKernelDeleteCallback(callback_);
+    }
+}
+
+int Lifecycle::OnPowerEvent(int, int, int flags, void *context) {
+    auto &lifecycle = *static_cast<Lifecycle *>(context);
+    lifecycle.powerEvents_ |= static_cast<unsigned>(flags);
+    return 0;
+}
+
+AppStatus Lifecycle::Poll() {
+    sceKernelCheckCallback();
+    const unsigned powerEvents = std::exchange(powerEvents_, 0);
+    if (powerEvents & SCE_POWER_CB_SYSTEM_RESUME) {
+        systemSuspended_ = false;
+    } else if (powerEvents & SCE_POWER_CB_SYSTEM_SUSPEND) {
+        systemSuspended_ = true;
+    }
+
+    AppStatus result{};
+    result.resumed = (powerEvents & (SCE_POWER_CB_SYSTEM_RESUME | SCE_POWER_CB_APP_RESUME)) != 0;
+
+    SceAppMgrAppState state{};
+    result.error = _sceAppMgrGetAppState(&state, sizeof(state), kAppStateVersion);
+    if (result.error < 0) {
+        result.pauseReason = "app-state-error";
+        return result;
+    }
+
+    for (unsigned i = 0; i < state.systemEventNum; ++i) {
+        SceAppMgrSystemEvent event{};
+        result.error = sceAppMgrReceiveSystemEvent(&event);
+        if (result.error < 0) {
+            result.pauseReason = "app-event-error";
+            return result;
+        }
+        switch (event.systemEvent) {
+        case kAppActivate:
+            result.resumed |= !appActive_;
+            appActive_ = true;
+            break;
+        case SCE_APPMGR_SYSTEMEVENT_ON_RESUME:
+            result.resumed = true;
+            appActive_ = true;
+            break;
+        case kAppDeactivate:
+            appActive_ = false;
+            break;
+        case kAppQuit:
+            result.quit = true;
+            return result;
+        }
+    }
+
+    if (systemSuspended_) {
+        result.pauseReason = "system-suspend";
+    } else if (!appActive_) {
+        result.pauseReason = "app-deactivated";
+    } else if (state.isSystemUiOverlaid) {
+        result.pauseReason = "system-ui";
+    }
+    return result;
+}
+
+} // namespace platform

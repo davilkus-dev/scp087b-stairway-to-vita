@@ -1,6 +1,6 @@
 # Architecture
 
-**Status: accepted layout, not yet implemented.** Only `src/main.cpp` (black canvas) exists.
+**Status:** the boot scene uses the renderer, Vita platform services and a fixed-step simulation.
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
 The engine is meant to be reused for the SCP – Containment Breach port later.
@@ -10,15 +10,13 @@ The engine is meant to be reused for the SCP – Containment Breach port later.
 A native PS Vita build of SCP-087-B Extended Edition v4.1 that plays like the original:
 same generation, events, timings, sounds and endings, adapted to 960×544 and Vita controls.
 
-## Proposed layers
+## Layers
 
 ```
 src/
-  main.cpp      Entry point: init platform, run the fixed-step main loop, shut down.
-  platform/     Everything that includes <psp2/...>: vitaGL initialisation, controls,
-                file paths (app0:/ux0:data), power/clock, time, logging sink.
-  core/         Pure C++, no Vita headers: fixed 60 Hz clock, Blitz math helpers (bb_int,
-                Distance2, CurveValue …), Blitz RNG, INI settings, logging API.
+  main.cpp      Boot scene, Vita thread setup and render loop.
+  platform/     Raw controls, app lifecycle, Vita time, clock profiles and logging.
+  core/         Plain C++ fixed 60 Hz scheduler. Future Blitz maths, RNG and strings.
   engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
                 camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
@@ -34,6 +32,33 @@ assets/         Files packed into the VPK as app0:/assets/... (converted media).
 
 Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
 Vita and library headers (plain C++), so it stays easy to reason about and to reuse for CB.
+Verification of the pure logic in `src/core/` is planned for the console under the
+[Blitz-primitive verification proposal (D-115, PR #11)](https://github.com/davilkus-dev/scp-087b-vita/pull/11),
+with no desktop build (D-110).
+
+## Boot scene runtime
+
+- Core 0 owns vitaGL and presents the baked triangle. Core 1 polls the app and pad and
+  advances the simulation. The threads share one atomic horizontal position for this scene.
+- `core/fixed_tick` counts elapsed monotonic microseconds at exactly 60 ticks per second.
+  Each batch executes up to four ticks and discards any remaining whole ticks. A tick
+  counts as late if its successor was already due at the start of its batch.
+- `platform/runtime` reads the VitaSDK system timer and raw sticks and buttons. The
+  [controller sample](../reference/vita/samples/ctrl/src/main.c) demonstrates analogue
+  mode and positive polling. Enter-button preference is deferred to menu input (D-105).
+- LiveArea events come from `sceAppMgrReceiveSystemEvent`. The AppMgr state query checks
+  `isSystemUiOverlaid` for the PS quick menu. The simulation thread registers a ScePower
+  callback and services it during callback-aware sleeps, following the
+  [power sample](../reference/vita/samples/power/src/main.c). After resume, it reapplies
+  the active clock profile and resets tick phase before advancing the scene.
+- Clock setters, settling delay and readbacks follow the
+  [platform probe](../tools/platform_probe/clock_test.cpp). The profile comes from
+  `ux0:data/DAVG00087/options.ini`. Startup and resume each allow three retries after
+  the initial attempt, with a 100 ms settling delay before each readback. The scene
+  continues after a persistent mismatch and records `verified=no`.
+- Logs are buffered. `platform.log` appends a launch header and flushes at startup,
+  transitions, the first tick batch after a resume and every five seconds of active
+  sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
 
 ## Mapping from the original
 
@@ -44,7 +69,7 @@ See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.
 | `game.bb` 1–52, 359–393, INI functions | `platform/` init, `core/config` |
 | Launcher `game.bb:54–358` | `game/menu` (Vita-native, D-104) |
 | Asset loading `game.bb:496–656`, `CreateMap` mesh loads | `game/resources` over `engine/` loaders |
-| Main loop `game.bb:852–1865` | `main.cpp` loop + `game/` update functions in the same order |
+| Main loop `game.bb:852–1865` | `main.cpp` simulation and `core/fixed_tick` scheduler. Future `game/` updates retain the original order. |
 | `CreateMap`, `CreateFloor` | `game/generation` |
 | `UpdateFloors` and `ACT_*` | `game/events/` |
 | Movement, stamina, `MouseLook` | `game/player` |

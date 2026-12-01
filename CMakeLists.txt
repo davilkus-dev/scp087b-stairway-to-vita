@@ -53,7 +53,11 @@ include(cmake/VitaGL.cmake)
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
+  src/core/fixed_tick.cpp
   src/engine/render/boot_renderer.cpp
+  src/platform/clock_profile.cpp
+  src/platform/log.cpp
+  src/platform/runtime.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -62,7 +66,8 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
-target_link_libraries(game.elf PRIVATE project_vitagl pthread)
+target_link_libraries(game.elf PRIVATE project_vitagl pthread SceKernelThreadMgr_stub
+  ScePower_stub SceProcessmgr_stub)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
