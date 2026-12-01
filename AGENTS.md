@@ -77,6 +77,25 @@ For authorized USB deployments, use the production pipeline through
 `build.sh`. The deployment authorization and ownership rules above apply to both launchers.
 In Windows instructions use the Vita drive `E:` (for example `E:\data\DAVG00087\boot.log`).
 
+## Maintainer duties (orchestrator and reviewer only, not workers)
+
+Applies to the agent that reviews and merges pull requests for the owner. Worker agents that only
+write code do not do this and never merge.
+
+- **Remind the owner to test live on the PS Vita before merging a critical change.** Critical
+  means a change that can break a feature on the console: boot, rendering and shaders, input,
+  pause/resume, clock profiles, audio, save data, packaging, build or deploy. Say so once, give
+  the exact build and deploy commands, the pass criteria and which log files to send back, and do
+  **not merge until the owner reports a pass**. Do not overdo it: one reminder per change, none
+  for the same change again.
+- **Cosmetic changes need no live test and no reminder.** Documentation, text, manual and
+  LiveArea images, comments, formatting and tooling that does not touch the game package. They
+  may be merged after review, and each one is listed in `docs/PENDING_REVIEW.md` as *pending
+  review*. The owner verifies those in one batch at a later session. Remove an entry only after
+  the owner confirms it.
+- Never claim a change works on the console until the owner has run it. State what was verified
+  on the Vita, in Vita3K, or only by syntax checks.
+
 ## Porting rules
 
 - Authority: original `.bb` > Blitz3D engine source (`reference/blitz3d/`) > web port (hints
