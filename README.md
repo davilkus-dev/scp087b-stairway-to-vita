@@ -17,8 +17,6 @@ and VitaShell on the console. Target toolchain: VitaSDK 2026.08 (GCC 15.2).
 ```bash
 sudo apt install cmake ninja-build unzip python3   # CMake >= 3.21
 cd ~/dev/vita/projects/scp-087b-vita              # keep the repo inside WSL, path without spaces
-git submodule update --init third_party/vitaGL
-# Place the Shader Baker's probe.bin in scratch/probe.bin first.
 ./build.sh                                         # -> build/vita/game.vpk
 ./deploy.sh                                        # Vita in VitaShell USB mode, game closed
 ```
@@ -35,13 +33,15 @@ git submodule update --init third_party/vitaGL
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
 
-For the first game build, copy `ux0:data/DAVG00087-shaders/probe.bin` from the
-[Shader Baker run](tools/graphics_probe/README.md) into `scratch/probe.bin`. Keep the baker and
-game on the same vitaGL pin. The build packs it as `assets/shaders/boot-triangle.bin` inside
-`game.vpk`. For the hardware check, launch the game with `libshacccg.suprx` temporarily renamed.
-A stationary cyan triangle on a dark background is the expected result. Restore the compiler's
-original name after closing the game. If the boot fails and shows a solid red screen, see
-`ux0:data/DAVG00087/boot.log`.
+In Windows Explorer, double-click `build.cmd` to build the game or `deploy.cmd` to build
+and upload it. Both run the scripts above inside WSL. In PowerShell, use
+`.\deploy.cmd --target graphics_probe --drive E:` to select a developer app.
+See [USB deployment](docs/DEPLOYMENT.md) for first install and upgrades of older probes.
+
+The game packages the hardware-tested triangle program from `tools/shader_baker/baked/probe.bin`
+as `assets/shaders/boot-triangle.bin`. Re-bake it when the triangle sources or vitaGL pin change.
+The owner confirmed the stationary cyan triangle on a Vita Slim with the compiler unavailable.
+A red screen writes the failure reason to `E:\data\DAVG00087\boot.log` when the card is on Windows.
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).
@@ -56,7 +56,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
 ├── CMakeLists.txt          Target, sources (explicit list), VPK packaging
 ├── CMakePresets.json       vita / vita-release / vita-debug → build/<preset>/
-├── build.sh, deploy.sh     The only supported entry points for building and deploying
+├── build.sh, deploy.sh     Build and USB deployment (Windows launchers: build.cmd, deploy.cmd)
 ├── tools/
 │   ├── deploy.py           Transactional USB deployer with ownership checks
 │   ├── asset_inventory.py  Cross-checks original source vs. shipped media
@@ -94,7 +94,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 | Build | CMake ≥ 3.21 presets + Ninja, via `build.sh` | Decided |
 | Packaging | `vita_create_self` / `vita_create_vpk`, safe (non-UNSAFE) homebrew | Decided |
 | Deployment | VitaShell USB + `tools/deploy.py` | Decided |
-| Renderer | vitaGL (VitaSDK package) | Decided (D-101) |
+| Renderer | vitaGL (pinned project build) | Decided (D-101) |
 | Audio | SoLoud (VitaSDK package, native Vita backend) | Decided (D-102) |
 | System services | Direct Vita APIs, no SDL | Decided (D-109) |
 | Text / fonts | Bitmap fonts baked offline from TTF | Decided (D-103) |

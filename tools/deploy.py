@@ -57,9 +57,16 @@ def extract_package(vpk, stage):
             if entry.is_dir(): target.mkdir(parents=True,exist_ok=True); continue
             target.parent.mkdir(parents=True,exist_ok=True)
             with z.open(entry) as src, target.open('xb') as dst: shutil.copyfileobj(src,dst)
-    required=('eboot.bin','sce_sys/param.sfo','sce_sys/icon0.png','sce_sys/pic0.png','sce_sys/livearea/contents/template.xml',MARKER)
+    if not (stage/MARKER).is_file():
+        raise DeployError('VPK lacks its deployment ownership marker.')
+    identity = parse_owner(stage/MARKER)
+    required = ['eboot.bin', 'sce_sys/param.sfo']
+    if identity[0] in ('DAVG00088', 'DAVG00089', 'DAVG00090'):
+        required.append('dg_permissions.txt')
+    else:
+        required.extend(('sce_sys/icon0.png', 'sce_sys/pic0.png', 'sce_sys/livearea/contents/template.xml'))
     if any(not (stage/p).is_file() for p in required): raise DeployError('VPK lacks required project files.')
-    return parse_owner(stage/MARKER)
+    return identity
 
 def copy_verified(src,dst):
     dst.parent.mkdir(parents=True,exist_ok=True)
@@ -74,11 +81,17 @@ def metadata(root):
 
 def stage_install(vpk,root,title):
     dest=root/'data'/f'{title}.vpk'; temp=dest.with_suffix('.vpk.tmp')
-    if temp.exists(): raise DeployError(f'Old temporary VPK exists: {temp}. Inspect/remove it before retrying.')
     try:
-        copy_verified(vpk,temp); os.replace(temp,dest); sync_disk()
-    finally:
-        if temp.exists(): temp.unlink()
+        temp.touch(exist_ok=False)
+    except FileExistsError:
+        raise DeployError(f'Old temporary VPK exists: {temp}. Inspect/remove it before retrying.')
+    try:
+        copy_verified(vpk,temp)
+        os.replace(temp,dest)
+    except BaseException:
+        temp.unlink(missing_ok=True)
+        raise
+    sync_disk()
     print(f'[INSTALL] Copied to ux0:data/{title}.vpk. Eject USB, exit USB mode, install with VitaShell.')
 
 def deploy(vpk,root,force_install=False):
@@ -96,7 +109,11 @@ def deploy(vpk,root,force_install=False):
         if not (app/MARKER).is_file() or parse_owner(app/MARKER)!=(title,owner):
             raise DeployError(f'Title ID collision or unowned installation: {title}. Nothing overwritten. Choose a different Title ID.')
         if not (app/'eboot.bin').is_file(): raise DeployError('Installed application is incomplete; inspect before updating.')
-        if force_install or metadata(app)!=metadata(payload) or (payload/"dg_permissions.txt").exists() and (not (app/"dg_permissions.txt").is_file() or sha(app/"dg_permissions.txt")!=sha(payload/"dg_permissions.txt")):
+        installed_permissions = app/'dg_permissions.txt'
+        new_permissions = payload/'dg_permissions.txt'
+        permissions_changed = installed_permissions.is_file() != new_permissions.is_file() or (
+            new_permissions.is_file() and sha(installed_permissions) != sha(new_permissions))
+        if force_install or metadata(app)!=metadata(payload) or permissions_changed:
             print('[INFO] Metadata changed or --install requested. Use VitaShell installer to refresh registration/cache.')
             stage_install(vpk,root,title); return 'install'
         # Preserve installer-generated package files, not arbitrary stale game files.

@@ -42,8 +42,8 @@ Targets to measure on hardware and record in D-108: time to first image, time to
 
 - The game and [developer graphics probe](../tools/graphics_probe/README.md) link the same pinned
   vitaGL build with `NO_DEBUG=1 NO_SPLASHSCREEN=1` (D-101).
-- The game boot test uses the baker's triangle program packaged in the game VPK. Verify it on
-  hardware with `ur0:data/libshacccg.suprx` temporarily renamed. See the main README for setup.
+- The game boot test uses the baker's triangle program packaged in the game VPK. The owner verified it
+  on a Vita Slim with the shader compiler unavailable.
 - Add the production shader set and source manifest to `tools/shader_baker/` before packaging the
   final boot artwork.
 

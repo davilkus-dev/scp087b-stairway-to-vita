@@ -4,23 +4,17 @@ Platform Probe is the hardware test app for M0 S-3 (clocks) and S-4 (SoLoud ster
 mixer affinity). It uses Title ID `DAVG00090` and writes `ux0:data/DAVG00090/platform.log`.
 The app draws two status panels directly to the framebuffer. It does not need baked shaders.
 
-## Build and install
+## Build and deploy
 
-From a checkout containing `tools/platform_probe/`, run these commands in WSL with your existing
-VitaSDK. The probe uses the VitaSDK `soloud` package listed in `docs/STACK.md`.
+Close the target app and enable VitaShell USB mode on the SD2Vita. In the repository, run:
 
 ```bash
-export VITASDK="${VITASDK:-$HOME/vitasdk}"
-export PATH="$VITASDK/bin:$PATH"
-cmake --preset vita-debug -B build/vita-platform-probe -DVITA_PLATFORM_PROBE=ON &&
-cmake --build build/vita-platform-probe --target platform_probe.vpk-vpk --parallel
+./deploy.sh --target platform_probe --debug --drive E:
 ```
 
-In VitaShell, press **START**, select your `ux0:` storage as the USB device (SD2Vita in the
-project's test setup), and set **SELECT button** to **USB**. Close Settings and press **SELECT**.
-Copy `build/vita-platform-probe/tools/platform_probe/platform_probe.vpk` to the Vita drive's
-`data` folder, eject the drive in Windows, and exit USB mode. Open `ux0:data/` in VitaShell,
-highlight `platform_probe.vpk`, and press **Cross** to install it.
+On Windows use `.\deploy.cmd` with the same arguments. Follow the deployer's output before
+launching. For probes installed before ownership markers were added, follow the one-time
+[probe upgrade instructions](../../docs/DEPLOYMENT.md#windows-and-developer-apps).
 
 ## Run S-3 and S-4
 

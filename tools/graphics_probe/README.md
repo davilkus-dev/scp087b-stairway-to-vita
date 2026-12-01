@@ -5,25 +5,18 @@ history test (S-1), and the non-power-of-two DXT texture test (S-2). Both VPKs l
 pinned vitaGL archive, built with `NO_SPLASHSCREEN=1` and `HAVE_ACCURATE_MSAA=1`. The app IDs are
 `DAVG00088` for Shader Baker and `DAVG00089` for Graphics Probe.
 
-## Build in WSL
+## Build and deploy
 
-Use the project's VitaSDK and the vitaGL dependencies listed in [STACK.md](../../docs/STACK.md).
-GNU Make builds the pinned vitaGL archive into the CMake build directory.
-Update `main` first so the checkout contains the probe targets and the vitaGL submodule.
-Run these commands from the repository root.
+Close the target app and enable VitaShell USB mode on the SD2Vita. In the repository, run:
 
 ```bash
-export VITASDK="${VITASDK:-$HOME/vitasdk}"
-export PATH="$VITASDK/bin:$PATH"
-git switch main &&
-git pull --ff-only origin main &&
-git submodule update --init third_party/vitaGL &&
-cmake --preset vita-debug -B build/vita-graphics-probe -DVITA_GRAPHICS_PROBE=ON &&
-cmake --build build/vita-graphics-probe --target shader_baker.vpk-vpk graphics_probe.vpk-vpk --parallel
+./deploy.sh --target shader_baker --debug --drive E:
+./deploy.sh --target graphics_probe --debug --drive E:
 ```
 
-Copy `shader_baker.vpk` and `graphics_probe.vpk` from
-`build/vita-graphics-probe/tools/graphics_probe/` to the Vita and install both with VitaShell.
+On Windows use `.\deploy.cmd` with the same arguments. Follow the deployer's output before
+launching. For probes installed before ownership markers were added, follow the one-time
+[probe upgrade instructions](../../docs/DEPLOYMENT.md#windows-and-developer-apps).
 
 ## Run on hardware
 

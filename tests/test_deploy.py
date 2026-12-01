@@ -33,6 +33,23 @@ class TestDeploy(unittest.TestCase):
         self.assertEqual((self.app/'eboot.bin').read_bytes(),b'old')
     def test_metadata_change(self):
         self.package(); self.install(); self.data['sce_sys/icon0.png']=b'changed'; self.package(); self.assertEqual(deploy.deploy(self.vpk,self.drive),'install'); self.assertEqual((self.app/'eboot.bin').read_bytes(),b'old')
+    def test_permissions_removed_requires_installer(self):
+        self.data['dg_permissions.txt'] = b'OFF'
+        self.package()
+        self.install()
+        del self.data['dg_permissions.txt']
+        self.package()
+        self.assertEqual(deploy.deploy(self.vpk, self.drive), 'install')
+        self.assertTrue((self.app/'dg_permissions.txt').exists())
+
+    def test_staging_preserves_another_upload(self):
+        self.package()
+        pending = self.drive/'data/DAVG90001.vpk.tmp'
+        pending.write_bytes(b'in progress')
+        with self.assertRaises(deploy.DeployError):
+            deploy.deploy(self.vpk, self.drive)
+        self.assertEqual(pending.read_bytes(), b'in progress')
+
     def test_rollback(self):
         self.package(); self.install(); original=Path.rename
         def fail_new(path,target):

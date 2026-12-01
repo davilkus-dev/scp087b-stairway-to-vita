@@ -92,18 +92,20 @@ foreach(path IN LISTS _asset_files)
 endforeach()
 
 # Stage the proven developer-baked program as a regular VPK entry.
-set(VITA_BOOT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/scratch/probe.bin" CACHE FILEPATH
+set(_default_boot_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.bin")
+# Migrate the old default in already-configured worktrees if the local copy is gone.
+if(VITA_BOOT_SHADER STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/scratch/probe.bin" AND NOT EXISTS "${VITA_BOOT_SHADER}")
+  unset(VITA_BOOT_SHADER CACHE)
+endif()
+set(VITA_BOOT_SHADER "${_default_boot_shader}" CACHE FILEPATH
   "Triangle program exported by the project's Shader Baker")
 set(_boot_shader "${CMAKE_CURRENT_BINARY_DIR}/boot-triangle.bin")
-set(_boot_shader_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageBootShader.cmake")
-if(EXISTS "${VITA_BOOT_SHADER}")
-  list(APPEND _boot_shader_dependencies "${VITA_BOOT_SHADER}")
-endif()
+find_program(BUILD_PYTHON NAMES python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+set(_stage_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/stage_boot_shader.py")
 add_custom_command(
   OUTPUT "${_boot_shader}"
-  COMMAND "${CMAKE_COMMAND}" "-DINPUT=${VITA_BOOT_SHADER}" "-DOUTPUT=${_boot_shader}"
-    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageBootShader.cmake"
-  DEPENDS ${_boot_shader_dependencies}
+  COMMAND "${BUILD_PYTHON}" "${_stage_shader}" "${VITA_BOOT_SHADER}" "${_boot_shader}"
+  DEPENDS "${VITA_BOOT_SHADER}" "${_stage_shader}"
   VERBATIM
 )
 list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
@@ -148,6 +150,7 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     ${GAME_RESOURCES}
 )
 
+include(cmake/ProbePackage.cmake)
 option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics probe VPKs" OFF)
 if(VITA_GRAPHICS_PROBE)
   add_subdirectory(tools/graphics_probe)

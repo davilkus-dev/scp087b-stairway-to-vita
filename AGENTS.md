@@ -72,6 +72,11 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
   Say which one an observation came from (Vita3K is not proof of hardware behaviour), and mark
   performance numbers as measured or estimated.
 
+Use the production USB pipeline for every new hardware build. Register new app targets in
+`build.sh` and use `deploy.sh --target <app>` or the Windows `deploy.cmd` launcher.
+Use the existing ownership check, verified copy and recovery flow in `tools/deploy.py`.
+In Windows instructions use the Vita drive `E:` (for example `E:\data\DAVG00087\boot.log`).
+
 ## Porting rules
 
 - Authority: original `.bb` > Blitz3D engine source (`reference/blitz3d/`) > web port (hints
