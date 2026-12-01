@@ -1,0 +1,861 @@
+# Implementation plan — SCP-087-B Extended Edition v4.1 for PS Vita
+
+**Status: plan only. Nothing here is implemented yet.** Items marked **[P-xx]** are proposals
+the owner approves; once approved they move to [DECISIONS.md](DECISIONS.md) and this file links
+to them. Line numbers refer to `reference/original/scp087b-ee-v4.1/source/game.bb` unless another
+file is named. Blitz3D engine references are to `reference/blitz3d/`.
+
+Contents
+
+1. [Ground rule: 1:1 with Blitz3D](#1-ground-rule-11-with-blitz3d)
+2. [Targets](#2-targets)
+3. [CPU clocks and power modes](#3-cpu-clocks-and-power-modes)
+4. [Using all three cores](#4-using-all-three-cores)
+5. [Tick and frame model](#5-tick-and-frame-model)
+6. [Engine layer (Blitz3D runtime replacement)](#6-engine-layer-blitz3d-runtime-replacement)
+7. [Rendering](#7-rendering)
+8. [Shaders](#8-shaders)
+9. [Culling: frustum, distance, floors](#9-culling-frustum-distance-floors)
+10. [Floor-number signs: font rendering proposal](#10-floor-number-signs-font-rendering-proposal)
+11. [Memory: CDRAM for textures, RAM budget](#11-memory-cdram-for-textures-ram-budget)
+12. [Asset formats and sizes](#12-asset-formats-and-sizes)
+13. [Unused, missing and odd assets](#13-unused-missing-and-odd-assets)
+14. [Loading: fast menu, full preload on Play](#14-loading-fast-menu-full-preload-on-play)
+15. [Game flow and screens](#15-game-flow-and-screens)
+16. [Localisation](#16-localisation)
+17. [Controls](#17-controls)
+18. [Core mechanics to port](#18-core-mechanics-to-port)
+19. [Save data](#19-save-data)
+20. [Console polish](#20-console-polish)
+21. [Future improvements (not in scope now)](#21-future-improvements-not-in-scope-now)
+22. [Milestones](#22-milestones)
+23. [Verification](#23-verification)
+24. [Owner decisions needed](#24-owner-decisions-needed)
+
+---
+
+## 1. Ground rule: 1:1 with Blitz3D
+
+**Physics, logic and maths behave exactly as the original running on Blitz3D.** When the
+behaviour of a Blitz command matters, port the command's source from `reference/blitz3d/`
+(collision, picking, animation, RNG, maths, camera frustum), not a look-alike. Rendering is
+matched as closely as the hardware allows (the DirectX 7 fixed-function pipeline is transcribed
+into shaders, §8). Restructuring code is fine; changing results is not (D-011).
+
+Blitz3D facts that the port must reproduce, all verified in the reference sources:
+
+| Area | Blitz3D behaviour | Port rule |
+|---|---|---|
+| Floats | Runtime sets the x87 FPU to **24-bit precision**, round-to-nearest, all exceptions masked (`bbruntime_dll.cpp:103`; the compiler folds constants the same way, `exprnode.cpp:240`) | Use `float` (never `double`) for every Blitz float. Build `core/`, `engine/`, `game/` with `-ffp-contract=off`, no `-ffast-math`, IEEE denormals. Float division by zero gives ±inf, not a crash. |
+| Float → int | `FISTP`: round to nearest, ties to even | `lrintf()` under the default rounding mode, in one helper `bb::toInt()` |
+| Int division | x86 `idiv` traps on zero (runtime error) | Helper that reports an error in debug builds (ARM `sdiv` silently returns 0) |
+| `And` / `Or` / `Xor` | Bitwise, **no short-circuit**, all three at the same precedence, left to right (`parser.cpp:543`) | Evaluate every operand, in source order. Matters for RNG: `(floornum > 70 And Rand(6) = 1) Or (floornum > 100 And Rand(3) = 1)` calls **both** `Rand`s on every floor (`game.bb:2090`). Line 1042 mixes `Xor` and `Or` without brackets; keep the left-to-right meaning. |
+| `Not` | Applies to the whole rest of the expression (`parseExpr`) | Bracket accordingly when translating |
+| RNG | Park–Miller minimal standard (A=48271, Q=44488, R=3399), `Rand(from,to=1)`, `Rnd(from,to=0)`, `SeedRnd` | Port `bbmath.cpp` exactly into `core/random`; keep every call in the original order |
+| `For … To` | Upper bound evaluated once | `For n = 1 To Rand(4)` calls `Rand` once (`game.bb:2092`) |
+| Arrays | `Dim A(n)` has n+1 elements | Size arrays n+1 |
+| Types | `New`/`Delete`/`Each` lists, deleted objects skipped by `Each` | Intrusive lists with the same insertion order |
+| Strings | `number = 7` converts an int to "7"; `Chr`, `Str`, `Int("…")` rules | `core/bbstring` helpers |
+| Coordinates | Left-handed, Y up, angles in degrees, Euler order pitch/yaw/roll as Blitz | `engine/transform` ported from `blitz3d/geom.h` |
+| Collisions | Ellipsoid sweep against polygons/ellipsoids, `MAX_HITS=10`, responses 1 stop / 2 slide / 3 slide without sliding down slopes (`world.cpp`) | Port `world.cpp`, `collision.cpp`, `meshcollider.cpp` verbatim (same traversal order so ties resolve the same way) |
+| `Collisions` registration | **First** registration of a src/dst pair wins, later duplicates are ignored (`world.cpp:70`) | `Collisions hit_monster,hit_map,2,2` (line 651) is ignored; response 3 from line 644 applies. Reproduce. |
+| Picking / visibility | `EntityVisible` = line pick against pickable geometry; `EntityInView` = camera frustum test | Port `world.cpp` pick code and `camera.cpp` frustum. `EntityInView` is used 22 times in **gameplay logic**, so the logic frustum must match the original (see §7.4). |
+| Camera | Frustum width `near*2/zoom`, height `width*aspect` → zoom fixes the **horizontal** FOV (zoom 1 = 90°) | §7.4 |
+| Animation | Keyframe interpolation (linear position/scale, quaternion slerp), `SetAnimTime`/`AnimTime`/`Animate` semantics | Port `animator.cpp`, `animation.cpp`; `Animate2` (`game.bb:2186`) on top |
+| Missing media | `LoadSound` of a missing file returns 0; `PlaySound 0` returns 0 silently (`bbaudio.cpp:58`) | Null handles, never crashes (two such files exist, §13) |
+| Textures | Loaded textures are stretched to the next power of two (`ddutil.cpp:60`); `LoadTexture` reuses an already-loaded file with the same flags | Same lookup-by-name-and-flags; size rule in §12.1 |
+| Time | `MilliSecs()` drives `SeedRnd` and the FPS counter | Map `MilliSecs()` to the tick clock (tick × 1000 / 60) everywhere except `SeedRnd`, which uses real time |
+
+If any Blitz behaviour is unclear, the Blitz3D source wins over memory, the web port, or the
+competitor project.
+
+---
+
+## 2. Targets
+
+| Item | Target |
+|---|---|
+| Resolution | Native **960×544**, rendered at full size, no upscaling |
+| Frame rate | **Stable 60 fps**, no stutter (no loads, allocations or shader compiles during play) |
+| Battery saver | 30 fps cap with lower clocks (§3) |
+| Simulation | Fixed 60 Hz, identical to the original in both modes (§5) |
+| Anti-aliasing | Original calls `AntiAlias True` (line 375). Plan: 4× MSAA if the 60 fps budget holds on hardware, otherwise 2×. Measured, then fixed — not a runtime fallback. |
+| Load times | Main menu < 3 s after Start (cold); Play → first gameplay frame < 5 s |
+| Memory | All textures and render targets in CDRAM (§11); no spill to main RAM |
+
+Frame budget at 60 fps (16.7 ms): render thread ≤ 12 ms CPU, GPU ≤ 14 ms, simulation tick
+≤ 10 ms on its own core, audio mixer ≤ 40 % of its core. Measured on hardware with the
+in-game performance overlay (debug builds) and recorded in D-108.
+
+---
+
+## 3. CPU clocks and power modes
+
+Set **manually in code at startup**, immediately after platform init, with the user-mode power
+API (`scePowerSetArmClockFrequency`, `scePowerSetBusClockFrequency`,
+`scePowerSetGpuClockFrequency`, `scePowerSetGpuXbarClockFrequency`; `ScePower_stub`). Read back
+with the matching `Get` functions and log the result.
+
+| Mode | ARM | BUS | GPU | GPU XBAR | Frame cap |
+|---|---:|---:|---:|---:|---:|
+| **Performance** (default) — maximum stock | 444 MHz | 222 MHz | 222 MHz | 166 MHz | 60 fps |
+| **Battery saver** (setting) | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
+| System stock values, for reference | 333 MHz | 222 MHz | 111 MHz | 111 MHz | — |
+
+Note: your message listed the stock values as "333, 111, 222, 111"; the system's stock values are
+ARM 333 / BUS 222 / GPU 111 / XBAR 111 (bus and GPU swapped relative to the message). The table
+uses the system's values; please confirm.
+
+**Assumption for the cut-off sentence** ("If during testing we discover than…"): if testing shows
+a mode holds its target with clear headroom at lower clocks, we lower that mode's clocks to the
+lowest step that still holds the target with ≥ 20 % margin, to save battery and heat. If a mode
+misses its target, we optimise the code; we do not raise clocks beyond stock maximum
+(no overclocking plugins). Results go into D-108.
+
+Rules:
+
+- Clocks are re-applied after resume from sleep (power callback), because the system may restore
+  defaults.
+- Switching mode in Settings applies immediately (clocks + vsync interval), no restart.
+- Vita3K ignores clock calls; clock behaviour is verified on the console only.
+- Auto-suspend and screen dimming are disabled while playing and loading
+  (`sceKernelPowerTick(SCE_KERNEL_POWER_TICK_DISABLE_AUTO_SUSPEND)` once per frame), not in menus.
+
+---
+
+## 4. Using all three cores
+
+The Vita gives an application three user cores (affinity masks `SCE_KERNEL_CPU_MASK_USER_0..2`).
+At 444 MHz a single Cortex-A9 core is slow, so work is split by core with fixed affinity:
+
+| Core | Thread | Work |
+|---|---|---|
+| 0 | **Render** (main thread) | Read controls; pick the newest simulation snapshot; culling (§9); build bone palettes for visible skinned meshes; all vitaGL calls (vitaGL is single-threaded — only this thread touches GL); post-processing; swap |
+| 1 | **Simulation** | The 60 Hz tick: the whole `game.bb` main loop in original order (input → pause → music → stamina → movement → enemies → gravity/collision → ambient → events → glimpses → death), Blitz-world update (collisions, picks, animation sampling), writes a snapshot |
+| 2 | **Audio + jobs** | SoLoud mixer thread (pinned here) and Ogg stream decoding; a job worker for load-time work |
+
+**Snapshot hand-off.** The simulation writes into one of three snapshot buffers (entity
+transforms and visibility flags, animation poses, camera, fog and ambient values, 2D overlay
+state, blur power) and publishes it with an atomic index swap. The render thread always takes the
+newest complete one. Neither side ever waits for the other. Snapshots are fixed-size,
+preallocated at load.
+
+**Cost:** one frame (16.7 ms) of extra input latency compared with a single thread. That is the
+price of using a second core for simulation; it is normal for console games and invisible in a
+slow-paced horror game. **[P-01]**
+
+**Audio commands.** The simulation never calls SoLoud directly. It pushes commands (play, stop,
+volume, pan, 3D position, pitch) into a lock-free queue that the audio side drains once per
+tick. `ChannelPlaying()` queries read a mirrored channel state updated by the audio side, so
+gameplay logic that waits for a sound to finish still works.
+
+**Loading (on Play) uses all three cores:** cores 1 and 2 read and prepare data (mesh and
+collision data, audio buffers, map generation), core 0 uploads textures and buffers to the GPU
+and keeps drawing the loading screen.
+
+vitaGL's own garbage-collector thread is created by vitaGL; its affinity is set to core 2 after
+init if vitaGL exposes the thread id, otherwise it is left to the scheduler (measure).
+
+---
+
+## 5. Tick and frame model
+
+The original runs one main-loop iteration per 1/60 s (`CreateTimer(60)` + `WaitTimer`,
+lines 844 and 1280). Everything advances per tick; there is no delta time. The `framelimit`
+setting (30/45/60) does **not** slow the game: it skips `UpdateWorld : RenderWorld` on some
+ticks (lines 986–995, 1283). So with framelimit 30, collisions resolve every second tick.
+
+| Port mode | Simulation | Rendering | Equivalent original setting |
+|---|---|---|---|
+| Performance | 60 ticks/s, `UpdateWorld` every tick | 60 fps, vsync interval 1 | `framelimit = 60` |
+| Battery saver | 60 ticks/s, `UpdateWorld` every **second** tick (as the original) | 30 fps, vsync interval 2 | `framelimit = 30` |
+
+This makes both modes 1:1 with a real configuration of the original.
+
+- The simulation thread keeps its own 60 Hz clock. If it overruns, it runs late ticks
+  back to back (max 4), then drops time, like `WaitTimer`. A sustained overrun is a bug to fix.
+- **Blocking sequences.** The original has loops that render and `Delay` inside one tick (intro
+  `Delay 30/70/80`, ending fade loops such as lines 4011–4019, `RestartGame`). These become
+  explicit sequence states with the same number of steps and the same wall-clock delays, so they
+  look and sound the same but never freeze the app.
+- `MilliSecs()` in logic reads the tick clock (§1), which removes frame-rate dependence from the
+  FPS counter (`timerlowfps` is never read anyway).
+- The feedback blur is per **rendered** frame in the original, so its trails decay more slowly
+  at 30 fps. That is also 1:1 with `framelimit = 30`.
+
+---
+
+## 6. Engine layer (Blitz3D runtime replacement)
+
+`src/engine/` is a small Blitz3D-compatible runtime with C++ names close to the Blitz commands,
+so `game.bb` translates line by line. Only `engine/render/` calls vitaGL; only `engine/audio/`
+calls SoLoud (AGENTS.md).
+
+| Module | Blitz commands covered (used by the game) | Source to port |
+|---|---|---|
+| `engine/entity` | `CreatePivot`, `CopyMesh`/`CopyEntity`, `FreeEntity`, `EntityParent`, `Position/Move/Turn/Rotate/ScaleEntity`, `EntityX/Y/Z/Pitch/Yaw/Roll`, `PointEntity`, `TFormPoint`, `EntityDistance`, `GetChild`, `HideEntity`/`ShowEntity`, `EntityOrder` | `blitz3d/entity.cpp`, `object.cpp`, `geom.h` |
+| `engine/camera` | `CreateCamera`, `CameraRange`, `CameraZoom`, `CameraFogMode/Range/Color`, `CameraClsMode/Color`, `CameraViewport`, `EntityInView`, `CameraProject` | `camera.cpp`, `frustum.cpp` |
+| `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityPick`, `EntityVisible`, `PickedX…` | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
+| `engine/mesh` | Static meshes, `CreateCube`, `CreateSprite`, `CreateMesh`/`AddVertex`/`AddTriangle` (blur quad), `EntityTexture`, `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityBlend`, `ScaleTexture`, `TextureBlend` | `mesh*.cpp`, `brush.cpp`, `sprite.cpp` |
+| `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
+| `engine/audio` | `LoadSound`, `Load3DSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `ChannelPan`, `ChannelPitch`, `SoundVolume`, `CreateListener` | Semantics from `bbaudio.cpp`; engine is SoLoud |
+| `engine/draw2d` | `DrawImage`, `Text` (with centring flags), `Color`, `Rect`, `StringWidth`, `FontHeight`, `SetFont` | `gxcanvas.cpp`, `gxfont.cpp` |
+| `engine/fx` | Feedback blur (`dreamfilter.bb`), vignette sprite, gamma | §8 |
+
+**GPU skinning (replaces Blitz CPU skinning).** Blitz transforms skinned vertices on the CPU
+every frame (up to 4 bones per vertex). The port:
+
+- Converts `mental.b3d` (35 bones, one animation sequence, 69 key chunks) offline into a vertex
+  format with 4 bone indices (u8) and 4 weights (u8, normalised), weights and bone order taken
+  exactly as Blitz's B3D loader reads them (same truncation to 4, same normalisation).
+- Samples the animation on the simulation thread (ported Blitz animator → bone local transforms →
+  world matrices) and stores 35 bone matrices per enemy in the snapshot.
+- The render thread uploads `world × inverseBind` as 35 `float3x4` (105 `vec4` uniforms) per
+  visible skinned entity; the vertex shader blends 4 bones (§8).
+- Gameplay never reads skinned vertex positions (enemy collisions use pivot ellipsoids; picks
+  hit room meshes only), so GPU skinning cannot change behaviour.
+- The original reloads `mental.b3d` for every enemy (`game.bb:2018`). The port loads it once and
+  instances it; each instance keeps its own animation state. Same behaviour, a fraction of the
+  memory.
+- Culling bounds for skinned meshes: bind-pose bounding box plus a margin measured over the
+  animation.
+
+**Collision performance without changing results.** Blitz tests the player's swept ellipsoid
+against every `hit_map` entity in the world (210 floor copies). A sweep over one tick spans a few
+centimetres, so only geometry overlapping the swept volume can produce a hit. The port adds a
+broad phase (floor index window ± 1 floor plus an AABB test) **in front of** the ported narrow
+phase, keeping candidates in original creation order. Same results, ~100× fewer triangle tests.
+The same applies to `LinePick`/`EntityVisible`: the ray is finite, so only floors it crosses are
+tested.
+
+---
+
+## 7. Rendering
+
+### 7.1 Pipeline per frame (render thread)
+
+1. Take the newest snapshot.
+2. Cull (§9) and sort: opaque front-to-back by `EntityOrder` then distance; blended entities
+   back-to-front, as Blitz orders them (`EntityOrder` first, then alpha entities after opaque).
+3. Draw the world into the **scene target** (960×544, MSAA per §2), clear colour from
+   `CameraClsColor` (black), depth cleared.
+4. Draw the vignette sprite (camera child, multiply blend, order -1000, §7.5).
+5. Feedback blur: draw the previous frame's history texture over the scene with alpha = blur power
+   (§8, `fx_blur`), then copy the result into the history texture. Equivalent to
+   `dreamfilter.bb`.
+6. 2D overlay: texts ("PAUSED", "YOU DIED", "Can't pause on this floor"), intro images, fades,
+   new menus.
+7. Final pass to the display buffer with display gamma (§8, `post_final`).
+
+Spike first (**S-1**): confirm vitaGL supports an MSAA framebuffer object and a cheap copy into
+the history texture. If MSAA FBOs are not supported, render the world into the display buffer
+with MSAA and use a copy for the history; pick one approach after measuring and record it.
+
+### 7.2 Lighting and fog — what the original actually uses
+
+- No `CreateLight` anywhere. Lighting is **ambient only**: `AmbientLight Brightness+34`
+  (line 486) and event changes (match/lighter flicker, darkness). Each vertex's colour =
+  clamp(ambient × material ambient), where material ambient is the brush colour, or the vertex
+  colour when `EntityFX 2` is set (`AMBIENTMATERIALSOURCE`). `EntityFX 1` (full-bright) uses
+  white ambient.
+- The **Brightness** setting of the original is therefore gameplay lighting, not a display
+  setting. It stays exactly as in the original (10..150, stored as before).
+- Fog: linear, per-pixel on eye-space depth (D3D `FOGTABLEMODE` linear with W-fog), colour
+  black, range 1–2.5 by default, changed by `FogTimer` and events (up to 1–15, white fog in one
+  ending). `EntityFX 8` disables fog (used on 32 calls, mostly glowing objects).
+
+### 7.3 Texture stages and blending
+
+Transcribed from `gxscene.cpp`: texture blend 1 alpha (`BLENDTEXTUREALPHA`), 2 multiply
+(`MODULATE`, default), 3 add, 5 multiply×2 (`MODULATE2X`); entity blend 1 alpha
+(`SRCALPHA, INVSRCALPHA`), 2 multiply (`DESTCOLOR, ZERO`), 3 add (`SRCALPHA, ONE`). Alpha test:
+`GREATER` than the reference (masked textures, flag 4, black = transparent). Default filtering:
+trilinear with mipmaps. Back-face culling as `setTriCull`: `CCW` normally, `CW` when the
+entity's scale is mirrored, none with `EntityFX 16` (double-sided).
+
+### 7.4 Field of view and aspect ratio
+
+Blitz fixes the horizontal FOV: zoom 1 = 90° horizontal at any aspect ratio. The original's
+default `options.ini` is 800×600 (4:3), so players saw 90° horizontal / 73.7° vertical.
+
+- **Render:** keep the 4:3 vertical FOV (73.7° at zoom 1) and widen horizontally for 16:9
+  (≈ 105.8° horizontal). The view looks like the original with extra space at the sides instead
+  of a cropped top and bottom. `CameraZoom` effects (line 1205) scale the same way. **[P-02]**
+- **Logic:** `EntityInView` (22 uses: buttons, enemies, sounds) keeps the original 4:3 frustum
+  at the same zoom, so every trigger fires exactly as on PC at 800×600. The logic camera and the
+  render camera share position, rotation and zoom; only the aspect differs.
+
+### 7.5 Vignette
+
+`ScaleSprite(Vignette, Max(GraphicWidth / 1240.0, 1.0), …)` uses an undeclared variable
+(`GraphicWidth`, not `GraphicsWidth`), which Blitz treats as 0, so the vignette is always
+scaled 1.0 × 0.8 (lines 663–668). Ported 1:1 as a camera-child sprite. With the 16:9 render
+frustum, the sprite is widened horizontally by the Hor+ factor (×1.32) so it still covers the
+screen edges as it does at 4:3.
+
+### 7.6 Draw-call budget
+
+Static room meshes are shared by all floors (instanced by transform). With floor culling (§9)
+we expect under 6 floors on screen, each a handful of surfaces: well under 150 draw calls and
+under 40k triangles per frame. Measured in milestone M3.
+
+---
+
+## 8. Shaders
+
+Blitz3D has **no programmable shaders**: its "shaders" are DirectX 7 fixed-function states. We
+convert those states as they are into a small set of Vita shaders whose equations are the
+DX7 equations. All shaders are written once, compiled offline by `tools/shader_baker/` into
+`.gxp` binaries and loaded with `glProgramBinary` (D-101) — no runtime compilation, no
+`libshacccg.suprx`.
+
+| # | Shader | Purpose | Equation / variants |
+|---|---|---|---|
+| 1 | `world_ffp` | Every non-skinned 3D surface: rooms, props, signs, sprites, glimpses | **Vertex:** position, eye depth, colour = clamp(ambient × (FX2 ? vertex colour : brush colour)), FX1 → white ambient; alpha = brush alpha × vertex alpha. **Fragment:** texture stages (§7.3), `ScaleTexture` UV scale, linear W-fog `f = clamp((end − z)/(end − start))`, `rgb = mix(fogColour, rgb, f)` unless FX8; alpha test when masked. Variants (only the ones the data uses, enumerated by the asset tool): texture count 0/1/2 (2 = `endingScene` lightmap on UV1), fog on/off, alpha test on/off, flat shading (FX4) if used. |
+| 2 | `world_skinned` | `mental.b3d` instances | `world_ffp` with a 35-bone palette and 4 weights in the vertex stage |
+| 3 | `sign_text` | Floor-number glyphs (§10) | Alpha-blended black glyph coverage with the same fog equation |
+| 4 | `ui_2d` | `DrawImage`, menus, loading screen | Textured quad × colour; image mask colour black → transparent as Blitz `LoadImage` |
+| 5 | `ui_text` | Bitmap fonts (menus, HUD texts) | Alpha-tested (Blitz turns font smoothing off: `gxgraphics.cpp:250`) for original texts; alpha-blended for the new menu font |
+| 6 | `fx_blur` | `dreamfilter.bb` feedback blur | Fullscreen quad of the history texture blended over the frame with alpha = power (0.4–0.97 by state, lines 891, 1115, 1286–1300), result copied to history |
+| 7 | `fx_fade` | Fades and flashes (white flash events, menu dim, transitions) | Solid colour × alpha |
+| 8 | `post_final` | Final pass to the display | **Display gamma** `rgb^(1/γ)`, γ from Settings (default 1.0 = identity); new console setting, separate from the original Brightness |
+| — | vitaGL built-ins | Clear, blit | Already precompiled in vitaGL |
+
+Brightness vs gamma: **Brightness** (original, 10–150) changes `AmbientLight`, exactly as the
+original. **Display gamma** (new) is post-processing only, so the game logic is untouched. The
+first-launch calibration screen ([TODO.md](TODO.md#brightness-setup-on-first-launch)) sets gamma.
+
+---
+
+## 9. Culling: frustum, distance, floors
+
+The original draws all 210 copied floors and relies on Blitz's per-entity frustum test. The port
+adds three layers that remove work without changing what is visible.
+
+| Layer | Rule | Notes |
+|---|---|---|
+| **Floor culling** | Only floors that the camera range can reach are drawn: floors whose vertical span intersects `[camY − far, camY + far]`, with `far = min(CameraRange far, fog end + margin)` | Floors are 2 units apart (`PositionEntity …, -floornum*2`). Camera far = 10 → at most 5 floors up and down. With default fog end 2.5 → 2 floors each way. |
+| **Frustum culling** | Per floor (AABB), then per entity (bounding box/sphere), against the **render** frustum | Logic uses its own 4:3 frustum (§7.4) |
+| **Distance culling** | Fogged entities beyond **fog end + 0.5 units** are skipped | Valid only while fog colour equals clear colour (black). One ending uses white fog; then only the camera far plane culls. `EntityFX 8` (no fog) entities are culled at the far plane only. |
+
+**Floor residency window — "unload top floors as we descend, bottom floors as we ascend".**
+Room geometry is shared, so floors cost little GPU memory; the costly parts are scene traversal,
+draw submission and collision candidates. The port keeps a window of active floors around the
+player's floor:
+
+- Active window: player floor −3 … +6 (more floors below because the player mostly descends),
+  updated with hysteresis of one floor so walking on a landing does not toggle floors.
+- Floors leaving the window are **deactivated**: removed from the render list and the collision
+  broad phase, their sign glyph quads (§10) released to the pool. Floors entering are reactivated
+  from the pool. No file I/O, no GPU uploads, no allocation — everything was preloaded (§14).
+- **Logic is never culled:** `UpdateFloors` part A loops over all floors with
+  `FloorTimer > 0` (lines 2889–4379) and keeps doing so. Entities created by events on far
+  floors exist in the simulation; they are simply not drawn.
+- Teleports (`TeleportToFloor`, line 5537) move the window in one step.
+
+---
+
+## 10. Floor-number signs: font rendering proposal
+
+**Original** (`CreateFloor`, lines 2042–2119): for every floor except 0 and 140 it creates a
+512×512 texture, draws `sign.jpg`, writes the floor text centred in black with `pretext.ttf`
+at 128 px (font smoothing off, so hard-edged glyphs), copies it into the texture (mipmapped) and
+puts it on a cube scaled 0.25 next to the stairs. 208 × 512×512 × 4 bytes ≈ **208 MiB** of
+textures (plus mips) — impossible on the Vita.
+
+Floor text rules to keep 1:1, including RNG order per floor:
+`Rand(700)` only for floors > 40 (case 2 also calls `Rand(1200,2400)`); then **both**
+`Rand(6)` and `Rand(3)` for every floor (no short-circuit); if the condition holds, `Rand(4)`
+once for the length and `Rand(33,122)` per character. Otherwise the text is `floornum + 1`.
+
+**Proposal: one shared sign texture + glyph decals.**
+
+1. **Offline:** bake `Pretext.TTF` (ASCII 33–122 present; verified) at exactly the size Blitz
+   asks GDI for (`CreateFont` height 128 = cell height), with **aliased** (1-bit) rendering to
+   match smoothing-off GDI output. Export a glyph atlas (1024×1024 A8 with mipmaps,
+   ≈ 1.3 MiB) and metrics (advances, ascent, cell height) so `StringWidth` and `FontHeight`
+   match. One atlas texel = one texel of the original 512×512 sign texture, so mip selection
+   matches the original's mipmapped sign.
+2. **At map generation:** run the original text logic (same RNG calls), then lay out the string
+   exactly as `Text(256,256,number,True,True)` does (x − width/2, y − height/2 in sign pixels).
+   Store per floor: a short glyph list (≤ 11 characters).
+3. **Rendering:** the sign cube uses the shared `sign.jpg` (DXT1 with mips). For each visible
+   face, glyph quads are drawn coplanar with depth bias, mapped with that face's Blitz
+   `CreateCube` UVs (all six faces show the texture, some mirrored, as in the original).
+   Shader `sign_text`: colour = black with fog applied, alpha = glyph coverage. With alpha
+   blending this gives `f·sign·(1−c) + (1−f)·fogColour`, the same as fogging the original
+   baked texture, for black **and** white fog.
+4. Cost: 1 shared texture + 1 atlas instead of 208 textures; ~60 quads per visible sign; only
+   signs on active floors exist.
+
+Rejected alternatives: per-floor render-to-texture at Play (13–52 MiB of CDRAM depending on
+resolution, and slower load); signed-distance-field text (softer edges than the hard GDI
+glyphs, and a second look).
+
+Other fonts: `GFX\Courier.ttf` (18 px, HUD texts; 16 px, launcher) is **missing** from the
+original, so Windows substitutes a system font (GDI maps the face name "Courier"). Proposal:
+capture the original's text on Windows for reference and bake **Liberation Mono** (SIL OFL,
+metric-compatible with Courier New, has Cyrillic) at 18 px for those texts. **[P-03]**
+Pretext has no Cyrillic; in-game texts stay English in both languages (as in the original
+Russian release), so this matters only for the new menus, which use their own font (§16).
+
+---
+
+## 11. Memory: CDRAM for textures, RAM budget
+
+**Rule:** every texture, render target and vertex/index buffer lives in CDRAM (128 MiB
+physical). Nothing spills to main RAM. vitaGL normally falls back silently from CDRAM to RAM
+(`gpu_alloc_mapped_aligned_for_gpu`: VRAM → RAM → PHYCONT → CDLG → newlib), so the port
+enforces the rule itself:
+
+- `vglUseExtraMem(GL_FALSE)` (no newlib fallback) and `vglInitWithCustomSizes` with a CDRAM pool
+  sized from `sceKernelGetFreeMemorySize` at boot and a small RAM pool for vitaGL internals.
+- vitaGL built without `HAVE_TEXTURE_CACHE` (default) so it never evicts textures to RAM.
+- The asset tool computes every texture's GPU size; the loader checks the total against the
+  CDRAM budget before Play and checks `vglMemFree(VGL_MEM_VRAM)` before and after each upload.
+  A mismatch (texture placed outside CDRAM) is a fatal error in debug builds, naming the file.
+
+**CDRAM budget (estimates; measured in M2/M3):**
+
+| Item | Size |
+|---|---:|
+| Display buffers, triple buffered, 960×544 RGBA8 | 6.0 MiB |
+| Depth/stencil, 4× MSAA | 8.0 MiB |
+| Scene target + 2 blur-history targets, 960×544 RGBA8 | 6.0 MiB |
+| 3D textures (DXT, with mips, §12.1) | ≈ 15 MiB |
+| 2D images, menu background, fonts (§12.1) | ≈ 8 MiB |
+| Vertex and index buffers (≈ 128k vertices) | ≈ 6 MiB |
+| vitaGL internal pools (to measure) | ≈ 16 MiB |
+| **Total** | **≈ 65 MiB** — about half of CDRAM, leaves room for Containment Breach later |
+
+**Main RAM budget (estimates):** audio ≈ 51 MiB (§12.2, incl. menu music), collision meshes
+≈ 5 MiB, game state and snapshots < 4 MiB, code + libraries ≈ 10 MiB, loader staging buffers
+freed after Play. Total under 100 MiB.
+
+---
+
+## 12. Asset formats and sizes
+
+Converted offline by `tools/` (Python, WSL) from `reference/original/` (never modified) into a
+packed asset tree. Paths lowercased and space-free. Numbers below cover **used assets only**
+(§13 lists unused ones) and come from `tools/asset_inventory.py` plus size calculations;
+the converter will print exact figures.
+
+### 12.1 Images and textures
+
+| Kind | Format | Notes | Size |
+|---|---|---|---:|
+| 3D textures without alpha (30 used in total) | **DXT1** (BC1), full mip chain | Masked textures (flag 4: black = transparent) use DXT1's 1-bit alpha, which represents Blitz masking exactly | ≈ 14.9 MiB for all 30 incl. DXT5 ones |
+| 3D textures with alpha (glimpse PNGs, flag 2) | **DXT5** (BC3), mips | | (included above) |
+| Sizes | Power of two, max 1024 | Blitz stretches non-POT textures **up** to the next POT (567 → 1024). Proposal: round 567×567 NPC textures to 512 instead (invisible at 960×544, 4× less memory). **[P-04]** | |
+| 2D full-screen images (`intro1–5` 1920×1080, `scplogo.png` 1280×720) | DXT1 / DXT5 at **screen size** (960×540) | Downscaled offline; padded to POT if NPOT compressed textures prove unsupported (S-2), padding cost included | ≈ 3.5 MiB |
+| Loading/ending images (`scp.jpg`, `scpdone.jpg` 640×480) | DXT1, native size | `scp.jpg` is the original's loading screen; kept as ours | ≈ 0.5 MiB |
+| Main-menu background (new, pre-rendered later by owner) | DXT1, 960×544 | Static image, one per language only if it contains text | ≈ 0.5 MiB |
+| Fonts | A8 atlases + metrics | Pretext 128 (signs, "PAUSED", "YOU DIED"), Liberation Mono 18 (HUD), menu font with Cyrillic (2 sizes) | ≈ 2.5 MiB |
+| LiveArea, manual | PNG (system formats) | Already in `sce_sys/` | — |
+
+For comparison, the same 30 textures uploaded as RGBA8 at Blitz's POT sizes would need about
+117 MiB.
+
+### 12.2 Audio
+
+Mixer: SoLoud, 44.1 kHz stereo, native Vita backend. Codec on disk: **Ogg Vorbis** (already the
+original's format; SoLoud decodes it natively; sample-accurate looping, unlike MP3, which the
+web port used for browser reasons). No re-encoding of original Ogg streams (no generation loss).
+
+| Group | Rule | Storage at runtime | Size |
+|---|---|---|---:|
+| **Short SFX** (≤ 5 s; steps, clicks, stings) | Decoded **offline** to 16-bit PCM in our own small container; sounds used with `Load3DSound` downmixed to mono (3D sounds are mono in Blitz's FMOD 3); 48 kHz files resampled to 44.1 kHz | Custom SoLoud `AudioSource` holding **int16** (SoLoud's `Wav` stores float32, twice the size) | ≈ 11.7 MiB RAM (≈ 12 MiB in the package) |
+| **Medium SFX** (> 5 s, not music; 61 files: ambients, voices, radio) | Original Ogg bytes | Compressed in RAM, decoded while playing (`WavStream` from memory) on core 2 | ≈ 20.5 MiB |
+| **Music** (17 streamed/long tracks, 19.3 min) | Original Ogg bytes | Compressed in RAM (`WavStream` from memory) | ≈ 15.1 MiB |
+| **Main-menu music** (new, owner provides) | Ogg Vorbis q5, 44.1 kHz stereo, with a loop point | Compressed in RAM while in the menu, seamless loop | ≈ 3–4 MiB for 3 min |
+| Russian overlay (voiced lines, two ambients, two event sounds) | Same rules per file | Replaces the English entries when Russian is active | measured by the tool |
+
+Why not decode everything: all 93 short SFX decoded to float would take 143 MiB; as int16 mono
+where possible 62.8 MiB. The 5-second split keeps decoding on the mixer to a few streams at
+once. Active voices: SoLoud default is 16; raise to 32 if the original ever plays more at once
+(measure; `AmbientSFX`, steps and events overlap).
+
+3D audio: `CreateListener(camera)` with Blitz defaults (rolloff 1, doppler 1, distance scale 1)
+maps to SoLoud `set3dListenerParameters` + `INVERSE_DISTANCE` attenuation, min distance 1.
+`EmitSound` follows the emitter entity every tick. Verified by ear against the original on PC.
+
+### 12.3 Meshes
+
+| Kind | Format |
+|---|---|
+| Static rooms and props (47 used `.x` files, ≈ 128k vertices; largest `map20.x` 8 972) | Own binary: positions f32×3, UV0 f32×2, colour RGBA8 when vertex colours are used, UV1 only for `endingScene` (lightmap). No normals (no lights in the game). u16 indices, surfaces grouped by brush. Blitz axes and winding kept. |
+| Skinned (`mental.b3d`) | Same plus 4 × u8 bone indices + 4 × u8 weights, bone hierarchy, bind pose, animation keys (Blitz key layout) |
+| Collision | Triangles per mesh in Blitz `MeshCollider` input order; the tree is built at load by the ported code (deterministic) |
+
+Vertex data ≈ 3–4 MiB in CDRAM; collision copies ≈ 5 MiB in RAM.
+
+### 12.4 Package
+
+Everything converted is packed into a few uncompressed, 4 KiB-aligned pack files read with large
+sequential reads: `menu.pak` (menu set), `game.pak` (language-neutral gameplay set), `en.pak` /
+`ru.pak` (the language overlay). Estimated VPK size ≈ 85–95 MiB.
+
+---
+
+## 13. Unused, missing and odd assets
+
+**Unused — not shipped** (33 files, found by `tools/asset_inventory.py`; nothing loads them):
+
+| Kind | Files |
+|---|---|
+| Textures | `GFX/barrel.jpg`, `blackmask.png`, `bloodwall.jpg`, `brickwallbump.jpg`, `bump.jpg`, `concretefloor2.jpg`, `dirtymetal.jpg`, `light1.jpg`, `lightcone.png`; `GFX/map/Door01.jpg`, `SH3.png`, `Spinnen_Bein_tex.jpg`, `Spinnen_Bein_tex_COLOR_.jpg`, `Spinnen_Bein_tex_COLOR_.png`, `haar_detail_NRM.jpg` |
+| Meshes | `GFX/endindScene.x`, `ending2.x`, `endingScene.x`, `endingscene2.x`, `lightcone.b3d`, `map.b3d`, `map24.x`, `map25.x` (0 bytes), `mapend.x`, `maze.x`, `stairs.x`, `stairs2.x`, `test.x`; `GFX/map/Door.3ds`; `GFX/npc/player.b3d` |
+| Other | `GFX/new scene.dxs` (editor scene), `SFX/Monsters/Derp/Ambient9.ogg`, `SFX/PDrumble.ogg` |
+
+Full list with paths: `python3 tools/asset_inventory.py --list`.
+
+**Unused after our changes — not shipped:**
+
+| Asset | Why |
+|---|---|
+| `GFX/launcher*.jpg/png` (7 images) | The Windows launcher is replaced by the main menu |
+| `GFX/npc/player.jpg` | Multiplayer avatar only (`game.bb:1596`, `server.bb`) |
+| `bumpmapping.bb` code | Included but never called |
+| `DrawFloorMarkers`, `CheckHit`, `WordWrap`, `Download`, `GetMentalRoomMesh` | Dead functions ([SOURCE_MAP.md](SOURCE_MAP.md)) |
+| `server.bb` networking | Multiplayer not ported now (§21); its solo-relevant globals are ported |
+| `fmod.dll`, `.exe`, `options.ini`, `icon.ico`, `Chatlogs/` | PC runtime files |
+
+**Missing in the original** (referenced but not shipped): `GFX/Courier.ttf` (Windows substitutes
+a system font, §10), `SFX/Monsters/act_radio6.ogg` and `SFX/Events/transision.ogg` (loaded into
+globals but never played; Blitz returns null handles silently, the port does the same).
+
+**Odd:** `pretext.ttf` in code vs `Pretext.TTF` on disk; five music files with spaces in their
+names; `.x` files referencing textures by name next to the model. The converter normalises all
+of these.
+
+---
+
+## 14. Loading: fast menu, full preload on Play
+
+No lazy loading and no LRU cache. Two fixed resident sets:
+
+| Set | Loaded | Contents | Target |
+|---|---|---|---|
+| **Menu set** | At boot, behind the splash screens ([TODO.md](TODO.md#boot-sequence-production-grade)) | Menu background, logo, menu font, UI sounds (`Button.ogg`), menu music, settings | Main menu < 3 s after Start |
+| **Game set** | When the player presses **Play** (after choosing a section) | Every texture, mesh, collision mesh and sound the game can use, for the active language; then map generation (`CreateMap` → 210 floors, RNG) | First gameplay frame < 5 s |
+
+Play loading screen: the original shows `GFX/scp.jpg` while it loads (line 376); the port shows
+the same image with a thin progress bar. All three cores work (§4): about 75 MiB of sequential
+reads, GPU uploads on core 0.
+
+After returning to the menu, the game set stays resident, so the next Play only regenerates the
+map (about 1 s). It is unloaded and reloaded only when the language changes.
+
+Event-time loads in the original (e.g. `LoadTexture("GFX\brickwall.jpg")` inside
+`UpdateFloors`, line 2910) become lookups into the preloaded set, which matches Blitz's own
+texture reuse by file name.
+
+---
+
+## 15. Game flow and screens
+
+```
+Boot (TODO.md) → splash → [first launch: language auto, brightness/gamma calibration]
+   → MAIN MENU ──► Section selector ──► loading (scp.jpg) ──► intro (if Upper sector) ──► game
+        │                                                              │
+        ├─► Settings (shared component)                       PAUSE ◄──┘ (Start)
+        ├─► Credits / licences                                  ├─ Resume
+        └─► Manual (system e-manual)                            ├─ Settings (shared)
+                                                                └─ Quit to main menu (confirm)
+```
+
+### 15.1 Main menu (replaces the launcher)
+
+- **Static pre-rendered image** 960×544 (owner renders later; placeholder until then) with the
+  game logo; menu items on top.
+- **Looping music** (owner downloads later): Ogg Vorbis, seamless loop point, fades in when the
+  menu appears and out on Play.
+- Items: **Play**, **Settings**, **Credits**, **Manual** (opens the system e-manual). No Quit item:
+  on the Vita the PS button closes apps (console convention). **[P-05]**
+- Navigation with D-pad/left stick, confirm/cancel per the system's enter-button setting
+  (Cross or Circle); touch optional in the menu only (D-113).
+
+### 15.2 Section selector
+
+Replaces the launcher's Area/Sector buttons (lines 96–190):
+
+| Section | Starts at | Original spawn | Intro |
+|---|---|---|---|
+| The First — Upper sector | Floor 1 | (−2.5, −1.3, −0.5) | Yes (skippable) |
+| The First — Lower sector | After the transition (floor 50) | (7.7, −98.5, −13.0) | No |
+| The Second | Second area (floor 140) | (0.5, −280.5, −0.5) | No |
+
+Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
+first area records "The Second" (line 4041). The original launcher lets anyone pick any section
+freely. Proposal: sections not reached yet show as locked ("???") with an **Unlock all
+sections** option in Settings for players who already finished the PC version. **[P-06]**
+
+### 15.3 Settings (one component, reachable from the main menu and the pause screen)
+
+| Group | Setting | Values | Original |
+|---|---|---|---|
+| Display | Brightness (game lighting) | 10–150 | `brightness`, launcher + pause |
+| Display | Display gamma | 0.8–1.6, step 0.05 (calibration screen) | new |
+| Display | Mode | Performance 60 fps / Battery saver 30 fps (§3) | `framelimit` 60/30 |
+| Controls | Look sensitivity | Original range (pause `-`/`=` steps) | `sensitivity` |
+| Controls | Invert look Y | on/off | `invert mouse y` |
+| Controls | Stick dead zone | small/medium/large | new |
+| Audio | Master, Music, Effects volume | 0–100 % | new (original: music on/off) |
+| Gameplay | Skip intro | on/off | `skipintro` |
+| Gameplay | Unlock all sections | on/off (P-06) | — |
+| Language | Language | Automatic / English / Русский | new |
+
+**Language in game:** the dropdown is shown **disabled** in the pause screen with the hint
+"Change the language from the main menu — game assets for the current language are already
+loaded." (localised). Everything else applies immediately in both places.
+
+### 15.4 Pause screen
+
+Original (lines 887–962): world frozen behind a 0.97 feedback blur, "PAUSED" in Pretext, Esc to
+resume, Space to quit, `-`/`=` for sensitivity; some floors refuse to pause ("Can't pause on
+this floor", lines 963–984, 1843–1848).
+
+Port: the same frozen, blurred frame and "PAUSED" title, plus a vertical menu: **Resume**,
+**Settings**, **Controls** (button map), **Quit to main menu** (confirmation dialog). Start
+opens and closes it. The "can't pause on this floor" rule is gameplay and stays. The simulation
+does not tick while paused.
+
+Suspend (PS button, sleep): the app is frozen by the system and the tick clock does not advance,
+so the run continues where it stopped. On resume, the game opens the pause screen if pausing is
+allowed on that floor; otherwise it continues as the original would. Audio pauses with the app.
+
+### 15.5 Death, restart, endings, intro
+
+- `Kill()` (5429) → "YOU DIED" → `RestartGame` (5348), which regenerates the whole map and
+  respawns at the section start. Same RNG calls, same timings.
+- Intro (758–801) and the two endings (`ACT_ENDING`, `ACT_ENDING_2`) are ported as sequence
+  states (§5). Intro skippable by holding Cross for 1 s (prompt shown), only if the player has
+  seen it once or enabled Skip intro.
+
+---
+
+## 16. Localisation
+
+- **Languages:** English, Russian. The original's Russian release differs in 35 media files
+  (intro images, `scp.jpg`, `scpdone.jpg`, `label.jpg`, voiced lines, two ambients, two event
+  sounds); in-game texts are English in both. The new menus are fully translated.
+- **Automatic detection:** `SCE_SYSTEM_PARAM_ID_LANG` — Russian → `ru`, any other → `en`.
+  Stored setting: `auto` (default), `en`, `ru`.
+- **Manual selection:** Settings → Language, **main menu only** (§15.3).
+- **Runtime swap (in the main menu):** strings, menu font atlas pages, and language-specific
+  menu images switch immediately; the language-specific game assets (`en.pak`/`ru.pak`) are
+  swapped by unloading the resident game set, which the next Play reloads.
+- **Lookups:** the asset tool generates a manifest mapping every logical asset id to the English
+  file and, where it exists, the Russian override. The game asks for logical ids only.
+- **Strings:** one UTF-8 table per language (`strings/en.txt`, `strings/ru.txt`) compiled into
+  the packs; a check fails the build if a key is missing in either language.
+- **Menu font:** a font with Latin and Cyrillic (e.g. an OFL font chosen with the menu design),
+  baked at two sizes.
+
+Decision D-106 (ship the Russian content) is answered by this plan: one build, both languages.
+**[P-07]**
+
+---
+
+## 17. Controls
+
+The original reads digital keys and mouse deltas. Analog inputs are converted so that gameplay
+values stay identical.
+
+| Action | Original | Vita | Conversion |
+|---|---|---|---|
+| Move | WASD / arrows (`KeyDown`) | Left stick (and D-pad) | Stick → 4 digital directions with a dead zone and 45° sectors; **speed never scales with stick tilt** (1:1 speeds) |
+| Look | Mouse (`MouseXSpeed/YSpeed`) | Right stick | Stick → virtual mouse delta per tick (response curve, sensitivity setting), then the original `MouseLook` maths unchanged (5-sample average × 0.3 × sensitivity, pitch −50…+30) |
+| Sprint | Left Shift | **L** (hold) or L3 click-to-toggle | Same stamina rules |
+| Interact (buttons in the world) | Left mouse (`MouseDown(1)`) | **R** or Cross | Same `EntityInView` + distance checks |
+| Pause | Esc | Start | |
+| Skip / confirm in sequences | Space | Enter button (Cross, or Circle if the system is set that way) | |
+| Sensitivity in pause | `-` / `=` | Settings slider | |
+
+Rear touch is not used (accidental touches in a horror game). Front touch: menus only (D-113).
+The final mapping updates D-105, the manual's controls page and the in-game Controls screen.
+**[P-08]**
+
+---
+
+## 18. Core mechanics to port
+
+All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md).
+
+| Mechanic | Lines | Key details |
+|---|---|---|
+| Map generation | `CreateMap` 2219–2797, `CreateFloor` 2042–2119 | 210 floors (`flooramount`); first area 0–135, second area 140–170; even floors at (0, −2n, 0), odd floors turned 180° at (8, −2n, −7); event table `FloorActions`/`FloorTimer` drawn with `Rand` in fixed order; floor signs (§10) |
+| Floor events | `UpdateFloors` 2885–5339 | 56 `ACT_*` events; part A runs for **all** floors with an active timer, part B for the player's floor. Fixed floors: 1 PROCEED, 7 LOCK, 50 TRANSITION, 92 ELEVATOR_START, 126 ELEVATOR_END, 127 ENDING; ENDING_2 in the second area. Full table in SOURCE_MAP. |
+| Player movement | 1124–1208, 1216–1262 | Collider ellipsoid, gravity, slide response 2 against `hit_map`, head bob, step/run sounds, fall death, camera = collider + 0.58 |
+| Sprint and stamina | 1042–1106 | Speed × 1.7, `Stamina`, `StaminaOverload` up to 140, exhaustion blur, `StaminaTimer` |
+| Mouse look | `MouseLook` 1886–1941 | Averaged deltas, pitch clamp, `RotateEntity camera, pitch+20, yaw, -yaw/2` |
+| Atmosphere | 1034–1040, 1114–1122, 1227–1232 | `FogTimer` fog breathing, match/lighter flicker via `AmbientLight` (`MatchTimer`), random ambient sounds |
+| Zoom | 1205 | `CameraZoom 1 + Abs(ZoomTimer/3000)` |
+| Music | 1008–1031 | Track choice by depth/area, fade-in, `DeepMusicON` |
+| Enemies | `UpdateEnemies` 1943–2000, `CreateEnemy` 2002–2040 | Mental (skinned), Redmist, Clothwander ×4, 173, eye killer, unknown; `EntityVisible`/`EntityInView` driven behaviour |
+| Glimpses | 2129–2182 | Sprites that vanish when seen; sounds |
+| Radio | events RADIO2–4 | Voiced lines (localised) |
+| Input history | 1213–1257 | 60-tick history of directions/buttons/positions used by events; ported as is |
+| Pause | 887–984 | §15.4 |
+| Death and restart | `Kill` 5429, `RestartGame` 5348 | Full regeneration, respawn per section |
+| Endings | `ACT_ENDING`, `ACT_ENDING_2` | Sequence states, white fog, `endingScene` lightmapped mesh |
+| Progress | 3647, 4041 | Saved to save data (§19) instead of `options.ini` |
+| Feedback blur | `dreamfilter.bb`, 1285–1302 | Power per state (§8) |
+| Vignette | 659–670 | §7.5 |
+
+---
+
+## 19. Save data
+
+Stored through the system save data API (D-114) in the app's save data directory (mounted as
+`savedata0:`), so it appears in the system's save data manager and is copied by the system's
+backup tools. Settings and progress only — the original has no mid-run saves (death and Quit
+regenerate the map), and the port keeps it that way.
+
+**Files**
+
+| File | Contents |
+|---|---|
+| `savedata0:/save_a.bin`, `save_b.bin` | Two alternating copies; the newer valid one is used (power-loss safe) |
+
+**Layout** (little-endian, fixed size, versioned):
+
+```c
+struct SaveHeader {             // 32 bytes
+    char     magic[4];          // "S087"
+    uint16_t version;           // 1
+    uint16_t headerSize;        // 32
+    uint32_t payloadSize;       // sizeof(SavePayload)
+    uint32_t sequence;          // incremented on every write; higher = newer
+    uint32_t payloadCrc32;      // CRC-32 of the payload
+    uint8_t  reserved[12];
+};
+
+struct SaveSettings {           // what options.ini held, plus console settings
+    uint8_t  language;          // 0 auto, 1 en, 2 ru
+    uint8_t  powerMode;         // 0 performance (60), 1 battery saver (30)
+    uint8_t  invertLookY;       // 0/1
+    uint8_t  skipIntro;         // 0/1
+    int16_t  brightness;        // 10..150 (original semantics)
+    uint16_t gammaX100;         // 80..160
+    float    lookSensitivity;   // original "sensitivity"
+    uint8_t  deadZone;          // 0 small, 1 medium, 2 large
+    uint8_t  volMaster, volMusic, volEffects;   // 0..100
+    uint8_t  unlockAllSections; // P-06
+    uint8_t  calibrationDone;   // first-launch gamma screen shown
+    uint8_t  reserved[22];
+};
+
+struct SaveProgress {
+    uint8_t  reachedLowerSector;   // original: sector = "Lower"
+    uint8_t  reachedSecondArea;    // original: area = "The Second"
+    uint8_t  lastSection;          // 0 upper, 1 lower, 2 second (menu default)
+    uint8_t  introSeen;
+    uint32_t endingsSeen;          // bit 0 ENDING, bit 1 ENDING_2
+    uint32_t deaths, runsStarted;  // statistics for a future stats screen
+    uint32_t deepestFloor;
+    uint8_t  reserved[44];
+};
+
+struct SavePayload { SaveSettings settings; SaveProgress progress; };
+```
+
+Rules: write only on change (leaving Settings, progress events), never every frame; write the
+older slot, then it becomes current. On load: pick the slot with a valid magic, version and CRC
+and the higher sequence; if none is valid, start with defaults and tell the player once with a
+system dialog (no crash). Newer versions append fields inside `reserved` or bump `version` with
+an explicit upgrade function.
+
+---
+
+## 20. Console polish
+
+Compared with the original PC game:
+
+- Main menu instead of a Windows launcher; section selector; proper pause menu; settings from
+  menu and pause; confirmation before quitting a run.
+- No black screens: boot image within 1 s, splash screens, loading progress (TODO.md).
+- Enter button follows the system (Cross/Circle); all prompts show Vita button icons.
+- System dialogs for errors (missing data, damaged save) in the system language.
+- Suspend/resume safe at every point; auto-suspend disabled only while playing.
+- Native 960×544, 60 fps, MSAA, Hor+ widescreen.
+- Display gamma calibration on first launch.
+- Russian voices and texts in the same build with automatic detection.
+- System e-manual, update history, LiveArea (done).
+- Hold-to-skip intro, volume sliders, battery saver mode.
+- Debug builds: performance overlay (frame, tick, GPU time, CDRAM/RAM use), event/floor
+  inspector, fixed-seed start — never in release builds.
+
+---
+
+## 21. Future improvements (not in scope now)
+
+**Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
+protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported
+now. Options for later, in order of effort:
+
+| Option | How | Notes |
+|---|---|---|
+| Vita ↔ Vita, **ad hoc** (no router) | `SceNetAdhoc` / `SceNetAdhocMatching` | Local play like PSP-style ad hoc; homebrew-friendly; needs the protocol reimplemented on ad hoc sockets |
+| Vita ↔ Vita over **LAN (Wi-Fi)** | BSD sockets (`SceNet`), UDP, host on one Vita | Close to the original design |
+| **Cross-play with PC v4.1** over LAN | Speak the original UDP text protocol exactly | Possible in principle because the protocol is in `server.bb`; needs the same map string and version string "v4.1" |
+| Internet | Not planned (no servers, homebrew) | — |
+
+The `ATTRIBUTE` flag "no communication zone" (0x8000) would have to be removed from
+`param.sfo` for networking.
+
+Other ideas: subtitles for voiced lines (EN/RU), touch-based menu gestures, a statistics screen
+(the save already records counts), photo mode. (Rumble is not possible: the handheld has no
+vibration motor.) Then the engine moves on to SCP – Containment Breach.
+
+---
+
+## 22. Milestones
+
+| # | Milestone | Done when |
+|---|---|---|
+| M0 | **Spikes** | S-1 MSAA + offscreen scene + history copy in vitaGL; S-2 NPOT DXT support; S-3 clocks set/read on hardware; S-4 SoLoud pinned to core 2 with an int16 source; S-5 precompiled `.gxp` loaded with `glProgramBinary` on a console with `libshacccg.suprx` renamed. Results recorded in DECISIONS. |
+| M1 | Platform + core | vitaGL (own build, no splash) linked, clocks, controls, threads with affinities, tick clock, Blitz RNG/maths/strings with unit tests against values from the Blitz sources |
+| M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13 |
+| M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
+| M4 | Engine physics | Ported collisions, picks, `EntityInView`, animation + GPU skinning |
+| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo |
+| M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
+| M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
+| M8 | Release candidate | Full playthroughs EN/RU on hardware in both power modes; credits and licences complete |
+
+---
+
+## 23. Verification
+
+| What | How |
+|---|---|
+| RNG and generation | Debug build with a fixed seed prints `FloorActions`, `FloorTimer` and sign texts; compare with the same values computed by a reference implementation of the Blitz RNG over the original `CreateMap` (Python, from the `.bb` source) |
+| Maths and conversions | Unit tests for `bb::toInt`, string conversions, `Rand`/`Rnd` sequences, Euler/matrix helpers |
+| Collisions and picks | Replay recorded input sequences; compare positions per tick with captures from the original on Windows (same section, same seed where possible) |
+| Visuals | Side-by-side screenshots against the original at 800×600 (fog, ambient levels, blur, vignette, signs) |
+| Audio | Listening tests on hardware against the original; 3D panning and falloff |
+| Performance | Overlay numbers on hardware in both modes; no frame over budget during a full playthrough |
+| Memory | CDRAM spill check (fatal in debug), peak RAM logged at Play and at the endings |
+| Boot without shader compiler | Console with `ur0:data/libshacccg.suprx` renamed boots and plays |
+
+Hardware results are only reported when observed on a console; Vita3K-only observations are
+labelled as such (D-111).
+
+---
+
+## 24. Owner decisions needed
+
+| Id | Question | Recommendation |
+|---|---|---|
+| P-01 | Simulation on its own core, one frame of extra input latency | Yes |
+| P-02 | Hor+ widescreen render FOV (keep the 4:3 vertical FOV), logic frustum stays 4:3 | Yes |
+| P-03 | Liberation Mono as the substitute for the missing `Courier.ttf` | Yes, after a Windows reference capture |
+| P-04 | Round 567×567 NPC textures down to 512 instead of up to 1024 | Yes |
+| P-05 | No Quit item in the main menu | Yes |
+| P-06 | Lock unreached sections, with "Unlock all sections" in Settings | Yes (original allows free choice) |
+| P-07 | One build with English and Russian (answers D-106) | Yes |
+| P-08 | Control mapping in §17 | Confirm L vs L3 for sprint, R vs Cross for interact |
+| — | Stock clock values (§3, your message vs system values) | Confirm |
+| — | Main-menu music file and background image | Owner provides |

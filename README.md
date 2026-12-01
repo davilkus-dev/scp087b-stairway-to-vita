@@ -72,6 +72,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 | [docs/ASSETS.md](docs/ASSETS.md) | Original media inventory, quirks, pipeline requirements |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | USB deployment, safety, recovery |
 | [docs/TODO.md](docs/TODO.md) | Agreed future work: production boot sequence, brightness setup |
+| [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Full port plan: threading, rendering, shaders, culling, formats, menus, localisation, save data |
 | [reference/README.md](reference/README.md) | What each reference snapshot is and how much to trust it |
 | [reference/PROVENANCE.md](reference/PROVENANCE.md) | Upstream URLs, commits, removed parts |
 

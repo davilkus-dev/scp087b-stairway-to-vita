@@ -29,3 +29,4 @@ desktop.ini
 
 # Local scratch space for experiments and asset-pipeline output that is not committed yet
 /scratch/
+*.bundle
