@@ -89,6 +89,10 @@ considered and rejected (old 1.19.1 package, separate decoder and streaming need
 Mapping from Blitz sound commands: [STACK.md](STACK.md#audio--soloud). Checked against SCP – Containment
 Breach's audio use as well: [STACK.md](STACK.md#notes-for-the-future-scp--containment-breach-port).
 
+**S-4 hardware result (2026-12-01):** The owner reported PASS in the Platform Probe log on a
+PS Vita Slim (latest SoC revision, as reported). The signed 16-bit SoLoud source played both
+stereo test tones. The probe reported its mixer affinity and voice completion checks passed.
+
 ### D-103 Text rendering: baked bitmap fonts
 An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
 console draws them as textured quads. No runtime font library. `Courier.ttf` (missing from the
@@ -191,3 +195,11 @@ a separate build.
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
+
+**S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
+profiles and verified restoration of the starting values on the same Vita Slim. When Cross
+started the test, the owner observed a brief flicker with black horizontal lines before the
+left panel turned green. The cause was not isolated. This probe updates a single framebuffer
+in place. Check presentation during a profile change with the double-buffered game renderer
+before choosing when to apply clock changes. The production clock policy and frame budgets
+remain open.
