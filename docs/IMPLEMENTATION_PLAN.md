@@ -100,12 +100,13 @@ with the matching `Get` functions and log the result.
 | Mode | ARM | BUS | GPU | GPU XBAR | Frame cap |
 |---|---:|---:|---:|---:|---:|
 | **Performance** (default) — maximum stock | 444 MHz | 222 MHz | 222 MHz | 166 MHz | 60 fps |
-| **Battery saver** (setting) — system default clocks, MSAA off | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
-| System stock values, for reference | 333 MHz | 222 MHz | 111 MHz | 111 MHz | — |
+| **Battery saver** (setting) — applied explicitly, MSAA off | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
+| Launch values measured on a Vita Slim (S-3, reported from the supplied log) | 333 MHz | 222 MHz | 41 MHz | 111 MHz | — |
 
-Owner-confirmed (2026-12-01): the system default (111 MHz GPU) is the Battery saver clock set and
-222 MHz GPU is the stock maximum used by Performance. Battery saver also renders without MSAA
-and is locked to 30 fps. The clock policy stays Open in D-108 until measured on hardware.
+Owner direction (2026-12-01): Battery saver uses the 111 MHz GPU set, Performance the 222 MHz
+stock maximum. Battery saver also renders without MSAA and is locked to 30 fps. The owner called
+111 MHz the system default, but the S-3 log reportedly shows 41 MHz at launch, so every profile
+is applied explicitly and read back. The clock policy stays Open in D-108 until measured.
 
 **Assumption for the cut-off sentence** ("If during testing we discover than…"): if testing shows
 a mode holds its target with clear headroom at lower clocks, we lower that mode's clocks to the
@@ -858,5 +859,5 @@ labelled as such (D-111).
 | P-06 | Lock unreached sections, with "Unlock all sections" in Settings | Yes (original allows free choice) |
 | P-07 | One build with English and Russian (answers D-106) | Yes |
 | P-08 | Control mapping in §17 | Confirm L vs L3 for sprint, R vs Cross for interact |
-| — | Stock clock values (§3) | Confirmed 2026-12-01: GPU 111 MHz default, 222 MHz maximum |
+| — | Stock clock values (§3) | Owner direction 2026-12-01: GPU 111 / 222 MHz profiles; launch GPU clock measured at 41 MHz (D-108) |
 | — | Main-menu music file and background image | Owner provides |

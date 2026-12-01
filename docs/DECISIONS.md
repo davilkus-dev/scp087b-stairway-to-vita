@@ -198,11 +198,13 @@ Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default v
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
 
-**Owner direction (2026-12-01), pending formal acceptance:** Battery saver uses the system
-default clocks (ARM 333 / BUS 222 / GPU 111 / XBAR 111 MHz), renders without MSAA and is locked
-to 30 fps; Performance uses the stock maximum (GPU 222 MHz) at 60 fps. Frame budgets and the
-final clock values still need hardware measurements. The Vita Slim's launch clocks must be read
-back from a log, not from memory: this direction expects GPU 111 MHz at launch.
+**Owner direction (2026-12-01), pending formal acceptance:** Battery saver applies ARM 333 /
+BUS 222 / GPU 111 / XBAR 111 MHz, renders without MSAA and is locked to 30 fps; Performance
+applies the stock maximum (ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz) at 60 fps. The owner
+described 111 MHz as the system default and 222 MHz as the stock maximum. The Platform Probe log
+reportedly shows a 41 MHz GPU clock at launch (see the S-3 result below), so the launch clocks
+are a measurement, not an assumption: profiles are applied explicitly, never inferred from the
+launch state. Frame budgets and the final clock values still need hardware measurements.
 
 **S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
 profiles and verified restoration of the starting values on the same Vita Slim. When Cross
