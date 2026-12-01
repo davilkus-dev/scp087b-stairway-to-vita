@@ -1,60 +1,36 @@
-// SCP-087-B Extended Edition - PS Vita port.
-//
-// Current stage: empty black canvas. Allocates one 960x544 framebuffer, clears it to black,
-// hands it to the display and idles on vblank until the user closes the app from LiveArea.
-//
-// Placeholder until rendering work starts: then vitaGL (docs/STACK.md, D-101) takes over the
-// display and this raw framebuffer code is removed.
-#include <psp2/display.h>
-#include <psp2/kernel/processmgr.h>
-#include <psp2/kernel/sysmem.h>
+#include "engine/render/boot_renderer.h"
 
-#include <cstring>
+#include <psp2/io/stat.h>
+
+#include <cstdio>
 
 namespace {
 
-constexpr int kScreenWidth = 960;
-constexpr int kScreenHeight = 544;
-constexpr int kPitch = 960;       // in pixels; must be a multiple of 64
-constexpr int kBytesPerPixel = 4; // A8B8G8R8
-// CDRAM memory blocks must be a multiple of 256 KiB.
-constexpr SceSize kFramebufferSize =
-    (kPitch * kScreenHeight * kBytesPerPixel + 0x3FFFF) & ~static_cast<SceSize>(0x3FFFF);
-
-[[noreturn]] void Fail() {
-    sceKernelExitProcess(1);
-    for (;;) {
+void WriteBootLog(const char *message, const char *mode) {
+    std::FILE *file = std::fopen("ux0:data/DAVG00087/boot.log", mode);
+    if (file != nullptr) {
+        std::fprintf(file, "%s\n", message);
+        std::fclose(file);
     }
 }
 
 } // namespace
 
 int main() {
-    const SceUID block =
-        sceKernelAllocMemBlock("framebuffer", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW, kFramebufferSize, nullptr);
-    if (block < 0) {
-        Fail();
-    }
-    void *pixels = nullptr;
-    if (sceKernelGetMemBlockBase(block, &pixels) < 0 || pixels == nullptr) {
-        Fail();
-    }
-    std::memset(pixels, 0, kFramebufferSize); // all-zero pixels are black; scan-out ignores alpha
+    sceIoMkdir("ux0:data/DAVG00087", 0777);
+    WriteBootLog("Game boot: initialising vitaGL.", "w");
 
-    SceDisplayFrameBuf framebuffer{};
-    framebuffer.size = sizeof(framebuffer);
-    framebuffer.base = pixels;
-    framebuffer.pitch = kPitch;
-    framebuffer.pixelformat = SCE_DISPLAY_PIXELFORMAT_A8B8G8R8;
-    framebuffer.width = kScreenWidth;
-    framebuffer.height = kScreenHeight;
-    if (sceDisplaySetFrameBuf(&framebuffer, SCE_DISPLAY_SETBUF_NEXTFRAME) < 0) {
-        Fail();
+    const char *error = boot_renderer::Init();
+    if (error != nullptr) {
+        WriteBootLog(error, "a");
+        for (;;) {
+            boot_renderer::PresentFailure();
+        }
     }
 
-    // The original game ticks at a fixed 60 Hz (CreateTimer(60)); the Vita refreshes at ~59.94 Hz.
-    // A real main loop will replace this idle wait.
+    boot_renderer::PresentTriangle();
+    WriteBootLog("Packaged shader loaded and first triangle frame submitted.", "a");
     for (;;) {
-        sceDisplayWaitVblankStart();
+        boot_renderer::PresentTriangle();
     }
 }

@@ -47,10 +47,13 @@ endif()
 
 option(GAME_UNSAFE "Request extended (unsafe) homebrew permissions. Needs a concrete reason." OFF)
 
+include(cmake/VitaGL.cmake)
+
 # --- Game executable ------------------------------------------------------------------------
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
+  src/engine/render/boot_renderer.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -59,14 +62,7 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
-# Renderer and audio libraries are deliberately not linked yet: see docs/DECISIONS.md.
-target_link_libraries(game.elf PRIVATE
-  SceDisplay_stub
-  SceLibKernel_stub
-  stdc++
-  pthread
-  m
-)
+target_link_libraries(game.elf PRIVATE project_vitagl pthread)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
@@ -94,6 +90,23 @@ foreach(path IN LISTS _asset_files)
   endif()
   list(APPEND GAME_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${path}" "${path}")
 endforeach()
+
+# Stage the proven developer-baked program as a regular VPK entry.
+set(VITA_BOOT_SHADER "${CMAKE_CURRENT_SOURCE_DIR}/scratch/probe.bin" CACHE FILEPATH
+  "Triangle program exported by the project's Shader Baker")
+set(_boot_shader "${CMAKE_CURRENT_BINARY_DIR}/boot-triangle.bin")
+set(_boot_shader_dependencies "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageBootShader.cmake")
+if(EXISTS "${VITA_BOOT_SHADER}")
+  list(APPEND _boot_shader_dependencies "${VITA_BOOT_SHADER}")
+endif()
+add_custom_command(
+  OUTPUT "${_boot_shader}"
+  COMMAND "${CMAKE_COMMAND}" "-DINPUT=${VITA_BOOT_SHADER}" "-DOUTPUT=${_boot_shader}"
+    -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/StageBootShader.cmake"
+  DEPENDS ${_boot_shader_dependencies}
+  VERBATIM
+)
+list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
 
 # Extra param.sfo entries. vita_create_vpk splits this string with UNIX shell rules, so each
 # NAME=value is quoted to keep spaces. TITLE itself comes from NAME below.
