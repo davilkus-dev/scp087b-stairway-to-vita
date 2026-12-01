@@ -9,17 +9,21 @@ history test (S-1). Both VPKs link the same pinned vitaGL archive, built with
 
 Use the project's VitaSDK and the vitaGL dependencies listed in [STACK.md](../../docs/STACK.md).
 GNU Make builds the pinned vitaGL archive into the CMake build directory.
+Update `main` first so the checkout contains the probe targets and the vitaGL submodule.
+Run these commands from the repository root.
 
 ```bash
 export VITASDK="${VITASDK:-$HOME/vitasdk}"
 export PATH="$VITASDK/bin:$PATH"
-git submodule update --init third_party/vitaGL
-cmake --preset vita-debug -DVITA_GRAPHICS_PROBE=ON
-cmake --build --preset vita-debug --parallel
+git switch main &&
+git pull --ff-only origin main &&
+git submodule update --init third_party/vitaGL &&
+cmake --preset vita-debug -B build/vita-graphics-probe -DVITA_GRAPHICS_PROBE=ON &&
+cmake --build build/vita-graphics-probe --target shader_baker.vpk-vpk graphics_probe.vpk-vpk --parallel
 ```
 
-Copy `build/vita-debug/tools/graphics_probe/shader_baker.vpk` and `graphics_probe.vpk` from
-the same directory to the Vita and install both with VitaShell.
+Copy `shader_baker.vpk` and `graphics_probe.vpk` from
+`build/vita-graphics-probe/tools/graphics_probe/` to the Vita and install both with VitaShell.
 
 ## Run on hardware
 
