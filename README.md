@@ -4,8 +4,8 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** the game VPK boots into a renderer test. The game presents a
-cyan triangle using a shader baked on the developer's Vita (D-101).
+**Current stage:** the game VPK contains a platform test. A fixed 60 Hz simulation
+moves the baked cyan triangle horizontally with the left stick. Square centres it.
 
 PS Vita port by **Davilkus Games**.
 
@@ -44,7 +44,13 @@ The game packages the hardware-tested triangle program from `tools/shader_baker/
 as `assets/shaders/boot-triangle.bin`. See the [bake record](tools/shader_baker/baked/README.md)
 for the vitaGL pin and re-bake requirements.
 The owner confirmed the stationary cyan triangle on a Vita Slim with the compiler unavailable.
-A red screen writes the failure reason to `E:\data\DAVG00087\boot.log` when the card is on Windows.
+Read renderer diagnostics in `ux0:data/DAVG00087/boot.log` and platform diagnostics in
+`ux0:data/DAVG00087/platform.log` (`E:\data\DAVG00087\` when the card is on Windows).
+The platform log records clock readbacks, lifecycle events and tick counts.
+
+Add `clock_profile = battery_saver` to `ux0:data/DAVG00087/options.ini` before launching
+to select Battery saver clocks. Missing settings and `clock_profile = performance`
+select Performance. Both use the same triangle renderer in this milestone.
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).
@@ -53,7 +59,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 
 ```
 .
-├── src/main.cpp            Entry point (vitaGL boot triangle)
+├── src/                    Boot triangle, Vita platform services and fixed tick scheduling
 ├── assets/                 Game resources packed as app0:/assets/...
 ├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles

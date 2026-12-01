@@ -9,6 +9,7 @@ namespace {
 constexpr int kWidth = 960;
 constexpr int kHeight = 544;
 constexpr char kProgramPath[] = "app0:assets/shaders/boot-triangle.bin";
+GLint offsetLocation = -1;
 
 void Present() {
     vglSwapBuffers(GL_FALSE);
@@ -53,13 +54,14 @@ const char *Init() {
     glEnableVertexAttribArray(0);
 
     glUseProgram(program);
-    glUniform1f(offset, 0.0f);
+    offsetLocation = offset;
     glDisable(GL_DEPTH_TEST);
     glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
     return nullptr;
 }
 
-void PresentTriangle() {
+void PresentTriangle(float offsetX) {
+    glUniform1f(offsetLocation, offsetX);
     glClear(GL_COLOR_BUFFER_BIT);
     glDrawArrays(GL_TRIANGLES, 0, 3);
     Present();

@@ -4,8 +4,9 @@ Line map of the original Blitz3D source in `reference/original/scp087b-ee-v4.1/s
 Line numbers are for the files exactly as shipped (verify with `original/SHA256SUMS`).
 "Solo" = single-player path, "MP" = multiplayer only, "dead" = never executed.
 
-Port target names (`game/…`, `engine/…`) refer to the *proposed* layout in
-[ARCHITECTURE.md](ARCHITECTURE.md); they are suggestions, not existing files.
+Port target names follow [ARCHITECTURE.md](ARCHITECTURE.md). The boot scene exercises
+the platform, the fixed-step scheduler and the baked triangle renderer. Gameplay rows
+show the intended locations for the port.
 
 Regenerate the function table with:
 
@@ -41,7 +42,7 @@ chat, `UpdateLights`) is MP-only.
 
 | Lines | Block | Solo? | Port target |
 |---|---|---|---|
-| 1–10 | Banner; `Graphics3D 640,480,32,2` (launcher window) | yes | `platform/` display init |
+| 1–10 | Banner; `Graphics3D 640,480,32,2` (launcher window) | yes | `engine/render/` display init |
 | 12–37 | Version `v4.1`, button sound, menu fonts, `Include "server.bb"` (26) | yes | `game/menu` |
 | 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/config` |
 | 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
@@ -64,7 +65,7 @@ chat, `UpdateLights`) is MP-only.
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
 | 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro` |
 | 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | `game/intro` |
-| 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | `game/start_run` |
+| 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | `game/start_run`, `core/fixed_tick` |
 
 ## Main loop `game.bb:852–1865` (`While QUIT`, one iteration = one 1/60 s tick)
 
@@ -88,14 +89,14 @@ chat, `UpdateLights`) is MP-only.
 | 1233–1262 | Fall death, landing/step sounds, MP input history | mostly yes | `game/player` |
 | 1264–1267 | `UpdateFloors()`, `UpdateGlimpses()` | yes | `game/events`, `game/glimpses` |
 | 1269 | `Kill()` while `KillTimer > 0` | yes | `game/death` |
-| 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | main loop |
+| 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | `core/fixed_tick`, called by the simulation thread |
 | 1283 | `UpdateWorld : RenderWorld` | yes | `engine/` |
 | 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` |
 | 1304–1347 | Chat, client timeout | MP | — |
 | 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
 | 1843–1848 | "Can't pause on this floor" text | yes | `game/pause` |
 | 1850–1854 | `MouseLook()` or frozen camera | yes | `game/player` |
-| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `platform/` |
+| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `engine/render/` |
 
 ## Functions
 
