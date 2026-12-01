@@ -21,7 +21,7 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 4. **Splash screens while loading in the background.** Davilkus Games logo, then a credits card
    (SCP-087-B by Regalis, Extended Edition by JackFastGame, SCP Foundation / CC BY-SA). Each
    splash fades in and out, about 2 s, and can be skipped with Cross after the first launch.
-   Meanwhile a loader thread compiles the shader set, loads fonts and menu assets, and starts
+   Meanwhile the renderer loads the baked shader programs, and startup loads fonts and menu assets and starts
    SoLoud. The render loop keeps running and presenting frames (no stall over ~100 ms).
 5. **Loading screen with progress** if loading outlasts the splashes. Show the original game's
    splash (`GFX/scp.jpg`) as the original does.
@@ -40,6 +40,8 @@ Targets to measure on hardware and record in D-108: time to first image, time to
 
 ## Graphics groundwork (when vitaGL is first linked)
 
+- Run the [developer graphics probe](../tools/graphics_probe/README.md) on hardware for the
+  shader binary round trip and the offscreen MSAA and history checks.
 - Add vitaGL as a git submodule pinned to one commit; build it from CMake with
   `NO_DEBUG=1 NO_SPLASHSCREEN=1` and link that build, not the VitaSDK package (D-101).
 - Build `tools/shader_baker/` (see its TODO.md) and commit the baked shader binaries.
