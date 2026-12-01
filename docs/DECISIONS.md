@@ -21,9 +21,17 @@ VitaSDK (GCC, `arm-vita-eabi`), CMake ≥ 3.21 with presets, Ninja, C++17 (C11 f
 WSL2 Ubuntu as the development host. Build only through `./build.sh` / presets. No new
 toolchain, no global replacement of SDK packages without asking.
 The VitaSDK CMake macros were checked against vita-toolchain `ae84811` (2026-11-23):
-`vita_create_vpk` passes the param.sfo name as one argument (spaces OK), splits
-`VITA_MKSFOEX_FLAGS` with shell quoting rules, and passes every `FILE` path through a flag
-string, so packaged paths must not contain spaces.
+`vita_create_vpk` passes the param.sfo name as one argument (spaces OK) and passes every
+`FILE` path through a flag string, so packaged paths must not contain spaces.
+**Correction (2026-12-01):** the installed `$VITASDK/share/vita.cmake` (line 406) runs
+`separate_arguments(VITA_MKSFOEX_FLAGS)` without a mode, so the flags are split on every space
+and quotes are not interpreted. The earlier note ("shell quoting rules") was wrong: the Russian
+title was cut into pieces, `издание` became the output file name and `game.vpk_param.sfo` was
+never written (found by the owner's first hardware-test build). The root `CMakeLists.txt` now
+writes spaces inside values as `%20` and runs `vita-mksfoex` through a generated wrapper that
+turns them back into spaces. It also drops the cached copy of `VITA_MKSFOEX_FLAGS` before
+setting it, because the macro caches that variable and every reconfigure appended the entries
+again.
 
 ### D-003 Deployment
 VitaShell USB mode (SD2Vita as `ux0`) via `tools/deploy.py`, with ownership checks and
