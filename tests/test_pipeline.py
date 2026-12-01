@@ -1,3 +1,4 @@
+import json
 import shutil
 import subprocess
 import sys
@@ -26,6 +27,23 @@ class TestBootShader(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     stage(modified, output)
                 self.assertEqual(output.read_bytes(), original)
+
+    def test_checked_in_bake_provenance(self):
+        source = ROOT / 'tools/shader_baker/baked/probe.bin'
+        record = source.with_suffix('.json')
+        commit = json.loads(record.read_text())['vitagl_commit']
+        with tempfile.TemporaryDirectory() as temp:
+            output = Path(temp) / 'boot-triangle.bin'
+            stage(source, output, record, commit)
+            self.assertEqual(output.read_bytes(), source.read_bytes())
+            output.unlink()
+            with self.assertRaisesRegex(ValueError, 'pin mismatch'):
+                stage(source, output, record, '0' * 40)
+            bad_record = Path(temp) / 'wrong.json'
+            bad_record.write_text(json.dumps({'vitagl_commit': commit, 'sha256': '0' * 64}))
+            with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
+                stage(source, output, bad_record, commit)
+            self.assertFalse(output.exists())
 
 
 class TestDeployEntryPoint(unittest.TestCase):

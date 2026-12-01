@@ -37,9 +37,12 @@ In Windows Explorer, double-click `build.cmd` to build the game or `deploy.cmd` 
 and upload it. Both run the scripts above inside WSL. In PowerShell, use
 `.\deploy.cmd --target graphics_probe --drive E:` to select a developer app.
 See [USB deployment](docs/DEPLOYMENT.md) for first install and upgrades of older probes.
+`./build.sh` configures the probe targets alongside the game and builds only the selected VPK.
+Running `cmake --build --preset vita` on that configured tree builds all enabled targets.
 
 The game packages the hardware-tested triangle program from `tools/shader_baker/baked/probe.bin`
-as `assets/shaders/boot-triangle.bin`. Re-bake it when the triangle sources or vitaGL pin change.
+as `assets/shaders/boot-triangle.bin`. See the [bake record](tools/shader_baker/baked/README.md)
+for the vitaGL pin and re-bake requirements.
 The owner confirmed the stationary cyan triangle on a Vita Slim with the compiler unavailable.
 A red screen writes the failure reason to `E:\data\DAVG00087\boot.log` when the card is on Windows.
 

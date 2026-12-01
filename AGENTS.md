@@ -72,9 +72,9 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
   Say which one an observation came from (Vita3K is not proof of hardware behaviour), and mark
   performance numbers as measured or estimated.
 
-Use the production USB pipeline for every new hardware build. Register new app targets in
-`build.sh` and use `deploy.sh --target <app>` or the Windows `deploy.cmd` launcher.
-Use the existing ownership check, verified copy and recovery flow in `tools/deploy.py`.
+For authorized USB deployments, use the production pipeline through
+`deploy.sh --target <app>` or the Windows `deploy.cmd` launcher. Register new app targets in
+`build.sh`. The deployment authorization and ownership rules above apply to both launchers.
 In Windows instructions use the Vita drive `E:` (for example `E:\data\DAVG00087\boot.log`).
 
 ## Porting rules

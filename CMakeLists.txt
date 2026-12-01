@@ -102,10 +102,19 @@ set(VITA_BOOT_SHADER "${_default_boot_shader}" CACHE FILEPATH
 set(_boot_shader "${CMAKE_CURRENT_BINARY_DIR}/boot-triangle.bin")
 find_program(BUILD_PYTHON NAMES python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
 set(_stage_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/stage_boot_shader.py")
+# Record the input path and current pin in the build rule. Run provenance checks before
+# packaging the checked-in binary; local experiments may supply an explicit override.
+set(_boot_shader_record_args)
+set(_boot_shader_record_deps)
+if(VITA_BOOT_SHADER STREQUAL _default_boot_shader)
+  set(_boot_shader_record_deps "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.json")
+  set(_boot_shader_record_args "${_boot_shader_record_deps}" "${vitagl_commit}")
+endif()
 add_custom_command(
   OUTPUT "${_boot_shader}"
   COMMAND "${BUILD_PYTHON}" "${_stage_shader}" "${VITA_BOOT_SHADER}" "${_boot_shader}"
-  DEPENDS "${VITA_BOOT_SHADER}" "${_stage_shader}"
+    ${_boot_shader_record_args}
+  DEPENDS "${VITA_BOOT_SHADER}" "${_stage_shader}" ${_boot_shader_record_deps}
   VERBATIM
 )
 list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)

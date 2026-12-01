@@ -74,6 +74,11 @@ to bake shaders. vitaGL tries to load the compiler at start-up but continues wit
 (`start_shader_compiler()` in `source/gxm.c`); its built-in clear/blit shaders are precompiled.
 Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
+**Compiler diagnostics.** Shader Baker uses a vitaGL archive built with `HAVE_SHARK_LOG=1`
+because `glGetShaderInfoLog` only returns compiler messages with that flag. The game and
+Graphics Probe link the archive built with `HAVE_SHARK_LOG=0`. Both archives use the same
+vitaGL pin and rendering flags.
+
 **Hardware result (2026-12-01):** S-5 passed on the owner's PS Vita Slim (latest SoC
 revision, as reported). Shader Baker turned red with `libshacccg.suprx` renamed and green
 with it in place. Graphics Probe drew the moving triangle with the compiler renamed (S-5).
