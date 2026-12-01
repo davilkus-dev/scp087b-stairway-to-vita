@@ -1,3 +1,6 @@
+# Registered in the probe allow-list in tools/deploy.py.
+set(BLITZ_PROBE_TITLEID "DAVG00091")
+
 function(package_probe target title_id app_name)
   # VitaSDK's macros append to these variables. Each utility needs its own
   # title ID and resource list, independent of the main game and the other utility.

@@ -38,6 +38,7 @@ With the app closed and VitaShell exporting SD2Vita, run any of these from Power
 .\deploy.cmd --target shader_baker --debug --drive E:
 .\deploy.cmd --target graphics_probe --debug --drive E:
 .\deploy.cmd --target platform_probe --debug --drive E:
+.\deploy.cmd --target blitz_probe --debug --drive E:
 ```
 
 From WSL use `./deploy.sh` with the same options. For a build alone use `./build.sh --target
@@ -50,6 +51,7 @@ the game in the same preset build directory.
 | Shader Baker | `E:\data\DAVG00088.vpk` |
 | Graphics Probe | `E:\data\DAVG00089.vpk` |
 | Platform Probe | `E:\data\DAVG00090.vpk` |
+| [Blitz Self Test](../tools/blitz_probe/README.md) | `E:\data\DAVG00091.vpk` |
 
 For a first install, eject the drive, exit USB mode, then open the staged VPK in VitaShell.
 An **older probe installed from PRs #1–4** has no owner marker. For this one-time migration,
