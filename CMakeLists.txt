@@ -207,3 +207,8 @@ option(VITA_PLATFORM_PROBE "Build the developer-only clocks and audio probe VPK"
 if(VITA_PLATFORM_PROBE)
   add_subdirectory(tools/platform_probe)
 endif()
+
+option(VITA_BLITZ_PROBE "Build the developer-only Blitz primitive self-test VPK" OFF)
+if(VITA_BLITZ_PROBE)
+  add_subdirectory(tools/blitz_probe)
+endif()

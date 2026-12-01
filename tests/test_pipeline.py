@@ -67,6 +67,7 @@ class TestDeployEntryPoint(unittest.TestCase):
             ('shader_baker', 'DAVG00088', 'tools/graphics_probe'),
             ('graphics_probe', 'DAVG00089', 'tools/graphics_probe'),
             ('platform_probe', 'DAVG00090', 'tools/platform_probe'),
+            ('blitz_probe', 'DAVG00091', 'tools/blitz_probe'),
         )
         for target, title, subdir in packages:
             with self.subTest(target=target):
@@ -96,3 +97,16 @@ class TestDeployEntryPoint(unittest.TestCase):
                 legacy = subprocess.run(command + ['--install'], capture_output=True, text=True)
                 self.assertNotEqual(legacy.returncode, 0)
                 self.assertIn('unowned installation', legacy.stderr)
+
+    def test_blitz_probe_requires_permission_marker(self):
+        vpk = self.repo / 'blitz_probe.vpk'
+        with zipfile.ZipFile(vpk, 'w') as package:
+            package.writestr('dg_owner.txt', 'DAVG00091\n5c88b861-bcb6-4d44-bb2e-aa50f95851a0\n')
+            package.writestr('eboot.bin', 'fixture')
+            package.writestr('sce_sys/param.sfo', 'fixture')
+        command = [str(self.repo / 'deploy.sh'), '--no-build', '--target', 'blitz_probe',
+                   '--root', str(self.card), '--vpk', str(vpk)]
+        result = subprocess.run(command, capture_output=True, text=True)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn('lacks required project files', result.stderr)
+        self.assertFalse((self.card / 'data' / 'DAVG00091.vpk').exists())
