@@ -42,8 +42,7 @@ bool Compile(GLuint shader, const char *path) {
     return true;
 }
 
-bool Bake(const char *vertexPath, const char *fragmentPath, const char *binaryPath) {
-    WriteLog(kLogPath, binaryPath, "a");
+bool Bake(const char *vertexPath, const char *fragmentPath, std::vector<unsigned char> &bytes) {
     const GLuint vertex = glCreateShader(GL_CG_VERTEX_SHADER_EXT);
     const GLuint fragment = glCreateShader(GL_CG_FRAGMENT_SHADER_EXT);
     if (!Compile(vertex, vertexPath) || !Compile(fragment, fragmentPath)) {
@@ -70,7 +69,7 @@ bool Bake(const char *vertexPath, const char *fragmentPath, const char *binaryPa
         return false;
     }
 
-    std::vector<unsigned char> bytes(static_cast<std::size_t>(capacity));
+    bytes.resize(static_cast<std::size_t>(capacity));
     GLsizei length = 0;
     glGetProgramBinary(program, capacity, &length, nullptr, bytes.data());
     if (length != capacity) {
@@ -78,7 +77,12 @@ bool Bake(const char *vertexPath, const char *fragmentPath, const char *binaryPa
         return false;
     }
 
-    const BinaryHeader header{kFormat, static_cast<std::uint32_t>(length), Checksum(bytes.data(), bytes.size())};
+    return true;
+}
+
+bool WriteBinary(const char *binaryPath, const std::vector<unsigned char> &bytes) {
+    WriteLog(kLogPath, binaryPath, "a");
+    const BinaryHeader header{kFormat, static_cast<std::uint32_t>(bytes.size()), Checksum(bytes.data(), bytes.size())};
     std::FILE *file = std::fopen(binaryPath, "wb");
     if (file == nullptr) {
         WriteLog(kLogPath, "Could not open the program binary for writing.", "a");
@@ -101,10 +105,10 @@ int main() {
     InitGraphics();
     sceIoMkdir(kDirectory, 0777);
     WriteLog(kLogPath, "Baking the graphics probe programs.");
-    std::remove(kBinaryPath);
-    std::remove(kTextureBinaryPath);
-    const bool success = Bake("app0:triangle.vert", "app0:triangle.frag", kBinaryPath) &&
-                         Bake("app0:texture.vert", "app0:texture.frag", kTextureBinaryPath);
+    std::vector<unsigned char> triangle, texture;
+    const bool success = Bake("app0:triangle.vert", "app0:triangle.frag", triangle) &&
+                         Bake("app0:texture.vert", "app0:texture.frag", texture) &&
+                         WriteBinary(kBinaryPath, triangle) && WriteBinary(kTextureBinaryPath, texture);
     WriteLog(kLogPath, success ? "PASS: wrote probe.bin and texture.bin" : "FAIL: bake failed", "a");
     ShowStatus(success);
 }
