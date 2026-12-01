@@ -32,6 +32,9 @@ assets/         Files packed into the VPK as app0:/assets/... (converted media).
 
 Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
 Vita and library headers (plain C++), so it stays easy to reason about and to reuse for CB.
+Verification of the pure logic in `src/core/` is planned for the console under the
+[Blitz-primitive verification proposal (D-115, PR #11)](https://github.com/davilkus-dev/scp-087b-vita/pull/11),
+with no desktop build (D-110).
 
 ## Boot scene runtime
 
@@ -50,10 +53,12 @@ Vita and library headers (plain C++), so it stays easy to reason about and to re
   the active clock profile and resets tick phase before advancing the scene.
 - Clock setters, settling delay and readbacks follow the
   [platform probe](../tools/platform_probe/clock_test.cpp). The profile comes from
-  `ux0:data/DAVG00087/options.ini`. The boot scene pauses on a clock mismatch and shows
-  the red failure screen when foregrounded.
-- Logs are buffered. The platform log flushes on startup, transitions, the first tick
-  batch after a resume and every five seconds of active sampling.
+  `ux0:data/DAVG00087/options.ini`. Startup and resume each allow three retries after
+  the initial attempt, with a 100 ms settling delay before each readback. The scene
+  continues after a persistent mismatch and records `verified=no`.
+- Logs are buffered. `platform.log` appends a launch header and flushes at startup,
+  transitions, the first tick batch after a resume and every five seconds of active
+  sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
 
 ## Mapping from the original
 

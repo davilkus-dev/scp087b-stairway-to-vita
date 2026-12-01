@@ -22,7 +22,6 @@ constexpr int kOffsetLimit = 12000;
 
 struct Simulation {
     const platform::ClockProfile profile;
-    const bool startupClocksVerified;
     const bool rendererReady;
     platform::Log &log;
     std::atomic<Activity> activity{Activity::Paused};
@@ -54,6 +53,17 @@ int MoveTriangle(int offset, const platform::PadState &pad) {
     return offset;
 }
 
+void ApplyClockProfileWithRetry(platform::ClockProfile profile, const char *event, platform::Log &log) {
+    constexpr unsigned kMaxAttempts = 4; // Initial application plus up to three retries.
+    for (unsigned attempt = 1; attempt <= kMaxAttempts; ++attempt) {
+        if (platform::ApplyClockProfile(profile, event, attempt, log)) {
+            return;
+        }
+    }
+    log.Write("clock verification exhausted event=%s attempts=%u verified=no; continuing.\n", event, kMaxAttempts);
+    log.Flush();
+}
+
 int RunSimulation(SceSize, void *args) {
     auto &simulation = **static_cast<Simulation **>(args);
     auto &log = simulation.log;
@@ -74,7 +84,6 @@ int RunSimulation(SceSize, void *args) {
     bool paused = true;
     bool reapplyClocks = false;
     bool firstTickAfterResume = false;
-    bool clocksVerified = simulation.startupClocksVerified;
     for (;;) {
         const auto app = lifecycle.Poll();
         if (app.quit) {
@@ -96,24 +105,20 @@ int RunSimulation(SceSize, void *args) {
         if (paused || app.resumed) {
             if (reapplyClocks || app.resumed) {
                 simulation.activity.store(Activity::Paused);
-                clocksVerified = platform::ApplyClockProfile(simulation.profile, "resume", log);
+                ApplyClockProfileWithRetry(simulation.profile, "resume", log);
                 WriteStats(log, "resume", platform::MonotonicMicros(), stats);
                 firstTickAfterResume = true;
             }
             const auto now = platform::MonotonicMicros();
             timer.Reset(now);
             nextSampleUs = now + kLogIntervalUs;
-            const bool ready = clocksVerified && simulation.rendererReady;
-            simulation.activity.store(ready ? Activity::Active : Activity::Failed);
+            simulation.activity.store(simulation.rendererReady ? Activity::Active : Activity::Failed);
             paused = false;
             reapplyClocks = false;
-            if (!ready) {
-                platform::WaitForEvents(kIdlePollUs);
-            }
             // Poll again before ticking: a system transition can occur during clock readback.
             continue;
         }
-        if (!clocksVerified || !simulation.rendererReady) {
+        if (!simulation.rendererReady) {
             platform::WaitForEvents(kIdlePollUs);
             continue;
         }
@@ -153,7 +158,7 @@ int RunSimulation(SceSize, void *args) {
 
 int main() {
     platform::Log bootLog("boot.log");
-    platform::Log platformLog("platform.log");
+    platform::Log platformLog("platform.log", platform::Log::Mode::AppendRotating);
     bootLog.Write("Game boot: initialising vitaGL.\n");
     bootLog.Flush();
 
@@ -162,8 +167,8 @@ int main() {
         bootLog.Write("Could not pin the renderer to core 0: %d\n", renderAffinity);
         bootLog.Flush();
     }
-    const auto profile = platform::LoadClockProfile(platformLog);
-    const bool clocksVerified = platform::ApplyClockProfile(profile, "startup", platformLog);
+    const auto profile = platform::LoadAndLogClockProfile(platformLog);
+    ApplyClockProfileWithRetry(profile, "startup", platformLog);
 
     const char *error = boot_renderer::Init();
     if (error != nullptr) {
@@ -171,7 +176,7 @@ int main() {
         bootLog.Flush();
     }
 
-    Simulation simulation{profile, clocksVerified, error == nullptr, platformLog};
+    Simulation simulation{profile, error == nullptr, platformLog};
     Simulation *arg = &simulation;
     // Same thread priority and stack size as the VitaSDK power sample, on user core 1.
     const SceUID thread = sceKernelCreateThread("game_simulation", RunSimulation, 0x10000100, 0x10000, 0,

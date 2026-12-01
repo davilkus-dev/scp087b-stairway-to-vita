@@ -6,7 +6,9 @@ namespace platform {
 
 class Log {
   public:
-    explicit Log(const char *name);
+    enum class Mode { Replace, AppendRotating };
+
+    explicit Log(const char *name, Mode mode = Mode::Replace);
     ~Log();
     Log(const Log &) = delete;
     Log &operator=(const Log &) = delete;
@@ -15,7 +17,15 @@ class Log {
     void Flush();
 
   private:
+    void Open();
+    void Close();
+    void CheckSize();
+    void Rotate();
+
+    const Mode mode_;
     std::FILE *file_ = nullptr;
+    bool rotationPending_ = false;
+    char path_[64];
     char buffer_[1024];
 };
 

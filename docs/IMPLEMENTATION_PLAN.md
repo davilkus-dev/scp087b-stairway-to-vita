@@ -136,6 +136,9 @@ At 444 MHz a single Cortex-A9 core is slow, so work is split by core with fixed 
 | 1 | **Simulation** | The 60 Hz tick: the whole `game.bb` main loop in original order (input → pause → music → stamina → movement → enemies → gravity/collision → ambient → events → glimpses → death), Blitz-world update (collisions, picks, animation sampling), writes a snapshot |
 | 2 | **Audio + jobs** | SoLoud mixer thread (pinned here) and Ogg stream decoding; a job worker for load-time work |
 
+The boot scene intentionally polls the controller on the simulation thread (core 1) to keep
+input independent of presentation. Revisit the planned core 0 polling with the gameplay snapshot.
+
 **Snapshot hand-off.** The simulation writes into one of three snapshot buffers (entity
 transforms and visibility flags, animation poses, camera, fog and ambient values, 2D overlay
 state, blur power) and publishes it with an atomic index swap. The render thread always takes the
