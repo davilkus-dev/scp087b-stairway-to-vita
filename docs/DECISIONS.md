@@ -231,22 +231,6 @@ Sections the player has not reached are locked, and Settings has an **Unlock all
 option. The owner supplies the main-menu music and background image at the end of development
 (TODO.md).
 
-## Proposed
-
-### D-010 Fixed 60 Hz simulation
-The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
-delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
-frames under load but the simulation does not slow down (unlike the original, which did).
-
-### D-011 Behaviour fidelity over code fidelity
-Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
-(RNG call order, float rounding, collision response). Restructure the code freely.
-
-### D-104 Scope
-Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
-and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
-start menu.
-
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)
@@ -282,8 +266,25 @@ build. The host can prepare expected results, and the Vita can exercise the comp
 | A. Python vectors and a separate Vita self-test | A standard-library generator in `tools/` emits independently derived vectors and is checked against hand-verified or captured Blitz cases. A probe VPK links the same primitive sources as the game and compares integer outputs, RNG state, selected float bit patterns and string bytes. It can catch compiler and runtime differences on the target. | Add a generator, fixed fixture and small probe target. Regenerate or extend vectors when new primitives are covered. | Build and run the probe once per relevant Vita toolchain or primitive change. Read its pass count and any first mismatch in its log. |
 | B. Host generator tests and a game debug log | Unit tests verify the Python model and fixture stability. A Vita debug build prints a small set of primitive outputs and, when generation is available, the fixed-seed `FloorActions`, `FloorTimer` and sign texts from §23. Comparing the log proves those cases through the game path. Coverage is limited to what the debug run executes. | Reuse the game build and debug logging. Fewer probe files, with more manual log comparison and dependence on game startup. | Build and launch the debug VPK, run the documented fixed-seed scenario, and compare the log with the Python output. |
 
-The owner selected Option A, Python-generated vectors and a separate Vita self-test app.
-Implementation follows acceptance of PR #11.
+**Accepted by the owner on 2026-12-01: Option A**, Python-generated vectors and a separate Vita
+self-test app. Option B is not used. Implementation follows in three separate pull requests (vector
+generator with host tests, the primitives in `src/core/`, and the self-test probe).
+
+## Proposed
+
+### D-010 Fixed 60 Hz simulation
+The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
+delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
+frames under load but the simulation does not slow down (unlike the original, which did).
+
+### D-011 Behaviour fidelity over code fidelity
+Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
+(RNG call order, float rounding, collision response). Restructure the code freely.
+
+### D-104 Scope
+Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
+and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
+start menu.
 
 ## Open — owner decides
 
