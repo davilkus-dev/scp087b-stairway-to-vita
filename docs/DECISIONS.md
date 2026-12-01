@@ -7,20 +7,23 @@ options; only the owner moves an entry to Accepted.
 When code deliberately differs from the original game, it references an entry here with
 `// DEVIATION(D-xxx): …`.
 
+The resulting stack is summarised in [STACK.md](STACK.md).
+
 ## Accepted
 
 ### D-001 Package identity
-Title ID `DAVG00087`, owner UUID in `cmake/Game.cmake`, app name "SCP-087-B Extended Edition",
-version `00.01` until the first public release. Never change the Title ID or owner UUID for
-updates (the deploy tool's ownership check depends on them).
+Title ID `DAVG00087`, owner UUID in `cmake/Game.cmake`, version `00.01` until the first public
+release. Never change the Title ID or owner UUID for updates (the deploy tool's ownership check
+depends on them). Titles: see D-112.
 
 ### D-002 Toolchain and build
 VitaSDK (GCC, `arm-vita-eabi`), CMake ≥ 3.21 with presets, Ninja, C++17 (C11 for C files),
 WSL2 Ubuntu as the development host. Build only through `./build.sh` / presets. No new
 toolchain, no global replacement of SDK packages without asking.
 The VitaSDK CMake macros were checked against vita-toolchain `ae84811` (2026-11-23):
-`vita_create_vpk` passes the param.sfo name as one argument (spaces OK), but every `FILE`
-path goes through a flag string, so packaged paths must not contain spaces.
+`vita_create_vpk` passes the param.sfo name as one argument (spaces OK), splits
+`VITA_MKSFOEX_FLAGS` with shell quoting rules, and passes every `FILE` path through a flag
+string, so packaged paths must not contain spaces.
 
 ### D-003 Deployment
 VitaShell USB mode (SD2Vita as `ux0`) via `tools/deploy.py`, with ownership checks and
@@ -28,11 +31,81 @@ transactional replacement. No FTP, no kernel plugins. See [DEPLOYMENT.md](DEPLOY
 
 ### D-004 Starting point: black canvas
 `src/main.cpp` shows a black 960×544 framebuffer through `sceDisplaySetFrameBuf` and links no
-renderer or audio library. This is a placeholder until D-101/D-102 are decided.
+renderer or audio library. It is replaced by vitaGL initialisation when rendering work starts.
 
 ### D-005 Reference material and authority
 `reference/` is read-only. Behaviour authority: original `.bb` source > Blitz3D engine source >
 web port (hints only). See [reference/README.md](../reference/README.md).
+
+### D-012 Blitz-compatible engine layer
+Port onto a thin runtime that mirrors the Blitz3D concepts the game uses (entities with
+parent/child transforms, camera with fog, ellipsoid-vs-mesh sliding collisions, 3D sound
+emitters, Blitz RNG, 2D text/images), so `game.bb` logic translates almost line by line. The
+engine holds no SCP-087-B code so it can later serve the SCP – Containment Breach port.
+Collision, animation, math and RNG behaviour are ported from `reference/blitz3d/` (zlib).
+
+### D-013 Offline asset conversion
+Original media are converted on the PC (WSL) by tools in `tools/`; the console loads only
+converted files. See D-107 and [ASSETS.md](ASSETS.md).
+
+### D-014 Settings storage
+`options.ini` equivalents live in `ux0:data/DAVG00087/` (never in `app0:` or `ux0:app/`).
+
+### D-015 One implementation per subsystem — no fallbacks
+Each area uses exactly one library or approach. No alternative backends, no runtime
+detection that switches implementations, no "try A, else B" code. If a choice fails, it is
+replaced through a new decision.
+
+### D-101 Renderer: vitaGL
+VitaSDK `vitaGL` package, used as installed. All GL calls live in one engine renderer module;
+own small shader set; no immediate mode in the frame loop. Requires `libshacccg.suprx` on the
+console (and in Vita3K). The packaged build shows the vitaGL splash screen; removing it needs a
+custom vitaGL build (not planned). Native GXM is not used. Details: [STACK.md](STACK.md#graphics--vitagl).
+
+### D-102 Audio: SoLoud
+VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
+(inverse-distance attenuation), Ogg Vorbis decoding and music streaming. OpenAL Soft was
+considered and rejected (old 1.19.1 package, separate decoder and streaming needed).
+Mapping from Blitz sound commands: [STACK.md](STACK.md#audio--soloud). Checked against SCP – Containment
+Breach's audio use as well: [STACK.md](STACK.md#notes-for-the-future-scp--containment-breach-port).
+
+### D-103 Text rendering: baked bitmap fonts
+An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
+console draws them as textured quads. No runtime font library. `Courier.ttf` (missing from the
+original) gets a substitute chosen when the font tool is written.
+
+### D-107 Asset formats
+Textures: DXT1 (opaque) / DXT5 (alpha) with mipmaps. Meshes: own binary format (with skinning
+and animation for `mental.b3d`), keeping Blitz3D axes and winding. Audio: original Ogg Vorbis
+files, renamed to lowercase space-free paths; re-encode only if measurements require it.
+
+### D-109 System services: direct Vita APIs
+Controls, power/clock, time, file paths and logging use `<psp2/...>` APIs inside
+`src/platform/`. No SDL.
+
+### D-110 No PC build
+The game is built for PS Vita only. No desktop/debug build, no SDL/OpenGL desktop path.
+Revisit only through a new decision.
+
+### D-111 Testing in Vita3K and on hardware
+Day-to-day testing in the Vita3K emulator; acceptance (performance, audio, controls) on a real
+console. A result seen only in Vita3K is reported as such. vitaGL titles need
+`libshacccg.suprx` in Vita3K too; confirm this works in your Vita3K setup with the first vitaGL
+build.
+
+### D-112 Titles, localisation of metadata and LiveArea
+- `TITLE` "SCP-087-B Extended Edition"; `STITLE` (under the bubble) "SCP-087-B".
+- Russian: `TITLE_08` "SCP-087-B Расширенное издание", `STITLE_08` "SCP-087-B"
+  (8 = `SCE_SYSTEM_PARAM_LANG_RUSSIAN`). Defined in `cmake/Game.cmake`, written by
+  `CMakeLists.txt` through `VITA_MKSFOEX_FLAGS`.
+- LiveArea uses the `psmobile` style with an English and a Russian liveitem per frame: logo
+  (`logo_en.png` / `logo_ru.png`), credits (original game: Regalis (Joonas Rikkonen), 2012;
+  Extended Edition: JackFastGame; PS Vita port: Davilkus Games), a link to the SCP-087 article,
+  and a CC BY-SA 3.0 / unofficial fan project line.
+- Art is generated by `tools/make_art.py` (placeholders until real art exists).
+- `param.sfo` has no fields for developer, publisher, year or description; those live in
+  LiveArea, README and (later) the release listing.
+- The Russian voice-over credit is added to LiveArea only when Russian audio ships (D-106).
 
 ## Proposed
 
@@ -45,62 +118,23 @@ frames under load but the simulation does not slow down (unlike the original, wh
 Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
 (RNG call order, float rounding, collision response). Restructure the code freely.
 
-### D-012 Blitz-compatible engine layer
-Port onto a thin layer that mirrors the Blitz3D concepts the game uses (entities with
-parent/child transforms, camera with fog, ellipsoid-vs-mesh sliding collisions, 3D sound
-emitters, Blitz RNG, 2D text/images) so `game.bb` logic translates almost line by line.
-See [ARCHITECTURE.md](ARCHITECTURE.md). Alternative: rewrite gameplay directly against the
-renderer — faster code, much harder to verify against the original.
-
-### D-013 Offline asset conversion
-Convert original media on the PC at build time into Vita-friendly formats (pre-baked meshes,
-GPU textures, normalised lowercase paths without spaces) instead of parsing `.x`/`.jpg` on the
-console. Formats depend on D-101/D-102. See [ASSETS.md](ASSETS.md).
-
-### D-014 Settings storage
-`options.ini` equivalents live in `ux0:data/DAVG00087/` (never in `app0:` or `ux0:app/`).
-
-## Open — owner decides
-
-### D-101 Renderer
-| Option | For | Against |
-|---|---|---|
-| **vitaGL** (`reference/vita/vitaGL`) | OpenGL-style API incl. fixed-function emulation: fog, ambient light, blending and EntityFX-like states map closely to Blitz3D (DX7 fixed function). Fastest route to a faithful image. | Requires `libshacccg.suprx` extracted on every console (vitaGL README). Library-managed memory/GC; tuning via many build flags; splash screen unless `NO_SPLASHSCREEN=1`. |
-| **Native GXM** (`reference/vita/gxmfun`, `libvita2d` for setup patterns) | Full control of memory, command buffers and shaders; no runtime dependency if shaders are precompiled. | Much more code. Shaders must be precompiled `.gxp` (Sony `psp2cgc`, not part of VitaSDK) or compiled at runtime with vitaShaRK, which needs `libshacccg.suprx` too. Fog/lighting/blend states written by hand. |
-
-Facts to weigh: the original uses only fixed-function features (vertex/ambient light, linear
-fog, alpha/multiply blending, sprites, one skinned mesh, a feedback blur). The scene is small
-(a few rooms near the player, far plane 10 units).
-
-### D-102 Audio
-Needs: Ogg Vorbis decoding (112 files, some long music to stream), 2D and 3D positional
-sounds attached to entities, per-channel volume / playing / stop, a listener on the camera.
-Candidates: SoLoud (`reference/vita/samples/soloud`), OpenAL Soft, SDL2/SDL3 audio + a Vorbis
-decoder, or `sceAudioOut` with a small mixer + stb_vorbis/libvorbis. Check availability in the
-installed VitaSDK packages (`vdpm`) before choosing.
-
-### D-103 Text rendering
-Original draws TTF text (`Pretext.TTF`, missing `Courier.ttf` → default font). Options: runtime
-TTF rasteriser (FreeType / stb_truetype) or pre-baked bitmap fonts from the asset pipeline.
-Depends on D-101.
-
 ### D-104 Scope
-Multiplayer (`server.bb`), Windows launcher (area/sector/brightness selection), auto-updater,
-and debug features. Proposal: single-player only at first; replace the launcher with a
-Vita-native start menu offering the same Area/Sector choices.
+Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
+and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
+start menu.
 
 ### D-105 Controls
 Proposed mapping in [PORTING_GUIDE.md §8](PORTING_GUIDE.md#8-input-mapping-proposal--confirm-in-decisionsmd-before-implementing).
 
-### D-106 Russian version
-The Russian build differs only in 35 media files (voice, intro/launcher/sign textures); game
-text is English in both. Options: separate RU build, or one build with a language setting and
-both media sets.
+## Open — owner decides
 
-### D-107 Asset formats
-Mesh, texture and audio formats on the console. Depends on D-101/D-102.
+### D-106 Russian game content
+The Russian release differs only in 35 media files (voice, intro/launcher/sign textures);
+in-game text is English in both. Metadata and LiveArea are already localised (D-112). Open:
+ship the Russian voice/texture set at all, and if so as a language setting in one build or as
+a separate build.
 
 ### D-108 Performance targets
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
-`scePowerSetArmClockFrequency(444)`), resolution (native 960×544 vs lower render target).
-Measure on hardware first; record measurements here.
+`scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
+measurements here.

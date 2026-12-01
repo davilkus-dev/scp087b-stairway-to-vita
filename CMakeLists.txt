@@ -22,6 +22,17 @@ endif()
 if(NOT GAME_OWNER MATCHES "^[0-9a-fA-F-]+$")
   message(FATAL_ERROR "GAME_OWNER must be a UUID: ${GAME_OWNER}")
 endif()
+foreach(_title_var VITA_APP_NAME VITA_APP_NAME_RU VITA_SHORT_TITLE VITA_SHORT_TITLE_RU)
+  string(LENGTH "${${_title_var}}" _title_bytes) # CMake counts bytes, as param.sfo does
+  if(_title_var MATCHES "SHORT")
+    set(_title_max 51)
+  else()
+    set(_title_max 127)
+  endif()
+  if(_title_bytes EQUAL 0 OR _title_bytes GREATER _title_max OR "${${_title_var}}" MATCHES "[\"\\]")
+    message(FATAL_ERROR "${_title_var} must be 1-${_title_max} bytes without quotes/backslashes: ${${_title_var}}")
+  endif()
+endforeach()
 
 # --- Toolchain settings ---------------------------------------------------------------------
 set(CMAKE_C_STANDARD 11)
@@ -84,6 +95,13 @@ foreach(path IN LISTS _asset_files)
   list(APPEND GAME_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${path}" "${path}")
 endforeach()
 
+# Extra param.sfo entries. vita_create_vpk splits this string with UNIX shell rules, so each
+# NAME=value is quoted to keep spaces. TITLE itself comes from NAME below.
+# Index 08 = Russian (SceSystemParamLang).
+set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE=${VITA_SHORT_TITLE}\"")
+set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"TITLE_08=${VITA_APP_NAME_RU}\"")
+set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE_08=${VITA_SHORT_TITLE_RU}\"")
+
 vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION}
   NAME "${VITA_APP_NAME}"
@@ -92,6 +110,8 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     sce_sys/pic0.png sce_sys/pic0.png
     sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
     sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
+    sce_sys/livearea/contents/logo_en.png sce_sys/livearea/contents/logo_en.png
+    sce_sys/livearea/contents/logo_ru.png sce_sys/livearea/contents/logo_ru.png
     sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
     "${CMAKE_CURRENT_BINARY_DIR}/dg_owner.txt" dg_owner.txt
     "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" dg_permissions.txt

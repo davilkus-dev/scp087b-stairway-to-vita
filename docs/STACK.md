@@ -1,0 +1,157 @@
+# Technology stack
+
+**Status: approved by the owner (2026-12-01).** One library or approach per area. **No
+fallbacks**: no second backend, no runtime switch between implementations, no "if this fails
+try that" code paths. If a choice turns out wrong, it is replaced through a new decision in
+[DECISIONS.md](DECISIONS.md), not by adding an alternative next to it.
+
+The runtime is written so it can later carry **SCP – Containment Breach** (also Blitz3D), the
+long-term target. SCP-087-B is the first game on it.
+
+## Summary
+
+| Area | Choice | Source |
+|---|---|---|
+| Platform | PS Vita only (no PC build) | — |
+| Toolchain / build | VitaSDK GCC, CMake ≥ 3.21 presets, Ninja, `build.sh` | D-002 |
+| Language | C++17 (C11 only for third-party C) | D-002 |
+| Graphics | **vitaGL** | D-101 |
+| Audio (mixing, 3D, decoding, streaming) | **SoLoud** | D-102 |
+| System services | Direct Vita APIs (`<psp2/...>`) | D-109 |
+| Text | Bitmap fonts baked from TTF by an offline tool | D-103 |
+| Textures | DXT1 (opaque) / DXT5 (alpha), converted offline | D-107 |
+| Meshes / animation | Own binary format, converted offline | D-107 |
+| Engine behaviour | Ported from Blitz3D source (collisions, animation, math, RNG) | D-012 |
+| Settings / saves | Files in `ux0:data/DAVG00087/` | D-014 |
+| Testing | Vita3K emulator day to day, hardware for acceptance | D-111 |
+| Deployment | VitaShell USB (`deploy.sh`), or install the VPK in Vita3K | D-003, D-111 |
+
+## Graphics — vitaGL
+
+- VitaSDK package `vitaGL` (OpenGL-style API over GXM). Reference copy: `reference/vita/vitaGL/`.
+- Why: Blitz3D renders with Direct3D 7 fixed-function features (vertex and ambient light,
+  linear fog, alpha/multiply/add blending, sprites, one skinned mesh, a feedback blur). vitaGL
+  maps these directly; SCP – Containment Breach adds lightmaps and particles, also covered.
+- How we use it:
+  - One renderer module inside the engine owns all vitaGL calls; game code never calls GL.
+  - Static geometry in persistent vertex/index buffers (VBO/IBO); no immediate mode
+    (`glBegin`) in the frame loop.
+  - A small fixed set of our own shaders (vertex-lit + fog, lightmapped + fog, sprite/2D,
+    blur), compiled once at startup. Fixed-function emulation is not used in shipped code.
+  - Render at 960×544; draw only rooms near the player (far plane is 10 units in 087-B).
+- Build: the VitaSDK package is used as installed. It is built with `NO_DEBUG=1` only, so the
+  vitaGL boot splash screen is shown. Removing it requires our own vitaGL build with
+  `NO_SPLASHSCREEN=1` — a separate decision, not done now.
+- Link libraries (from the official vitaGL samples, `reference/vita/vitaGL/samples/camera/Makefile`):
+  `vitaGL stdc++ SceLibKernel_stub SceAppMgr_stub SceAppUtil_stub mathneon c
+  SceCommonDialog_stub m SceGxm_stub SceDisplay_stub SceSysmodule_stub vitashark
+  SceShaccCg_stub SceKernelDmacMgr_stub SceCtrl_stub toloader SceShaccCgExt taihen_stub`.
+- **Runtime requirement:** `libshacccg.suprx` must be extracted on the console (vitaGL README).
+  Vita3K needs the same module. This is a documented install step for players, not something
+  the game works around.
+
+## Audio — SoLoud
+
+- VitaSDK package `soloud` (built with `--with-vita-homebrew-only`: native Vita audio backend,
+  `soloud_vita_homebrew.cpp`). Official sample: `reference/vita/samples/soloud/`. Links with
+  `soloud` and `SceAudio_stub`.
+- Why SoLoud and not OpenAL Soft: one library covers mixing, 3D positioning, Ogg Vorbis
+  decoding (built-in stb_vorbis) and streaming (`WavStream`), with an official VitaSDK sample.
+  The packaged OpenAL Soft is 1.19.1 (2018) plus an out-of-tree Vita patch and would still need
+  a separate Vorbis decoder and our own streaming.
+- Mapping of the Blitz/FMOD 3 features the game uses:
+
+| Blitz3D | SoLoud |
+|---|---|
+| `LoadSound(f)` | `SoLoud::Wav` (`load`), played with `play` |
+| `Load3DSound(f)` (FMOD forces mono, `gxruntime/gxaudio.cpp:217`) | `SoLoud::Wav`, played with `play3d`; source attenuation `INVERSE_DISTANCE` |
+| Long music | `SoLoud::WavStream`, `setLooping` as the original does |
+| `PlaySound` → channel | `play` → voice handle |
+| `EmitSound snd, entity` | `play3d` at the entity position; `set3dSourcePosition` while it moves |
+| `CreateListener(camera)` (rolloff 1, doppler 1, distance 1) | `set3dListenerParameters` from the camera each tick, then one `update3dAudio()` |
+| `ChannelVolume ch, v` | `setVolume(handle, v)` |
+| `ChannelPlaying(ch)` | `isValidVoiceHandle(handle)` |
+| `StopChannel ch` | `stop(handle)` |
+
+- The engine sound API mirrors the Blitz calls above; game code never includes SoLoud headers.
+- Raise the active-voice limit with `setMaxActiveVoiceCount` to what the game needs (ambient,
+  steps, events, music); measure on hardware.
+- Original Ogg files can be loaded as they are. Re-encoding is only done if measurements demand
+  it (D-107).
+
+### Notes for the future SCP – Containment Breach port
+
+Measured on the CB source (https://github.com/Regalis11/scpcb, commit `edb8fe0`, 2018-09-01:
+~52k lines of Blitz, 893 Ogg files, 110 MiB). Conclusion: SoLoud covers everything CB does; the
+risks are memory, CPU and load stutter, which no other library would remove.
+
+**How CB uses audio.** No 3D audio at all: the listener is commented out (`Main.bb:7883`), and
+there is no `Load3DSound` or `EmitSound`. "Positional" sounds are plain 2D sounds with volume
+and pan computed by CB (`PlaySound2`/`LoopSound2`/`UpdateSoundOrigin`, `Main.bb:8923–9330`):
+`volume * (1 - distance/range)` and pan `Sin(-DeltaYaw(cam, entity))`. Music and some long
+sounds bypass Blitz and call FMOD directly through `fmod.decls` (`StreamSound_Strict` and
+friends in `StrictLoads.bb`).
+
+| CB needs (≈ call sites) | SoLoud |
+|---|---|
+| Play with volume + pan (`PlaySound2` 181, `LoopSound2` 50, `UpdateSoundOrigin` 23) | `play(snd, volume, pan)`, `setVolume`, `setPan` |
+| `ChannelPlaying` 133, `StopChannel` 60, `PauseChannel`/`ResumeChannel` | `isValidVoiceHandle`, `stop`, `setPause` |
+| `ChannelPitch` with an absolute rate in Hz (2; values 20000–30000) | `setSamplerate(handle, hz)` (not relative speed) |
+| FMOD streams: music, intercom, SCP-096, SCP-079 speech, ending siren; up to ~4 at once | `WavStream` + `setLooping`, volume, pan, pause |
+| 64 channels (`FSOUND_Init(44100, 64, 0)` in `FMod.bb`) | `setMaxActiveVoiceCount(64)` (SoLoud default is 16) |
+
+**Risks and how to handle them (all within SoLoud, D-015):**
+
+1. **Memory.** SoLoud keeps loaded sounds decoded as 32-bit float (`float *mData`,
+   `soloud_wav.h`). All CB audio decoded would be ~2.4 GiB (float) / ~1.2 GiB (16-bit), against
+   512 MiB of RAM. Largest groups as float: Music ~630 MiB (already streamed), Room ~560 MiB,
+   SCP ~480 MiB. CB already loads sound effects on first play and frees them 5 s after they stop
+   ("sfx release", on by default), so the per-zone working set is what must be measured.
+   - Asset pipeline: 761 of 893 files are stereo although CB pans them itself → convert sounds
+     that are only played through the panning functions to mono. Resample the 96/48 kHz files
+     to 44.1 kHz (the Vita backend outputs 44.1 kHz stereo).
+   - Stream every long sound (music, radio chatter, long ambiences) with `WavStream`.
+   - Only if measurements still require it: a small custom SoLoud `AudioSource` that keeps
+     samples as 16-bit (halves memory again). This extends SoLoud; it is not a second library.
+2. **CPU.** SoLoud's SIMD mixing path is x86-only (`SOLOUD_SSE_INTRINSICS`), so on the Vita
+   it mixes with scalar code. 64 voices plus up to ~4 Vorbis streams on a Cortex-A9 at
+   333–444 MHz must be benchmarked on hardware before CB content is built on it.
+3. **Load stutter.** CB loads a sound on its first play during gameplay (`PlaySound_Strict`).
+   Decoding Ogg at that moment would hitch on the Vita: load each zone's sounds during
+   room/zone loading or on a loader thread instead.
+4. **Semantics to verify by ear:** pan law (CB passes −1…1 to FMOD 3's pan; SoLoud's `setPan`
+   law may differ) and absolute-Hz pitch.
+
+## System services — direct Vita APIs (D-109)
+
+`platform/` wraps only what the game needs: controls (`SceCtrl`), power/clock (`ScePower`),
+time, file paths (`app0:` read-only, `ux0:data/DAVG00087/` writable), logging. No SDL.
+
+## Content pipeline (offline, in WSL)
+
+Python tools under `tools/`, reading `reference/original/` and writing converted files that end
+up in `assets/` (exact location decided with the first converter):
+
+| Input | Output |
+|---|---|
+| `.x`, `.b3d`, `.3ds` | Own binary mesh (+ skin/animation for `mental.b3d`), axes and winding as Blitz3D loads them |
+| `.jpg`, `.png` | DXT1 / DXT5 texture files with mipmaps |
+| `.ttf` (`Pretext.TTF`, substitute for missing `Courier.ttf`) | Bitmap font atlas + metrics at the sizes the game uses |
+| `.ogg` | Copied as is (lowercase, space-free names) |
+
+Paths are normalised (lowercase, `/`, no spaces); a manifest maps original Blitz paths to
+packaged ones. See [ASSETS.md](ASSETS.md).
+
+## Engine (shared with the future CB port)
+
+A Blitz3D-like runtime (`src/engine/`) on top of vitaGL and SoLoud: entities/pivots with parent
+transforms, camera + fog, meshes and skinned meshes, sprites, ellipsoid sliding collisions,
+picking/visibility, 3D sound emitters, 2D images and text, blur/vignette. Behaviour is ported
+from `reference/blitz3d/` (zlib licence: keep its notice in ported files). It contains no
+SCP-087-B code, so it can later move to its own repository for the CB port.
+
+## What is intentionally not in the stack
+
+- No PC/desktop build, no SDL, no OpenAL, no FreeType or image decoding at runtime.
+- No second renderer (native GXM) and no audio fallback.
+- No networking (multiplayer is out of scope, D-104).

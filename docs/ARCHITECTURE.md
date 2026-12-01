@@ -1,8 +1,9 @@
 # Architecture
 
-**Status: proposal.** Only `src/main.cpp` (black canvas) exists. Folder names below are the
-intended layout; create them when the first code for them is written, not before. Library
-choices are open: [DECISIONS.md](DECISIONS.md) D-101 … D-108.
+**Status: accepted layout, not yet implemented.** Only `src/main.cpp` (black canvas) exists.
+Create folders when the first code for them is written, not before. Libraries and formats:
+[STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
+The engine is meant to be reused for the SCP – Containment Breach port later.
 
 ## Goal
 
@@ -14,27 +15,25 @@ same generation, events, timings, sounds and endings, adapted to 960×544 and Vi
 ```
 src/
   main.cpp      Entry point: init platform, run the fixed-step main loop, shut down.
-  platform/     Everything that includes <psp2/...>: display/GPU bring-up, controls, audio
-                output, file paths (app0:/ux0:data), power/clock, time, logging sink.
+  platform/     Everything that includes <psp2/...>: vitaGL initialisation, controls,
+                file paths (app0:/ux0:data), power/clock, time, logging sink.
   core/         Pure C++, no Vita headers: fixed 60 Hz clock, Blitz math helpers (bb_int,
                 Distance2, CurveValue …), Blitz RNG, INI settings, logging API.
-  engine/       Small Blitz3D-like runtime used by the game: entities/pivots with parent
-                transforms, camera + fog, static and skinned meshes, sprites, ellipsoid sliding
+  engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
+                camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
-                text, feedback blur and vignette. Backend-specific code (renderer, audio
-                library) stays behind narrow interfaces inside engine/ or platform/.
+                bitmap text, feedback blur and vignette. engine/render/ is the only place
+                that calls vitaGL; engine/audio/ the only place that uses SoLoud.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
-tools/          Host-side Python tools (deploy, art, asset inventory; later the asset pipeline).
-tests/          Host-side tests. Later: core/ and generation tests compiled for the PC and
-                checked against reference oracles (Blitz RNG, CreateMap output).
+tools/          Python tools run in WSL (deploy, art, asset inventory, asset converters).
+tests/          Python tests for tools/.
 assets/         Files packed into the VPK as app0:/assets/... (converted media).
 ```
 
-Dependency direction: `game → engine → platform`; everyone may use `core`. `core/` and as much
-of `game/` as possible should compile on the host, so generation and event logic can be unit
-tested without a console.
+Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
+Vita and library headers (plain C++), so it stays easy to reason about and to reuse for CB.
 
 ## Mapping from the original
 
@@ -67,8 +66,8 @@ behaviours depend on it.
 - `app0:` (the installed package) is read-only. Writable data goes to `ux0:data/DAVG00087/`.
 - File systems are case-insensitive, but keep all runtime paths lowercase and space-free anyway.
 - No system TTF rendering, no mouse/keyboard on a stock console.
-- Shaders: GXM needs precompiled `.gxp` or a runtime compiler (`libshacccg.suprx` on the
-  console). This shapes D-101.
+- Shaders: vitaGL compiles our shaders at runtime through `libshacccg.suprx` (required on the
+  console and in Vita3K). Compile the small shader set once at startup, never during gameplay.
 - Keep heavy work out of the frame: load and convert assets before gameplay; avoid per-frame
   allocation; stream long music.
 - Rendering guidance for this scene: baked/vertex lighting, persistent vertex/index buffers,
@@ -79,9 +78,12 @@ behaviours depend on it.
 
 | Level | What | Where |
 |---|---|---|
-| Host unit tests | Tools (`tests/`), later `core/` RNG and generation vs reference oracles | `python3 -m unittest discover -s tests` (+ a host CMake preset when C++ tests exist) |
+| Tool tests | `tools/` (deployer, asset inventory) | `python3 -m unittest discover -s tests` |
 | Build | `./build.sh` must succeed with zero warnings in project code | WSL + VitaSDK |
 | Package | `unzip -l build/vita/game.vpk` lists the expected files | WSL |
-| Hardware | Launch on Vita, compare with the original Windows build side by side | Owner |
+| In-game checks | Debug overlays/logs comparing values with the original (e.g. generated `FloorActions`, RNG sequence for a fixed seed) | Vita3K |
+| Emulator | Day-to-day behaviour | Vita3K (D-111) |
+| Hardware | Performance, audio, controls; side by side with the original Windows build | Owner, console |
 
-Never report a hardware result that was not observed on a console.
+No PC build exists (D-110). Never report a hardware result that was not observed on a console,
+and label Vita3K-only observations as such.

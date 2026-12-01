@@ -64,6 +64,20 @@ If a deploy was interrupted, inspect `ux0:data/DAVG00087-deploy/`:
 - Remove the `-deploy` folder only when the app folder is confirmed good; the deployer refuses
   to run while it exists, on purpose.
 
+## Vita3K emulator
+
+Day-to-day testing runs in Vita3K (D-111); the console is for acceptance.
+
+1. `./build.sh` (no Vita or USB needed).
+2. In Vita3K install `build/vita/game.vpk` (on Windows the WSL path is
+   `\\wsl$\Ubuntu\home\<user>\dev\vita\scp-087b-vita\build\vita\game.vpk`; adjust the
+   distro name). Reinstall after every build.
+3. Once vitaGL is linked, Vita3K needs `libshacccg.suprx` in its emulated `ur0:data/`, the same
+   as a console. Confirm this with the first vitaGL build.
+
+Results seen only in Vita3K are reported as Vita3K results; performance, audio latency and
+controls are judged on hardware.
+
 ## Tests
 
 `python3 -m unittest discover -s tests -v` runs the deployer against a simulated card in a

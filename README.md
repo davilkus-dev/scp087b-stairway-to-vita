@@ -5,7 +5,10 @@ game about descending an endless stairwell. The goal is the original game, faith
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
 **Current stage:** project skeleton. The app boots to an empty **black screen** and idles until
-closed. No renderer or audio library has been chosen yet.
+closed. The stack is decided (vitaGL + SoLoud, see [docs/STACK.md](docs/STACK.md)); no engine
+code exists yet.
+
+PS Vita port by **Davilkus Games**.
 
 ## Quick start
 
@@ -32,6 +35,7 @@ cd ~/dev/vita/projects/scp-087b-vita              # keep the repo inside WSL, pa
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
+To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).
 
 ## Repository map
 
@@ -39,15 +43,15 @@ VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Tas
 .
 ├── src/main.cpp            Entry point (currently: black framebuffer, idle loop)
 ├── assets/                 Packed into the VPK as app0:/assets/... (empty for now)
-├── sce_sys/                LiveArea: icon0, pic0, bg, startup (placeholders), template.xml
-├── cmake/Game.cmake        Package identity: Title ID DAVG00087, name, version, owner UUID
+├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
+├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
 ├── CMakeLists.txt          Target, sources (explicit list), VPK packaging
 ├── CMakePresets.json       vita / vita-release / vita-debug → build/<preset>/
 ├── build.sh, deploy.sh     The only supported entry points for building and deploying
 ├── tools/
 │   ├── deploy.py           Transactional USB deployer with ownership checks
 │   ├── asset_inventory.py  Cross-checks original source vs. shipped media
-│   └── make_art.py         Placeholder LiveArea art generator
+│   └── make_art.py         Placeholder LiveArea art generator (bubble, LiveArea, EN/RU logos)
 ├── tests/                  Host-side unit tests for tools/
 ├── docs/                   Design, porting and process documentation (below)
 └── reference/              READ-ONLY: original game, engine source, web port, Vita libraries
@@ -58,6 +62,7 @@ VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Tas
 | Document | Read it when |
 |---|---|
 | [AGENTS.md](AGENTS.md) | You are an AI agent (or a new contributor): rules and workflow |
+| [docs/STACK.md](docs/STACK.md) | Which libraries and formats we use, and how |
 | [docs/SOURCE_MAP.md](docs/SOURCE_MAP.md) | Finding anything in the original `game.bb` / `server.bb` |
 | [docs/PORTING_GUIDE.md](docs/PORTING_GUIDE.md) | Translating Blitz3D code to C++ without changing behaviour |
 | [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) | Proposed code layout and Vita constraints |
@@ -76,22 +81,37 @@ VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Tas
 | Build | CMake ≥ 3.21 presets + Ninja, via `build.sh` | Decided |
 | Packaging | `vita_create_self` / `vita_create_vpk`, safe (non-UNSAFE) homebrew | Decided |
 | Deployment | VitaShell USB + `tools/deploy.py` | Decided |
-| Renderer | vitaGL or native GXM | **Open** (D-101) |
-| Audio | — | **Open** (D-102) |
-| Text / fonts | — | **Open** (D-103) |
-| Asset formats & pipeline | — | **Open** (D-107) |
+| Renderer | vitaGL (VitaSDK package) | Decided (D-101) |
+| Audio | SoLoud (VitaSDK package, native Vita backend) | Decided (D-102) |
+| System services | Direct Vita APIs, no SDL | Decided (D-109) |
+| Text / fonts | Bitmap fonts baked offline from TTF | Decided (D-103) |
+| Asset formats | DXT1/DXT5 textures, own mesh format, original Ogg audio | Decided (D-107) |
+| Testing | Vita3K day to day, console for acceptance; no PC build | Decided (D-110, D-111) |
+
+One library per area, no fallbacks (D-015).
 
 ## Identity and artwork
 
-Title ID `DAVG00087` (self-assigned), version `00.01`, owner UUID in `cmake/Game.cmake`. Do not
-change the Title ID or UUID for updates. LiveArea images in `sce_sys/` are generated
-placeholders (opaque, 8-bit palette PNG: icon0 128×128, pic0 960×544, bg 840×500,
-startup 280×158); replace them with real art before release.
+All identity values live in `cmake/Game.cmake`:
+
+| Item | Value |
+|---|---|
+| Title ID | `DAVG00087` (self-assigned; never change for updates, same for the owner UUID) |
+| Version | `00.01` |
+| Title / under the bubble | SCP-087-B Extended Edition / SCP-087-B |
+| Russian title / under the bubble | SCP-087-B Расширенное издание / SCP-087-B |
+
+The LiveArea screen (`sce_sys/livearea/contents/template.xml`, `psmobile` style) shows the logo,
+credits, a link to the SCP-087 article and a licence line, in English or Russian depending on
+the console language. Images are placeholders generated by `tools/make_art.py` (opaque 8-bit
+palette PNG: icon0 128×128, pic0 960×544, bg 840×500, startup 280×158, logo_en/logo_ru
+440×150); replace them with real art before release. Details: D-112.
 
 ## Credits and licensing
 
 - *SCP-087-B* (2012) by Regalis (Joonas Rikkonen); *Extended Edition* by JackFastGame; Russian
   localisation credits in `reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt`.
+- PS Vita port by Davilkus Games.
 - Based on SCP-087 from the SCP Foundation wiki. SCP Foundation content is generally
   CC BY-SA 3.0; the game archives contain no licence file of their own. Settle attribution and
   licensing before any public release.

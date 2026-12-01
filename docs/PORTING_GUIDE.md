@@ -106,9 +106,13 @@ int   Rand(int from, int to = 1)     { if (to < from) std::swap(from, to);
 - `CreateListener(camera)` with defaults rolloff=1, doppler=1, distance=1
   (`bbruntime/bbblitz3d.cpp:2144`).
 - Channel control used by the game: only `ChannelVolume`, `ChannelPlaying` and `StopChannel`.
+- `Load3DSound` loads the sample as **mono** (`FSOUND_FORCEMONO`, `gxruntime/gxaudio.cpp:217`);
+  `LoadSound` keeps stereo but plays 2D.
 - All original audio is Ogg Vorbis (112 files). Music files are long; stream them.
 - `SoundChannel` is reused for voice lines, intro and radio; several waits are
   `While ChannelPlaying(...)` loops (e.g. intro `game.bb:775`, 795) — they block the frame.
+- On Vita these map to SoLoud through the engine sound API; the command-by-command table is in
+  [STACK.md](STACK.md#audio--soloud). Update the listener once per tick, after the camera moves.
 
 ## 7. 2D and UI
 
@@ -117,8 +121,8 @@ int   Rand(int from, int to = 1)     { if (to < from) std::swap(from, to);
   configurable (default 800×600) in game; some art is scaled from 1280×720 or 1920×1080.
   Vita is 960×544 (16:9-ish): scale by height and centre, decide per screen.
 - Fonts: `GFX\pretext.ttf` (shipped as `Pretext.TTF`) and `GFX\Courier.ttf` (**not shipped**:
-  Blitz silently falls back to a default font). Vita has no system TTF API for homebrew; a
-  font rasteriser or pre-baked bitmap font is needed (open decision).
+  Blitz silently falls back to a default font). On Vita all text uses bitmap fonts baked
+  offline at the sizes the game asks for (D-103); `Courier.ttf` gets a substitute.
 
 ## 8. Input mapping (proposal — confirm in DECISIONS.md before implementing)
 
@@ -138,12 +142,13 @@ Touch screen / rear touch / motion are unused by the original; leave them unused
 
 - `options.ini` is read at start and **written** during the launcher and the pause menu
   (`PutINIValue`). On Vita: `app0:` is read-only; store settings in `ux0:data/DAVG00087/`
-  (or save data, open decision). Never write inside `ux0:app/DAVG00087/` — the deploy tool
-  replaces that folder wholesale.
+  (D-014). Never write inside `ux0:app/DAVG00087/` — the deploy tool replaces that folder
+  wholesale.
 - Path rules for game data on Vita: forward slashes, normalised lowercase names, no spaces
   (`docs/ASSETS.md`).
 
-## 10. Out of scope until decided
+## 10. Out of scope
 
 Multiplayer (`server.bb` networking, chat, spooks), the auto-updater (`Download`), the
-Windows launcher (`game.bb:54–358`) and `bumpmapping.bb`. See [DECISIONS.md](DECISIONS.md).
+Windows launcher (`game.bb:54–358`, replaced by a Vita start menu) and `bumpmapping.bb`.
+See D-104 in [DECISIONS.md](DECISIONS.md).

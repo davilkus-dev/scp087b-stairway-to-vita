@@ -3,8 +3,8 @@
 // Current stage: empty black canvas. Allocates one 960x544 framebuffer, clears it to black,
 // hands it to the display and idles on vblank until the user closes the app from LiveArea.
 //
-// No renderer or audio library has been chosen yet (docs/DECISIONS.md). When one is, this
-// raw framebuffer goes away: vitaGL or a native GXM backend owns display memory instead.
+// Placeholder until rendering work starts: then vitaGL (docs/STACK.md, D-101) takes over the
+// display and this raw framebuffer code is removed.
 #include <psp2/display.h>
 #include <psp2/kernel/processmgr.h>
 #include <psp2/kernel/sysmem.h>

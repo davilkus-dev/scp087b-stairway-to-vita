@@ -33,7 +33,7 @@ textures by file name (Blitz looks for them next to the model).
 
 | Issue | Detail | Handling (proposal) |
 |---|---|---|
-| Missing file | `GFX\Courier.ttf` (`game.bb:39`, 392) — Blitz falls back to its default font | Decide a substitute font (D-103) |
+| Missing file | `GFX\Courier.ttf` (`game.bb:39`, 392) — Blitz falls back to its default font | Bake a substitute font (D-103) |
 | Missing file | `SFX\Monsters\act_radio6.ogg` (`game.bb:556`) and `SFX\Events\transision.ogg` (593) — load fails silently, sound never plays | Keep silent; do not invent audio |
 | Case mismatch | Code loads `GFX\pretext.ttf`, file is `GFX/Pretext.TTF` | Normalise all names to lowercase |
 | Spaces in names | Five music files (`SFX/Music/Deep Hell.ogg`, …) and `GFX/new scene.dxs` | Replace spaces (`deep_hell.ogg`); VPK packaging rejects spaces |
@@ -49,9 +49,10 @@ textures by file name (Blitz looks for them next to the model).
 two ambients and two event sounds. In-game text is English in both versions. How to ship it is
 decision D-106.
 
-## Pipeline (to be designed after D-101/D-102)
+## Pipeline
 
-Requirements regardless of formats:
+Formats are decided (D-107, [STACK.md](STACK.md#content-pipeline-offline-in-wsl)); the
+converters are not written yet. Requirements:
 
 1. Input: the reference tree (never modified). Output: a generated tree that is either
    committed under `assets/` or produced into the build directory — decide once.
@@ -61,11 +62,14 @@ Requirements regardless of formats:
    paths (`GFX\npc\173.jpg`) to packaged paths so ported code can use original names.
 5. Meshes: convert `.x`/`.b3d`/`.3ds` to a compact binary the engine loads directly
    (positions, normals, UVs, vertex colours, materials, skinning for `mental.b3d`). Preserve
-   Blitz3D's left-handed coordinates and winding. `reference/web-port/tools/legacy_models.py`,
-   `static_b3d.py` and `b3d_animation.py` (same folder) document format quirks (DeleD `;;,` typo, material
-   names with spaces).
-6. Textures: GPU-friendly formats per D-101 (GXT/DXT/PVRTC or raw), power-of-two handling,
-   mipmaps where the original had them.
-7. Audio: per D-102. Music streamed; short effects decoded once.
+   Blitz3D's left-handed coordinates and winding (port the logic of
+   `reference/blitz3d/blitz3d/loader_x.cpp` / `loader_b3d.cpp`).
+   `reference/web-port/tools/legacy_models.py`, `static_b3d.py` and `b3d_animation.py` (same
+   folder) document format quirks (DeleD `;;,` typo, material names with spaces).
+6. Textures: DXT1 for opaque, DXT5 when the image has alpha, with mipmaps; check how vitaGL
+   handles non-power-of-two sizes before deciding whether to resize.
+7. Audio: the original Ogg Vorbis files, renamed only. SoLoud streams music (`WavStream`) and
+   decodes short effects once (`Wav`).
+8. Fonts: TTF → bitmap atlas + metrics at the sizes the game uses (D-103).
 
 Large originals stay out of `assets/` until the pipeline decides their final form.

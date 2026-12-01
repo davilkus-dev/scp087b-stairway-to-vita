@@ -43,12 +43,12 @@ code looks the way it does, never as the behaviour to port.
 | `web-port/tests/reference/*.cpp`, `*.py` | Reimplementations of original sub-systems used as test oracles | Starting points for C++ unit tests (RNG, generation, poses). |
 | `web-port/reports/singleplayer-source-coverage.json` | 53-ID source coverage ledger | Checklist of ACT handlers to port. |
 | `web-port/tools/*.py` | `.x`/`.b3d` parsing and conversion scripts | Ideas for the Vita asset pipeline. |
-| `vita/samples/` | Official VitaSDK samples (CMake) | ctrl, touch, audio, power, debugscreen, soloud, sdl2/sdl3, pretty_livearea. |
+| `vita/samples/` | Official VitaSDK samples (CMake) | `soloud` (our audio, D-102), `ctrl`, `power`, `pretty_livearea` (LiveArea template syntax). SDL samples are not relevant (no SDL, D-109). |
 | `vita/vita-headers/include/psp2/` | SDK headers (also installed with VitaSDK) | Grep for API signatures and constants. `docs/` has Doxygen notes. |
-| `vita/vitaGL/` | OpenGL-style wrapper over GXM (+ samples) | Renderer option A. |
-| `vita/gxmfun/` | Minimal raw GXM sample with Cg shaders | Renderer option B (native GXM) starting point. |
-| `vita/vitaShaRK/` | Runtime Cg shader compiler | Only with native GXM or vitaGL custom shaders. |
-| `vita/libvita2d/` | 2D drawing over GXM | Reference for GXM setup; 2D/UI only. |
+| `vita/vitaGL/` | OpenGL-style wrapper over GXM (+ samples) | **Our renderer (D-101).** API, build flags (README), link lines (`samples/*/Makefile`). |
+| `vita/gxmfun/` | Minimal raw GXM sample with Cg shaders | Background on what vitaGL does underneath. Not used directly. |
+| `vita/vitaShaRK/` | Runtime Cg shader compiler | Used by vitaGL internally (needs `libshacccg.suprx`). |
+| `vita/libvita2d/` | 2D drawing over GXM | Background only. Not used (2D goes through vitaGL). |
 
 ## Notes
 
