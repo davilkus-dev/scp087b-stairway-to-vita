@@ -38,15 +38,14 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 Targets to measure on hardware and record in D-108: time to first image, time to main menu
 (cold and warm start), peak memory during boot.
 
-## Graphics groundwork (when vitaGL is first linked)
+## Graphics groundwork
 
-- Run the [developer graphics probe](../tools/graphics_probe/README.md) on hardware for the
-  shader binary round trip and the offscreen MSAA and history checks.
-- Add vitaGL as a git submodule pinned to one commit; build it from CMake with
-  `NO_DEBUG=1 NO_SPLASHSCREEN=1` and link that build, not the VitaSDK package (D-101).
-- Build `tools/shader_baker/` (see its TODO.md) and commit the baked shader binaries.
-- Verify on the console with `ur0:data/libshacccg.suprx` temporarily renamed: the game must boot
-  and render without it.
+- The game and [developer graphics probe](../tools/graphics_probe/README.md) link the same pinned
+  vitaGL build with `NO_DEBUG=1 NO_SPLASHSCREEN=1` (D-101).
+- The game boot test uses the baker's triangle program packaged in the game VPK. Verify it on
+  hardware with `ur0:data/libshacccg.suprx` temporarily renamed. See the main README for setup.
+- Add the production shader set and source manifest to `tools/shader_baker/` before packaging the
+  final boot artwork.
 
 ## Brightness setup on first launch
 

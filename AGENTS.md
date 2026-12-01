@@ -2,8 +2,8 @@
 
 Native PS Vita port (VitaSDK, C++17, CMake/Ninja, built in WSL2 Ubuntu) of the Blitz3D game
 SCP-087-B Extended Edition v4.1, by Davilkus Games. Goal: behave like the original. The engine
-is meant to be reused later for SCP – Containment Breach. Current stage: `src/main.cpp` shows a
-black screen; the stack is decided but no engine code exists yet.
+is meant to be reused later for SCP – Containment Breach. Current stage: `src/main.cpp` boots the
+vitaGL renderer and presents a triangle from a baked program packaged in the game VPK.
 
 **Stack (docs/STACK.md):** vitaGL for graphics, SoLoud for audio, direct Vita APIs for system
 services, offline-converted assets (DXT textures, own mesh format, baked bitmap fonts, original
