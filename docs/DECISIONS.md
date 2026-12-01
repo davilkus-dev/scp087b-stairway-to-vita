@@ -74,6 +74,12 @@ to bake shaders. vitaGL tries to load the compiler at start-up but continues wit
 (`start_shader_compiler()` in `source/gxm.c`); its built-in clear/blit shaders are precompiled.
 Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
+**Hardware result (2026-12-01):** S-5 passed on the owner's PS Vita Slim (latest SoC
+revision, as reported). Shader Baker exported the triangle program, and Graphics Probe drew
+the moving triangle with `libshacccg.suprx` renamed. The owner also observed both frame-history
+panes and saw the right pane freeze. The native-scale 1× vs 4× comparison and NPOT DXT upload
+checks are pending on hardware.
+
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
 (inverse-distance attenuation), Ogg Vorbis decoding and music streaming. OpenAL Soft was
