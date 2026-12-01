@@ -202,8 +202,21 @@ measurements here.
 **S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
 profiles and verified restoration of the starting values on the same Vita Slim. When Cross
 started the test, the owner observed a brief flicker with black horizontal lines before the
-left panel turned green. The cause was not isolated. The tested build updated a single framebuffer
-in place. Its log contains six successful restores to 333/222/41/111 MHz.
-Check presentation during a profile change with the double-buffered game renderer
+left panel turned green. The cause was not isolated. This probe updates a single framebuffer
+in place. Check presentation during a profile change with the double-buffered game renderer
 before choosing when to apply clock changes. The production clock policy and frame budgets
 remain open.
+
+**Evidence from `platform.log`, 2026-12-01.** The lines below are from the first test cycle
+(the explicit profile names are shown above each readback). The log contains six successful
+restores to the captured pre-test values.
+
+```text
+S-3 launch baseline: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+Battery saver
+  Requested profile readback: ARM=333 BUS=222 GPU=111 GPU XBAR=111 (MHz, negative values are errors)
+Performance
+  Requested profile readback: ARM=444 BUS=222 GPU=222 GPU XBAR=166 (MHz, negative values are errors)
+  Restored readback: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+S-3 restore: PASS
+```

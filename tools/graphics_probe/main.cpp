@@ -111,6 +111,10 @@ int main() {
     InitGraphics();
     sceIoMkdir(kDirectory, 0777);
     WriteLog(kLogPath, "Graphics Probe started.");
+    SceIoStat pending{};
+    if (sceIoGetstat(kPendingDirectory, &pending) >= 0) {
+        Fail("FAIL: a shader bake was interrupted. Re-run Shader Baker with the compiler available.");
+    }
     const GLuint program = LoadProgram(kBinaryPath);
     const GLint offsetLocation = glGetUniformLocation(program, "offsetX");
     if (offsetLocation == -1) {

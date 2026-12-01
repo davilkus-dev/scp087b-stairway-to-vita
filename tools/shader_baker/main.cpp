@@ -1,5 +1,11 @@
 #include "probe.h"
 
+#include <psp2/io/fcntl.h>
+
+#include <array>
+#include <cerrno>
+#include <string>
+#include <sys/stat.h>
 #include <vector>
 
 namespace {
@@ -99,6 +105,138 @@ bool WriteBinary(const char *binaryPath, const std::vector<unsigned char> &bytes
     return true;
 }
 
+constexpr char kWorkDirectory[] = "ux0:data/DAVG00087-shaders/bake-work";
+
+struct Output {
+    const char *path;
+    const char *filename;
+    const char *backup;
+    const std::vector<unsigned char> &bytes;
+};
+using Outputs = std::array<Output, 2>;
+
+enum class PathKind { Missing, File, Directory, Other, Error };
+
+PathKind Inspect(const std::string &path) {
+    struct stat status{};
+    if (::stat(path.c_str(), &status) != 0) {
+        return errno == ENOENT ? PathKind::Missing : PathKind::Error;
+    }
+    if (S_ISREG(status.st_mode)) {
+        return PathKind::File;
+    }
+    return S_ISDIR(status.st_mode) ? PathKind::Directory : PathKind::Other;
+}
+
+std::string Under(const char *directory, const char *filename) {
+    return std::string(directory) + '/' + filename;
+}
+
+bool Move(const std::string &from, const std::string &to) {
+    // Every rename should have a vacant destination, including on filesystems
+    // that support replacing an existing target.
+    if (Inspect(to) == PathKind::Missing && sceIoRename(from.c_str(), to.c_str()) >= 0) {
+        return true;
+    }
+    WriteLog(kLogPath, ("Could not rename " + from + " to " + to).c_str(), "a");
+    return false;
+}
+
+bool ClearWorkDirectory(const Outputs &outputs) {
+    const PathKind work = Inspect(kWorkDirectory);
+    if (work == PathKind::Missing) {
+        return true;
+    }
+    if (work != PathKind::Directory) {
+        return false;
+    }
+    for (const auto &output : outputs) {
+        for (const char *name : {output.filename, output.backup}) {
+            const auto path = Under(kWorkDirectory, name);
+            const PathKind kind = Inspect(path);
+            if (kind != PathKind::Missing &&
+                (kind != PathKind::File || sceIoRemove(path.c_str()) < 0)) {
+                return false;
+            }
+        }
+    }
+    return sceIoRmdir(kWorkDirectory) >= 0;
+}
+
+bool RestorePreviousPair(const Outputs &outputs) {
+    for (const auto &output : outputs) {
+        const auto staged = Under(kPendingDirectory, output.filename);
+        const auto backup = Under(kPendingDirectory, output.backup);
+        const PathKind stagedKind = Inspect(staged);
+        const PathKind backupKind = Inspect(backup);
+        if ((stagedKind != PathKind::File && stagedKind != PathKind::Missing) ||
+            (backupKind != PathKind::File && backupKind != PathKind::Missing)) {
+            return false;
+        }
+        // A consumed staging file was published. Move it back before restoring
+        // the backup so either step can be retried after interruption.
+        if (stagedKind == PathKind::Missing && !Move(output.path, staged)) {
+            return false;
+        }
+        if (backupKind == PathKind::File && !Move(backup, output.path)) {
+            return false;
+        }
+    }
+    return Move(kPendingDirectory, kWorkDirectory);
+}
+
+bool PublishPair(const Outputs &outputs) {
+    if (!ClearWorkDirectory(outputs)) {
+        WriteLog(kLogPath, "Could not clear the previous bake-work directory.", "a");
+        return false;
+    }
+    const auto pending = Inspect(kPendingDirectory);
+    if (pending != PathKind::Missing &&
+        (pending != PathKind::Directory || !RestorePreviousPair(outputs) || !ClearWorkDirectory(outputs))) {
+        WriteLog(kLogPath, "Could not recover the interrupted bake. Keep bake-pending and its files.", "a");
+        return false;
+    }
+
+    if (sceIoMkdir(kWorkDirectory, 0777) < 0) {
+        WriteLog(kLogPath, "Could not create the bake-work directory.", "a");
+        return false;
+    }
+    for (const auto &output : outputs) {
+        if (!WriteBinary(Under(kWorkDirectory, output.filename).c_str(), output.bytes)) {
+            return false;
+        }
+    }
+    if (!Move(kWorkDirectory, kPendingDirectory)) {
+        return false;
+    }
+
+    const bool published = [&] {
+        for (const auto &output : outputs) {
+            const auto original = Inspect(output.path);
+            if (original != PathKind::Missing &&
+                (original != PathKind::File || !Move(output.path, Under(kPendingDirectory, output.backup)))) {
+                return false;
+            }
+        }
+        for (const auto &output : outputs) {
+            if (!Move(Under(kPendingDirectory, output.filename), output.path)) {
+                return false;
+            }
+        }
+        // Once this rename succeeds, both public files belong to the new bake.
+        return Move(kPendingDirectory, kWorkDirectory);
+    }();
+
+    if (!published && !RestorePreviousPair(outputs)) {
+        WriteLog(kLogPath, "Rollback incomplete. Keep bake-pending and retry with the compiler available.", "a");
+        return false;
+    }
+    if (!ClearWorkDirectory(outputs)) {
+        WriteLog(kLogPath, "Could not remove bake-work after completing the transaction.", "a");
+    }
+    return published;
+}
+
 } // namespace
 
 int main() {
@@ -106,9 +244,13 @@ int main() {
     sceIoMkdir(kDirectory, 0777);
     WriteLog(kLogPath, "Baking the graphics probe programs.");
     std::vector<unsigned char> triangle, texture;
+    const Outputs outputs{{
+        {kBinaryPath, "probe.bin", "probe.previous", triangle},
+        {kTextureBinaryPath, "texture.bin", "texture.previous", texture},
+    }};
     const bool success = Bake("app0:triangle.vert", "app0:triangle.frag", triangle) &&
                          Bake("app0:texture.vert", "app0:texture.frag", texture) &&
-                         WriteBinary(kBinaryPath, triangle) && WriteBinary(kTextureBinaryPath, texture);
+                         PublishPair(outputs);
     WriteLog(kLogPath, success ? "PASS: wrote probe.bin and texture.bin" : "FAIL: bake failed", "a");
     ShowStatus(success);
 }

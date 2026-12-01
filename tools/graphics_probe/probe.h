@@ -12,6 +12,7 @@ namespace graphics_probe {
 constexpr int kWidth = 960;
 constexpr int kHeight = 544;
 constexpr char kDirectory[] = "ux0:data/DAVG00087-shaders";
+constexpr char kPendingDirectory[] = "ux0:data/DAVG00087-shaders/bake-pending";
 constexpr char kBinaryPath[] = "ux0:data/DAVG00087-shaders/probe.bin";
 constexpr char kTextureBinaryPath[] = "ux0:data/DAVG00087-shaders/texture.bin";
 constexpr std::uint32_t kFormat = 0x31504256; // VBP1
