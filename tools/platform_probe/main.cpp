@@ -27,19 +27,30 @@ class Screen {
 public:
     bool Init(std::FILE *log) {
         const SceUID block = sceKernelAllocMemBlock("platform_probe_fb", SCE_KERNEL_MEMBLOCK_TYPE_USER_CDRAM_RW,
-                                                  kBlockBytes, nullptr);
+                                                  2 * kBlockBytes, nullptr);
         void *base = nullptr;
         const int result = block < 0 ? block : sceKernelGetMemBlockBase(block, &base);
         if (result < 0 || base == nullptr) {
             std::fprintf(log, "Display: could not allocate the framebuffer (%d).\n", result);
             return false;
         }
-        pixels_ = static_cast<std::uint32_t *>(base);
-        Show(kIdle, kIdle);
+        base_ = static_cast<std::uint32_t *>(base);
+        return Show(kIdle, kIdle, log);
+    }
+
+    bool Show(std::uint32_t clockColor, std::uint32_t audioColor, std::FILE *log) {
+        auto *pixels = base_ + back_ * (kBlockBytes / sizeof(*base_));
+        constexpr int kHalfWidth = kWidth / 2;
+        std::fill_n(pixels, kWidth * kHeight, kBackground);
+        for (int y = kMargin; y < kHeight - kMargin; ++y) {
+            auto *row = pixels + y * kWidth;
+            std::fill_n(row + kMargin, kHalfWidth - 2 * kMargin, clockColor);
+            std::fill_n(row + kHalfWidth + kMargin, kHalfWidth - 2 * kMargin, audioColor);
+        }
 
         SceDisplayFrameBuf frame{};
         frame.size = sizeof(frame);
-        frame.base = base;
+        frame.base = pixels;
         frame.pitch = kWidth;
         frame.pixelformat = SCE_DISPLAY_PIXELFORMAT_A8B8G8R8;
         frame.width = kWidth;
@@ -49,21 +60,18 @@ public:
             std::fprintf(log, "Display: sceDisplaySetFrameBuf returned %d.\n", displayResult);
             return false;
         }
+        const int waitResult = sceDisplayWaitSetFrameBuf();
+        if (waitResult < 0) {
+            std::fprintf(log, "Display: framebuffer wait returned %d.\n", waitResult);
+            return false;
+        }
+        back_ ^= 1;
         return true;
     }
 
-    void Show(std::uint32_t clockColor, std::uint32_t audioColor) const {
-        constexpr int kHalfWidth = kWidth / 2;
-        std::fill_n(pixels_, kWidth * kHeight, kBackground);
-        for (int y = kMargin; y < kHeight - kMargin; ++y) {
-            auto *row = pixels_ + y * kWidth;
-            std::fill_n(row + kMargin, kHalfWidth - 2 * kMargin, clockColor);
-            std::fill_n(row + kHalfWidth + kMargin, kHalfWidth - 2 * kMargin, audioColor);
-        }
-    }
-
 private:
-    std::uint32_t *pixels_ = nullptr;
+    std::uint32_t *base_ = nullptr;
+    unsigned back_ = 0;
 };
 
 } // namespace
@@ -100,17 +108,29 @@ int main() {
             break;
         }
         if ((pressed & SCE_CTRL_CROSS) && !restoreFailed) {
-            screen.Show(kRunning, audioColor);
+            if (!screen.Show(kRunning, audioColor, log)) {
+                std::fclose(log);
+                return 1;
+            }
             const auto result = platform_probe::TestClocks(log);
             restoreFailed = result == platform_probe::ClockResult::RestoreFailed;
             clockColor = result == platform_probe::ClockResult::Passed ? kPassed : kFailed;
-            screen.Show(clockColor, audioColor);
+            if (!screen.Show(clockColor, audioColor, log)) {
+                std::fclose(log);
+                return 1;
+            }
             std::fflush(log);
         }
         if ((pressed & SCE_CTRL_SQUARE) && !restoreFailed) {
-            screen.Show(clockColor, kRunning);
+            if (!screen.Show(clockColor, kRunning, log)) {
+                std::fclose(log);
+                return 1;
+            }
             audioColor = platform_probe::TestAudio(log) ? kPassed : kFailed;
-            screen.Show(clockColor, audioColor);
+            if (!screen.Show(clockColor, audioColor, log)) {
+                std::fclose(log);
+                return 1;
+            }
             std::fflush(log);
         }
     }

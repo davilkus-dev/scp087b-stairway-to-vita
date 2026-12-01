@@ -4,6 +4,7 @@
 #   ./build.sh               RelWithDebInfo (preset "vita", default)
 #   ./build.sh --release     Release        (preset "vita-release")
 #   ./build.sh --debug       Debug, -O0     (preset "vita-debug")
+#   ./build.sh --target APP  game (default), shader_baker, graphics_probe, or platform_probe
 #   ./build.sh --clean ...   delete build/<preset> first
 #   ./build.sh --verbose ... show full compiler command lines
 #
@@ -17,9 +18,27 @@ usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0
 
 preset="${VITA_PRESET:-vita}"
 clean=0
+target=game
+deploy=0
+build=1
+vpk_override=
+usb=()
 verbose=()
+if [[ ${1:-} == --deploy ]]; then
+    deploy=1
+    shift
+fi
 while (($#)); do
     case "$1" in
+        --target)
+            [[ $# -ge 2 ]] || die "--target needs an app name."
+            target=$2; shift ;;
+        --drive|--root|--vpk)
+            ((deploy)) && [[ $# -ge 2 ]] || die "$1 needs deploy.sh and a value."
+            if [[ $1 == --vpk ]]; then vpk_override=$2; else usb+=("$1" "$2"); fi
+            shift ;;
+        --no-build) ((deploy)) || die "Use --no-build with deploy.sh."; build=0 ;;
+        --install) ((deploy)) || die "Use --install with deploy.sh."; usb+=("$1") ;;
         -r|--release) preset=vita-release ;;
         -d|--debug) preset=vita-debug ;;
         -c|--clean) clean=1 ;;
@@ -34,14 +53,27 @@ case "$preset" in
     *) die "Unknown preset '$preset' (expected vita, vita-release or vita-debug)." ;;
 esac
 
+dir="build/$preset"
+case "$target" in
+    game) package_dir="$dir" ;;
+    shader_baker|graphics_probe) package_dir="$dir/tools/graphics_probe" ;;
+    platform_probe) package_dir="$dir/tools/platform_probe" ;;
+    *) die "Unknown target '$target'. Choose game, shader_baker, graphics_probe or platform_probe." ;;
+esac
+vpk="${vpk_override:-$package_dir/$target.vpk}"
+if ((!build)); then
+    ((clean == 0)) || die "--clean and --no-build cannot be combined."
+    exec python3 tools/deploy.py --vpk "$vpk" "${usb[@]}"
+fi
+
 export VITASDK="${VITASDK:-$HOME/vitasdk}"
 export PATH="$VITASDK/bin:$PATH"
 
 # --- Prerequisites --------------------------------------------------------------------------
 [[ -f "$VITASDK/share/vita.toolchain.cmake" ]] || die "VitaSDK not found at $VITASDK. Install it or export VITASDK."
 command -v arm-vita-eabi-gcc >/dev/null || die "arm-vita-eabi-gcc not found in $VITASDK/bin."
-for tool in cmake ninja unzip; do
-    command -v "$tool" >/dev/null || die "'$tool' is required (Ubuntu: sudo apt install cmake ninja-build unzip)."
+for tool in cmake ninja unzip python3 git; do
+    command -v "$tool" >/dev/null || die "'$tool' is required (Ubuntu packages: cmake ninja-build unzip python3 git)."
 done
 cmake_version="$(cmake --version | awk 'NR==1 {print $3}')"
 printf '3.21.0\n%s\n' "$cmake_version" | sort -V -C || die "CMake >= 3.21 required for presets (found $cmake_version)."
@@ -53,14 +85,17 @@ case "$PWD" in
 esac
 
 # --- Build ----------------------------------------------------------------------------------
-dir="build/$preset"
+git submodule update --init -- third_party/vitaGL
 if ((clean)); then
     rm -rf -- "$dir"
 fi
-cmake --preset "$preset"
-cmake --build --preset "$preset" --parallel "$(nproc)" ${verbose[@]+"${verbose[@]}"}
+# All targets share the same pinned library and cache. Only the selected VPK is built.
+cmake --preset "$preset" -DVITA_GRAPHICS_PROBE=ON -DVITA_PLATFORM_PROBE=ON
+cmake --build --preset "$preset" --target "$target.vpk-vpk" --parallel "$(nproc)" "${verbose[@]}"
 
-vpk="$dir/game.vpk"
 unzip -tq "$vpk" >/dev/null || die "$vpk failed the zip integrity check."
 printf '[OK] %s/%s (%s)\n' "$PWD" "$vpk" "$(du -h "$vpk" | cut -f1)"
-printf '[OK] Unstripped ELF for addr2line: %s/%s/game.elf\n' "$PWD" "$dir"
+printf '[OK] Unstripped ELF for addr2line: %s/%s/%s.elf\n' "$PWD" "$package_dir" "$target"
+if ((deploy)); then
+    exec python3 tools/deploy.py --vpk "$vpk" "${usb[@]}"
+fi

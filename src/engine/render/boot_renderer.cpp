@@ -1,0 +1,74 @@
+#include "boot_renderer.h"
+#include "shader_binary.h"
+
+#include <vitaGL.h>
+
+namespace boot_renderer {
+namespace {
+
+constexpr int kWidth = 960;
+constexpr int kHeight = 544;
+constexpr char kProgramPath[] = "app0:assets/shaders/boot-triangle.bin";
+
+void Present() {
+    vglSwapBuffers(GL_FALSE);
+}
+
+} // namespace
+
+const char *Init() {
+    vglInitExtended(0, kWidth, kHeight, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    glViewport(0, 0, kWidth, kHeight);
+
+    std::vector<unsigned char> bytes;
+    switch (shader_binary::Read(kProgramPath, bytes)) {
+    case shader_binary::ReadResult::Missing:
+        return "FAIL: packaged assets/shaders/boot-triangle.bin is missing.";
+    case shader_binary::ReadResult::Invalid:
+        return "FAIL: packaged boot shader header, size or checksum is invalid.";
+    case shader_binary::ReadResult::Loaded:
+        break;
+    }
+
+    const GLuint program = glCreateProgram();
+    glProgramBinary(program, 0, bytes.data(), static_cast<GLsizei>(bytes.size()));
+    GLint linked = GL_FALSE;
+    glGetProgramiv(program, GL_LINK_STATUS, &linked);
+    if (linked != GL_TRUE) {
+        return "FAIL: vitaGL could not link the baked boot program.";
+    }
+
+    // Match the position attribute and offset uniform in the hardware-tested triangle program.
+    const GLint offset = glGetUniformLocation(program, "offsetX");
+    if (offset == -1) {
+        return "FAIL: baked boot program is missing offsetX. Use probe.bin from Shader Baker.";
+    }
+
+    constexpr float vertices[] = {-0.34f, -0.48f, 0.34f, -0.48f, 0.0f, 0.48f};
+    GLuint buffer = 0;
+    glGenBuffers(1, &buffer);
+    glBindBuffer(GL_ARRAY_BUFFER, buffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(vertices), vertices, GL_STATIC_DRAW);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 0, nullptr);
+    glEnableVertexAttribArray(0);
+
+    glUseProgram(program);
+    glUniform1f(offset, 0.0f);
+    glDisable(GL_DEPTH_TEST);
+    glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
+    return nullptr;
+}
+
+void PresentTriangle() {
+    glClear(GL_COLOR_BUFFER_BIT);
+    glDrawArrays(GL_TRIANGLES, 0, 3);
+    Present();
+}
+
+void PresentFailure() {
+    glClearColor(0.65f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    Present();
+}
+
+} // namespace boot_renderer

@@ -9,27 +9,13 @@
 #   ./deploy.sh --root /mnt/e      already-mounted ux0 root
 #   ./deploy.sh --install          always stage the VPK for a VitaShell install
 #
-# Unrecognised options are passed to tools/deploy.py.
+#   ./deploy.sh --target graphics_probe --debug   deploy one developer app
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
 usage() { sed -n '2,/^set -euo/{/^set -euo/d;s/^# \{0,1\}//;p}' "${BASH_SOURCE[0]}"; }
 
-preset="${VITA_PRESET:-vita}"
-build=1
-forward=()
-while (($#)); do
-    case "$1" in
-        -r|--release) preset=vita-release ;;
-        -d|--debug) preset=vita-debug ;;
-        --no-build) build=0 ;;
-        -h|--help) usage; exit 0 ;;
-        *) forward+=("$1") ;;
-    esac
-    shift
+for arg in "$@"; do
+    case "$arg" in -h|--help) usage; exit 0 ;; esac
 done
-
-if ((build)); then
-    VITA_PRESET="$preset" ./build.sh
-fi
-exec python3 tools/deploy.py --vpk "build/$preset/game.vpk" ${forward[@]+"${forward[@]}"}
+exec ./build.sh --deploy "$@"

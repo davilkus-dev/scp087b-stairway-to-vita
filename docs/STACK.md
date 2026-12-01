@@ -29,7 +29,8 @@ long-term target. SCP-087-B is the first game on it.
 ## Graphics — vitaGL
 
 - vitaGL (OpenGL-style API over GXM), **built by us** from a pinned commit with
-  `NO_DEBUG=1 NO_SPLASHSCREEN=1`. Reference copy: `reference/vita/vitaGL/`.
+  `NO_DEBUG=1 NO_SPLASHSCREEN=1` (plus `HAVE_ACCURATE_MSAA=1` for multisampled render-to-texture;
+  the build currently also sets `HAVE_SHARK_LOG=1`, see D-101). Reference copy: `reference/vita/vitaGL/`.
 - Why: Blitz3D renders with Direct3D 7 fixed-function features (vertex and ambient light,
   linear fog, alpha/multiply/add blending, sprites, one skinned mesh, a feedback blur). vitaGL
   maps these directly; SCP – Containment Breach adds lightmaps and particles, also covered.

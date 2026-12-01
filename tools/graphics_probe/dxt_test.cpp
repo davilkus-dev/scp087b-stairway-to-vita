@@ -42,10 +42,10 @@ GLuint UploadPattern(int width, int height, GLenum format, const char *logPath) 
     glCompressedTexImage2D(GL_TEXTURE_2D, 0, format, width, height, 0,
                            static_cast<GLsizei>(blocks.size()), blocks.data());
 
-    const GLenum error = glGetError();
+    // The shared vitaGL build disables GL argument validation. The displayed panel is the check.
     char status[128];
-    std::snprintf(status, sizeof(status), "S-2: %s %dx%d upload returned GL error 0x%x; verify panel visually.",
-                  hasAlpha ? "DXT5" : "DXT1", width, height, static_cast<unsigned>(error));
+    std::snprintf(status, sizeof(status), "S-2: %s %dx%d upload submitted; verify panel visually.",
+                  hasAlpha ? "DXT5" : "DXT1", width, height);
     WriteLog(logPath, status, "a");
     return texture;
 }

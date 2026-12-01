@@ -2,8 +2,8 @@
 
 Native PS Vita port (VitaSDK, C++17, CMake/Ninja, built in WSL2 Ubuntu) of the Blitz3D game
 SCP-087-B Extended Edition v4.1, by Davilkus Games. Goal: behave like the original. The engine
-is meant to be reused later for SCP – Containment Breach. Current stage: `src/main.cpp` shows a
-black screen; the stack is decided but no engine code exists yet.
+is meant to be reused later for SCP – Containment Breach. Current stage: `src/main.cpp` boots the
+vitaGL renderer and presents a triangle from a baked program packaged in the game VPK.
 
 **Stack (docs/STACK.md):** vitaGL for graphics, SoLoud for audio, direct Vita APIs for system
 services, offline-converted assets (DXT textures, own mesh format, baked bitmap fonts, original
@@ -71,6 +71,11 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
 - Runtime behaviour is only known when the owner runs it in Vita3K or on a Vita. Never claim it.
   Say which one an observation came from (Vita3K is not proof of hardware behaviour), and mark
   performance numbers as measured or estimated.
+
+For authorized USB deployments, use the production pipeline through
+`deploy.sh --target <app>` or the Windows `deploy.cmd` launcher. Register new app targets in
+`build.sh`. The deployment authorization and ownership rules above apply to both launchers.
+In Windows instructions use the Vita drive `E:` (for example `E:\data\DAVG00087\boot.log`).
 
 ## Porting rules
 

@@ -47,10 +47,13 @@ endif()
 
 option(GAME_UNSAFE "Request extended (unsafe) homebrew permissions. Needs a concrete reason." OFF)
 
+include(cmake/VitaGL.cmake)
+
 # --- Game executable ------------------------------------------------------------------------
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
+  src/engine/render/boot_renderer.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -59,14 +62,7 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
-# Renderer and audio libraries are deliberately not linked yet: see docs/DECISIONS.md.
-target_link_libraries(game.elf PRIVATE
-  SceDisplay_stub
-  SceLibKernel_stub
-  stdc++
-  pthread
-  m
-)
+target_link_libraries(game.elf PRIVATE project_vitagl pthread)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
@@ -95,15 +91,71 @@ foreach(path IN LISTS _asset_files)
   list(APPEND GAME_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${path}" "${path}")
 endforeach()
 
-# Extra param.sfo entries. vita_create_vpk splits this string with UNIX shell rules, so each
-# NAME=value is quoted to keep spaces. TITLE itself comes from NAME below.
+# Stage the proven developer-baked program as a regular VPK entry.
+set(_default_boot_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.bin")
+# Migrate the old default in already-configured worktrees if the local copy is gone.
+if(VITA_BOOT_SHADER STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/scratch/probe.bin" AND NOT EXISTS "${VITA_BOOT_SHADER}")
+  unset(VITA_BOOT_SHADER CACHE)
+endif()
+set(VITA_BOOT_SHADER "${_default_boot_shader}" CACHE FILEPATH
+  "Triangle program exported by the project's Shader Baker")
+set(_boot_shader "${CMAKE_CURRENT_BINARY_DIR}/boot-triangle.bin")
+find_program(BUILD_PYTHON NAMES python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+set(_stage_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/stage_boot_shader.py")
+# Record the input path and current pin in the build rule. Run provenance checks before
+# packaging the checked-in binary; local experiments may supply an explicit override.
+set(_boot_shader_record_args)
+set(_boot_shader_record_deps)
+if(VITA_BOOT_SHADER STREQUAL _default_boot_shader)
+  set(_boot_shader_record_deps "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.json")
+  set(_boot_shader_record_args "${_boot_shader_record_deps}" "${vitagl_commit}")
+endif()
+add_custom_command(
+  OUTPUT "${_boot_shader}"
+  COMMAND "${BUILD_PYTHON}" "${_stage_shader}" "${VITA_BOOT_SHADER}" "${_boot_shader}"
+    ${_boot_shader_record_args}
+  DEPENDS "${VITA_BOOT_SHADER}" "${_stage_shader}" ${_boot_shader_record_deps}
+  VERBATIM
+)
+list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
+
+# Extra param.sfo entries.
+# VitaSDK's vita_create_vpk runs separate_arguments() on VITA_MKSFOEX_FLAGS without a mode, which
+# splits on every space and keeps quote characters (checked in $VITASDK/share/vita.cmake, line
+# 406, 2026-12-01; this corrects the D-002 note). A value with spaces would therefore be cut into
+# several arguments and the last piece would become the output file name. So spaces inside values
+# are written as %20 here and turned back into spaces by a wrapper around vita-mksfoex.
 # Index 08 = Russian (SceSystemParamLang).
-set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE=${VITA_SHORT_TITLE}\"")
-set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"TITLE_08=${VITA_APP_NAME_RU}\"")
-set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE_08=${VITA_SHORT_TITLE_RU}\"")
+function(sfo_value result value)
+  string(REPLACE " " "%20" encoded "${value}")
+  set(${result} "${encoded}" PARENT_SCOPE)
+endfunction()
+sfo_value(_stitle "${VITA_SHORT_TITLE}")
+sfo_value(_title_ru "${VITA_APP_NAME_RU}")
+sfo_value(_stitle_ru "${VITA_SHORT_TITLE_RU}")
+# The macro stores the flags in the CMake cache and reads them back on every configure. Drop the
+# cached copy first, otherwise each reconfigure appends the same entries again (old titles stay).
+unset(VITA_MKSFOEX_FLAGS CACHE)
 # ATTRIBUTE replaces the packaging tool's default (0x8000 = no communication zone), so that bit
 # is kept and 0x200000 (health warning) is added.
-set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE=0x208000")
+set(VITA_MKSFOEX_FLAGS "-s STITLE=${_stitle} -s TITLE_08=${_title_ru} -s STITLE_08=${_stitle_ru} -d ATTRIBUTE=0x208000")
+
+# vita-mksfoex wrapper that restores the spaces (see above). It shadows the toolchain's cache
+# variable only inside this project; the real tool path is read from the cache, never from the
+# wrapper, so reconfiguring cannot wrap it twice.
+set(_real_mksfoex "${VITA_MKSFOEX}")
+set(_mksfoex_wrapper "${CMAKE_CURRENT_BINARY_DIR}/vita-mksfoex-wrapper.sh")
+file(WRITE "${_mksfoex_wrapper}"
+"#!/bin/sh
+# Generated by CMakeLists.txt. Turns %20 back into spaces, then runs the real tool.
+for arg do
+  set -- \"$@\" \"$(printf '%s' \"$arg\" | sed 's/%20/ /g')\"
+  shift
+done
+exec \"${_real_mksfoex}\" \"$@\"
+")
+file(CHMOD "${_mksfoex_wrapper}" PERMISSIONS OWNER_READ OWNER_WRITE OWNER_EXECUTE GROUP_READ GROUP_EXECUTE WORLD_READ WORLD_EXECUTE)
+set(VITA_MKSFOEX "${_mksfoex_wrapper}")
 
 # Manual pages (tools/make_manual.py) and update history, packaged with their relative paths.
 file(GLOB_RECURSE _sce_sys_extra CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
@@ -135,6 +187,7 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     ${GAME_RESOURCES}
 )
 
+include(cmake/ProbePackage.cmake)
 option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics probe VPKs" OFF)
 if(VITA_GRAPHICS_PROBE)
   add_subdirectory(tools/graphics_probe)

@@ -27,23 +27,14 @@ enum class Mode { Triangle, History, Msaa, Dxt };
 
 GLuint LoadProgram(const char *path) {
     WriteLog(kLogPath, path, "a");
-    std::FILE *file = std::fopen(path, "rb");
-    if (file == nullptr) {
+    std::vector<unsigned char> bytes;
+    switch (shader_binary::Read(path, bytes)) {
+    case shader_binary::ReadResult::Missing:
         Fail("FAIL: program binary missing. Run the updated Shader Baker first.");
-    }
-
-    BinaryHeader header{};
-    if (std::fread(&header, sizeof(header), 1, file) != 1 || header.format != kFormat ||
-        header.size == 0 || header.size > kMaxBinarySize) {
-        std::fclose(file);
-        Fail("FAIL: invalid program binary header. Re-run Shader Baker.");
-    }
-    std::vector<unsigned char> bytes(header.size);
-    const bool complete = std::fread(bytes.data(), 1, bytes.size(), file) == bytes.size() &&
-                          std::fgetc(file) == EOF && !std::ferror(file);
-    std::fclose(file);
-    if (!complete || Checksum(bytes.data(), bytes.size()) != header.checksum) {
-        Fail("FAIL: invalid program binary payload. Re-run Shader Baker.");
+    case shader_binary::ReadResult::Invalid:
+        Fail("FAIL: invalid program binary. Re-run Shader Baker.");
+    case shader_binary::ReadResult::Loaded:
+        break;
     }
 
     const GLuint program = glCreateProgram();
@@ -111,6 +102,10 @@ int main() {
     InitGraphics();
     sceIoMkdir(kDirectory, 0777);
     WriteLog(kLogPath, "Graphics Probe started.");
+    SceIoStat pending{};
+    if (sceIoGetstat(kPendingDirectory, &pending) >= 0) {
+        Fail("FAIL: a shader bake was interrupted. Re-run Shader Baker with the compiler available.");
+    }
     const GLuint program = LoadProgram(kBinaryPath);
     const GLint offsetLocation = glGetUniformLocation(program, "offsetX");
     if (offsetLocation == -1) {

@@ -26,6 +26,38 @@ The script detects the drive with PowerShell (it looks for `app/VITASHELL/eboot.
 `data/`), mounts it with drvfs if needed (`sudo` may prompt) and never guesses between several
 candidates.
 
+## Windows and developer apps
+
+In Explorer open the repository in your WSL distro and double-click **deploy.cmd** for the
+game, or **build.cmd** to build without USB. The launchers pass arguments and the exit status
+through to the same WSL scripts. On the first build Git initializes the pinned vitaGL submodule.
+With the app closed and VitaShell exporting SD2Vita, run any of these from PowerShell:
+
+```powershell
+.\deploy.cmd --drive E:
+.\deploy.cmd --target shader_baker --debug --drive E:
+.\deploy.cmd --target graphics_probe --debug --drive E:
+.\deploy.cmd --target platform_probe --debug --drive E:
+```
+
+From WSL use `./deploy.sh` with the same options. For a build alone use `./build.sh --target
+platform_probe --debug`. Shader Baker and Graphics Probe share the pinned vitaGL archive with
+the game in the same preset build directory.
+
+| App | First-install file on the Windows Vita drive |
+|---|---|
+| Game | `E:\data\DAVG00087.vpk` |
+| Shader Baker | `E:\data\DAVG00088.vpk` |
+| Graphics Probe | `E:\data\DAVG00089.vpk` |
+| Platform Probe | `E:\data\DAVG00090.vpk` |
+
+For a first install, eject the drive, exit USB mode, then open the staged VPK in VitaShell.
+An **older probe installed from PRs #1–4** has no owner marker. For this one-time migration,
+build the selected probe and check its title ID against your installed test app. Copy the VPK
+from the path printed by the build to the matching path in the table, eject, and install it
+over your own test app in VitaShell. Subsequent deployments can verify its owner automatically.
+The production game already includes the owner marker.
+
 ## What the deployer does
 
 | Situation | Action |

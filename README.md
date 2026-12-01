@@ -4,9 +4,8 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** project skeleton. The app boots to an empty **black screen** and idles until
-closed. The stack is decided (vitaGL + SoLoud, see [docs/STACK.md](docs/STACK.md)); no engine
-code exists yet.
+**Current stage:** the game VPK boots into a renderer test. The game presents a
+cyan triangle using a shader baked on the developer's Vita (D-101).
 
 PS Vita port by **Davilkus Games**.
 
@@ -34,6 +33,19 @@ cd ~/dev/vita/projects/scp-087b-vita              # keep the repo inside WSL, pa
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
 
+In Windows Explorer, double-click `build.cmd` to build the game or `deploy.cmd` to build
+and upload it. Both run the scripts above inside WSL. In PowerShell, use
+`.\deploy.cmd --target graphics_probe --drive E:` to select a developer app.
+See [USB deployment](docs/DEPLOYMENT.md) for first install and upgrades of older probes.
+`./build.sh` configures the probe targets alongside the game and builds only the selected VPK.
+Running `cmake --build --preset vita` on that configured tree builds all enabled targets.
+
+The game packages the hardware-tested triangle program from `tools/shader_baker/baked/probe.bin`
+as `assets/shaders/boot-triangle.bin`. See the [bake record](tools/shader_baker/baked/README.md)
+for the vitaGL pin and re-bake requirements.
+The owner confirmed the stationary cyan triangle on a Vita Slim with the compiler unavailable.
+A red screen writes the failure reason to `E:\data\DAVG00087\boot.log` when the card is on Windows.
+
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).
 
@@ -41,19 +53,19 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 
 ```
 .
-├── src/main.cpp            Entry point (currently: black framebuffer, idle loop)
-├── assets/                 Packed into the VPK as app0:/assets/... (empty for now)
+├── src/main.cpp            Entry point (vitaGL boot triangle)
+├── assets/                 Game resources packed as app0:/assets/...
 ├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
 ├── CMakeLists.txt          Target, sources (explicit list), VPK packaging
 ├── CMakePresets.json       vita / vita-release / vita-debug → build/<preset>/
-├── build.sh, deploy.sh     The only supported entry points for building and deploying
+├── build.sh, deploy.sh     Build and USB deployment (Windows launchers: build.cmd, deploy.cmd)
 ├── tools/
 │   ├── deploy.py           Transactional USB deployer with ownership checks
 │   ├── asset_inventory.py  Cross-checks original source vs. shipped media
 │   ├── make_art.py         Placeholder LiveArea art generator (bubble, LiveArea, EN/RU logos)
 │   ├── make_manual.py      Renders the e-manual pages from tools/manual/en.txt, ru.txt
-│   └── shader_baker/       Future dev-only tool that precompiles shaders (see its TODO.md)
+│   └── shader_baker/       Dev-only tool that precompiles shaders (see its TODO.md)
 ├── tests/                  Host-side unit tests for tools/
 ├── docs/                   Design, porting and process documentation (below)
 └── reference/              READ-ONLY: original game, engine source, web port, Vita libraries
@@ -85,7 +97,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 | Build | CMake ≥ 3.21 presets + Ninja, via `build.sh` | Decided |
 | Packaging | `vita_create_self` / `vita_create_vpk`, safe (non-UNSAFE) homebrew | Decided |
 | Deployment | VitaShell USB + `tools/deploy.py` | Decided |
-| Renderer | vitaGL (VitaSDK package) | Decided (D-101) |
+| Renderer | vitaGL (pinned project build) | Decided (D-101) |
 | Audio | SoLoud (VitaSDK package, native Vita backend) | Decided (D-102) |
 | System services | Direct Vita APIs, no SDL | Decided (D-109) |
 | Text / fonts | Bitmap fonts baked offline from TTF | Decided (D-103) |

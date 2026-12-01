@@ -21,9 +21,17 @@ VitaSDK (GCC, `arm-vita-eabi`), CMake ≥ 3.21 with presets, Ninja, C++17 (C11 f
 WSL2 Ubuntu as the development host. Build only through `./build.sh` / presets. No new
 toolchain, no global replacement of SDK packages without asking.
 The VitaSDK CMake macros were checked against vita-toolchain `ae84811` (2026-11-23):
-`vita_create_vpk` passes the param.sfo name as one argument (spaces OK), splits
-`VITA_MKSFOEX_FLAGS` with shell quoting rules, and passes every `FILE` path through a flag
-string, so packaged paths must not contain spaces.
+`vita_create_vpk` passes the param.sfo name as one argument (spaces OK) and passes every
+`FILE` path through a flag string, so packaged paths must not contain spaces.
+**Correction (2026-12-01):** the installed `$VITASDK/share/vita.cmake` (line 406) runs
+`separate_arguments(VITA_MKSFOEX_FLAGS)` without a mode, so the flags are split on every space
+and quotes are not interpreted. The earlier note ("shell quoting rules") was wrong: the Russian
+title was cut into pieces, `издание` became the output file name and `game.vpk_param.sfo` was
+never written (found by the owner's first hardware-test build). The root `CMakeLists.txt` now
+writes spaces inside values as `%20` and runs `vita-mksfoex` through a generated wrapper that
+turns them back into spaces. It also drops the cached copy of `VITA_MKSFOEX_FLAGS` before
+setting it, because the macro caches that variable and every reconfigure appended the entries
+again.
 
 ### D-003 Deployment
 VitaShell USB mode (SD2Vita as `ux0`) via `tools/deploy.py`, with ownership checks and
@@ -58,7 +66,9 @@ detection that switches implementations, no "try A, else B" code. If a choice fa
 replaced through a new decision.
 
 ### D-101 Renderer: vitaGL
-vitaGL, built by us from a pinned source commit with `NO_DEBUG=1 NO_SPLASHSCREEN=1`:
+vitaGL, built by us from a pinned source commit with `NO_DEBUG=1 NO_SPLASHSCREEN=1`
+(the current CMake build also passes `HAVE_ACCURATE_MSAA=1`, needed for the S-1 multisampled
+render-to-texture path, and `HAVE_SHARK_LOG=1`, which no decision requires: drop it or record why):
 **no vitaGL splash screen**, ever (the VitaSDK package is prebuilt without that flag, so it is not
 linked). vitaGL's own dependencies (vitaShaRK, mathneon, SceShaccCgExt, taihen) come from the
 VitaSDK packages. All GL calls live in one engine renderer module; own small shader set; no
@@ -74,6 +84,11 @@ to bake shaders. vitaGL tries to load the compiler at start-up but continues wit
 (`start_shader_compiler()` in `source/gxm.c`); its built-in clear/blit shaders are precompiled.
 Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
+**Compiler diagnostics.** Shader Baker uses a vitaGL archive built with `HAVE_SHARK_LOG=1`
+because `glGetShaderInfoLog` only returns compiler messages with that flag. The game and
+Graphics Probe link the archive built with `HAVE_SHARK_LOG=0`. Both archives use the same
+vitaGL pin and rendering flags.
+
 **Hardware result (2026-12-01):** S-5 passed on the owner's PS Vita Slim (latest SoC
 revision, as reported). Shader Baker turned red with `libshacccg.suprx` renamed and green
 with it in place. Graphics Probe drew the moving triangle with the compiler renamed (S-5).
@@ -81,6 +96,8 @@ The right history pane froze and resumed as expected, and the 4× MSAA triangle 
 smoother than the 1× control at native pixel scale (S-1). For both DXT1 and DXT5, the 960×540
 panels matched the 1024×512 controls, including the DXT5 alpha stripe (S-2). These visual
 checks cover base-level nearest sampling. Frame cost, linear filtering and mipmaps were not measured.
+The owner also confirmed that the game VPK from PR #5 drew its stationary cyan triangle
+with the shader compiler unavailable.
 
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
@@ -91,7 +108,8 @@ Breach's audio use as well: [STACK.md](STACK.md#notes-for-the-future-scp--contai
 
 **S-4 hardware result (2026-12-01):** The owner reported PASS in the Platform Probe log on a
 PS Vita Slim (latest SoC revision, as reported). The signed 16-bit SoLoud source played both
-stereo test tones. The probe reported its mixer affinity and voice completion checks passed.
+stereo test tones. The supplied log records five completed voices at 44.1 kHz stereo, each
+with affinity mask `0x00040000` and callback CPU 2.
 
 ### D-103 Text rendering: baked bitmap fonts
 An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
@@ -196,6 +214,17 @@ Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default v
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
 
+**Owner direction (2026-12-01), pending formal acceptance:** Battery saver applies ARM 333 /
+BUS 222 / GPU 111 / XBAR 111 MHz, renders without MSAA and is locked to 30 fps; Performance
+applies the stock maximum (ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz) at 60 fps. The owner
+described 111 MHz as the system default and 222 MHz as the stock maximum. The Platform Probe log
+shows a 41 MHz GPU clock at launch (log excerpt in the S-3 result below, from PR #6). The owner's
+reading is that the system lowers the GPU clock while load is very low (a single triangle), so
+the game must not leave the GPU clock to the system: it applies exactly the Battery saver
+(111 MHz) or Performance (222 MHz) profile, reads it back and logs it, and re-applies it after
+resume. This explanation is not yet verified on hardware. Frame budgets and the final clock
+values still need hardware measurements.
+
 **S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
 profiles and verified restoration of the starting values on the same Vita Slim. When Cross
 started the test, the owner observed a brief flicker with black horizontal lines before the
@@ -203,3 +232,17 @@ left panel turned green. The cause was not isolated. This probe updates a single
 in place. Check presentation during a profile change with the double-buffered game renderer
 before choosing when to apply clock changes. The production clock policy and frame budgets
 remain open.
+
+**Evidence from `platform.log`, 2026-12-01.** The lines below are from the first test cycle
+(the explicit profile names are shown above each readback). The log contains six successful
+restores to the captured pre-test values.
+
+```text
+S-3 launch baseline: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+Battery saver
+  Requested profile readback: ARM=333 BUS=222 GPU=111 GPU XBAR=111 (MHz, negative values are errors)
+Performance
+  Requested profile readback: ARM=444 BUS=222 GPU=222 GPU XBAR=166 (MHz, negative values are errors)
+  Restored readback: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+S-3 restore: PASS
+```
