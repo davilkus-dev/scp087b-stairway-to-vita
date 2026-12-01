@@ -247,6 +247,44 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
+### D-115 Verification of Blitz primitives on Vita
+
+[M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)
+call for tests of Blitz RNG, conversions, maths and strings. D-110 limits the port to a Vita
+build. The host can prepare expected results, and the Vita can exercise the compiled primitives.
+
+**Source of expected behaviour**
+
+- [`bbruntime/bbmath.cpp`, `rnd`, `bbRnd`, `bbRand`, `bbSeedRnd`, `bbRndSeed`](../reference/blitz3d/bbruntime/bbmath.cpp#L28-L51)
+  defines seed masking, the Park–Miller step, the low 16-bit midpoint used for each float draw,
+  and inclusive integer bounds with reversed bounds swapped. `bbRand` truncates its scaled
+  draw inside the runtime. Include zero and negative seeds, equal and reversed bounds, and
+  interleaved `Rand`/`Rnd` calls that verify the shared RNG state after each call.
+- [`compiler/exprnode.cpp`, `FloatConstNode::intValue`](../reference/blitz3d/compiler/exprnode.cpp#L237-L247)
+  folds constants with `_RC_NEAR` and x87 `fistp`. At runtime, [`CastNode::translate`](../reference/blitz3d/compiler/exprnode.cpp#L41-L50)
+  emits `IR_CAST`, [`Codegen_x86::munchReg`](../reference/blitz3d/compiler/codegen_x86/codegen_x86.cpp#L347-L397)
+  lowers it to `fistp`, and [`Runtime::execute`](../reference/blitz3d/bbruntime_dll/bbruntime_dll.cpp#L92-L115)
+  selects `_RC_NEAR` and 24-bit precision. For representable integer results, test nearest-even
+  with positive and negative half ties and the adjacent binary32 values on either side.
+- [`bbSin`, `bbCos`, `bbATan2`, `bbFloor` and `bbCeil`](../reference/blitz3d/bbruntime/bbmath.cpp#L11-L26)
+  and [`pitchMatrix`, `yawMatrix` and `rollMatrix`](../reference/blitz3d/blitz3d/geom.h#L450-L460)
+  supply maths cases. Use exact comparisons where defined, and explicit tolerances for
+  non-exact transcendental results.
+- [`bbMid` and `bbInstr`](../reference/blitz3d/bbruntime/bbstring.cpp#L35-L48)
+  specify one-based indexing and the missing-match result. [`_bbStrToInt`, `_bbStrToFloat`,
+  `_bbStrFromInt` and `_bbStrFromFloat`](../reference/blitz3d/bbruntime/basic.cpp#L145-L161)
+  specify conversion entry points, including the runtime's [`ftoa`](../reference/blitz3d/stdutil/stdutil.cpp#L187-L247).
+  Include empty strings, index boundaries and representative numeric strings. Compare output
+  bytes for string formatting cases.
+
+| Option | What it proves | Cost | Owner run on Vita |
+|---|---|---|---|
+| A. Python vectors and a separate Vita self-test | A standard-library generator in `tools/` emits independently derived vectors and is checked against hand-verified or captured Blitz cases. A probe VPK links the same primitive sources as the game and compares integer outputs, RNG state, selected float bit patterns and string bytes. It can catch compiler and runtime differences on the target. | Add a generator, fixed fixture and small probe target. Regenerate or extend vectors when new primitives are covered. | Build and run the probe once per relevant Vita toolchain or primitive change. Read its pass count and any first mismatch in its log. |
+| B. Host generator tests and a game debug log | Unit tests verify the Python model and fixture stability. A Vita debug build prints a small set of primitive outputs and, when generation is available, the fixed-seed `FloorActions`, `FloorTimer` and sign texts from §23. Comparing the log proves those cases through the game path. Coverage is limited to what the debug run executes. | Reuse the game build and debug logging. Fewer probe files, with more manual log comparison and dependence on game startup. | Build and launch the debug VPK, run the documented fixed-seed scenario, and compare the log with the Python output. |
+
+The owner selected Option A, Python-generated vectors and a separate Vita self-test app.
+Implementation follows acceptance of PR #11.
+
 ## Open — owner decides
 
 ### D-108 Performance targets
