@@ -1,0 +1,60 @@
+# SCP-087-B Extended Edition
+@cover
+PS Vita port by Davilkus Games
+Unofficial fan project
+
+# Health and safety
+Photosensitivity warning
+A very small percentage of people may experience seizures when exposed to flashing lights or patterns. If you or anyone in your family has a history of epilepsy or seizures, consult a doctor before playing. Stop playing immediately if you experience dizziness, altered vision, eye or muscle twitching, loss of awareness, disorientation or convulsions.
+
+# Playing safely
+Horror content
+This game contains sudden loud sounds, frightening imagery and a dark, oppressive atmosphere. It may not be suitable for everyone.
+
+Take breaks
+Play in moderation and take a break of 10 to 15 minutes every hour. Stop and rest if you feel tired, dizzy or unwell.
+
+# Controls
+- Left stick: move
+- Right stick: look around
+- R button (hold): run
+- Cross (hold): use / press buttons
+- START: pause
+
+Controls may change before release.
+
+# How to play
+You are a D-class subject sent into SCP-087-B: an unlit stairwell that descends far deeper than it should.
+
+Go down. There is no way back up.
+
+Your light is weak and your view is short. Listen carefully: sounds tell you more than your eyes do.
+
+Running drains your stamina. When it runs out, you will have to stop and catch your breath, whatever is behind you.
+
+# Credits
+SCP-087-B (2012)
+Regalis (Joonas Rikkonen)
+
+SCP-087-B Extended Edition
+JackFastGame
+
+PS Vita port
+Davilkus Games
+
+Based on SCP-087 from the SCP Wiki
+scp-wiki.wikidot.com/scp-087
+
+# Licences
+- SCP Foundation content: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+- Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.
+- SoLoud audio engine, (c) 2013-2015 Jari Komppa, zlib/libpng licence; includes stb_vorbis (public domain).
+- vitaGL and vitaShaRK by Rinnegatamante: GNU LGPL 3.0. Source code: github.com/Rinnegatamante/vitaGL and github.com/Rinnegatamante/vitaShaRK.
+- Built with VitaSDK (vitasdk.org); its runtime libraries are distributed under their own licences.
+
+# Legal
+This is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by the SCP Wiki or Sony Interactive Entertainment.
+
+"PlayStation" and "PS Vita" are trademarks or registered trademarks of Sony Interactive Entertainment Inc.
+
+All original game content belongs to its respective authors.

@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<changeinfo>
+  <changes app_ver="00.01">
+    <![CDATA[
+    <li>First development build: starts to a black screen.</li>
+    <li>LiveArea with credits in English and Russian.</li>
+    <li>Manual with health information, controls, credits and licences.</li>
+    <li>Update history.</li>
+    ]]>
+  </changes>
+</changeinfo>

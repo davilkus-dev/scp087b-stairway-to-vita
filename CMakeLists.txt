@@ -101,6 +101,17 @@ endforeach()
 set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE=${VITA_SHORT_TITLE}\"")
 set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"TITLE_08=${VITA_APP_NAME_RU}\"")
 set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -s \"STITLE_08=${VITA_SHORT_TITLE_RU}\"")
+# ATTRIBUTE replaces the packaging tool's default (0x8000 = no communication zone), so that bit
+# is kept and 0x200000 (health warning) is added.
+set(VITA_MKSFOEX_FLAGS "${VITA_MKSFOEX_FLAGS} -d ATTRIBUTE=0x208000")
+
+# Manual pages (tools/make_manual.py) and update history, packaged with their relative paths.
+file(GLOB_RECURSE _sce_sys_extra CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}"
+  "sce_sys/manual/*.png" "sce_sys/changeinfo/*.xml")
+set(SCE_SYS_EXTRA)
+foreach(path IN LISTS _sce_sys_extra)
+  list(APPEND SCE_SYS_EXTRA "${CMAKE_CURRENT_SOURCE_DIR}/${path}" "${path}")
+endforeach()
 
 vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
   VERSION ${VITA_VERSION}
@@ -112,6 +123,10 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
     sce_sys/livearea/contents/logo_en.png sce_sys/livearea/contents/logo_en.png
     sce_sys/livearea/contents/logo_ru.png sce_sys/livearea/contents/logo_ru.png
+    sce_sys/livearea/contents/screenshot_0.png sce_sys/livearea/contents/screenshot_0.png
+    sce_sys/livearea/contents/screenshot_1.png sce_sys/livearea/contents/screenshot_1.png
+    sce_sys/livearea/contents/screenshot_2.png sce_sys/livearea/contents/screenshot_2.png
+    ${SCE_SYS_EXTRA}
     sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
     "${CMAKE_CURRENT_BINARY_DIR}/dg_owner.txt" dg_owner.txt
     "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" dg_permissions.txt

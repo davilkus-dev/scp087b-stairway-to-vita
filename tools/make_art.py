@@ -7,6 +7,7 @@ Requires Pillow (pip install pillow); builds do not.
 Layout matches the "psmobile" LiveArea style used by template.xml (screen coordinates,
 background placed at 60,44): frame1 logo 446x154 at 94,130; frame2 credits 446x109 at 94,294;
 frame3 link 196x58 at 94,425; frame4 one line 772x30 at 94,510; gate 280x158 at 580,199.
+frame1 also cycles through screenshot_0..2.png (272x154, placeholders until real captures exist).
 The background keeps the left text column flat black so text and logos read cleanly and the
 opaque logo images blend in without a visible box.
 
@@ -89,6 +90,15 @@ def logo(subtitle):
     return im
 
 
+def screenshot_placeholder(n):
+    """272x154 (16:9-ish, fits LiveArea frame1) placeholder for a real gameplay capture."""
+    im = Image.new('RGB', (272, 154), (24, 24, 24))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, 271, 153), outline=NOTE, width=2)
+    d.text((136, 77), f'<screenshot_{n}>', font=font(20, bold=False), fill=TITLE, anchor='mm')
+    return im
+
+
 def icon():
     im = stairwell((128, 128))
     d = ImageDraw.Draw(im)
@@ -117,3 +127,5 @@ if __name__ == '__main__':
     save(startup(), 'sce_sys/livearea/contents/startup.png')
     save(logo('EXTENDED EDITION'), 'sce_sys/livearea/contents/logo_en.png')
     save(logo('РАСШИРЕННОЕ ИЗДАНИЕ'), 'sce_sys/livearea/contents/logo_ru.png')
+    for n in range(3):
+        save(screenshot_placeholder(n), f'sce_sys/livearea/contents/screenshot_{n}.png')
