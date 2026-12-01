@@ -1,6 +1,7 @@
 # Implementation plan — SCP-087-B Extended Edition v4.1 for PS Vita
 
-**Status: plan only. Nothing here is implemented yet.** Items marked **[P-xx]** are proposals
+**Status (2026-12-01): M0 spikes are done; M1 has started (vitaGL boot triangle, build and deploy
+pipeline, in review). Gameplay, engine and assets are not implemented yet.** Items marked **[P-xx]** are proposals
 the owner approves; once approved they move to [DECISIONS.md](DECISIONS.md) and this file links
 to them. Line numbers refer to `reference/original/scp087b-ee-v4.1/source/game.bb` unless another
 file is named. Blitz3D engine references are to `reference/blitz3d/`.
@@ -79,7 +80,7 @@ competitor project.
 | Frame rate | **Stable 60 fps**, no stutter (no loads, allocations or shader compiles during play) |
 | Battery saver | 30 fps cap with lower clocks (§3) |
 | Simulation | Fixed 60 Hz, identical to the original in both modes (§5) |
-| Anti-aliasing | Original calls `AntiAlias True` (line 375). Plan: 4× MSAA if the 60 fps budget holds on hardware, otherwise 2×. Measured, then fixed — not a runtime fallback. |
+| Anti-aliasing | Original calls `AntiAlias True` (line 375). Plan: 4× MSAA in Performance mode if the 60 fps budget holds on hardware, otherwise 2×. Measured, then fixed — not a runtime fallback. **Battery saver renders without MSAA** (owner direction, 2026-12-01; it is a setting, not a fallback: same renderer, different scene-target sample count). |
 | Load times | Main menu < 3 s after Start (cold); Play → first gameplay frame < 5 s |
 | Memory | All textures and render targets in CDRAM (§11); no spill to main RAM |
 
@@ -99,12 +100,12 @@ with the matching `Get` functions and log the result.
 | Mode | ARM | BUS | GPU | GPU XBAR | Frame cap |
 |---|---:|---:|---:|---:|---:|
 | **Performance** (default) — maximum stock | 444 MHz | 222 MHz | 222 MHz | 166 MHz | 60 fps |
-| **Battery saver** (setting) | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
+| **Battery saver** (setting) — system default clocks, MSAA off | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
 | System stock values, for reference | 333 MHz | 222 MHz | 111 MHz | 111 MHz | — |
 
-Note: your message listed the stock values as "333, 111, 222, 111"; the system's stock values are
-ARM 333 / BUS 222 / GPU 111 / XBAR 111 (bus and GPU swapped relative to the message). The table
-uses the system's values; please confirm.
+Owner-confirmed (2026-12-01): the system default (111 MHz GPU) is the Battery saver clock set and
+222 MHz GPU is the stock maximum used by Performance. Battery saver also renders without MSAA
+and is locked to 30 fps. The clock policy stays Open in D-108 until measured on hardware.
 
 **Assumption for the cut-off sentence** ("If during testing we discover than…"): if testing shows
 a mode holds its target with clear headroom at lower clocks, we lower that mode's clocks to the
@@ -168,7 +169,7 @@ ticks (lines 986–995, 1283). So with framelimit 30, collisions resolve every s
 | Port mode | Simulation | Rendering | Equivalent original setting |
 |---|---|---|---|
 | Performance | 60 ticks/s, `UpdateWorld` every tick | 60 fps, vsync interval 1 | `framelimit = 60` |
-| Battery saver | 60 ticks/s, `UpdateWorld` every **second** tick (as the original) | 30 fps, vsync interval 2 | `framelimit = 30` |
+| Battery saver | 60 ticks/s, `UpdateWorld` every **second** tick (as the original) | 30 fps, vsync interval 2, no MSAA | `framelimit = 30` |
 
 This makes both modes 1:1 with a real configuration of the original.
 
@@ -815,7 +816,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 
 | # | Milestone | Done when |
 |---|---|---|
-| M0 | **Spikes** | S-1 MSAA + offscreen scene + history copy in vitaGL; S-2 NPOT DXT support; S-3 clocks set/read on hardware; S-4 SoLoud pinned to core 2 with an int16 source; S-5 precompiled `.gxp` loaded with `glProgramBinary` on a console with `libshacccg.suprx` renamed. Results recorded in DECISIONS. |
+| M0 | **Spikes** | S-1 MSAA + offscreen scene + history copy in vitaGL; S-2 NPOT DXT support; S-3 clocks set/read on hardware; S-4 SoLoud pinned to core 2 with an int16 source; S-5 precompiled `.gxp` loaded with `glProgramBinary` on a console with `libshacccg.suprx` renamed. Results recorded in DECISIONS. **Done 2026-12-01** (all five passed on a Vita Slim; D-101, D-102, D-108). |
 | M1 | Platform + core | vitaGL (own build, no splash) linked, clocks, controls, threads with affinities, tick clock, Blitz RNG/maths/strings with unit tests against values from the Blitz sources |
 | M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13 |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
@@ -857,5 +858,5 @@ labelled as such (D-111).
 | P-06 | Lock unreached sections, with "Unlock all sections" in Settings | Yes (original allows free choice) |
 | P-07 | One build with English and Russian (answers D-106) | Yes |
 | P-08 | Control mapping in §17 | Confirm L vs L3 for sprint, R vs Cross for interact |
-| — | Stock clock values (§3, your message vs system values) | Confirm |
+| — | Stock clock values (§3) | Confirmed 2026-12-01: GPU 111 MHz default, 222 MHz maximum |
 | — | Main-menu music file and background image | Owner provides |

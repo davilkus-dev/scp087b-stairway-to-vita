@@ -58,7 +58,9 @@ detection that switches implementations, no "try A, else B" code. If a choice fa
 replaced through a new decision.
 
 ### D-101 Renderer: vitaGL
-vitaGL, built by us from a pinned source commit with `NO_DEBUG=1 NO_SPLASHSCREEN=1`:
+vitaGL, built by us from a pinned source commit with `NO_DEBUG=1 NO_SPLASHSCREEN=1`
+(the current CMake build also passes `HAVE_ACCURATE_MSAA=1`, needed for the S-1 multisampled
+render-to-texture path, and `HAVE_SHARK_LOG=1`, which no decision requires: drop it or record why):
 **no vitaGL splash screen**, ever (the VitaSDK package is prebuilt without that flag, so it is not
 linked). vitaGL's own dependencies (vitaShaRK, mathneon, SceShaccCgExt, taihen) come from the
 VitaSDK packages. All GL calls live in one engine renderer module; own small shader set; no
@@ -195,6 +197,12 @@ a separate build.
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
+
+**Owner direction (2026-12-01), pending formal acceptance:** Battery saver uses the system
+default clocks (ARM 333 / BUS 222 / GPU 111 / XBAR 111 MHz), renders without MSAA and is locked
+to 30 fps; Performance uses the stock maximum (GPU 222 MHz) at 60 fps. Frame budgets and the
+final clock values still need hardware measurements. The Vita Slim's launch clocks must be read
+back from a log, not from memory: this direction expects GPU 111 MHz at launch.
 
 **S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
 profiles and verified restoration of the starting values on the same Vita Slim. When Cross
