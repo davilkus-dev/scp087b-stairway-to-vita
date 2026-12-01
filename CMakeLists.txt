@@ -47,10 +47,13 @@ endif()
 
 option(GAME_UNSAFE "Request extended (unsafe) homebrew permissions. Needs a concrete reason." OFF)
 
+include(cmake/VitaGL.cmake)
+
 # --- Game executable ------------------------------------------------------------------------
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
+  src/engine/render/boot_renderer.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -59,14 +62,7 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
-# Renderer and audio libraries are deliberately not linked yet: see docs/DECISIONS.md.
-target_link_libraries(game.elf PRIVATE
-  SceDisplay_stub
-  SceLibKernel_stub
-  stdc++
-  pthread
-  m
-)
+target_link_libraries(game.elf PRIVATE project_vitagl pthread)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
@@ -94,6 +90,34 @@ foreach(path IN LISTS _asset_files)
   endif()
   list(APPEND GAME_RESOURCES "${CMAKE_CURRENT_SOURCE_DIR}/${path}" "${path}")
 endforeach()
+
+# Stage the proven developer-baked program as a regular VPK entry.
+set(_default_boot_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.bin")
+# Migrate the old default in already-configured worktrees if the local copy is gone.
+if(VITA_BOOT_SHADER STREQUAL "${CMAKE_CURRENT_SOURCE_DIR}/scratch/probe.bin" AND NOT EXISTS "${VITA_BOOT_SHADER}")
+  unset(VITA_BOOT_SHADER CACHE)
+endif()
+set(VITA_BOOT_SHADER "${_default_boot_shader}" CACHE FILEPATH
+  "Triangle program exported by the project's Shader Baker")
+set(_boot_shader "${CMAKE_CURRENT_BINARY_DIR}/boot-triangle.bin")
+find_program(BUILD_PYTHON NAMES python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+set(_stage_shader "${CMAKE_CURRENT_SOURCE_DIR}/tools/stage_boot_shader.py")
+# Record the input path and current pin in the build rule. Run provenance checks before
+# packaging the checked-in binary; local experiments may supply an explicit override.
+set(_boot_shader_record_args)
+set(_boot_shader_record_deps)
+if(VITA_BOOT_SHADER STREQUAL _default_boot_shader)
+  set(_boot_shader_record_deps "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked/probe.json")
+  set(_boot_shader_record_args "${_boot_shader_record_deps}" "${vitagl_commit}")
+endif()
+add_custom_command(
+  OUTPUT "${_boot_shader}"
+  COMMAND "${BUILD_PYTHON}" "${_stage_shader}" "${VITA_BOOT_SHADER}" "${_boot_shader}"
+    ${_boot_shader_record_args}
+  DEPENDS "${VITA_BOOT_SHADER}" "${_stage_shader}" ${_boot_shader_record_deps}
+  VERBATIM
+)
+list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
 
 # Extra param.sfo entries.
 # VitaSDK's vita_create_vpk runs separate_arguments() on VITA_MKSFOEX_FLAGS without a mode, which
@@ -163,6 +187,7 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     ${GAME_RESOURCES}
 )
 
+include(cmake/ProbePackage.cmake)
 option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics probe VPKs" OFF)
 if(VITA_GRAPHICS_PROBE)
   add_subdirectory(tools/graphics_probe)

@@ -8,12 +8,4 @@ target_link_libraries(platform_probe.elf PRIVATE
   SceKernelThreadMgr_stub SceLibKernel_stub ScePower_stub SceSysmem_stub
 )
 
-# The VitaSDK macros append flags to these variables in the caller's scope.
-set(VITA_MAKE_FSELF_FLAGS "")
-set(VITA_MKSFOEX_FLAGS "")
-set(VITA_PACK_VPK_FLAGS "")
-set(resources "")
-vita_create_self(platform_probe.self platform_probe.elf)
-vita_create_vpk(platform_probe.vpk DAVG00090 platform_probe.self
-  VERSION 01.00 NAME "Platform Probe"
-)
+package_probe(platform_probe DAVG00090 "Platform Probe")

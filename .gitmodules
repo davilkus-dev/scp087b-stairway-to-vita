@@ -1,3 +1,4 @@
+# A vitaGL pin update needs a new verified bake. See tools/shader_baker/baked/README.md.
 [submodule "third_party/vitaGL"]
 	path = third_party/vitaGL
 	url = https://github.com/Rinnegatamante/vitaGL.git
