@@ -48,15 +48,21 @@ foreach(target IN ITEMS shader_baker.elf graphics_probe.elf)
   target_link_libraries(${target} PRIVATE probe_vitagl)
 endforeach()
 
-vita_create_self(shader_baker.self shader_baker.elf)
-vita_create_vpk(shader_baker.vpk DAVG00088 shader_baker.self
-  VERSION 01.00 NAME "Shader Baker"
-  FILE
-    "${CMAKE_CURRENT_SOURCE_DIR}/triangle.vert" triangle.vert
-    "${CMAKE_CURRENT_SOURCE_DIR}/triangle.frag" triangle.frag
-)
+function(package_probe target title_id app_name)
+  # VitaSDK's macros append to these variables. Each utility needs its own
+  # title ID and resource list, independent of the main game and the other utility.
+  set(VITA_MAKE_FSELF_FLAGS "")
+  set(VITA_MKSFOEX_FLAGS "")
+  set(VITA_PACK_VPK_FLAGS "")
+  set(resources "")
+  vita_create_self(${target}.self ${target}.elf)
+  vita_create_vpk(${target}.vpk ${title_id} ${target}.self
+    VERSION 01.00 NAME "${app_name}" ${ARGN}
+  )
+endfunction()
 
-vita_create_self(graphics_probe.self graphics_probe.elf)
-vita_create_vpk(graphics_probe.vpk DAVG00089 graphics_probe.self
-  VERSION 01.00 NAME "Graphics Probe"
+package_probe(shader_baker DAVG00088 "Shader Baker" FILE
+  "${CMAKE_CURRENT_SOURCE_DIR}/triangle.vert" triangle.vert
+  "${CMAKE_CURRENT_SOURCE_DIR}/triangle.frag" triangle.frag
 )
+package_probe(graphics_probe DAVG00089 "Graphics Probe")
