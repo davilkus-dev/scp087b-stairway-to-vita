@@ -49,7 +49,7 @@ chat, `UpdateLights`) is MP-only.
 | 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot` |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources` |
 | 395–400 | Collision type constants `hit_*` | yes | `game/collision_types` |
-| 402 | `SeedRnd MilliSecs()` | yes | `core/random` |
+| 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
 | 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/camera`, `engine/audio` |

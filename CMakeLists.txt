@@ -49,6 +49,11 @@ option(GAME_UNSAFE "Request extended (unsafe) homebrew permissions. Needs a conc
 
 include(cmake/VitaGL.cmake)
 
+# Use the same primitive object code in the game and the D-115 verification probe.
+add_library(blitz_primitives STATIC src/core/blitz_primitives.cpp)
+target_include_directories(blitz_primitives PUBLIC "${PROJECT_SOURCE_DIR}/src")
+target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
+
 # --- Game executable ------------------------------------------------------------------------
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
@@ -66,7 +71,7 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
-target_link_libraries(game.elf PRIVATE project_vitagl pthread SceKernelThreadMgr_stub
+target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl pthread SceKernelThreadMgr_stub
   ScePower_stub SceProcessmgr_stub)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
