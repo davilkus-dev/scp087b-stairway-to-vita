@@ -17,8 +17,8 @@ Play in moderation and take a break of 10 to 15 minutes every hour. Stop and res
 # Controls
 - Left stick: move
 - Right stick: look around
-- R button (hold): run
-- Cross (hold): use / press buttons
+- L button (hold): run (on PS TV also L3)
+- R button or Cross (hold): use / press buttons
 - START: pause
 
 Controls may change before release.

@@ -61,3 +61,14 @@ implemented yet.
 - The manual's controls page (`tools/manual/en.txt`, `ru.txt`) follows the D-105 proposal;
   update it and run `python3 tools/make_manual.py` when controls change.
 - Replace `screenshot_0..2.png` placeholders with real captures (280×158) once gameplay exists.
+
+## Owner-provided assets (end of development)
+
+- **Main-menu music** (file) and **main-menu background image**: the owner provides both at the end
+  of development. Placeholders until then (D-119).
+
+## First-playthrough control hints
+
+Show the control hints (move, look, sprint on L or L3, interact on R or Cross, pause on Start) for
+the first few seconds of the very first playthrough only, tracked by a flag in the save data
+(D-105, D-114). Not shown on later runs.

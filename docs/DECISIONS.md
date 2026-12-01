@@ -114,7 +114,10 @@ with affinity mask `0x00040000` and callback CPU 2.
 ### D-103 Text rendering: baked bitmap fonts
 An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
 console draws them as textured quads. No runtime font library. `Courier.ttf` (missing from the
-original) gets a substitute chosen when the font tool is written.
+original, see ASSETS.md) is replaced by **Liberation Mono** (SIL OFL 1.1, Latin and Cyrillic),
+approved by the owner on 2026-12-01 as the closest match to the original's Courier-style text
+(launcher screenshot reviewed). It is baked antialiased, so it looks softer than the original's
+hard GDI glyphs. The source font and its licence are in `tools/font_sources/liberation_mono/`.
 
 ### D-107 Asset formats
 Textures: DXT1 (opaque) / DXT5 (alpha) with mipmaps. Meshes: own binary format (with skinning
@@ -162,7 +165,7 @@ game needs no `libshacccg.suprx`; confirm this in Vita3K with the first vitaGL b
   other languages) and `sce_sys/manual/08/…` (Russian), 960×544, rendered by
   `tools/make_manual.py` from `tools/manual/en.txt` / `ru.txt`. Pages: cover, health and
   safety, playing safely, controls, how to play, credits, licences, legal. The controls page
-  follows the D-105 proposal and must be updated when D-105 changes.
+  follows D-105 and must be updated when D-105 changes.
 - Update history: `sce_sys/changeinfo/changeinfo.xml` and `changeinfo_08.xml` (Russian), one
   `<changes app_ver="NN.NN">` entry per released version.
 - `param.sfo` `ATTRIBUTE` is `0x208000`: the packaging tool's default `0x8000` (no
@@ -182,6 +185,52 @@ Save games use the Vita save data API instead of plain files, so they appear in 
 saved-data management and Content Manager backups with the game's icon and title. Settings stay
 as a file in `ux0:data/DAVG00087/` (D-014). Implemented together with the save system.
 
+### D-105 Controls
+Approved by the owner on 2026-12-01 (plan §17, P-08):
+
+| Action | Vita control |
+|---|---|
+| Move | Left stick (and D-pad); speed never scales with tilt |
+| Look | Right stick |
+| Sprint (hold) | **L**; on PS TV also **L3** |
+| Interact / press world buttons (hold) | **R** or **Cross** |
+| Pause | Start |
+| Confirm / skip | The system's enter button (Cross, or Circle if the system is set that way) |
+
+The Vita handheld has no L3/R3: the sticks do not click and the rear touchpad is not a button.
+The SDK's L3/R3 bits only arrive on PS TV with a DualShock 4, so L3 is an extra binding of the
+same input, not a second implementation. Rear touch and motion are not used. The first playthrough
+shows short control hints for the first seconds only (flag in the save data); see TODO.md.
+The manual's controls page follows this table.
+
+### D-106 Russian game content
+Decided by the owner on 2026-12-01 (plan §16, P-07): **one build contains English and Russian**.
+The 35 Russian media files (voice, intro, launcher and sign textures) ship in the same package.
+Language follows the system language (Russian or English) and can be changed in Settings.
+In-game text stays English in both, as in the original Russian release.
+
+### D-116 Threads and cores
+Approved on 2026-12-01 (P-01): render on core 0, 60 Hz simulation on core 1, audio mixer and
+jobs on core 2, with snapshot hand-off and one frame of extra input latency. Details:
+[IMPLEMENTATION_PLAN.md §4](IMPLEMENTATION_PLAN.md#4-using-all-three-cores). The audio pin on
+core 2 was verified on hardware (S-4).
+
+### D-117 Widescreen field of view
+Approved on 2026-12-01 (P-02): the render keeps the original 4:3 vertical FOV and widens it
+horizontally for 16:9; the logic frustum (`EntityInView`) stays 4:3. Details:
+[IMPLEMENTATION_PLAN.md §7.4](IMPLEMENTATION_PLAN.md#74-field-of-view-and-aspect-ratio).
+
+### D-118 NPC texture size
+Approved on 2026-12-01 (P-04): the 567×567 NPC textures are converted offline to 512×512 and
+stored that way in the game's asset directory (Blitz stretched them up to 1024). Nothing is
+resized at run time.
+
+### D-119 Main menu and sections
+Approved on 2026-12-01 (P-05, P-06): the main menu has no Quit item (the PS button closes apps).
+Sections the player has not reached are locked, and Settings has an **Unlock all sections**
+option. The owner supplies the main-menu music and background image at the end of development
+(TODO.md).
+
 ## Proposed
 
 ### D-010 Fixed 60 Hz simulation
@@ -198,16 +247,7 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
-### D-105 Controls
-Proposed mapping in [PORTING_GUIDE.md §8](PORTING_GUIDE.md#8-input-mapping-proposal--confirm-in-decisionsmd-before-implementing).
-
 ## Open — owner decides
-
-### D-106 Russian game content
-The Russian release differs only in 35 media files (voice, intro/launcher/sign textures);
-in-game text is English in both. Metadata and LiveArea are already localised (D-112). Open:
-ship the Russian voice/texture set at all, and if so as a language setting in one build or as
-a separate build.
 
 ### D-108 Performance targets
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
