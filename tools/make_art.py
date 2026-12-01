@@ -4,12 +4,14 @@
 Placeholders only (dark stairwell motif, DejaVu fonts); replace with real artwork before release.
 Requires Pillow (pip install pillow); builds do not.
 
-Layout matches the "psmobile" LiveArea style used by template.xml (screen coordinates,
-background placed at 60,44): frame1 logo 446x154 at 94,130; frame2 credits 446x109 at 94,294;
-frame3 link 196x58 at 94,425; frame4 one line 772x30 at 94,510; gate 280x158 at 580,199.
-frame1 also cycles through screenshot_0..2.png (272x154, placeholders until real captures exist).
-The background keeps the left text column flat black so text and logos read cleanly and the
-opaque logo images blend in without a visible box.
+Layout matches the "a5" LiveArea style used by template.xml (screen coordinates; background
+840x500 placed at 60,44): gate 280x158 at 580,149 (top right); frame7 screenshots 360x210 at
+540,330 (directly under the gate); frames 1-6 are 480x68 rows at x=60, y=132/200/268/336/404/472.
+The logo spans frames 1-2 as two 480x68 images, split between the title and the subtitle so no
+glyph crosses the seam; frame3 stays empty as a spacer; frames 4-6 carry text.
+The background is flat black on the left (text column) with a stairwell behind the gate and
+screenshots on the right, so text and the opaque logo images blend in without a visible box.
+Screenshots are 352x198 (16:9) placeholders until real captures exist.
 
 Output is opaque 8-bit palette PNG, the format LiveArea expects.
 """
@@ -69,33 +71,48 @@ def title_block(im, x, y, title_px, subtitle, anchor_x='l'):
 
 
 def livearea_background():
-    """840x500. Left column flat; stairwell on the right, behind the gate."""
+    """840x500. Flat left column; stairwell on the right behind the gate and screenshots."""
     w, h = 840, 500
     im = Image.new('RGB', (w, h), INK)
     art_w, fade_w = 380, 110
-    art = stairwell((art_w, h), lamp=(0.35, 0.06))
-    # Opacity ramps from 0 to 1 over the first fade_w pixels so the art melts into the column.
+    art = stairwell((art_w, h), lamp=(0.55, 0.04))
     mask = Image.new('L', (art_w, h), 255)
     md = ImageDraw.Draw(mask)
-    for x in range(fade_w):
+    for x in range(fade_w):  # opacity ramps 0 -> 1 so the art melts into the column
         md.line((x, 0, x, h), fill=int(255 * x / fade_w))
     im.paste(art, (w - art_w, 0), mask)
     return im
 
 
-def logo(subtitle):
-    """440x150 logo for LiveArea frame1, on the same flat colour as the background column."""
-    im = Image.new('RGB', (440, 150), INK)
-    title_block(im, 6, 88, 72, subtitle)
-    return im
+def fit(text, max_w, start, bold=True):
+    """Largest font size (from start down) at which text fits max_w pixels."""
+    d = ImageDraw.Draw(Image.new('RGB', (1, 1)))
+    size = start
+    while size > 8 and d.textlength(text, font=font(size, bold)) > max_w:
+        size -= 1
+    return font(size, bold)
+
+
+def logo_parts(subtitle):
+    """Two 480x68 images for LiveArea frames 1 and 2: title on top, subtitle below.
+
+    Split between the lines on purpose: if the console leaves a gap between frames, no letter
+    is cut. Both parts sit on the background's flat colour and start at the frame's left edge,
+    aligned with the text rows below."""
+    w, h = 480, 68
+    top = Image.new('RGB', (w, h), INK)
+    ImageDraw.Draw(top).text((0, 64), 'SCP-087-B', font=fit('SCP-087-B', w - 4, 78), fill=TITLE, anchor='ls')
+    bottom = Image.new('RGB', (w, h), INK)
+    ImageDraw.Draw(bottom).text((3, 34), subtitle, font=fit(subtitle, w - 8, 28), fill=ACCENT, anchor='ls')
+    return top, bottom
 
 
 def screenshot_placeholder(n):
-    """272x154 (16:9-ish, fits LiveArea frame1) placeholder for a real gameplay capture."""
-    im = Image.new('RGB', (272, 154), (24, 24, 24))
+    """352x198 (16:9, fits LiveArea frame7) placeholder for a real gameplay capture."""
+    im = Image.new('RGB', (352, 198), (24, 24, 24))
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, 271, 153), outline=NOTE, width=2)
-    d.text((136, 77), f'<screenshot_{n}>', font=font(20, bold=False), fill=TITLE, anchor='mm')
+    d.rectangle((0, 0, 351, 197), outline=NOTE, width=2)
+    d.text((176, 99), f'<screenshot_{n}>', font=font(22, bold=False), fill=TITLE, anchor='mm')
     return im
 
 
@@ -125,7 +142,9 @@ if __name__ == '__main__':
     save(pic0(), 'sce_sys/pic0.png')
     save(livearea_background(), 'sce_sys/livearea/contents/bg.png')
     save(startup(), 'sce_sys/livearea/contents/startup.png')
-    save(logo('EXTENDED EDITION'), 'sce_sys/livearea/contents/logo_en.png')
-    save(logo('РАСШИРЕННОЕ ИЗДАНИЕ'), 'sce_sys/livearea/contents/logo_ru.png')
+    for lang, subtitle in (('en', 'EXTENDED EDITION'), ('ru', 'РАСШИРЕННОЕ ИЗДАНИЕ')):
+        top, bottom = logo_parts(subtitle)
+        save(top, f'sce_sys/livearea/contents/logo_{lang}_1.png')
+        save(bottom, f'sce_sys/livearea/contents/logo_{lang}_2.png')
     for n in range(3):
         save(screenshot_placeholder(n), f'sce_sys/livearea/contents/screenshot_{n}.png')

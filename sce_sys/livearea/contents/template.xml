@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<livearea style="psmobile" format-ver="01.00" content-rev="3">
+<livearea style="a5" format-ver="01.00" content-rev="4">
 
   <livearea-background>
     <image>bg.png</image>
@@ -9,74 +9,88 @@
     <startup-image>startup.png</startup-image>
   </gate>
 
-  <frame id="frame1" multi="o" autoflip="5">
+  <frame id="frame1">
     <liveitem>
       <exclude-lang>ru</exclude-lang>
-      <image valign="center" align="left" image-align="left" image-valign="center">logo_en.png</image>
+      <image origin="frame" valign="top" align="left" image-align="left" image-valign="top">logo_en_1.png</image>
     </liveitem>
     <liveitem>
       <lang>ru</lang>
-      <image valign="center" align="left" image-align="left" image-valign="center">logo_ru.png</image>
-    </liveitem>
-    <liveitem>
-      <image valign="center" align="left" image-align="left" image-valign="center">screenshot_0.png</image>
-    </liveitem>
-    <liveitem>
-      <image valign="center" align="left" image-align="left" image-valign="center">screenshot_1.png</image>
-    </liveitem>
-    <liveitem>
-      <image valign="center" align="left" image-align="left" image-valign="center">screenshot_2.png</image>
+      <image origin="frame" valign="top" align="left" image-align="left" image-valign="top">logo_ru_1.png</image>
     </liveitem>
   </frame>
 
   <frame id="frame2">
     <liveitem>
-      <lang>ru</lang>
-      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="on" line-break="on" pre-br="on" ellipsis="on">
-        <str size="18" color="#e6e2d8" shadow="on">Оригинал: Regalis (Joonas Rikkonen), 2012
-Расширенное издание: JackFastGame
-Порт на PS Vita: Davilkus Games</str>
-      </text>
-    </liveitem>
-    <liveitem>
       <exclude-lang>ru</exclude-lang>
-      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="on" line-break="on" pre-br="on" ellipsis="on">
-        <str size="18" color="#e6e2d8" shadow="on">Original game: Regalis (Joonas Rikkonen), 2012
-Extended Edition: JackFastGame
-PS Vita port: Davilkus Games</str>
-      </text>
+      <image origin="frame" valign="top" align="left" image-align="left" image-valign="top">logo_en_2.png</image>
     </liveitem>
-  </frame>
-
-  <frame id="frame3">
     <liveitem>
       <lang>ru</lang>
-      <text valign="center" align="left" text-align="left" text-valign="center" word-wrap="off" ellipsis="on">
-        <str size="18" color="#c8b48a" bold="on" shadow="on">SCP-087 · вики</str>
-      </text>
-      <target>https://scp-wiki.wikidot.com/scp-087</target>
-    </liveitem>
-    <liveitem>
-      <exclude-lang>ru</exclude-lang>
-      <text valign="center" align="left" text-align="left" text-valign="center" word-wrap="off" ellipsis="on">
-        <str size="18" color="#c8b48a" bold="on" shadow="on">SCP-087 · SCP Wiki</str>
-      </text>
-      <target>https://scp-wiki.wikidot.com/scp-087</target>
+      <image origin="frame" valign="top" align="left" image-align="left" image-valign="top">logo_ru_2.png</image>
     </liveitem>
   </frame>
 
   <frame id="frame4">
     <liveitem>
       <lang>ru</lang>
-      <text valign="center" align="left" text-align="left" text-valign="center" word-wrap="off" ellipsis="on">
-        <str size="14" color="#9a968c">По мотивам SCP-087, SCP Foundation · CC BY-SA 3.0 · Неофициальный фанатский проект</str>
+      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="off" line-break="on" pre-br="on" ellipsis="on">
+        <str size="18" color="#e6e2d8" shadow="on">Оригинал: Regalis (Joonas Rikkonen), 2012
+Расширенное издание: JackFastGame</str>
       </text>
     </liveitem>
     <liveitem>
       <exclude-lang>ru</exclude-lang>
-      <text valign="center" align="left" text-align="left" text-valign="center" word-wrap="off" ellipsis="on">
-        <str size="14" color="#9a968c">Based on SCP-087 by the SCP Foundation · CC BY-SA 3.0 · Unofficial fan project</str>
+      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="off" line-break="on" pre-br="on" ellipsis="on">
+        <str size="18" color="#e6e2d8" shadow="on">Original game: Regalis (Joonas Rikkonen), 2012
+Extended Edition: JackFastGame</str>
       </text>
+    </liveitem>
+  </frame>
+
+  <frame id="frame5">
+    <liveitem>
+      <lang>ru</lang>
+      <text valign="top" align="left" text-align="left" text-valign="top" word-wrap="off" ellipsis="on">
+        <str size="18" color="#e6e2d8" shadow="on">Порт на PS Vita: Davilkus Games</str>
+      </text>
+    </liveitem>
+    <liveitem>
+      <exclude-lang>ru</exclude-lang>
+      <text valign="top" align="left" text-align="left" text-valign="top" word-wrap="off" ellipsis="on">
+        <str size="18" color="#e6e2d8" shadow="on">PS Vita port: Davilkus Games</str>
+      </text>
+    </liveitem>
+  </frame>
+
+  <frame id="frame6">
+    <liveitem>
+      <lang>ru</lang>
+      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="off" line-break="on" pre-br="on" ellipsis="on">
+        <str size="16" color="#c8b48a" shadow="on">По мотивам SCP-087 с SCP Wiki · CC BY-SA 3.0
+Неофициальный фанатский проект</str>
+      </text>
+      <target>https://scp-wiki.wikidot.com/scp-087</target>
+    </liveitem>
+    <liveitem>
+      <exclude-lang>ru</exclude-lang>
+      <text valign="top" align="left" text-align="left" text-valign="top" line-space="2" word-wrap="off" line-break="on" pre-br="on" ellipsis="on">
+        <str size="16" color="#c8b48a" shadow="on">Based on SCP-087 from the SCP Wiki · CC BY-SA 3.0
+Unofficial fan project</str>
+      </text>
+      <target>https://scp-wiki.wikidot.com/scp-087</target>
+    </liveitem>
+  </frame>
+
+  <frame id="frame7" multi="o" autoflip="5">
+    <liveitem>
+      <image valign="center" align="center" image-align="center" image-valign="center">screenshot_0.png</image>
+    </liveitem>
+    <liveitem>
+      <image valign="center" align="center" image-align="center" image-valign="center">screenshot_1.png</image>
+    </liveitem>
+    <liveitem>
+      <image valign="center" align="center" image-align="center" image-valign="center">screenshot_2.png</image>
     </liveitem>
   </frame>
 

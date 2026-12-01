@@ -121,8 +121,10 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     sce_sys/pic0.png sce_sys/pic0.png
     sce_sys/livearea/contents/bg.png sce_sys/livearea/contents/bg.png
     sce_sys/livearea/contents/startup.png sce_sys/livearea/contents/startup.png
-    sce_sys/livearea/contents/logo_en.png sce_sys/livearea/contents/logo_en.png
-    sce_sys/livearea/contents/logo_ru.png sce_sys/livearea/contents/logo_ru.png
+    sce_sys/livearea/contents/logo_en_1.png sce_sys/livearea/contents/logo_en_1.png
+    sce_sys/livearea/contents/logo_en_2.png sce_sys/livearea/contents/logo_en_2.png
+    sce_sys/livearea/contents/logo_ru_1.png sce_sys/livearea/contents/logo_ru_1.png
+    sce_sys/livearea/contents/logo_ru_2.png sce_sys/livearea/contents/logo_ru_2.png
     sce_sys/livearea/contents/screenshot_0.png sce_sys/livearea/contents/screenshot_0.png
     sce_sys/livearea/contents/screenshot_1.png sce_sys/livearea/contents/screenshot_1.png
     sce_sys/livearea/contents/screenshot_2.png sce_sys/livearea/contents/screenshot_2.png
