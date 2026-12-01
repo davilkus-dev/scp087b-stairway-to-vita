@@ -16,12 +16,21 @@ first line is drawn as a subheading. The script fails if any page does not fit.
 from pathlib import Path
 import sys
 
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFont
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from make_art import ACCENT, INK, NOTE, TITLE, font, stairwell  # noqa: E402  (shared look)
+from make_art import ACCENT, INK, NOTE, TITLE, stairwell  # noqa: E402  (shared look)
 
 ROOT = Path(__file__).resolve().parents[1]
+FONT_DIR = ROOT / 'tools/font_sources/liberation_mono'  # the approved font (D-103), Latin and Cyrillic
+
+
+def font(size, bold=True):
+    """Liberation Mono from the repository, so the pages do not depend on the host's fonts."""
+    name = 'LiberationMono-Bold.ttf' if bold else 'LiberationMono-Regular.ttf'
+    return ImageFont.truetype(str(FONT_DIR / name), size)
+
+
 SOURCES = {'': ROOT / 'tools/manual/en.txt', '08': ROOT / 'tools/manual/ru.txt'}
 W, H = 960, 544
 MARGIN_X, TOP, BOTTOM = 70, 118, 470          # body area
