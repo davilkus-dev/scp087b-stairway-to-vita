@@ -42,10 +42,11 @@ bool Compile(GLuint shader, const char *path) {
     return true;
 }
 
-bool Bake() {
+bool Bake(const char *vertexPath, const char *fragmentPath, const char *binaryPath) {
+    WriteLog(kLogPath, binaryPath, "a");
     const GLuint vertex = glCreateShader(GL_CG_VERTEX_SHADER_EXT);
     const GLuint fragment = glCreateShader(GL_CG_FRAGMENT_SHADER_EXT);
-    if (!Compile(vertex, "app0:triangle.vert") || !Compile(fragment, "app0:triangle.frag")) {
+    if (!Compile(vertex, vertexPath) || !Compile(fragment, fragmentPath)) {
         return false;
     }
 
@@ -58,7 +59,7 @@ bool Bake() {
     GLint linked = GL_FALSE;
     glGetProgramiv(program, GL_LINK_STATUS, &linked);
     if (linked != GL_TRUE) {
-        WriteLog(kLogPath, "Triangle program link failed.", "a");
+        WriteLog(kLogPath, "Program link failed.", "a");
         return false;
     }
 
@@ -78,17 +79,17 @@ bool Bake() {
     }
 
     const BinaryHeader header{kFormat, static_cast<std::uint32_t>(length), Checksum(bytes.data(), bytes.size())};
-    std::FILE *file = std::fopen(kBinaryPath, "wb");
+    std::FILE *file = std::fopen(binaryPath, "wb");
     if (file == nullptr) {
-        WriteLog(kLogPath, "Could not open probe.bin for writing.", "a");
+        WriteLog(kLogPath, "Could not open the program binary for writing.", "a");
         return false;
     }
     const bool written = std::fwrite(&header, sizeof(header), 1, file) == 1 &&
                          std::fwrite(bytes.data(), 1, bytes.size(), file) == bytes.size();
     const bool closed = std::fclose(file) == 0;
     if (!written || !closed) {
-        std::remove(kBinaryPath);
-        WriteLog(kLogPath, "Could not finish writing probe.bin.", "a");
+        std::remove(binaryPath);
+        WriteLog(kLogPath, "Could not finish writing the program binary.", "a");
         return false;
     }
     return true;
@@ -97,11 +98,13 @@ bool Bake() {
 } // namespace
 
 int main() {
-    graphics_probe::InitGraphics();
-    sceIoMkdir(graphics_probe::kDirectory, 0777);
-    graphics_probe::WriteLog(kLogPath, "Baking the triangle program.");
-    std::remove(graphics_probe::kBinaryPath);
-    const bool success = Bake();
-    graphics_probe::WriteLog(kLogPath, success ? "PASS: wrote probe.bin" : "FAIL: bake failed", "a");
-    graphics_probe::ShowStatus(success);
+    InitGraphics();
+    sceIoMkdir(kDirectory, 0777);
+    WriteLog(kLogPath, "Baking the graphics probe programs.");
+    std::remove(kBinaryPath);
+    std::remove(kTextureBinaryPath);
+    const bool success = Bake("app0:triangle.vert", "app0:triangle.frag", kBinaryPath) &&
+                         Bake("app0:texture.vert", "app0:texture.frag", kTextureBinaryPath);
+    WriteLog(kLogPath, success ? "PASS: wrote probe.bin and texture.bin" : "FAIL: bake failed", "a");
+    ShowStatus(success);
 }

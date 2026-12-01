@@ -40,7 +40,7 @@ target_link_libraries(probe_vitagl INTERFACE
 )
 
 add_executable(shader_baker.elf ../shader_baker/main.cpp)
-add_executable(graphics_probe.elf main.cpp)
+add_executable(graphics_probe.elf main.cpp dxt_test.cpp)
 foreach(target IN ITEMS shader_baker.elf graphics_probe.elf)
   target_include_directories(${target} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
   target_compile_options(${target} PRIVATE -Wall -Wextra)
@@ -64,5 +64,7 @@ endfunction()
 package_probe(shader_baker DAVG00088 "Shader Baker" FILE
   "${CMAKE_CURRENT_SOURCE_DIR}/triangle.vert" triangle.vert
   "${CMAKE_CURRENT_SOURCE_DIR}/triangle.frag" triangle.frag
+  "${CMAKE_CURRENT_SOURCE_DIR}/texture.vert" texture.vert
+  "${CMAKE_CURRENT_SOURCE_DIR}/texture.frag" texture.frag
 )
 package_probe(graphics_probe DAVG00089 "Graphics Probe")
