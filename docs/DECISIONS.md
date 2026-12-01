@@ -91,6 +91,8 @@ The right history pane froze and resumed as expected, and the 4× MSAA triangle 
 smoother than the 1× control at native pixel scale (S-1). For both DXT1 and DXT5, the 960×540
 panels matched the 1024×512 controls, including the DXT5 alpha stripe (S-2). These visual
 checks cover base-level nearest sampling. Frame cost, linear filtering and mipmaps were not measured.
+The owner also confirmed that the game VPK from PR #5 drew its stationary cyan triangle
+with the shader compiler unavailable.
 
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
@@ -101,7 +103,8 @@ Breach's audio use as well: [STACK.md](STACK.md#notes-for-the-future-scp--contai
 
 **S-4 hardware result (2026-12-01):** The owner reported PASS in the Platform Probe log on a
 PS Vita Slim (latest SoC revision, as reported). The signed 16-bit SoLoud source played both
-stereo test tones. The probe reported its mixer affinity and voice completion checks passed.
+stereo test tones. The supplied log records five completed voices at 44.1 kHz stereo, each
+with affinity mask `0x00040000` and callback CPU 2.
 
 ### D-103 Text rendering: baked bitmap fonts
 An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
@@ -224,3 +227,17 @@ left panel turned green. The cause was not isolated. This probe updates a single
 in place. Check presentation during a profile change with the double-buffered game renderer
 before choosing when to apply clock changes. The production clock policy and frame budgets
 remain open.
+
+**Evidence from `platform.log`, 2026-12-01.** The lines below are from the first test cycle
+(the explicit profile names are shown above each readback). The log contains six successful
+restores to the captured pre-test values.
+
+```text
+S-3 launch baseline: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+Battery saver
+  Requested profile readback: ARM=333 BUS=222 GPU=111 GPU XBAR=111 (MHz, negative values are errors)
+Performance
+  Requested profile readback: ARM=444 BUS=222 GPU=222 GPU XBAR=166 (MHz, negative values are errors)
+  Restored readback: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
+S-3 restore: PASS
+```

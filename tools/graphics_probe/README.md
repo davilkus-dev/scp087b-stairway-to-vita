@@ -61,3 +61,9 @@ If either app shows a solid red screen or a result differs from the description,
 `baker.log` and `probe.log` from `ux0:data/DAVG00087-shaders/`. Record the console model,
 firmware and failing step. A photo of the screen helps distinguish panel corruption from a
 missing texture.
+
+Shader Baker publishes the two programs as a pair after both have compiled and both temporary
+files have been written. If an interrupted bake leaves `E:\data\DAVG00087-shaders\bake-pending`,
+keep the directory and run Shader Baker again with the compiler available before copying or
+using the exports. A green screen confirms that both new files are ready. If recovery fails,
+keep the files in the pending directory and check `baker.log`.
