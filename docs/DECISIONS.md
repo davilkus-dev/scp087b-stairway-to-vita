@@ -75,10 +75,12 @@ to bake shaders. vitaGL tries to load the compiler at start-up but continues wit
 Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
 **Hardware result (2026-12-01):** S-5 passed on the owner's PS Vita Slim (latest SoC
-revision, as reported). Shader Baker exported the triangle program, and Graphics Probe drew
-the moving triangle with `libshacccg.suprx` renamed. The owner also observed both frame-history
-panes and saw the right pane freeze. The native-scale 1× vs 4× comparison and NPOT DXT upload
-checks are pending on hardware.
+revision, as reported). Shader Baker turned red with `libshacccg.suprx` renamed and green
+with it in place. Graphics Probe drew the moving triangle with the compiler renamed (S-5).
+The right history pane froze and resumed as expected, and the 4× MSAA triangle was visibly
+smoother than the 1× control at native pixel scale (S-1). For both DXT1 and DXT5, the 960×540
+panels matched the 1024×512 controls, including the DXT5 alpha stripe (S-2). These visual
+checks cover base-level nearest sampling. Frame cost, linear filtering and mipmaps were not measured.
 
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
@@ -86,6 +88,10 @@ VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D position
 considered and rejected (old 1.19.1 package, separate decoder and streaming needed).
 Mapping from Blitz sound commands: [STACK.md](STACK.md#audio--soloud). Checked against SCP – Containment
 Breach's audio use as well: [STACK.md](STACK.md#notes-for-the-future-scp--containment-breach-port).
+
+**S-4 hardware result (2026-12-01):** The owner reported PASS in the Platform Probe log on a
+PS Vita Slim (latest SoC revision, as reported). The signed 16-bit SoLoud source played both
+stereo test tones. The probe reported its mixer affinity and voice completion checks passed.
 
 ### D-103 Text rendering: baked bitmap fonts
 An offline tool rasterises TTF fonts into atlases + metrics at the sizes the game uses; the
@@ -189,3 +195,11 @@ a separate build.
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
+
+**S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
+profiles and verified restoration of the starting values on the same Vita Slim. When Cross
+started the test, the owner observed a brief flicker with black horizontal lines before the
+left panel turned green. The cause was not isolated. This probe updates a single framebuffer
+in place. Check presentation during a profile change with the double-buffered game renderer
+before choosing when to apply clock changes. The production clock policy and frame budgets
+remain open.

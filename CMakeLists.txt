@@ -139,3 +139,8 @@ option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics p
 if(VITA_GRAPHICS_PROBE)
   add_subdirectory(tools/graphics_probe)
 endif()
+
+option(VITA_PLATFORM_PROBE "Build the developer-only clocks and audio probe VPK" OFF)
+if(VITA_PLATFORM_PROBE)
+  add_subdirectory(tools/platform_probe)
+endif()
