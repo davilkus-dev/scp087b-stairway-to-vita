@@ -11,7 +11,9 @@ The logo spans frames 1-2 as two 480x68 images, split between the title and the 
 glyph crosses the seam; frame3 stays empty as a spacer; frames 4-6 carry text.
 The background is flat black on the left (text column) with a stairwell behind the gate and
 screenshots on the right, so text and the opaque logo images blend in without a visible box.
-Screenshots are 352x198 (16:9) placeholders until real captures exist.
+Screenshots are 280x158 placeholders (the Start gate's size, centred under it so both line up)
+until real captures exist. LiveArea text uses margin-left="24"; the logo is indented by the
+same LEFT_MARGIN so logo and text share one left edge.
 
 Output is opaque 8-bit palette PNG, the format LiveArea expects.
 """
@@ -21,6 +23,7 @@ from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ROOT = Path(__file__).resolve().parents[1]
 INK = (8, 8, 8)              # flat background of the text column and logos
+LEFT_MARGIN = 24             # must match margin-left of the texts in template.xml
 TITLE = (236, 236, 230)
 ACCENT = (200, 180, 138)
 NOTE = (130, 126, 118)
@@ -97,22 +100,23 @@ def logo_parts(subtitle):
     """Two 480x68 images for LiveArea frames 1 and 2: title on top, subtitle below.
 
     Split between the lines on purpose: if the console leaves a gap between frames, no letter
-    is cut. Both parts sit on the background's flat colour and start at the frame's left edge,
+    is cut. Both parts sit on the background's flat colour and are indented by LEFT_MARGIN,
     aligned with the text rows below."""
     w, h = 480, 68
+    usable = w - LEFT_MARGIN - 8
     top = Image.new('RGB', (w, h), INK)
-    ImageDraw.Draw(top).text((0, 64), 'SCP-087-B', font=fit('SCP-087-B', w - 4, 78), fill=TITLE, anchor='ls')
+    ImageDraw.Draw(top).text((LEFT_MARGIN - 3, 64), 'SCP-087-B', font=fit('SCP-087-B', usable, 78), fill=TITLE, anchor='ls')
     bottom = Image.new('RGB', (w, h), INK)
-    ImageDraw.Draw(bottom).text((3, 34), subtitle, font=fit(subtitle, w - 8, 28), fill=ACCENT, anchor='ls')
+    ImageDraw.Draw(bottom).text((LEFT_MARGIN, 34), subtitle, font=fit(subtitle, usable, 28), fill=ACCENT, anchor='ls')
     return top, bottom
 
 
 def screenshot_placeholder(n):
-    """352x198 (16:9, fits LiveArea frame7) placeholder for a real gameplay capture."""
-    im = Image.new('RGB', (352, 198), (24, 24, 24))
+    """280x158, the Start gate's size: centred in frame7 it lines up with the gate above."""
+    im = Image.new('RGB', (280, 158), (24, 24, 24))
     d = ImageDraw.Draw(im)
-    d.rectangle((0, 0, 351, 197), outline=NOTE, width=2)
-    d.text((176, 99), f'<screenshot_{n}>', font=font(22, bold=False), fill=TITLE, anchor='mm')
+    d.rectangle((0, 0, 279, 157), outline=NOTE, width=2)
+    d.text((140, 79), f'<screenshot_{n}>', font=font(20, bold=False), fill=TITLE, anchor='mm')
     return im
 
 

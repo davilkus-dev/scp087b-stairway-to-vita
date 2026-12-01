@@ -50,4 +50,4 @@ implemented yet.
   `changeinfo_08.xml`.
 - The manual's controls page (`tools/manual/en.txt`, `ru.txt`) follows the D-105 proposal;
   update it and run `python3 tools/make_manual.py` when controls change.
-- Replace `screenshot_0..2.png` placeholders with real captures (352×198) once gameplay exists.
+- Replace `screenshot_0..2.png` placeholders with real captures (280×158) once gameplay exists.
