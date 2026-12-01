@@ -29,6 +29,10 @@ Ogg audio). PS Vita only — no PC build. Tested in Vita3K, accepted on hardware
   `docs/STACK.md`. Never add a second backend, an "if unavailable, use X" path, or runtime
   switching between implementations. No SDL, OpenAL, native GXM renderer, FreeType or runtime
   image decoders. No PC/desktop build (D-110).
+- **Precompiled shaders only (D-101):** never call `glCompileShader` and never use vitaGL's
+  fixed-function emulation (`glBegin`, built-in lighting/fog/texenv) in game or engine code.
+  Shaders are baked by `tools/shader_baker/` and loaded with `glProgramBinary`. Link our own
+  vitaGL build (`NO_SPLASHSCREEN=1`), never the VitaSDK vitaGL package: no vitaGL splash screen.
 - vitaGL calls only in the engine's renderer module; SoLoud only in the engine's audio module.
   Game code talks to the engine, never to these libraries directly.
 - **Do not change** `VITA_TITLEID` or `GAME_OWNER` in `cmake/Game.cmake`.

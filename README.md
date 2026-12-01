@@ -52,7 +52,8 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 │   ├── deploy.py           Transactional USB deployer with ownership checks
 │   ├── asset_inventory.py  Cross-checks original source vs. shipped media
 │   ├── make_art.py         Placeholder LiveArea art generator (bubble, LiveArea, EN/RU logos)
-│   └── make_manual.py      Renders the e-manual pages from tools/manual/en.txt, ru.txt
+│   ├── make_manual.py      Renders the e-manual pages from tools/manual/en.txt, ru.txt
+│   └── shader_baker/       Future dev-only tool that precompiles shaders (see its TODO.md)
 ├── tests/                  Host-side unit tests for tools/
 ├── docs/                   Design, porting and process documentation (below)
 └── reference/              READ-ONLY: original game, engine source, web port, Vita libraries

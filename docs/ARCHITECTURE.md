@@ -66,8 +66,8 @@ behaviours depend on it.
 - `app0:` (the installed package) is read-only. Writable data goes to `ux0:data/DAVG00087/`.
 - File systems are case-insensitive, but keep all runtime paths lowercase and space-free anyway.
 - No system TTF rendering, no mouse/keyboard on a stock console.
-- Shaders: vitaGL compiles our shaders at runtime through `libshacccg.suprx` (required on the
-  console and in Vita3K). Compile the small shader set once at startup, never during gameplay.
+- Shaders: precompiled binaries baked by `tools/shader_baker/` and loaded with
+  `glProgramBinary`; no runtime compilation, so players need no `libshacccg.suprx` (D-101).
 - Keep heavy work out of the frame: load and convert assets before gameplay; avoid per-frame
   allocation; stream long music.
 - Rendering guidance for this scene: baked/vertex lighting, persistent vertex/index buffers,

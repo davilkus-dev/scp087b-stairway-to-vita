@@ -28,7 +28,8 @@ long-term target. SCP-087-B is the first game on it.
 
 ## Graphics — vitaGL
 
-- VitaSDK package `vitaGL` (OpenGL-style API over GXM). Reference copy: `reference/vita/vitaGL/`.
+- vitaGL (OpenGL-style API over GXM), **built by us** from a pinned commit with
+  `NO_DEBUG=1 NO_SPLASHSCREEN=1`. Reference copy: `reference/vita/vitaGL/`.
 - Why: Blitz3D renders with Direct3D 7 fixed-function features (vertex and ambient light,
   linear fog, alpha/multiply/add blending, sprites, one skinned mesh, a feedback blur). vitaGL
   maps these directly; SCP – Containment Breach adds lightmaps and particles, also covered.
@@ -37,18 +38,21 @@ long-term target. SCP-087-B is the first game on it.
   - Static geometry in persistent vertex/index buffers (VBO/IBO); no immediate mode
     (`glBegin`) in the frame loop.
   - A small fixed set of our own shaders (vertex-lit + fog, lightmapped + fog, sprite/2D,
-    blur), compiled once at startup. Fixed-function emulation is not used in shipped code.
+    blur), **precompiled**: baked on the developer's console by `tools/shader_baker/` and loaded
+    with `glProgramBinary`. No `glCompileShader` and no fixed-function emulation (`glBegin`,
+    built-in lighting/fog/texenv) in shipped code: both trigger runtime compilation.
   - Render at 960×544; draw only rooms near the player (far plane is 10 units in 087-B).
-- Build: the VitaSDK package is used as installed. It is built with `NO_DEBUG=1` only, so the
-  vitaGL boot splash screen is shown. Removing it requires our own vitaGL build with
-  `NO_SPLASHSCREEN=1` — a separate decision, not done now.
+- Build: **no vitaGL splash screen.** The splash is compiled in unless vitaGL is built with
+  `NO_SPLASHSCREEN=1` (there is no runtime switch), and the VitaSDK package is prebuilt with
+  `NO_DEBUG=1` only. So vitaGL is added as a git submodule pinned to one commit and built by our
+  CMake into `build/` with `NO_DEBUG=1 NO_SPLASHSCREEN=1`; the package is not linked. The game's
+  own boot image (docs/TODO.md) replaces the splash. Set up when vitaGL is first linked.
 - Link libraries (from the official vitaGL samples, `reference/vita/vitaGL/samples/camera/Makefile`):
   `vitaGL stdc++ SceLibKernel_stub SceAppMgr_stub SceAppUtil_stub mathneon c
   SceCommonDialog_stub m SceGxm_stub SceDisplay_stub SceSysmodule_stub vitashark
   SceShaccCg_stub SceKernelDmacMgr_stub SceCtrl_stub toloader SceShaccCgExt taihen_stub`.
-- **Runtime requirement:** `libshacccg.suprx` must be extracted on the console (vitaGL README).
-  Vita3K needs the same module. This is a documented install step for players, not something
-  the game works around.
+- **No `libshacccg.suprx` for players.** Because all shaders are precompiled, players do not need
+  the runtime shader compiler. Only the developer needs it, to run `tools/shader_baker/`.
 
 ## Audio — SoLoud
 

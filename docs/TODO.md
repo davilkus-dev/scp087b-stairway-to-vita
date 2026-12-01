@@ -13,8 +13,9 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 2. **First image (target: under 1 s).** Initialise vitaGL and immediately show a static boot
    image (same artwork as `pic0.png`, so the transition from the system looks seamless). Load
    nothing heavy before this frame.
-3. **Prerequisite checks, before anything can crash.** `libshacccg.suprx` present (vitaGL),
-   game data present and readable, `ux0:data/DAVG00087/` writable. On failure: a system message
+3. **Prerequisite checks, before anything can crash.** All precompiled shader binaries present
+   and loadable (D-101; no `libshacccg.suprx` needed), game data present and readable,
+   `ux0:data/DAVG00087/` writable. On failure: a system message
    dialog in the system language (English or Russian) saying what is missing and how to fix it,
    then a clean exit. Never a crash or a black screen.
 4. **Splash screens while loading in the background.** Davilkus Games logo, then a credits card
@@ -36,6 +37,14 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 
 Targets to measure on hardware and record in D-108: time to first image, time to main menu
 (cold and warm start), peak memory during boot.
+
+## Graphics groundwork (when vitaGL is first linked)
+
+- Add vitaGL as a git submodule pinned to one commit; build it from CMake with
+  `NO_DEBUG=1 NO_SPLASHSCREEN=1` and link that build, not the VitaSDK package (D-101).
+- Build `tools/shader_baker/` (see its TODO.md) and commit the baked shader binaries.
+- Verify on the console with `ur0:data/libshacccg.suprx` temporarily renamed: the game must boot
+  and render without it.
 
 ## Brightness setup on first launch
 

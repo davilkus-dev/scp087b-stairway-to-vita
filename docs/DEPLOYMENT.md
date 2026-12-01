@@ -72,8 +72,8 @@ Day-to-day testing runs in Vita3K (D-111); the console is for acceptance.
 2. In Vita3K install `build/vita/game.vpk` (on Windows the WSL path is
    `\\wsl$\Ubuntu\home\<user>\dev\vita\scp-087b-vita\build\vita\game.vpk`; adjust the
    distro name). Reinstall after every build.
-3. Once vitaGL is linked, Vita3K needs `libshacccg.suprx` in its emulated `ur0:data/`, the same
-   as a console. Confirm this with the first vitaGL build.
+3. The game uses precompiled shaders only (D-101), so it should not need `libshacccg.suprx` in
+   Vita3K either. Confirm this with the first vitaGL build.
 
 Results seen only in Vita3K are reported as Vita3K results; performance, audio latency and
 controls are judged on hardware.

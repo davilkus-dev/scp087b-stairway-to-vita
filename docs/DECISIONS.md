@@ -58,10 +58,21 @@ detection that switches implementations, no "try A, else B" code. If a choice fa
 replaced through a new decision.
 
 ### D-101 Renderer: vitaGL
-VitaSDK `vitaGL` package, used as installed. All GL calls live in one engine renderer module;
-own small shader set; no immediate mode in the frame loop. Requires `libshacccg.suprx` on the
-console (and in Vita3K). The packaged build shows the vitaGL splash screen; removing it needs a
-custom vitaGL build (not planned). Native GXM is not used. Details: [STACK.md](STACK.md#graphics--vitagl).
+vitaGL, built by us from a pinned source commit with `NO_DEBUG=1 NO_SPLASHSCREEN=1`:
+**no vitaGL splash screen**, ever (the VitaSDK package is prebuilt without that flag, so it is not
+linked). vitaGL's own dependencies (vitaShaRK, mathneon, SceShaccCgExt, taihen) come from the
+VitaSDK packages. All GL calls live in one engine renderer module; own small shader set; no
+immediate mode in the frame loop. Native GXM is not used. Details:
+[STACK.md](STACK.md#graphics--vitagl).
+
+**Precompiled shaders only (no runtime shader compilation).** The game loads every shader as a
+precompiled binary with `glProgramBinary`. It never calls `glCompileShader` and never uses
+vitaGL's fixed-function emulation (which compiles shaders on demand). The binaries are produced
+on the developer's console by `tools/shader_baker/` (`glGetProgramBinary`) and committed. As a
+result `libshacccg.suprx` is **not** required on players' consoles; only the developer needs it
+to bake shaders. vitaGL tries to load the compiler at start-up but continues without it
+(`start_shader_compiler()` in `source/gxm.c`); its built-in clear/blit shaders are precompiled.
+Verify on hardware by temporarily renaming `ur0:data/libshacccg.suprx`.
 
 ### D-102 Audio: SoLoud
 VitaSDK `soloud` package (native Vita audio backend). Covers mixing, 3D positioning
@@ -90,9 +101,8 @@ Revisit only through a new decision.
 
 ### D-111 Testing in Vita3K and on hardware
 Day-to-day testing in the Vita3K emulator; acceptance (performance, audio, controls) on a real
-console. A result seen only in Vita3K is reported as such. vitaGL titles need
-`libshacccg.suprx` in Vita3K too; confirm this works in your Vita3K setup with the first vitaGL
-build.
+console. A result seen only in Vita3K is reported as such. With precompiled shaders (D-101) the
+game needs no `libshacccg.suprx`; confirm this in Vita3K with the first vitaGL build.
 
 ### D-112 Titles, localisation of metadata and LiveArea
 - `TITLE` "SCP-087-B Extended Edition"; `STITLE` (under the bubble) "SCP-087-B".
