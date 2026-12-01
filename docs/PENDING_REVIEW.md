@@ -1,0 +1,12 @@
+# Pending review
+
+Cosmetic changes merged without a live test on the PS Vita. The owner checks them together at a
+later session; then each verified entry is removed. Critical changes are never listed here: they
+are tested on the console before they are merged (see AGENTS.md, "Maintainer duties").
+
+| Change | PR | What to check | Added |
+|---|---|---|---|
+| E-manual pages re-rendered in Liberation Mono, controls pages follow D-105 | #13 | Install the game VPK and open the manual from LiveArea: English and Russian pages are readable, Cyrillic is intact, nothing is cut off, controls page matches D-105 | 2026-12-01 |
+| Plan, decisions and TODO updated for the approved P-01..P-08 | #12 | Read the controls table in docs/DECISIONS.md (D-105) against how the game feels once input exists | 2026-12-01 |
+| Liberation Mono font source added (not used at run time yet) | #12 | Nothing on the console. Check the baked HUD font when the font tool exists | 2026-12-01 |
+| Battery saver clock profile in the M1 platform layer (default Performance profile was live-tested) | #10 | Set `clock_profile = battery_saver` in `ux0:data/DAVG00087/options.ini`, relaunch, and check `platform.log` shows `333/222/111/111` with `verified=yes` at startup and on every resume | 2026-12-01 |
