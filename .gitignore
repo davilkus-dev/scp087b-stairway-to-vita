@@ -1,0 +1,8 @@
+/build/
+__pycache__/
+*.pyc
+*.vpk
+*.self
+*.velf
+*.elf
+/compile_commands.json

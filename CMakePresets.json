@@ -1,0 +1,8 @@
+{
+  "version": 3,
+  "configurePresets": [
+    {"name": "vita", "generator": "Ninja", "binaryDir": "${sourceDir}/build/vita", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}},
+    {"name": "vita-release", "inherits": "vita", "binaryDir": "${sourceDir}/build/release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
+  ],
+  "buildPresets": [{"name": "vita", "configurePreset": "vita"}, {"name": "vita-release", "configurePreset": "vita-release"}]
+}

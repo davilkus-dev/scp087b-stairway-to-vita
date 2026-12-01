@@ -1,0 +1,1 @@
+{"version":"2.0.0","tasks":[{"label":"Vita: Build","type":"shell","command":"bash ./build.sh","group":{"kind":"build","isDefault":true},"problemMatcher":"$gcc"},{"label":"Vita: Build and deploy USB","type":"shell","command":"bash ./deploy.sh","problemMatcher":"$gcc","presentation":{"reveal":"always"}}]}
