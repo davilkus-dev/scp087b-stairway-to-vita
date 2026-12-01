@@ -1,7 +1,8 @@
 # Implementation plan — SCP-087-B Extended Edition v4.1 for PS Vita
 
-**Status (2026-12-01): M0 spikes are done; M1 has started (vitaGL boot triangle, build and deploy
-pipeline, in review). Gameplay, engine and assets are not implemented yet.** Items marked **[P-xx]** are proposals
+**Status (2026-12-01): M0 spikes are done; M1 has started (vitaGL boot triangle and the build and
+deploy pipeline are merged; the platform layer is in review). Gameplay, engine and assets are not
+implemented yet.** The owner approved P-01 to P-08 on 2026-12-01 (see §24 and DECISIONS.md). Items marked **[P-xx]** are proposals
 the owner approves; once approved they move to [DECISIONS.md](DECISIONS.md) and this file links
 to them. Line numbers refer to `reference/original/scp087b-ee-v4.1/source/game.bb` unless another
 file is named. Blitz3D engine references are to `reference/blitz3d/`.
@@ -144,7 +145,7 @@ preallocated at load.
 
 **Cost:** one frame (16.7 ms) of extra input latency compared with a single thread. That is the
 price of using a second core for simulation; it is normal for console games and invisible in a
-slow-paced horror game. **[P-01]**
+slow-paced horror game. (P-01, approved 2026-12-01, D-116)
 
 **Audio commands.** The simulation never calls SoLoud directly. It pushes commands (play, stop,
 volume, pan, 3D position, pitch) into a lock-free queue that the audio side drains once per
@@ -282,7 +283,7 @@ default `options.ini` is 800×600 (4:3), so players saw 90° horizontal / 73.7°
 
 - **Render:** keep the 4:3 vertical FOV (73.7° at zoom 1) and widen horizontally for 16:9
   (≈ 105.8° horizontal). The view looks like the original with extra space at the sides instead
-  of a cropped top and bottom. `CameraZoom` effects (line 1205) scale the same way. **[P-02]**
+  of a cropped top and bottom. `CameraZoom` effects (line 1205) scale the same way. (P-02, approved 2026-12-01, D-117)
 - **Logic:** `EntityInView` (22 uses: buttons, enemies, sounds) keeps the original 4:3 frustum
   at the same zoom, so every trigger fires exactly as on PC at 800×600. The logic camera and the
   render camera share position, rotation and zoom; only the aspect differs.
@@ -395,9 +396,11 @@ resolution, and slower load); signed-distance-field text (softer edges than the 
 glyphs, and a second look).
 
 Other fonts: `GFX\Courier.ttf` (18 px, HUD texts; 16 px, launcher) is **missing** from the
-original, so Windows substitutes a system font (GDI maps the face name "Courier"). Proposal:
-capture the original's text on Windows for reference and bake **Liberation Mono** (SIL OFL,
-metric-compatible with Courier New, has Cyrillic) at 18 px for those texts. **[P-03]**
+original, so Windows substitutes a system font (GDI maps the face name "Courier"). Approved
+(P-03, 2026-12-01, D-103): bake **Liberation Mono** (SIL OFL, metric-compatible with Courier New,
+has Cyrillic; source in `tools/font_sources/liberation_mono/`) at 18 px for those texts. The
+owner's launcher screenshot is the style reference: the same Courier-like look, but baked
+antialiased, so less pixelated than the original.
 Pretext has no Cyrillic; in-game texts stay English in both languages (as in the original
 Russian release), so this matters only for the new menus, which use their own font (§16).
 
@@ -449,7 +452,7 @@ the converter will print exact figures.
 |---|---|---|---:|
 | 3D textures without alpha (30 used in total) | **DXT1** (BC1), full mip chain | Masked textures (flag 4: black = transparent) use DXT1's 1-bit alpha, which represents Blitz masking exactly | ≈ 14.9 MiB for all 30 incl. DXT5 ones |
 | 3D textures with alpha (glimpse PNGs, flag 2) | **DXT5** (BC3), mips | | (included above) |
-| Sizes | Power of two, max 1024 | Blitz stretches non-POT textures **up** to the next POT (567 → 1024). Proposal: round 567×567 NPC textures to 512 instead (invisible at 960×544, 4× less memory). **[P-04]** | |
+| Sizes | Power of two, max 1024 | Blitz stretches non-POT textures **up** to the next POT (567 → 1024). Decided (P-04, 2026-12-01, D-118): the converter writes the 567×567 NPC textures as 512×512 into the game's asset directory (invisible at 960×544, 4× less memory); nothing is resized at run time. | |
 | 2D full-screen images (`intro1–5` 1920×1080, `scplogo.png` 1280×720) | DXT1 / DXT5 at **screen size** (960×540) | Downscaled offline; padded to POT if NPOT compressed textures prove unsupported (S-2), padding cost included | ≈ 3.5 MiB |
 | Loading/ending images (`scp.jpg`, `scpdone.jpg` 640×480) | DXT1, native size | `scp.jpg` is the original's loading screen; kept as ours | ≈ 0.5 MiB |
 | Main-menu background (new, pre-rendered later by owner) | DXT1, 960×544 | Static image, one per language only if it contains text | ≈ 0.5 MiB |
@@ -574,7 +577,7 @@ Boot (TODO.md) → splash → [first launch: language auto, brightness/gamma cal
 - **Looping music** (owner downloads later): Ogg Vorbis, seamless loop point, fades in when the
   menu appears and out on Play.
 - Items: **Play**, **Settings**, **Credits**, **Manual** (opens the system e-manual). No Quit item:
-  on the Vita the PS button closes apps (console convention). **[P-05]**
+  on the Vita the PS button closes apps (console convention). (P-05, approved 2026-12-01, D-119)
 - Navigation with D-pad/left stick, confirm/cancel per the system's enter-button setting
   (Cross or Circle); touch optional in the menu only (D-113).
 
@@ -590,8 +593,8 @@ Replaces the launcher's Area/Sector buttons (lines 96–190):
 
 Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
 first area records "The Second" (line 4041). The original launcher lets anyone pick any section
-freely. Proposal: sections not reached yet show as locked ("???") with an **Unlock all
-sections** option in Settings for players who already finished the PC version. **[P-06]**
+freely. Decided: sections not reached yet show as locked ("???") with an **Unlock all
+sections** option in Settings for players who already finished the PC version. (P-06, approved 2026-12-01, D-119)
 
 ### 15.3 Settings (one component, reachable from the main menu and the pause screen)
 
@@ -656,7 +659,7 @@ allowed on that floor; otherwise it continues as the original would. Audio pause
   baked at two sizes.
 
 Decision D-106 (ship the Russian content) is answered by this plan: one build, both languages.
-**[P-07]**
+(P-07, approved 2026-12-01, D-106)
 
 ---
 
@@ -669,15 +672,17 @@ values stay identical.
 |---|---|---|---|
 | Move | WASD / arrows (`KeyDown`) | Left stick (and D-pad) | Stick → 4 digital directions with a dead zone and 45° sectors; **speed never scales with stick tilt** (1:1 speeds) |
 | Look | Mouse (`MouseXSpeed/YSpeed`) | Right stick | Stick → virtual mouse delta per tick (response curve, sensitivity setting), then the original `MouseLook` maths unchanged (5-sample average × 0.3 × sensitivity, pitch −50…+30) |
-| Sprint | Left Shift | **L** (hold) or L3 click-to-toggle | Same stamina rules |
-| Interact (buttons in the world) | Left mouse (`MouseDown(1)`) | **R** or Cross | Same `EntityInView` + distance checks |
+| Sprint | Left Shift | **L** (hold); on PS TV also **L3** (hold) | Same stamina rules |
+| Interact (buttons in the world) | Left mouse (`MouseDown(1)`) | **R** or **Cross** (hold) | Same `EntityInView` + distance checks |
 | Pause | Esc | Start | |
 | Skip / confirm in sequences | Space | Enter button (Cross, or Circle if the system is set that way) | |
 | Sensitivity in pause | `-` / `=` | Settings slider | |
 
 Rear touch is not used (accidental touches in a horror game). Front touch: menus only (D-113).
-The final mapping updates D-105, the manual's controls page and the in-game Controls screen.
-**[P-08]**
+The Vita handheld has no L3/R3 (the sticks do not click, and the rear touchpad is not a button).
+L3 exists only on PS TV with a DualShock 4, so it is a second binding of the same sprint input.
+The first playthrough shows control hints for the first few seconds only (flag in the save data,
+§19). Approved 2026-12-01 as D-105 (P-08); the manual's controls page follows it.
 
 ---
 
@@ -745,6 +750,7 @@ struct SaveSettings {           // what options.ini held, plus console settings
     uint8_t  deadZone;          // 0 small, 1 medium, 2 large
     uint8_t  volMaster, volMusic, volEffects;   // 0..100
     uint8_t  unlockAllSections; // P-06
+    uint8_t  controlHintsShown; // 0/1, D-105: first-playthrough hints already shown
     uint8_t  calibrationDone;   // first-launch gamma screen shown
     uint8_t  reserved[22];
 };
@@ -847,17 +853,19 @@ labelled as such (D-111).
 
 ---
 
-## 24. Owner decisions needed
+## 24. Owner decisions
 
-| Id | Question | Recommendation |
+All approved by the owner on 2026-12-01.
+
+| Id | Decision | Recorded as |
 |---|---|---|
-| P-01 | Simulation on its own core, one frame of extra input latency | Yes |
-| P-02 | Hor+ widescreen render FOV (keep the 4:3 vertical FOV), logic frustum stays 4:3 | Yes |
-| P-03 | Liberation Mono as the substitute for the missing `Courier.ttf` | Yes, after a Windows reference capture |
-| P-04 | Round 567×567 NPC textures down to 512 instead of up to 1024 | Yes |
-| P-05 | No Quit item in the main menu | Yes |
-| P-06 | Lock unreached sections, with "Unlock all sections" in Settings | Yes (original allows free choice) |
-| P-07 | One build with English and Russian (answers D-106) | Yes |
-| P-08 | Control mapping in §17 | Confirm L vs L3 for sprint, R vs Cross for interact |
-| — | Stock clock values (§3) | Owner direction 2026-12-01: GPU 111 / 222 MHz profiles; launch GPU clock measured at 41 MHz (D-108) |
-| — | Main-menu music file and background image | Owner provides |
+| P-01 | Simulation on its own core, one frame of extra input latency | D-116 |
+| P-02 | Hor+ widescreen render FOV (keep the 4:3 vertical FOV), logic frustum stays 4:3 | D-117 |
+| P-03 | Liberation Mono as the substitute for the missing `Courier.ttf`, baked antialiased | D-103 |
+| P-04 | 567×567 NPC textures stored as 512×512 in the game's asset directory (offline) | D-118 |
+| P-05 | No Quit item in the main menu | D-119 |
+| P-06 | Lock unreached sections, with "Unlock all sections" in Settings | D-119 |
+| P-07 | One build with English and Russian | D-106 |
+| P-08 | Controls: sprint on L (and L3 on PS TV), interact on R and Cross | D-105 |
+| — | Stock clock values (§3) | Owner direction 2026-12-01: GPU 111 / 222 MHz profiles; launch GPU clock measured at 41 MHz (D-108, still Open) |
+| — | Main-menu music file and background image | The owner provides them at the end of development (TODO.md) |

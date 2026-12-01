@@ -124,14 +124,14 @@ int   Rand(int from, int to = 1)     { if (to < from) std::swap(from, to);
   Blitz silently falls back to a default font). On Vita all text uses bitmap fonts baked
   offline at the sizes the game asks for (D-103); `Courier.ttf` gets a substitute.
 
-## 8. Input mapping (proposal — confirm in DECISIONS.md before implementing)
+## 8. Input mapping (approved, D-105)
 
 | Original | Proposed Vita control |
 |---|---|
 | WASD / arrows | Left stick (with dead zone) |
 | Mouse look (`MouseLook`, sensitivity `0.75` default) | Right stick; separate sensitivity curve |
-| Left Shift (sprint) | L or R trigger (hold) |
-| Left mouse held (press button) | Cross (hold), or R trigger |
+| Left Shift (sprint) | L (hold); on PS TV also L3 |
+| Left mouse held (press button) | R or Cross (hold) |
 | Esc (pause) | Start |
 | Space (continue / quit from pause) | Cross on the "SCP done" screen; quit via a pause-menu item |
 | `-` / `=` sensitivity | Pause menu option |

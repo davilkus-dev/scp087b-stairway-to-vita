@@ -22,8 +22,8 @@ Ogg audio). PS Vita only — no PC build. Tested in Vita3K, accepted on hardware
 - **`reference/` is read-only.** Never edit, reformat, re-encode, move or delete anything in it.
   `reference/original/SHA256SUMS` must keep verifying.
 - **Do not commit, push, tag or create branches** unless the owner asks in this session.
-- **Do not implement an Open decision** (currently: Russian game content D-106, performance
-  targets D-108). Proposed items (D-010, D-011, D-104, D-105) may be followed but confirm before
+- **Do not implement an Open decision** (currently: performance targets D-108). Proposed
+  items (D-010, D-011, D-104) may be followed but confirm before
   building anything large on them. You may add options/evidence to `docs/DECISIONS.md`.
 - **One implementation per subsystem, no fallbacks (D-015).** Use only the libraries in
   `docs/STACK.md`. Never add a second backend, an "if unavailable, use X" path, or runtime
