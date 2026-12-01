@@ -202,9 +202,12 @@ measurements here.
 BUS 222 / GPU 111 / XBAR 111 MHz, renders without MSAA and is locked to 30 fps; Performance
 applies the stock maximum (ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz) at 60 fps. The owner
 described 111 MHz as the system default and 222 MHz as the stock maximum. The Platform Probe log
-reportedly shows a 41 MHz GPU clock at launch (see the S-3 result below), so the launch clocks
-are a measurement, not an assumption: profiles are applied explicitly, never inferred from the
-launch state. Frame budgets and the final clock values still need hardware measurements.
+shows a 41 MHz GPU clock at launch (log excerpt in the S-3 result below, from PR #6). The owner's
+reading is that the system lowers the GPU clock while load is very low (a single triangle), so
+the game must not leave the GPU clock to the system: it applies exactly the Battery saver
+(111 MHz) or Performance (222 MHz) profile, reads it back and logs it, and re-applies it after
+resume. This explanation is not yet verified on hardware. Frame budgets and the final clock
+values still need hardware measurements.
 
 **S-3 hardware result (2026-12-01):** The owner reported that Platform Probe passed the clock
 profiles and verified restoration of the starting values on the same Vita Slim. When Cross

@@ -101,12 +101,12 @@ with the matching `Get` functions and log the result.
 |---|---:|---:|---:|---:|---:|
 | **Performance** (default) — maximum stock | 444 MHz | 222 MHz | 222 MHz | 166 MHz | 60 fps |
 | **Battery saver** (setting) — applied explicitly, MSAA off | 333 MHz | 222 MHz | 111 MHz | 111 MHz | 30 fps |
-| Launch values measured on a Vita Slim (S-3, reported from the supplied log) | 333 MHz | 222 MHz | 41 MHz | 111 MHz | — |
+| Launch values measured on a Vita Slim (S-3 log excerpt in D-108; probably idle scaling) | 333 MHz | 222 MHz | 41 MHz | 111 MHz | — |
 
 Owner direction (2026-12-01): Battery saver uses the 111 MHz GPU set, Performance the 222 MHz
 stock maximum. Battery saver also renders without MSAA and is locked to 30 fps. The owner called
-111 MHz the system default, but the S-3 log reportedly shows 41 MHz at launch, so every profile
-is applied explicitly and read back. The clock policy stays Open in D-108 until measured.
+111 MHz the system default, but the S-3 log shows 41 MHz at launch (probably low-load scaling),
+so the GPU clock is never left floating: every profile is applied explicitly and read back. The clock policy stays Open in D-108 until measured.
 
 **Assumption for the cut-off sentence** ("If during testing we discover than…"): if testing shows
 a mode holds its target with clear headroom at lower clocks, we lower that mode's clocks to the
