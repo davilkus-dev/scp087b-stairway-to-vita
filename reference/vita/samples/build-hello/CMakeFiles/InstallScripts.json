@@ -1,0 +1,7 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/davilkus/dev/vita/references/samples/build-hello/cmake_install.cmake"
+	],
+	"Parallel" : false
+}

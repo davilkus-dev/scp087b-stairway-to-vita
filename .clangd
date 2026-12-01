@@ -1,0 +1,4 @@
+# clangd: use the compile database of the default preset (run ./build.sh once).
+# For VitaSDK system headers clangd also needs --query-driver (set in .vscode/settings.json).
+CompileFlags:
+  CompilationDatabase: build/vita

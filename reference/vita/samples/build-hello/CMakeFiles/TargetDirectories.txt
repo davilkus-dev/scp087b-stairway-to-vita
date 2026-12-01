@@ -1,0 +1,6 @@
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/hello_cpp_world.dir
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/hello_cpp_world-velf.dir
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/hello_cpp_world.self-self.dir
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/hello_cpp_world.vpk-vpk.dir
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/edit_cache.dir
+/home/davilkus/dev/vita/references/samples/build-hello/CMakeFiles/rebuild_cache.dir

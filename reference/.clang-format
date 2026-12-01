@@ -1,0 +1,3 @@
+# Never reformat reference snapshots.
+DisableFormat: true
+SortIncludes: Never

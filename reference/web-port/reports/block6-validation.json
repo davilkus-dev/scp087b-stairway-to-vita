@@ -1,0 +1,39 @@
+{
+  "patch": 6,
+  "applyAfter": "Patch 005",
+  "logicTests": {
+    "passed": 176,
+    "failed": 0
+  },
+  "independentCppReplays": 48,
+  "independentCppTicks": 27280,
+  "frozenBasicBodies": 17,
+  "newEventIds": [
+    34,
+    35,
+    36,
+    37,
+    11,
+    30,
+    22,
+    23,
+    24,
+    54
+  ],
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 163585,
+  "browser": "PASS Chromium software GPU Block 6 integration and Block 2/3/4/5 regressions",
+  "browserEvidence": "reports/block6-browser-chromium.json",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "checkedTasks": "T001\u2013T011 and T013\u2013T068",
+  "nextTask": "T069",
+  "referenceSha256": {
+    "tests/reference/block6_reference.cpp": "ada1ed46813f07d7daffe66c8e1a50c46bc30db9e6a97552ef8d12b37d0b0cd3",
+    "tests/fixtures/block6-reference.json": "7b93ac2373e7e16179c9a5b5c371f7f52a657bfd7d40f93c567db2caf19f3676",
+    "tests/fixtures/block6-basic.json": "fda4ff1a87a7e5aec9be3a3f8c6886a46cdb315cc6f741b6428d6c0e810dd650"
+  },
+  "mainJavaScriptGzipBytes": 51670
+}

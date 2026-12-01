@@ -1,0 +1,48 @@
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#030303;color:#fff;font-family:monospace}
+#game{width:100%;height:100%;display:block;outline:none;touch-action:none}
+#status{position:absolute;z-index:10;top:env(safe-area-inset-top,0px);left:1rem;pointer-events:none}
+[hidden]{display:none!important}
+button,select,input[type=range],input[type=checkbox]{touch-action:manipulation}
+:focus:not(:focus-visible){outline:none}
+#start{display:none}#ui-root #start{display:block}
+#touch-controls{position:fixed;inset:0;pointer-events:none;touch-action:none}
+#stick{position:absolute;width:clamp(104px,16vmin,140px);height:clamp(104px,16vmin,140px);left:max(24px,env(safe-area-inset-left));bottom:max(24px,env(safe-area-inset-bottom));border:1px solid #6d675d;border-radius:50%;background:rgba(10,10,9,.25);pointer-events:auto;touch-action:none}
+#stick span{position:absolute;width:30%;height:30%;top:35%;left:35%;background:#9998;border-radius:50%}
+#look{position:absolute;right:0;top:12%;width:50%;height:62%;pointer-events:auto;touch-action:none}
+#action,#sprint,#pause{position:absolute;min-width:56px;min-height:56px;padding:16px;color:#e3ddd0;background:rgba(18,17,15,.62);border:1px solid #6d675d;border-radius:4px;font:500 14px Oswald,'Arial Narrow',sans-serif;letter-spacing:.1em;text-transform:uppercase;pointer-events:auto;touch-action:none}
+#action{right:max(24px,env(safe-area-inset-right));bottom:max(24px,env(safe-area-inset-bottom));min-width:84px;min-height:84px;border-radius:50%}
+#sprint{right:max(126px,calc(env(safe-area-inset-right) + 126px));bottom:max(24px,env(safe-area-inset-bottom))}
+#pause{right:max(16px,env(safe-area-inset-right));top:max(16px,env(safe-area-inset-top));min-width:48px;min-height:48px;padding:10px}
+/* Portrait: look by dragging anywhere in the upper part; both thumbs keep the lower corners. */
+@media (orientation:portrait){
+ #look{left:0;right:0;top:8%;width:100%;height:56%}
+ #sprint{right:max(24px,env(safe-area-inset-right));bottom:calc(max(24px,env(safe-area-inset-bottom)) + 100px)}
+}
+#paused{position:fixed;left:50%;top:40%;transform:translateX(-50%);pointer-events:none;background:#000b;padding:1rem}
+#death{position:fixed;z-index:6;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#000}
+#death p{font-size:2rem;letter-spacing:.15em}
+#death button{color:#ddd;background:#111;border:1px solid #888;padding:1rem 2rem;font:inherit;touch-action:manipulation}
+#finale-presentation{position:fixed;inset:0;z-index:8;display:flex;align-items:center;justify-content:center;pointer-events:none;background:#000}
+#finale-presentation img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain}
+#finale-presentation p{position:absolute;left:50%;top:50%;transform:translateX(-50%);margin:0;white-space:nowrap;font:18px "Courier New",monospace;color:white}
+.finale-locked #touch-controls{display:none!important}
+#completed{position:fixed;inset:0;z-index:9;background:black;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#completed button{padding:1rem 2rem;color:white;background:#111;border:1px solid #888;font:inherit}
+/* Intro pictures keep their own proportions at any window size (black bars instead of stretching). */
+#intro-presentation{position:fixed;inset:0;z-index:4;background:black;display:flex;align-items:center;justify-content:center;pointer-events:none}
+#intro-presentation img{width:100%;height:100%;object-fit:contain}
+#intro-presentation.ready img{width:min(640px,100vw);height:auto;max-height:100vh;aspect-ratio:4/3}
+.intro-locked #intro-presentation{pointer-events:auto}
+.intro-skip{position:absolute;left:50%;bottom:max(20px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;color:#8f897d;font:12px "Roboto Mono",monospace;letter-spacing:.08em;white-space:nowrap;animation:skip-in 1.2s 1s both}
+@keyframes skip-in{from{opacity:0}to{opacity:.8}}
+/* The original "SCP" ready screen covers the last of the loading after Start. */
+body.scp-wait #intro-presentation{display:flex!important;z-index:40}
+body.scp-wait #intro-presentation img{display:block!important}
+body.scp-wait .intro-skip{display:none}
+#singleplayer-start{position:fixed;z-index:5;top:58%;left:50%;transform:translateX(-50%);width:min(95vw,480px);padding:1rem;background:#000e}
+#singleplayer-start label{display:block;margin-bottom:.7rem}
+#singleplayer-start p{margin:0;font-size:.85rem}
+.intro-locked #touch-controls{display:none!important}
+#control-hint{position:fixed;left:50%;bottom:max(16px,env(safe-area-inset-bottom));transform:translateX(-50%);margin:0;max-width:94vw;color:#cfc8ba;background:rgba(0,0,0,.55);padding:6px 12px;font:12px "Roboto Mono",monospace;text-align:center;pointer-events:none}
+.finale-locked #control-hint{display:none}
+@media (pointer:coarse){#control-hint{top:max(14px,env(safe-area-inset-top));bottom:auto;max-width:68vw;font-size:11px}}

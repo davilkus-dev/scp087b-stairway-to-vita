@@ -1,0 +1,187 @@
+{
+  "patch": 4,
+  "applyAfter": "SCP087_Patch_003_Block3.zip",
+  "deletedFiles": [],
+  "changedFiles": [
+    {
+      "path": "README.md",
+      "previousSha256": "5c13ff1728b988e942d1a1a03c7541826a13de06fe91ff182b9d95948870e682",
+      "sha256": "ac1199c688105ca6407115321f281718f57ada7527dcd8f0b0097f4267dfbdcb"
+    },
+    {
+      "path": "docs/PATCH_004.md",
+      "previousSha256": null,
+      "sha256": "ab1ba0a5057c3b798d7b6a26411f00903b64aa9164a5b294769409c9c5ea9f8a"
+    },
+    {
+      "path": "docs/SCP087_Implementation_Backlog.md",
+      "previousSha256": "8ab9080b0059ed2de0e3148e15928709adf0fab4a312281e34c4dfce6c41d4a2",
+      "sha256": "3e024e1b126d3eb95eabf173be6c7d757f12b93f00bd255a8a63e1f31c6c4c11"
+    },
+    {
+      "path": "docs/STARTER_STATUS.md",
+      "previousSha256": "87466541eb3a6d4d3294d5d8fd9d9e5f3aec855ed5d85cd8002938d1d6f46425",
+      "sha256": "57266aceabf9f74ba7eb3729449229ca2b6be472fb85677234191430d011f74a"
+    },
+    {
+      "path": "public/assets/manifest.json",
+      "previousSha256": "7e470200b8fdd4d720d649e010d256c0743cbad4c0cd3a438fca56435b208b5d",
+      "sha256": "d0b437e5a547c513f41a7a61dc29e0e85f51bddd9e97547099a3407ee2788bde"
+    },
+    {
+      "path": "public/assets/models/mental-b06487ad91ae.glb",
+      "previousSha256": "d03316ae4e7545c933a8b0a60dc397f6138cfe6f63ed12afc6cd27dbb5e8c0d9",
+      "sha256": "98f22080649a918b4f5770af8c926babaa9afaf4d178675043c10608c3465dc5"
+    },
+    {
+      "path": "reports/block4-browser-chromium.json",
+      "previousSha256": null,
+      "sha256": "4ce51d8512716b74d092065a6d27b8c34a4df1ae9c0eb74bec42f55ce6c07a90"
+    },
+    {
+      "path": "reports/block4-validation.json",
+      "previousSha256": null,
+      "sha256": "6ef8d632dc78d9c66724afe55d70a2940ef7abf7fd0f0c1be8e9fbb884dbaffa"
+    },
+    {
+      "path": "src/audio/audio.ts",
+      "previousSha256": "e40e52f408f6d2a34e01b7c3366312ca6aa6dd792b133eb57cc9e7e9c814ad8b",
+      "sha256": "2c1d1913c42bcd6bfc261c187e65138c19adda4163ffa7677ad8a2c5d3f785a4"
+    },
+    {
+      "path": "src/audio/game-audio.ts",
+      "previousSha256": "c85632f77a0ad967b6920f15515c2fab501585d44eb3a23cd575446c9df54b06",
+      "sha256": "bca80dd11f63abda0b7bdac38e2fa081c32ec9d13319c072fd34b08bbdc92eba"
+    },
+    {
+      "path": "src/game/collision.ts",
+      "previousSha256": "195fc441257d7f0ec371ac04f907b70dfe5640649272706d9946072c8c0b71fc",
+      "sha256": "6e6058dcdbcbe40880eeb2d4cb024b36a88b26f9faf060d3a4221925ad5331df"
+    },
+    {
+      "path": "src/game/death.ts",
+      "previousSha256": null,
+      "sha256": "97a2061443c91f470b34c31d1d82c74620ce210ed9373562c7b7c96ca23a5b7d"
+    },
+    {
+      "path": "src/game/enemies.ts",
+      "previousSha256": null,
+      "sha256": "9da9036d6e391663e2d0386e98aa074e0a270d80519ddfd80055bb0002974383"
+    },
+    {
+      "path": "src/game/event-registry.ts",
+      "previousSha256": null,
+      "sha256": "f150f590d2df57517b01b5242a1a6823997b86d0bc18e5ec9a29b37fa2aab055"
+    },
+    {
+      "path": "src/game/events.ts",
+      "previousSha256": null,
+      "sha256": "7042226540c9322990e92cf274994a834d6b1547b5a1ee81ca7916171f8a5526"
+    },
+    {
+      "path": "src/game/generation.ts",
+      "previousSha256": "1742f4894d29f789db3efd989cb6233ee1bdec8139f3de1d80f72d6ec20a58c3",
+      "sha256": "428e4cb8e0f4b26ced1e1f7e50289be218236f166395a49a412dfecc773d7746"
+    },
+    {
+      "path": "src/game/glimpses.ts",
+      "previousSha256": null,
+      "sha256": "c626cebbe4de238bd01920323f8c1a9dc05f1aad7f5e6afaf56b0924df143d69"
+    },
+    {
+      "path": "src/game/player.ts",
+      "previousSha256": "56726a3c8ed73e153ad3d534b8b79b37bbd6350c2b89b073cd79efbba5cd0818",
+      "sha256": "fc46a0f3c87c86ddf8c00f7170f81920a555fa8499f1af3bed42d3d56afaeba8"
+    },
+    {
+      "path": "src/game/resources.ts",
+      "previousSha256": null,
+      "sha256": "7c015b3a73ebbb72c709e600afbd5d6872586684b8a8fd829cf992d8c6b61f28"
+    },
+    {
+      "path": "src/game/restart.ts",
+      "previousSha256": null,
+      "sha256": "deaecd51ecb536667161c97df58e41b933d37a5df39d12f34b3900b6f471025d"
+    },
+    {
+      "path": "src/game/rig.ts",
+      "previousSha256": null,
+      "sha256": "e4fcf585862076ad314e12b4764f71d891985acd5258df4a4068c10d26050306"
+    },
+    {
+      "path": "src/game/transform.ts",
+      "previousSha256": null,
+      "sha256": "48a0e46371a5de8d7dbdad7385b2d6ed1bd75bf6469fb7abd7a4dc0bf4c88278"
+    },
+    {
+      "path": "src/game/visibility.ts",
+      "previousSha256": null,
+      "sha256": "6accc01bdfa8438b265261083ff20b8c48a0db571456b17ee571d45fbe63fe3f"
+    },
+    {
+      "path": "src/input/input.ts",
+      "previousSha256": "01a41769a6f5e8ac1bdac831e5340122c59db60fef692f5c7f2c66c4e7c2721b",
+      "sha256": "8a33e5204338a4aee8993d4549c807ce7f6885a3716b7b70c9ce6a964fd5cae6"
+    },
+    {
+      "path": "src/main.ts",
+      "previousSha256": "d909fc986a1276f7bdff792994422d532304fa0c6d1fd784ad49b23dec076ab0",
+      "sha256": "22a59e421eb272d9ad49a75849a6bfaebf10b705a99809824b422ae1ea342be5"
+    },
+    {
+      "path": "src/render/rooms.ts",
+      "previousSha256": "3def067e1f4e7375042c15ed87835bb4095461ec30978bdfb0c99807fae6e674",
+      "sha256": "78985b50b5db9a3e0dc93646fe4239aa25a097156a3cf5c97b20b06de0e970cd"
+    },
+    {
+      "path": "src/style.css",
+      "previousSha256": "051be1d006ff6cc2e5f659267c5be039e85aa6bf4f0b5a6d4dd191d0ee1e20e3",
+      "sha256": "4bf5e0af576a46510e52a510a51cade8eada5c236ba3d440193a99a3cd7606af"
+    },
+    {
+      "path": "tests/block4-browser.py",
+      "previousSha256": null,
+      "sha256": "02abe0b6e8f51b90cb14bc2ca6a352c32ea35471c68c3634e19ca1e009ec458f"
+    },
+    {
+      "path": "tests/block4.test.mjs",
+      "previousSha256": null,
+      "sha256": "144de626215ee142d4864093d30279d296a77b734fb6a4e8e190abdaa65b544f"
+    },
+    {
+      "path": "tests/fixtures/block4-pose.json",
+      "previousSha256": null,
+      "sha256": "641352f60dcb109ef7b98bf8b4d84685c64c5f0b8fc6bee10536d483fb4d32f2"
+    },
+    {
+      "path": "tests/fixtures/block4-reference.json",
+      "previousSha256": null,
+      "sha256": "cd5a10b4eb2133a70b7d7e6238c592b8c427991e0a88c181873b5158b0787d55"
+    },
+    {
+      "path": "tests/reference/block4-original.bb",
+      "previousSha256": null,
+      "sha256": "512c37ee746358048cc8e59c0d3e78cce1e37edd83fbfe30c326f64acca4888d"
+    },
+    {
+      "path": "tests/reference/block4_pose.py",
+      "previousSha256": null,
+      "sha256": "fb441f1089ca9a4687b8e581685fa8ca89501283df3cef46ec2f71bc5c002207"
+    },
+    {
+      "path": "tests/reference/block4_reference.cpp",
+      "previousSha256": null,
+      "sha256": "9e9f95e59714ecd24ee841d0f76f50b97dc4400d873987c6ae30f784de91d486"
+    },
+    {
+      "path": "tools/b3d_animation.py",
+      "previousSha256": null,
+      "sha256": "e9254a328cd65d2e2cd619cd303750238cb495d85a9b8e0c36236bbf98f85422"
+    },
+    {
+      "path": "tools/convert_assets.py",
+      "previousSha256": "d0e86018b80ce6c2bf43aaf6e6f5dd501524e68d29d9b457daf799948663c463",
+      "sha256": "f0a76d4d7e5f97accc1d706b0091892573be0117f401973302698c07fb09aee6"
+    }
+  ]
+}

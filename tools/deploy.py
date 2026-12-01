@@ -4,7 +4,7 @@ import argparse
 import contextlib
 import hashlib
 import os
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
 import shutil
 import subprocess
@@ -90,7 +90,7 @@ def deploy(vpk,root,force_install=False):
         tx=root/'data'/f'{title}-deploy'
         new=tx/'new'; old=tx/'previous'
         if tx.exists():
-            raise DeployError(f'Interrupted transaction exists: ux0:data/{tx.name}. Do not delete it blindly; see recovery in README.')
+            raise DeployError(f'Interrupted transaction exists: ux0:data/{tx.name}. Do not delete it blindly; see "Recovery" in docs/DEPLOYMENT.md.')
         if not app.exists():
             stage_install(vpk,root,title); return 'install'
         if not (app/MARKER).is_file() or parse_owner(app/MARKER)!=(title,owner):

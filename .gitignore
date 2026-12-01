@@ -1,8 +1,31 @@
+# Build output (all presets write to build/<preset>/)
 /build/
-__pycache__/
-*.pyc
-*.vpk
-*.self
-*.velf
-*.elf
 /compile_commands.json
+
+# Stray packaging artifacts at the repository root
+/*.vpk
+/*.self
+/*.velf
+/*.elf
+/eboot.bin
+/param.sfo
+
+# Python
+__pycache__/
+*.py[cod]
+
+# Editors / tools
+.vscode/*
+!.vscode/settings.json
+!.vscode/tasks.json
+!.vscode/extensions.json
+.cache/
+.idea/
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Local scratch space for experiments and asset-pipeline output that is not committed yet
+/scratch/

@@ -1,0 +1,40 @@
+{
+  "patch": 8,
+  "applyAfter": "Patch 007",
+  "logicTests": {
+    "passed": 335,
+    "failed": 0
+  },
+  "independentCppReplays": 48,
+  "independentCppTicks": 52400,
+  "frozenBasicBodies": 10,
+  "portedEventIds": [
+    29,
+    31,
+    32,
+    28,
+    27,
+    45,
+    9,
+    21
+  ],
+  "verifiedGeometryMarkerId": 46,
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 180881,
+  "mainJavaScriptGzipBytes": 55382,
+  "browser": "PASS Chromium software GPU Block 8 integration and Block 2/3/4/5/6/7 regressions",
+  "browserEvidence": "reports/block8-browser-chromium.json",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "legacyReachability": "TRAP and solo DARKNESS not assigned by ordinary generation",
+  "developmentChange": "long-elevator isolation retains paired landing marker 126",
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "checkedTasks": "T001\u2013T011 and T013\u2013T091",
+  "nextTask": "T092",
+  "referenceSha256": {
+    "tests/reference/block8_reference.cpp": "17917f07ea65ce3d7d520e8da1f1b9848dd026369348041af6c9bfd0a721fcd8",
+    "tests/fixtures/block8-reference.json": "e81747bd4dc29e9d6d0f377c96dececebe36018a700a988519665c189c374840",
+    "tests/fixtures/block8-basic.json": "408b77e324b457f0560680b1fff3d9adffbf00b62cab36f8842c63cf29aa1471"
+  }
+}

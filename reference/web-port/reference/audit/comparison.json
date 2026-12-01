@@ -1,0 +1,57 @@
+{
+  "release_counts": {
+    "en": 248,
+    "ru": 249
+  },
+  "release_bytes": {
+    "en": 49085926,
+    "ru": 50888357
+  },
+  "shared_same_path": 213,
+  "changed": [
+    "GFX/intro1.jpg",
+    "GFX/intro2.jpg",
+    "GFX/intro3.jpg",
+    "GFX/intro4.jpg",
+    "GFX/intro5.jpg",
+    "GFX/launcher.jpg",
+    "GFX/launcher_a1.png",
+    "GFX/launcher_a1_s1.png",
+    "GFX/launcher_a1_s2.png",
+    "GFX/launcher_a2.png",
+    "GFX/launcher_s1.png",
+    "GFX/launcher_s2.png",
+    "GFX/map/label.jpg",
+    "GFX/scp.jpg",
+    "GFX/scpdone.jpg",
+    "SFX/Ambients/ambient21.ogg",
+    "SFX/Ambients/ambient31.ogg",
+    "SFX/Events/crush1.ogg",
+    "SFX/Events/light.ogg",
+    "SFX/Monsters/behind.ogg",
+    "SFX/Monsters/dontgoleft.ogg",
+    "SFX/Monsters/dontlook.ogg",
+    "SFX/Monsters/dontlook_reverb.ogg",
+    "SFX/Monsters/goright.ogg",
+    "SFX/Monsters/no.ogg",
+    "SFX/Monsters/wait.ogg",
+    "SFX/Monsters/youarebrave.ogg",
+    "SFX/Monsters/youwillstayforever.ogg",
+    "SFX/Radio/radio1.ogg",
+    "SFX/Radio/radio2.ogg",
+    "SFX/Radio/radio3.ogg",
+    "SFX/Radio/radio5.ogg",
+    "SFX/Radio/radioEnding.ogg",
+    "SFX/intro1.ogg",
+    "SFX/intro2.ogg"
+  ],
+  "only": {
+    "en": [],
+    "ru": [
+      "Инфо.txt"
+    ]
+  },
+  "unique_payloads": 281,
+  "unique_bytes": 56266149,
+  "inspection_errors": []
+}

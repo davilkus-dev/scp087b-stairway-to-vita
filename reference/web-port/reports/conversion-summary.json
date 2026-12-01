@@ -1,0 +1,2151 @@
+{
+  "textures": 74,
+  "audio": 132,
+  "models": 62,
+  "emptyModels": [
+    "GFX/mapnothing.x"
+  ],
+  "audioProfile": {
+    "codec": "mp3",
+    "bitrate": 128000,
+    "sampleRate": 44100,
+    "channels": "source-aware mono or stereo",
+    "mode": "CBR",
+    "encoder": "libmp3lame",
+    "compressionLevel": 0
+  },
+  "inputArchives": {
+    "en": {
+      "name": "SCP-087-B_Extended_Edition_v4.1.zip",
+      "bytes": 39343563,
+      "sha256": "114f5b8068a10a26f1c08cd027e71d0cfa506efbee1d9ff9c03a133b751d0210"
+    },
+    "ru": {
+      "name": "SCP-087-B_Extended_Edition_v4.1_Rus.zip",
+      "bytes": 41191601,
+      "sha256": "8c33ed1b065992ae9b49718a34846ba6707ede236308f7e2c995a1285271785c"
+    }
+  },
+  "files": [
+    {
+      "path": "public/assets/audio/ambient1-4ae71b9fd61b.mp3",
+      "bytes": 68588,
+      "sha256": "d82c86eea36e371165b5f42e4f9c737797b7fe21514c9c2f658a17a682e74a6d"
+    },
+    {
+      "path": "public/assets/audio/ambient10-cb3b86433afc.mp3",
+      "bytes": 148418,
+      "sha256": "bfdf0b3949cced3836e1aa13b87126bf8354b3bff45107aabf99dd7ccfdbf640"
+    },
+    {
+      "path": "public/assets/audio/ambient11-a5880312290e.mp3",
+      "bytes": 347367,
+      "sha256": "9b5d551579f53f604c85caf34807c6d0ac779abe38194823d83770541baa40af"
+    },
+    {
+      "path": "public/assets/audio/ambient12-3eaed74d6f2c.mp3",
+      "bytes": 153434,
+      "sha256": "daec7b263a89f7e40ffffa419909f1d222f5a8bfe74646bcb6dfdbb787f85233"
+    },
+    {
+      "path": "public/assets/audio/ambient13-c94f24c74fea.mp3",
+      "bytes": 70260,
+      "sha256": "553cebe79c0b9a565756ea3a4b17dd756812a8a900996a04090108b39d6e8ad6"
+    },
+    {
+      "path": "public/assets/audio/ambient14-f305afb928ca.mp3",
+      "bytes": 79873,
+      "sha256": "75892dc4db500712b377b138bcba17c003350351955bf4b151004d1ea7586fb7"
+    },
+    {
+      "path": "public/assets/audio/ambient15-51d47992f1e0.mp3",
+      "bytes": 55213,
+      "sha256": "4886de4b75afc9273aae76d0b805f819bc1e9671a61ea8fb0dbfebf1c1ed17cd"
+    },
+    {
+      "path": "public/assets/audio/ambient16-1159958b26f9.mp3",
+      "bytes": 73185,
+      "sha256": "6b939f9786b85f4ff62db29b6ff7143af91e18f6f49229f7b82db06222dda677"
+    },
+    {
+      "path": "public/assets/audio/ambient17-ab3b60fc64be.mp3",
+      "bytes": 100353,
+      "sha256": "c6951f4c22dc413cce0f07b75a7747ed72d58f1f89e09e08729e6740fe02e44d"
+    },
+    {
+      "path": "public/assets/audio/ambient18-4a0e975bcbd6.mp3",
+      "bytes": 147582,
+      "sha256": "3c66472d6ec92d878541d80a98869527e41d2f1cc356ef57ca4d8adb6c54ae3e"
+    },
+    {
+      "path": "public/assets/audio/ambient19-6b039691f7f5.mp3",
+      "bytes": 51034,
+      "sha256": "3721d92bbc36744000b560b0e724f504117dec15ba25b029707aac7caffd23fe"
+    },
+    {
+      "path": "public/assets/audio/ambient2-8be71c3b03fc.mp3",
+      "bytes": 112056,
+      "sha256": "0bc5b4be31004c51b71537aac3bd52df04bfdc863b26944b1153273bbb058837"
+    },
+    {
+      "path": "public/assets/audio/ambient20-79f127bb2770.mp3",
+      "bytes": 109966,
+      "sha256": "ff25090df7461b4b9c7ffa35f4e25dafaf6826291640c41ef5ab3a71bfe7a0e9"
+    },
+    {
+      "path": "public/assets/audio/ambient21-b0d11446799a.mp3",
+      "bytes": 38077,
+      "sha256": "1490188841c6608cdafca1967bb292db070f08be21c4d96d622bcd8c3e9367b8"
+    },
+    {
+      "path": "public/assets/audio/ambient21-f1f101d208df.mp3",
+      "bytes": 65244,
+      "sha256": "c77e997e2b6032e41bd60d22bd19bbf8729e7d5a83019a6934dd16c0b83e8f49"
+    },
+    {
+      "path": "public/assets/audio/ambient22-5eef22a00ae1.mp3",
+      "bytes": 174750,
+      "sha256": "e9c68d35699237db677ef33abd2db6e7a4a851935df6568cd45de198258fa31e"
+    },
+    {
+      "path": "public/assets/audio/ambient23-c7b1282bd111.mp3",
+      "bytes": 79873,
+      "sha256": "44dcba5e7ef36acbb24774540d0f8cc9474a954ed04fc1a3e9a3b7db5f79004a"
+    },
+    {
+      "path": "public/assets/audio/ambient24-e5d50aaba444.mp3",
+      "bytes": 81963,
+      "sha256": "69a911cd36b20c257784f304ad67dc616f1835f55b2971f360acffcce318ddab"
+    },
+    {
+      "path": "public/assets/audio/ambient25-23feeba8cac9.mp3",
+      "bytes": 233264,
+      "sha256": "ba9294e0329d7606e519baa938513793c1bc0c6cef60c0ccfca4adc16f24b44d"
+    },
+    {
+      "path": "public/assets/audio/ambient26-b7c514578381.mp3",
+      "bytes": 90740,
+      "sha256": "60f092bc2a38e8550481605aec536ccda6fb89af7a658a8146e95fc500d8f51c"
+    },
+    {
+      "path": "public/assets/audio/ambient27-4b10f5ef8d2e.mp3",
+      "bytes": 24284,
+      "sha256": "98adf21cf2462f05a1b35580b64be3beafe30d5abd1573732b3b36e61fdb916f"
+    },
+    {
+      "path": "public/assets/audio/ambient28-10f8a9b93453.mp3",
+      "bytes": 99935,
+      "sha256": "6ba06d727c6dba2d797be94360488cfe1ad12fabce43f8ba4d8c2042309a4e8c"
+    },
+    {
+      "path": "public/assets/audio/ambient29-15b5a790e004.mp3",
+      "bytes": 137969,
+      "sha256": "6e26b25efac9bc34bcb7bc7ed196bd2c8e612d84c27a2b58ce1b9977349f836e"
+    },
+    {
+      "path": "public/assets/audio/ambient3-915c22874764.mp3",
+      "bytes": 126684,
+      "sha256": "c50ee94811f839cca80f8f601e54d217458219eb11c900d2c12b1ece87edc608"
+    },
+    {
+      "path": "public/assets/audio/ambient30-169fc7f33acc.mp3",
+      "bytes": 196065,
+      "sha256": "e0c7fb918e9437f1a96d0303084018f1c0358e300da3d142ffddc81b30a44f42"
+    },
+    {
+      "path": "public/assets/audio/ambient31-d5bd8d880f9e.mp3",
+      "bytes": 81127,
+      "sha256": "a01d0da0ba23490f5a01f5f1a7b2e4f25a18da1f7e0cf6f89ffa319ced907528"
+    },
+    {
+      "path": "public/assets/audio/ambient31-ed77966e66ef.mp3",
+      "bytes": 74439,
+      "sha256": "1da6091e21cb581ced78113281674bf2371ee8fd7d330295f59533f1660f9c92"
+    },
+    {
+      "path": "public/assets/audio/ambient4-439ada7b6dec.mp3",
+      "bytes": 121669,
+      "sha256": "45c86d522429d7ed9479c1c976fa128dc7713f400fb3884c3ef80792fad93aac"
+    },
+    {
+      "path": "public/assets/audio/ambient5-30d1e73e2d65.mp3",
+      "bytes": 112056,
+      "sha256": "5d929d3a494232be24e258892612ea27f0f8ce7bea4ce705f3a4993ee009f09b"
+    },
+    {
+      "path": "public/assets/audio/ambient6-1197b35437b3.mp3",
+      "bytes": 192722,
+      "sha256": "a898aa858935aa87a2a507cd532a67e315776e5107710f51291f3b96671ca3ec"
+    },
+    {
+      "path": "public/assets/audio/ambient7-14588041df6b.mp3",
+      "bytes": 69424,
+      "sha256": "1809d88d73966b9b6431df1d1bc9eeab0d1758a64b5781e716ba268e4daa23bd"
+    },
+    {
+      "path": "public/assets/audio/ambient8-8e9c87d18cc2.mp3",
+      "bytes": 165972,
+      "sha256": "1ff472e8c1d3363f623d4001ec5c4047d5f46411c301ab3c7c5765cac97f9409"
+    },
+    {
+      "path": "public/assets/audio/ambient9-271008be6bca.mp3",
+      "bytes": 122087,
+      "sha256": "f88fd47a1e04b9dd0bac71ab6c35b972726328309f3c87a07dd2f920ba41e636"
+    },
+    {
+      "path": "public/assets/audio/ambient9-cb445dcd9f57.mp3",
+      "bytes": 111638,
+      "sha256": "240e7a54d065e40f150f40b7d0d0532a7cd9b2fe6bdaf310a4988dd505770e22"
+    },
+    {
+      "path": "public/assets/audio/ambient_cave-e00e7c6ceaa9.mp3",
+      "bytes": 1316196,
+      "sha256": "a856eb17ecb5b88ebddc50f4925f25b0a5f53501ba78676c14b2d482499e03f8"
+    },
+    {
+      "path": "public/assets/audio/behind-3ad018b9eab4.mp3",
+      "bytes": 48944,
+      "sha256": "0e2a70e73086335d58573441fb2163438d0c991ae42c6ea2092539aab0438b04"
+    },
+    {
+      "path": "public/assets/audio/behind-a323bccbbe74.mp3",
+      "bytes": 51870,
+      "sha256": "3471f55536fb0cc7c6173ecf441054c65a2cb8e3b418281a1ba4ce545896dba7"
+    },
+    {
+      "path": "public/assets/audio/bell-e83456a4952b.mp3",
+      "bytes": 110802,
+      "sha256": "9148d8dfc1d5d4ee7b8276db5feaab3eccde97295644d0171cc96194738061d2"
+    },
+    {
+      "path": "public/assets/audio/bellending-369e0078bc79.mp3",
+      "bytes": 104532,
+      "sha256": "b0d18456ff086540f06a7f939e3b8c2491fa998ab961cc907a23339630f0fa4f"
+    },
+    {
+      "path": "public/assets/audio/breath-35f9764a58f7.mp3",
+      "bytes": 178093,
+      "sha256": "464e163d2ecd9b34ad74e0f99649600e34204c70f595716a61022563862b46a8"
+    },
+    {
+      "path": "public/assets/audio/breath0-4a154ac29782.mp3",
+      "bytes": 111638,
+      "sha256": "dc03ba9e8f3a11f6537386de1f59d64e296e5144f9e83b4e7cee59242089f4c0"
+    },
+    {
+      "path": "public/assets/audio/breath1-3a447f726c3e.mp3",
+      "bytes": 29300,
+      "sha256": "9d2ccf183f6ecbe5f1cd5611ccbbbf025e7d055a87f4de5cd954576a659215f8"
+    },
+    {
+      "path": "public/assets/audio/breath2-efe3391fdd9e.mp3",
+      "bytes": 30136,
+      "sha256": "1a216580cd97c5463acd5d3d7ff65bb9cbf83fb962240b5cc80a1c195bede174"
+    },
+    {
+      "path": "public/assets/audio/breath3-130a4cb1e0fa.mp3",
+      "bytes": 29718,
+      "sha256": "5633f2cb60798583f0f4694f3661576fda199b62ecd2d71962ac250219a84563"
+    },
+    {
+      "path": "public/assets/audio/button-3359ffc0e473.mp3",
+      "bytes": 17179,
+      "sha256": "bf9fb3b2b89c93d81ad51cf1ee30d4770fe9f9e82c6eee8ad13f0e30f4783c26"
+    },
+    {
+      "path": "public/assets/audio/chase-ac7d12ac05e4.mp3",
+      "bytes": 415494,
+      "sha256": "9fca7258d38aa47ba19bcc2a54f08e8e6b804ef3251384d1bde6aadf4a6c6666"
+    },
+    {
+      "path": "public/assets/audio/columnmove-3cf324fe9ca4.mp3",
+      "bytes": 347367,
+      "sha256": "e31dbbf8632c79f233e08981f6e5b81b461017c08d7f3b8dc672fd7664f4bc43"
+    },
+    {
+      "path": "public/assets/audio/crush1-62ecdd141ade.mp3",
+      "bytes": 301809,
+      "sha256": "6cc4172e4fd0a5f14b4a93aa0bed82145b6fa0bb298e55d77a95c7c2b5d850bc"
+    },
+    {
+      "path": "public/assets/audio/crush1-895fd1f098e6.mp3",
+      "bytes": 301809,
+      "sha256": "b25f639d1bda5bf4b6f34c2b4e0e991ae76e69cbf16b45745e5d002d49477fb4"
+    },
+    {
+      "path": "public/assets/audio/crush2-a2996ec1d219.mp3",
+      "bytes": 152180,
+      "sha256": "b7fbc72b2556392b4cf641cc45dda9699d4200c90287fc4471f5df112ee6067f"
+    },
+    {
+      "path": "public/assets/audio/damage-e08be60eab77.mp3",
+      "bytes": 7984,
+      "sha256": "c753b2a239f1b29f89c53cd2876dc8c02376427eb6539c211d25385aafc16332"
+    },
+    {
+      "path": "public/assets/audio/death-7f76e272b5ab.mp3",
+      "bytes": 51034,
+      "sha256": "9c3c4ad132a2ad7c74c77a03a18a36edddeb288257ea7f136a917403e60d74fe"
+    },
+    {
+      "path": "public/assets/audio/deep_hell-762af68aae10.mp3",
+      "bytes": 2139158,
+      "sha256": "f8f051c4b483a8ac29b9d981d11d1cb95a76e3ab7255a25c8c15cfcf91014af2"
+    },
+    {
+      "path": "public/assets/audio/dontgoleft-6fa1ab82a187.mp3",
+      "bytes": 58975,
+      "sha256": "e6311b81214abc09d5a6a7c0c73160963551b5d54b157c32a7918110b215c84a"
+    },
+    {
+      "path": "public/assets/audio/dontgoleft-e5aab5e04492.mp3",
+      "bytes": 71514,
+      "sha256": "2e467698a9d26211051f2c07abaa17418e552e9188a29739a1c540e50bd1dc3a"
+    },
+    {
+      "path": "public/assets/audio/dontlook-4d96ae1ca89b.mp3",
+      "bytes": 189378,
+      "sha256": "7f20d5d10610e523e967bd19186126504e887787f1aa5e7bb314484d8e74380d"
+    },
+    {
+      "path": "public/assets/audio/dontlook-4f140e750e4f.mp3",
+      "bytes": 180601,
+      "sha256": "252ec2016811f47fbcc102038dcd467c2e13771709af556d40e5b1cd115849a7"
+    },
+    {
+      "path": "public/assets/audio/dontlook_reverb-409dd38a213a.mp3",
+      "bytes": 189378,
+      "sha256": "828f8eef3fec83dd881b950dfcd7a06c62b7fbe64ca98ab59073d215fc592674"
+    },
+    {
+      "path": "public/assets/audio/dontlook_reverb-98da80448d26.mp3",
+      "bytes": 180601,
+      "sha256": "4daeffb5b75a2dfbdae853e02b068334aef2b8c6906f787c7cbb5258a2694108"
+    },
+    {
+      "path": "public/assets/audio/elevator-4e7ed1b44b21.mp3",
+      "bytes": 509535,
+      "sha256": "e2702b293973a5489e8e776d2a85703d62ad4510dfaf5da17196e2cb0318a051"
+    },
+    {
+      "path": "public/assets/audio/ending-8bc4924be577.mp3",
+      "bytes": 784134,
+      "sha256": "d7c2b913ab6c66773b5f07944e9c982f09094b3322e36acb0b2192d460c1d66e"
+    },
+    {
+      "path": "public/assets/audio/escape-51283409111d.mp3",
+      "bytes": 344859,
+      "sha256": "e726af8fa8a6a4f4365b5c7bfb544e85263a269387ed97a1063c2e1404436c28"
+    },
+    {
+      "path": "public/assets/audio/eyekiller-60119a4ecfe3.mp3",
+      "bytes": 426779,
+      "sha256": "40e293d7fb1e78a7c517b7717ef517ea3309da296eb859bd0e4a6daa20c85eb0"
+    },
+    {
+      "path": "public/assets/audio/fireout-e593135b144a.mp3",
+      "bytes": 71932,
+      "sha256": "c2c87709db6efb903284ac7d4e8b732d4f0e4952197080c308842ad39b064a7e"
+    },
+    {
+      "path": "public/assets/audio/gathering_darkness-25ae97c6010e.mp3",
+      "bytes": 509535,
+      "sha256": "5dd631206c9b0d5fff7660a756edb8f2068fa2525e076e58417df8a5c20ceb62"
+    },
+    {
+      "path": "public/assets/audio/goright-6e758bc2f3ce.mp3",
+      "bytes": 84888,
+      "sha256": "c74d0a826467df278945f2e81366537891efe5eae25a0e9488ebcda03baa15a4"
+    },
+    {
+      "path": "public/assets/audio/goright-e5eda72ff870.mp3",
+      "bytes": 77783,
+      "sha256": "3108404a7088ab310b9233e343d19ccc8dcad65cddd045987b1754a2c0bccb96"
+    },
+    {
+      "path": "public/assets/audio/horror1-88eff4582025.mp3",
+      "bytes": 125012,
+      "sha256": "838fc5ee780415c6b650a14073d2ff9ee752d1961eb439a42d31a953640d1841"
+    },
+    {
+      "path": "public/assets/audio/horror2-f62fa21e1269.mp3",
+      "bytes": 240369,
+      "sha256": "8443b1311069ac0ce9429bbcca43076aebd59667b64572e6e111c832fa6c5296"
+    },
+    {
+      "path": "public/assets/audio/horror3-31efe5762da1.mp3",
+      "bytes": 225741,
+      "sha256": "a5579447f2f773dc167c38af6cac4acb58b9f508f1d048c505f83358d655e376"
+    },
+    {
+      "path": "public/assets/audio/horror4-a7ab012158ae.mp3",
+      "bytes": 221561,
+      "sha256": "203f921886b8f00b75f00e22241cc6606cef2a8a30196d07b5c73462d0accffe"
+    },
+    {
+      "path": "public/assets/audio/horror5-cd97c5167a73.mp3",
+      "bytes": 145074,
+      "sha256": "b86aa37404e2266411cbfe3f6a7697e88ec20a58b38e341dfb0c9491879c3cad"
+    },
+    {
+      "path": "public/assets/audio/horror6-052eaf65187a.mp3",
+      "bytes": 40585,
+      "sha256": "1a80e71ae17ce9b1766df5c68a94dcec4a935a4825a73a86658163cd5f380d77"
+    },
+    {
+      "path": "public/assets/audio/ice_demon-457187e80efa.mp3",
+      "bytes": 4142436,
+      "sha256": "5daed44327a8041fceb10dd17627785743b3b0a147c5023e209039d0addfcb57"
+    },
+    {
+      "path": "public/assets/audio/intro1-92131487452f.mp3",
+      "bytes": 625310,
+      "sha256": "b7d2622b6f53164dc8a8475b0c2bdd42013422c4ef7d0cdf266955dd4845a5e0"
+    },
+    {
+      "path": "public/assets/audio/intro1-f6b669338fd9.mp3",
+      "bytes": 583096,
+      "sha256": "b0c8c3cbfb3f08c7fa723aca7b3059843081729e4f2632ae47eb854afc0193a0"
+    },
+    {
+      "path": "public/assets/audio/intro2-916a8f939cc7.mp3",
+      "bytes": 373698,
+      "sha256": "2e7e22a85582a64fe7e6fa1ace2701004254f160a44acb40c9970bf91a84d79d"
+    },
+    {
+      "path": "public/assets/audio/intro2-d54186b27384.mp3",
+      "bytes": 373698,
+      "sha256": "fc46b3a8418deb23fdcca3fc73422376bb6ed72728f3641f8184a91d6f3af257"
+    },
+    {
+      "path": "public/assets/audio/last_seconds_of_life-8da8f07986b1.mp3",
+      "bytes": 959259,
+      "sha256": "e92a83d28b76ad55ea806f4c40ab944987749130f4949c125034305de3e38538"
+    },
+    {
+      "path": "public/assets/audio/light-62afaed8be86.mp3",
+      "bytes": 113310,
+      "sha256": "84785f7630e8476bf36f0bea65485919cab478b757c4cf18c9eb939a612a52b4"
+    },
+    {
+      "path": "public/assets/audio/light-edfed982c36a.mp3",
+      "bytes": 119161,
+      "sha256": "41f67fbde5e849a2ce88a81a6cd4635214d0e19114e133e8ea83591f29ed027f"
+    },
+    {
+      "path": "public/assets/audio/lightson-56d973cfbe7a.mp3",
+      "bytes": 45600,
+      "sha256": "7ab3ebeda5bc7311bc1c43f5685916c6279a6e55a203878773d0da600a1459b1"
+    },
+    {
+      "path": "public/assets/audio/loudstep-18695fe77baf.mp3",
+      "bytes": 87396,
+      "sha256": "91a00ac4c38d56bd97c9396dea63100df6f4763196c707fa342ff823dc75963d"
+    },
+    {
+      "path": "public/assets/audio/match-05a4f74268f8.mp3",
+      "bytes": 79873,
+      "sha256": "647827fce386d1fa6396eee34798073f1007bc2ea927cd3c0090b252da3b5c1f"
+    },
+    {
+      "path": "public/assets/audio/metal-74b229aae343.mp3",
+      "bytes": 74021,
+      "sha256": "fd2668cb3bf20945b4a100a830c92f90f47fe8521e6d2b15ff658bbd7eaf1490"
+    },
+    {
+      "path": "public/assets/audio/no-b965d502b52a.mp3",
+      "bytes": 29718,
+      "sha256": "0b4ef876a2d59c5650e76b8c8b1d6b36cde1018037e67b1d424a9a0fdff0cdc1"
+    },
+    {
+      "path": "public/assets/audio/no-dd60326842e8.mp3",
+      "bytes": 28882,
+      "sha256": "8a682df8bdd364fba486bfd46acc1b76fabb37a711d86a7de11380405306545f"
+    },
+    {
+      "path": "public/assets/audio/pdexplosion-0080a3e75b8b.mp3",
+      "bytes": 152180,
+      "sha256": "986980c326253e7cd46f95179566c142ece573f6ea065ad7930423e6dfabf7af"
+    },
+    {
+      "path": "public/assets/audio/pdrumble-16fee7aa5b30.mp3",
+      "bytes": 61483,
+      "sha256": "7657b3db5598363091c8213319d865ab088eda6ad3964e88cc68477a00b00e65"
+    },
+    {
+      "path": "public/assets/audio/radio1-83eb38c46f98.mp3",
+      "bytes": 103278,
+      "sha256": "3b4e83543e25f9a4bb9c1480fcb6b0b69d50df08415c34a2d6445cc296f872bf"
+    },
+    {
+      "path": "public/assets/audio/radio1-914bd3678b34.mp3",
+      "bytes": 100771,
+      "sha256": "a0bb2ed91ba09cbf8a40a4639174ac9d9946c3c10356d3e279f0e411e9dd9b11"
+    },
+    {
+      "path": "public/assets/audio/radio2-a5b94e6c0709.mp3",
+      "bytes": 66080,
+      "sha256": "2f5f2b4d2b45390c5d941bd8089ef1ee6134147f7094556dc6e855775817b150"
+    },
+    {
+      "path": "public/assets/audio/radio2-e31ba201c1f5.mp3",
+      "bytes": 86560,
+      "sha256": "64478969cf7e5a98d002cba132912f2b1391cfa9f8ff29ea7f7264ffae7f697f"
+    },
+    {
+      "path": "public/assets/audio/radio3-8867ff4efd65.mp3",
+      "bytes": 141731,
+      "sha256": "cb17e414acff24cdd7ebad2eca14d82a6dbed420f473b29be8d8a7ffd48ff6a8"
+    },
+    {
+      "path": "public/assets/audio/radio3-b88fba70afc8.mp3",
+      "bytes": 83216,
+      "sha256": "961c04fad6aaee49ddea120e3739c31ce53cbe6e0a2ae5079a84080ba7fe0b4e"
+    },
+    {
+      "path": "public/assets/audio/radio4-c313fc484354.mp3",
+      "bytes": 70678,
+      "sha256": "0d0efc67fce47a0eac7c12f71aff69bb813348648c7d9e6ac4b1c1a0d2f80d6c"
+    },
+    {
+      "path": "public/assets/audio/radio5-46d72c045f81.mp3",
+      "bytes": 104532,
+      "sha256": "c85a3deefc02ef37a8e516a7cf8fd3622ffec31583b46fb467c94561c98ea3f9"
+    },
+    {
+      "path": "public/assets/audio/radio5-5adaf6c67189.mp3",
+      "bytes": 89068,
+      "sha256": "e96cc7f17239acff479be54f40ec43ec6a772415373269851ac0343089a2eb2a"
+    },
+    {
+      "path": "public/assets/audio/radioending-045fa3dd2832.mp3",
+      "bytes": 613607,
+      "sha256": "3c5bea7b6e3c79fad43bac256cbcfc28ea4d9c7a3f2e667d9fdb9b25bf6f541e"
+    },
+    {
+      "path": "public/assets/audio/radioending-83f4188b325c.mp3",
+      "bytes": 616532,
+      "sha256": "47e468bace127ccdc1fe7885a092834538dc428bb3311a84528448f1193fe0d1"
+    },
+    {
+      "path": "public/assets/audio/radiomusic-38730f76879b.mp3",
+      "bytes": 4002002,
+      "sha256": "7ab57799190b0c6ef3b038a51548ab037a15e1086198a4e3ccc78f67279eb0f4"
+    },
+    {
+      "path": "public/assets/audio/roar-ee6e41ffd213.mp3",
+      "bytes": 138805,
+      "sha256": "df8ab5a6a4d66aa33db5efc5e19666d47b166ef2815d4737fd42bcca98b2cbca"
+    },
+    {
+      "path": "public/assets/audio/run1-cf39395b4970.mp3",
+      "bytes": 19269,
+      "sha256": "1cec2ac2e2d9f6ed605fab5c80442167a8ee0eec26a745c3d7fa4845922fd4d5"
+    },
+    {
+      "path": "public/assets/audio/run2-f8120ea65a9c.mp3",
+      "bytes": 20523,
+      "sha256": "060418fbf9fea9e2e34c74241a99a832b93f0b4d9dd443e62b0d12903cb288d3"
+    },
+    {
+      "path": "public/assets/audio/run3-a1a1528837a6.mp3",
+      "bytes": 19687,
+      "sha256": "298731216bd7aaa48075fdcce6bcbbcd9dd30921b8acbfe200c5f528a4cc9a83"
+    },
+    {
+      "path": "public/assets/audio/run4-fba436344cd6.mp3",
+      "bytes": 20523,
+      "sha256": "543d2a8a76da1d9032c968fe33ea4a358231447c3a069b8554b99f20e5550b2c"
+    },
+    {
+      "path": "public/assets/audio/run5-f944dca673b5.mp3",
+      "bytes": 20523,
+      "sha256": "e6b28886ee69a37aba1559aa28155b9aef9b6bb9ee8e0f9da1fd9d0b559dc94c"
+    },
+    {
+      "path": "public/assets/audio/run6-a0dbf8dd7c0e.mp3",
+      "bytes": 20105,
+      "sha256": "f7a1934b3dc6b32aa902be5676f8ff1c59b68a8270cb4df59e3e8e65e782e041"
+    },
+    {
+      "path": "public/assets/audio/run7-f8118e970978.mp3",
+      "bytes": 20941,
+      "sha256": "8318303946003236c8e5550a80dfc76f982a3ecb358a00d162586e37a705a020"
+    },
+    {
+      "path": "public/assets/audio/run8-c655c0d90b8f.mp3",
+      "bytes": 20105,
+      "sha256": "d207c50141301584ab80b5b05f0c0ee3c60eb912586d78a3d079d4085d8f840b"
+    },
+    {
+      "path": "public/assets/audio/spider-472e2531ad30.mp3",
+      "bytes": 12163,
+      "sha256": "aa6068c14831c0804f266ff575c8a53eb6e28a580b4dfffe176318f9315bc654"
+    },
+    {
+      "path": "public/assets/audio/step1-3eb6fc08b823.mp3",
+      "bytes": 22612,
+      "sha256": "a102f6adbe892a2943b8dd87fc38eff57733258969024f6c8cd2d45b291740c0"
+    },
+    {
+      "path": "public/assets/audio/step1-71d56c1aea3b.mp3",
+      "bytes": 23030,
+      "sha256": "011e8ea7589a1042d252a649edfd4f60a46c2af49bcd8d333262bbcae326cb11"
+    },
+    {
+      "path": "public/assets/audio/step2-5220422917cc.mp3",
+      "bytes": 20941,
+      "sha256": "8db0e1572aff61a391039461dcea6a140d1b7016d6720273340ddff9987eeb67"
+    },
+    {
+      "path": "public/assets/audio/step2-ce93d173feb5.mp3",
+      "bytes": 21358,
+      "sha256": "69d06ce13860215b427c09a3150b7472e877566b6f60ed05730fa16351521f71"
+    },
+    {
+      "path": "public/assets/audio/step3-502a5d735f80.mp3",
+      "bytes": 21776,
+      "sha256": "168eab2d9454503efc0b0a79f9c81c75cac51b6b0f47cbea3da6f4701da52ae5"
+    },
+    {
+      "path": "public/assets/audio/step3-c5157e6a80c9.mp3",
+      "bytes": 22194,
+      "sha256": "031026dadd291abbcdd4e97861c5ddb1336d713c71707301b11d0c4c61cdf5c3"
+    },
+    {
+      "path": "public/assets/audio/step4-2a8dcda86720.mp3",
+      "bytes": 21776,
+      "sha256": "2432a0882e8386f3788d5848d234ca1edf05b83c523680c42d31d8f7ab36d792"
+    },
+    {
+      "path": "public/assets/audio/step4-a595630ef62e.mp3",
+      "bytes": 22194,
+      "sha256": "a5cc84047ffddefb1cca6737ec1a2f13c8d513178bafe626001b8abd2e5d19b6"
+    },
+    {
+      "path": "public/assets/audio/step5-05140700b529.mp3",
+      "bytes": 22194,
+      "sha256": "762db4602f6c8e83e670ddb418093cc20be7b12bb540ef09e74ec55b21ec0e1c"
+    },
+    {
+      "path": "public/assets/audio/step6-6dfe44fba09f.mp3",
+      "bytes": 20941,
+      "sha256": "e5075e0932741c3761c3bc1c78dcd9bced5b08ce435f429363f5847000437fd8"
+    },
+    {
+      "path": "public/assets/audio/step7-b1db08f34958.mp3",
+      "bytes": 21776,
+      "sha256": "5df0333973de14984b4f4130899a2e4ab681352ea1fb3efd8a6c9b7fb1745ba2"
+    },
+    {
+      "path": "public/assets/audio/step8-ec74c6bbd8e0.mp3",
+      "bytes": 21776,
+      "sha256": "9d239eb28cd57b32be8ffa1016ce126da10947b6b44df0b40b98620b50744ea1"
+    },
+    {
+      "path": "public/assets/audio/stone-61905cde3579.mp3",
+      "bytes": 53123,
+      "sha256": "c5b99398262cb4716ba01fdc451e8ff95cf9045f7c82cd95fc54aac4aaf1c308"
+    },
+    {
+      "path": "public/assets/audio/the_beginning-c9632856369f.mp3",
+      "bytes": 775357,
+      "sha256": "89197a6f02c37929147b4bd01ae468fe69ed01f40e52b4865473b0155ae2ab48"
+    },
+    {
+      "path": "public/assets/audio/transition-0311ad88f768.mp3",
+      "bytes": 217381,
+      "sha256": "27fd23f33acb5ac18e5ddbf3ddc925bc48cee63ec54a44113d1149df4031cdeb"
+    },
+    {
+      "path": "public/assets/audio/wait-9e8768f735ff.mp3",
+      "bytes": 41003,
+      "sha256": "013c92d769752054f13855d19a032a6ac428a06bff6b1519f6e59c26459d273e"
+    },
+    {
+      "path": "public/assets/audio/wait-c8073d5cb59a.mp3",
+      "bytes": 39331,
+      "sha256": "72866b943d52d7843b374bc092fa4df3aafe89ac44f346191e2931d45e4ed26c"
+    },
+    {
+      "path": "public/assets/audio/youarebrave-be1ef176369a.mp3",
+      "bytes": 225323,
+      "sha256": "9b1e225da530ade31c836b023fd5830e8f60ed64e1609bffcd16f478633189c8"
+    },
+    {
+      "path": "public/assets/audio/youarebrave-cdabb1173eef.mp3",
+      "bytes": 218635,
+      "sha256": "4d70bf4203d3cc69de3219523514e0e868924d3e836c97f938bf1364b3de1071"
+    },
+    {
+      "path": "public/assets/audio/youwillstayforever-160bf1589282.mp3",
+      "bytes": 225323,
+      "sha256": "e0a26d6032234acc87d148bb7178d510a967afd60e01e38b97ddadda05fbd274"
+    },
+    {
+      "path": "public/assets/audio/youwillstayforever-5c233aa4aba3.mp3",
+      "bytes": 223233,
+      "sha256": "c6dc965fdc615cd88d144a336b07c5665e281fe38ff14bccdaff539c55efc7e8"
+    },
+    {
+      "path": "public/assets/fonts/pretext.woff2",
+      "bytes": 29200,
+      "sha256": "4260886b54f25936d9975be36726f66fe1f24c5fa4000293852be4f4ae1b63f0"
+    },
+    {
+      "path": "public/assets/images/173-573474d0d28b.png",
+      "bytes": 183383,
+      "sha256": "494e9d641afb32dd2b9b257adfd1f7f75fa133da52ad7e25bfd9c67224450ad4"
+    },
+    {
+      "path": "public/assets/images/barrel-78bd70817387.png",
+      "bytes": 270922,
+      "sha256": "22149b5c28ea4de9fe439cbeb8fb51df8c49f47cf27537c9b59084afa9c392d2"
+    },
+    {
+      "path": "public/assets/images/blackmask-dbf0266d2603.png",
+      "bytes": 661,
+      "sha256": "8507e2d52a677ecd67701098fb94e40eae94128d46ea7fc5955a4d75a827f366"
+    },
+    {
+      "path": "public/assets/images/bloodwall-5f420de31624.png",
+      "bytes": 580795,
+      "sha256": "5bd5054d45c5dac3d01349c1ec73a9a92aaa030291b52508d109daa954ebccfc"
+    },
+    {
+      "path": "public/assets/images/brickwall-bc9881a7eaca.png",
+      "bytes": 2215960,
+      "sha256": "f28f11158430190a1a2018b639dbba8c8e79fc2e890c86fec8995c34c6af8246"
+    },
+    {
+      "path": "public/assets/images/brickwall_a2-51c059f7a647.png",
+      "bytes": 1351970,
+      "sha256": "f5eba56a84c49c9ed6b07e90adb50b27049e5b2e6f2db5b31c17357f0ae1efa0"
+    },
+    {
+      "path": "public/assets/images/brickwallbump-6434ada0e55b.png",
+      "bytes": 548513,
+      "sha256": "c6d5ad06690acf3d955ad765b6ad64ef4afc8bd2e57274cb3c918a831112c0ac"
+    },
+    {
+      "path": "public/assets/images/bump-999ef7978c70.png",
+      "bytes": 254870,
+      "sha256": "3a5ff2b995ec7876cefd08dad2579000d731ae2903914732c3eebd1a593dfd6e"
+    },
+    {
+      "path": "public/assets/images/clothwander-51ce8ce19a8e.png",
+      "bytes": 851538,
+      "sha256": "6de0e8fe66b375c2ca1cc70ee77d60add413b87199e9f5ad91e4d8cc90f6bfa9"
+    },
+    {
+      "path": "public/assets/images/concretefloor-c4cc715327e5.png",
+      "bytes": 1420825,
+      "sha256": "603cb3b4b23946a3ec263eb88fdea43e45cbf78323d4bbe1169817da1bb230e6"
+    },
+    {
+      "path": "public/assets/images/concretefloor2-c2caf35f9ec9.png",
+      "bytes": 1795191,
+      "sha256": "2e671e4729016d5c6db605ce3f8c3d528df5d78397aa6a3cde303b62d4bdab39"
+    },
+    {
+      "path": "public/assets/images/concretefloor_a2-5d82bb75619a.png",
+      "bytes": 1458188,
+      "sha256": "0fc23e01c949aab871de1e350efca4b9a5378009133530dcb09ba2fe9a0935c3"
+    },
+    {
+      "path": "public/assets/images/dirtymetal-6aa9f8c38d99.png",
+      "bytes": 1475591,
+      "sha256": "a3e4024a8350ff06893386e69dca2894103167d0dbaff4b0cc1dc57af9bb1042"
+    },
+    {
+      "path": "public/assets/images/door-ed5bff40bd42.png",
+      "bytes": 585515,
+      "sha256": "4a0e6eb4373a0a2c0cebf6ffe58106aa916abd51596a84d406b81ba16824eafb"
+    },
+    {
+      "path": "public/assets/images/door01-f9ca1913cdb7.png",
+      "bytes": 701262,
+      "sha256": "0bf13627f37a702a20eab5658d61710edf18f9a885fd7cd9d437d8f19af8deb0"
+    },
+    {
+      "path": "public/assets/images/door_1-f9b9745dde0f.png",
+      "bytes": 256091,
+      "sha256": "164503e7917f57bf7963faadf17be881af30da27aa14b7b89a9124e53f92f371"
+    },
+    {
+      "path": "public/assets/images/endingscene_lightmap0-8e38bc651856.png",
+      "bytes": 116467,
+      "sha256": "ab6554b2b767c96286c23cfdb997ea3f8938e4143d812bd825e874c077edb945"
+    },
+    {
+      "path": "public/assets/images/endingscene_lightmap1-39d778ac899c.png",
+      "bytes": 49539,
+      "sha256": "fb848864ae0acb3a5c8db19ca5f3a0bf97edbb68a1f24c8e47e75fcfabdbbcb1"
+    },
+    {
+      "path": "public/assets/images/endingscene_lightmap2-489614ebe656.png",
+      "bytes": 53511,
+      "sha256": "32216554dbab1a6a9d83b5fa16accff0d8a4752a3ef22962adb4e1d02ccfad45"
+    },
+    {
+      "path": "public/assets/images/endingscene_lightmap3-d30026efcea5.png",
+      "bytes": 62429,
+      "sha256": "938a97a18fe2b5fb4e9448d6bd15ad87db5c05b1f32a0d3ef73e9e5de3c90070"
+    },
+    {
+      "path": "public/assets/images/endingscene_lightmap4-6cdf33adf40c.png",
+      "bytes": 64447,
+      "sha256": "5cd097dc510591cf384733d30d4d03b767f87636ff9acb85b46eefaf820b8c72"
+    },
+    {
+      "path": "public/assets/images/eyekiller-95e926710f14.png",
+      "bytes": 197281,
+      "sha256": "6ca609404e5891796c33f36efef40bf6184ff86dedc3f63a089930fa455579a5"
+    },
+    {
+      "path": "public/assets/images/fog-453b9fc73a78.png",
+      "bytes": 110003,
+      "sha256": "2d461e687144a410f5c90f529b32d63e7e5978e3fe834a63dc8d13bdaecd8abe"
+    },
+    {
+      "path": "public/assets/images/glimpse1-5e74c122c3f5.png",
+      "bytes": 26602,
+      "sha256": "e1456d39e5c2fc5875e0cb461ace317884274ef1271639f62d8e0508e7a12e30"
+    },
+    {
+      "path": "public/assets/images/glimpse2-9564bc1c7691.png",
+      "bytes": 13696,
+      "sha256": "7bbd005aab0bf79a72f2785e03ad38abb2b47967c20ea34d249bd58ba17163e7"
+    },
+    {
+      "path": "public/assets/images/glimpse3-08b12bb45baa.png",
+      "bytes": 17308,
+      "sha256": "90e68eff59c4c603db5b99c3af6425d3965571eb88b4e1b00f6f78d14079196e"
+    },
+    {
+      "path": "public/assets/images/glimpse4-9426795b40d8.png",
+      "bytes": 105140,
+      "sha256": "acaf4794f23182691c2d526c6efb2a6f75fe00637512ae4f049d50c0fdd333b7"
+    },
+    {
+      "path": "public/assets/images/haar_detail_nrm-72b5e676d4c9.png",
+      "bytes": 190899,
+      "sha256": "f1a3196e7607effe96d052ff968effe4d85a2526d4bfe2c9e77d04ca11dfb1fd"
+    },
+    {
+      "path": "public/assets/images/icon-08920570addf.png",
+      "bytes": 2651,
+      "sha256": "a7d9af3d1e79d7891fc8d4e413a1df42a3f63b36204ac2f33724a93a78d032a0"
+    },
+    {
+      "path": "public/assets/images/intro1-170c55ad85c3.png",
+      "bytes": 2412597,
+      "sha256": "0454ee10fc605eb743fd7939eea7e2e22373affbcf1438b097f24b8837e938dd"
+    },
+    {
+      "path": "public/assets/images/intro1-48e1c0584b5b.png",
+      "bytes": 1886014,
+      "sha256": "7c7d5c9774a09b53f9eb7291407c91ba2401ac74203a930c625d301e90d90245"
+    },
+    {
+      "path": "public/assets/images/intro2-016bd3102a3e.png",
+      "bytes": 1599959,
+      "sha256": "9fa592d0fb4fa24d448685826f02429899fb5c04cb9e032549efcd35cc6b53ee"
+    },
+    {
+      "path": "public/assets/images/intro2-546100f7f102.png",
+      "bytes": 1960423,
+      "sha256": "0c2172158f720de7add95e0b4e0128e697f9ea9be0f482033468b3e71c3d6dc5"
+    },
+    {
+      "path": "public/assets/images/intro3-baf514f6aa69.png",
+      "bytes": 1415471,
+      "sha256": "5f45ce7d37432a765e5d1ece7c49dc655b9ce0b8719e2fdcf7ccf761f78640f7"
+    },
+    {
+      "path": "public/assets/images/intro3-f4afa222ff7f.png",
+      "bytes": 1735047,
+      "sha256": "8edf309b5e3f2305f3822a310b69bdb36e24ad6d6379be304b00142b5a6ad4bf"
+    },
+    {
+      "path": "public/assets/images/intro4-e7706a1cb69a.png",
+      "bytes": 1519294,
+      "sha256": "91360936ef7e2bae815dddb27f3345d501f48dbb24b517c284292b2627096022"
+    },
+    {
+      "path": "public/assets/images/intro4-f13a0c78a98a.png",
+      "bytes": 946015,
+      "sha256": "266fc6b72d94c54392e0f09cdd72cc2af358f85fc2207e0b7cd2ffdc5d07a00e"
+    },
+    {
+      "path": "public/assets/images/intro5-10d18ead66e8.png",
+      "bytes": 1203652,
+      "sha256": "011473f1f7bcae3c6d5405dacf3af96f6ac0614e5eb68c06652ed4ef45ae8152"
+    },
+    {
+      "path": "public/assets/images/intro5-59bb0ed5aa11.png",
+      "bytes": 388356,
+      "sha256": "4bb9743be69ff1aafa8ad6ccc624a42e71ec34f1ee1a74308521dd0434eb84e0"
+    },
+    {
+      "path": "public/assets/images/label-309442e66122.png",
+      "bytes": 446424,
+      "sha256": "42e0b1edb704bf1521567f95191ed6521751cec6724035e345809bd5c1a5b25e"
+    },
+    {
+      "path": "public/assets/images/label-f5f488826455.png",
+      "bytes": 429050,
+      "sha256": "d955bfc6206f586c3ee8a7b61dea0d09672a62cd3b68a5409826f4611f9d59f6"
+    },
+    {
+      "path": "public/assets/images/launcher-851a55a45c43.png",
+      "bytes": 160381,
+      "sha256": "4d4a0dff34ba64f93ff8651abbf21427e6243ea0d9408fa3d0f34f30dc59471a"
+    },
+    {
+      "path": "public/assets/images/launcher-d9c3b7285102.png",
+      "bytes": 139852,
+      "sha256": "b42e593f9454faa199566e0d6155f1222e8586693c0f563a22cc993b01833716"
+    },
+    {
+      "path": "public/assets/images/launcher_a1-34994c4ba8ac.png",
+      "bytes": 201466,
+      "sha256": "430107156d7fb4e0fdc480d3bc566df1344c3716fda4b4b3b63cf5909c098495"
+    },
+    {
+      "path": "public/assets/images/launcher_a1-79978f26e3e6.png",
+      "bytes": 258089,
+      "sha256": "f3813224f0d12f021ca71d9a3e27ab8fd1829d3995d57fa72cd58058719d941f"
+    },
+    {
+      "path": "public/assets/images/launcher_a1_s1-03a76cdcfa32.png",
+      "bytes": 263658,
+      "sha256": "2990567d17ea25170284b2ab10a81432b7eb1a4f9f91fa9c657ab44416c7be15"
+    },
+    {
+      "path": "public/assets/images/launcher_a1_s1-a29f122e7e75.png",
+      "bytes": 211405,
+      "sha256": "a0fba345e8aabdc731c7984efd416016207bf6557cbc3f0f943733e9bbd1c5ac"
+    },
+    {
+      "path": "public/assets/images/launcher_a1_s2-06821ccda665.png",
+      "bytes": 263284,
+      "sha256": "1b782c3b69430f9a253ae07abc84bfa3116bf7907b8945dea41079c265a832a5"
+    },
+    {
+      "path": "public/assets/images/launcher_a1_s2-a085ef7b055b.png",
+      "bytes": 211236,
+      "sha256": "be5779ff98e7e8351e90044bde87c3c1346f106e707b8847c03ef764bc4dcd60"
+    },
+    {
+      "path": "public/assets/images/launcher_a2-33504f198f0d.png",
+      "bytes": 271312,
+      "sha256": "af52ddf44c89fa303cf108eb4b95c97a45ceb9b3d2f64123395852f4558c9f98"
+    },
+    {
+      "path": "public/assets/images/launcher_a2-7b2ddf034545.png",
+      "bytes": 207312,
+      "sha256": "51275ab2b4d7a4be6000d5f2d3a0a2c91d7bc03d7a080b408b5c5cef90e40ff7"
+    },
+    {
+      "path": "public/assets/images/launcher_s1-2756a5723dab.png",
+      "bytes": 145179,
+      "sha256": "ffa8855eb9affc9bf63827bd1cd464462381bf5d19656dc270ca317e44021687"
+    },
+    {
+      "path": "public/assets/images/launcher_s1-416f64b61c05.png",
+      "bytes": 207218,
+      "sha256": "afdf40ee929c050038d64ba1fd7751f69e2511c0d108621ce8899628d9c2ba5a"
+    },
+    {
+      "path": "public/assets/images/launcher_s2-5bc589a95729.png",
+      "bytes": 144842,
+      "sha256": "b0a485e829ccbd19493a19fbbdaece8f0f1fa5f26a38dd6d919c0afc825ec3db"
+    },
+    {
+      "path": "public/assets/images/launcher_s2-dbbfdb94055e.png",
+      "bytes": 206964,
+      "sha256": "d3ae7aaa7e6c6f4acc648cab808eb1a72ae30cd82c49e82e6b371ca92da6670f"
+    },
+    {
+      "path": "public/assets/images/light1-251fce92d1ba.png",
+      "bytes": 17554,
+      "sha256": "661216edb0045f68813c268704f970b5b3c49f6babe75ec7eafe2124f3bd274a"
+    },
+    {
+      "path": "public/assets/images/lightcone-ed195af0d656.png",
+      "bytes": 149940,
+      "sha256": "2444f467ddd4aa661f29bc099e93d0723207fe32f0e7971ac0984ad9f47387d8"
+    },
+    {
+      "path": "public/assets/images/marble-f8f82690d34d.png",
+      "bytes": 200859,
+      "sha256": "9ca9debd4e7cdb3aa340cc6cc9b03c3fa6bd82a5810a6031b993ece24982c2eb"
+    },
+    {
+      "path": "public/assets/images/marble_a2-3bdfcb749a1b.png",
+      "bytes": 1817700,
+      "sha256": "a547caacb4d2abc128da01fe07da1f3af93f282727421bdd782965e4a8afe1dc"
+    },
+    {
+      "path": "public/assets/images/mental-fa68366187ec.png",
+      "bytes": 173627,
+      "sha256": "f09b223f0f39c21b200539e1f209c2361f99e98613579820a60e1627daefcb63"
+    },
+    {
+      "path": "public/assets/images/player-1d208fc8c57c.png",
+      "bytes": 436960,
+      "sha256": "c2027f400de12f5dac8261f73f844ba3ddddee13e49edadacad445b77d2842fa"
+    },
+    {
+      "path": "public/assets/images/radio-8e6bfadd9395.png",
+      "bytes": 284100,
+      "sha256": "2a306c29d5d55eb91da6815f75d319a3497300605f6d11c94a6962586652d755"
+    },
+    {
+      "path": "public/assets/images/scp-2ea2363452d9.png",
+      "bytes": 62651,
+      "sha256": "3f8236daa58e8aad2cd456802098f1ca87a9a999f2776e9ece12bf9bcb276221"
+    },
+    {
+      "path": "public/assets/images/scp-cb71659ac365.png",
+      "bytes": 65790,
+      "sha256": "831d01b4a6046ef04632c8260bfe8c4d0256f98d99df8d57eeb62050c892c62d"
+    },
+    {
+      "path": "public/assets/images/scpdone-43cc41b0569d.png",
+      "bytes": 73962,
+      "sha256": "19fc6299225eac7419c0908b3eb78c65d277029d919d5363a9110a7ba63e05f6"
+    },
+    {
+      "path": "public/assets/images/scpdone-db3db6520c68.png",
+      "bytes": 79463,
+      "sha256": "b2f77911578426ecd56f3883a60fb5246b9ad9e9d2056816fddadddef92a619b"
+    },
+    {
+      "path": "public/assets/images/scplogo-94df9af20342.png",
+      "bytes": 607786,
+      "sha256": "192d867882e6618c5e151ff838407bc79b556c5b94db71b6d8b997a60a938026"
+    },
+    {
+      "path": "public/assets/images/sh3-92ae3867e237.png",
+      "bytes": 7941,
+      "sha256": "8cd6a5eff45dd184b16d88fe43e9f1e37611f887231e0a013687150ee28e041f"
+    },
+    {
+      "path": "public/assets/images/sign-937e764f85f9.png",
+      "bytes": 206139,
+      "sha256": "a99508abdaae6af01430fc9f4fddf677918e3324de80c9404dddc1460490db09"
+    },
+    {
+      "path": "public/assets/images/spinnen_bein_tex-caad31b384d4.png",
+      "bytes": 29699,
+      "sha256": "6e480672d6256804495657f29b504e96f7ea3cd68a4df0bc9d9213c787a09ecc"
+    },
+    {
+      "path": "public/assets/images/spinnen_bein_tex_2-a83514c5dbf3.png",
+      "bytes": 34153,
+      "sha256": "84dcfe60b01f7512f9c4d391467d2feca5a3d6a299d6af73a0188217628325c6"
+    },
+    {
+      "path": "public/assets/images/spinnen_bein_tex_color-6270e06d09a9.png",
+      "bytes": 29095,
+      "sha256": "8588997093cd98e2bcbfeac55f98099266d8e398f2b2639cf2fc8d0daf2e4ffa"
+    },
+    {
+      "path": "public/assets/images/unknown-e3202db29143.png",
+      "bytes": 424109,
+      "sha256": "2e4e462d74f85f7b2792fc5900c34556be35a2ab0fa44641948498ba942f7599"
+    },
+    {
+      "path": "public/assets/images/white-965ca0ccccb7.png",
+      "bytes": 1739226,
+      "sha256": "344459063d7f9b07a9ee5efb5631fc27690842eb35c8da983d386a634a0a0ffc"
+    },
+    {
+      "path": "public/assets/manifest.json",
+      "bytes": 322921,
+      "sha256": "7e470200b8fdd4d720d649e010d256c0743cbad4c0cd3a438fca56435b208b5d"
+    },
+    {
+      "path": "public/assets/models/act_maze-30ae495437eb.glb",
+      "bytes": 78996,
+      "sha256": "03059cd7b67f199c804b474218f718d4670e7f9b2450ab462ae86923c97716aa"
+    },
+    {
+      "path": "public/assets/models/door-20971dba1cf6.glb",
+      "bytes": 88356,
+      "sha256": "921888f24c27d666efebe1b504c9f7604e2af143137b977a3af674c9f6cb90f6"
+    },
+    {
+      "path": "public/assets/models/elevator-ed5fcc4bad5a.glb",
+      "bytes": 31648,
+      "sha256": "72e5f438a521f775af6469f93b33a7841de95557a559390e1e2155d2a510a02a"
+    },
+    {
+      "path": "public/assets/models/endindscene-eae9cf5a2720.glb",
+      "bytes": 160784,
+      "sha256": "7b8b4f868efe20f5a1d8ea13279fe70b3dca3664f90f28764177024eb0a334b0"
+    },
+    {
+      "path": "public/assets/models/ending-fe68d536de4b.glb",
+      "bytes": 150648,
+      "sha256": "64dfcac4d831a1a04e7d220f8103bac3e68208d7d4ed34bffcca214b63206f86"
+    },
+    {
+      "path": "public/assets/models/ending2-a2766f059866.glb",
+      "bytes": 9696,
+      "sha256": "0d4cb9a6daacaebd3f3b7d17ff5bd39a28bf85883c00bfa23831411ea4ce5812"
+    },
+    {
+      "path": "public/assets/models/endingscene-1dae10f1bd37.glb",
+      "bytes": 168528,
+      "sha256": "dd086f272d28d869f82069da5159c252e00c57e82201f9fe4f5381434938c682"
+    },
+    {
+      "path": "public/assets/models/endingscene-6f65555190df.glb",
+      "bytes": 295860,
+      "sha256": "92c3697a3f089a7c9bf43b715973334f4d11f9b730fcf8b3050546bf2e4183fc"
+    },
+    {
+      "path": "public/assets/models/endingscene2-2ccc15f9eeb3.glb",
+      "bytes": 164964,
+      "sha256": "3d8f3f5033debe2e7726685440ffb2fc2cd27c25150c809f6d0f512ff6b3dd24"
+    },
+    {
+      "path": "public/assets/models/lightcone-3bd59918cb7b.glb",
+      "bytes": 4028,
+      "sha256": "c0f94d056d313912bd25b347867cec8abeb685050e15abd3121bb1d405a56c44"
+    },
+    {
+      "path": "public/assets/models/map-4a278e357431.glb",
+      "bytes": 17156,
+      "sha256": "61cde2541c468a8a7a333bf424064182b508e95cdcd44e0d274e779fe4a5ad88"
+    },
+    {
+      "path": "public/assets/models/map-d30c5780bc77.glb",
+      "bytes": 27792,
+      "sha256": "1a93e1565053065de33625897f91d10c663adbcfa43824a48a7e3fff45d7cac6"
+    },
+    {
+      "path": "public/assets/models/map0-be2cf5f3281a.glb",
+      "bytes": 34436,
+      "sha256": "763db6e1a5905a57157c77bd11898ddeb0cc0acff88511a1b101db141cf46939"
+    },
+    {
+      "path": "public/assets/models/map0_a2-309b261d3267.glb",
+      "bytes": 56780,
+      "sha256": "bfcf5dcfc362fb0e19bc63b8b5ddfc47f9b250d901c83a69d9bf69dd205bef23"
+    },
+    {
+      "path": "public/assets/models/map1-21284266f849.glb",
+      "bytes": 37688,
+      "sha256": "2ee29d3043d0386d867c1635ad5178705e97da73c19a1244ae8e99a0fd3738c7"
+    },
+    {
+      "path": "public/assets/models/map10-c51aa7c61dd0.glb",
+      "bytes": 39224,
+      "sha256": "c55fc56e6106db24f79edf0915829e823a19cc8f57b150a6282dd983b3d1f1b2"
+    },
+    {
+      "path": "public/assets/models/map11-0c8ba156e219.glb",
+      "bytes": 41656,
+      "sha256": "617f3b78e32a3f3319a3f692f9f94707239fc996ced5552b7294946bb1b4525d"
+    },
+    {
+      "path": "public/assets/models/map12-c0a10ad0524a.glb",
+      "bytes": 53080,
+      "sha256": "9c1120c0f44317ec9e66aa92723b9111c3f84bb3e6ed96cc9416ae067580ecce"
+    },
+    {
+      "path": "public/assets/models/map13-453519f58e26.glb",
+      "bytes": 33068,
+      "sha256": "f4dbd85e31ee80d63af4c34dcc3e991572ebc97f61dbcddba99a6e7f40b0ab04"
+    },
+    {
+      "path": "public/assets/models/map14-c3d55124ed9a.glb",
+      "bytes": 50756,
+      "sha256": "afb659943e8c7bb2da2402f2588e99496dbad20438f7ded79e2ce759fdeea223"
+    },
+    {
+      "path": "public/assets/models/map15-92818d328f2f.glb",
+      "bytes": 53504,
+      "sha256": "33e6a0b38bba6a0c0e12057c98243a50a890f936547565940527f3987134ca1f"
+    },
+    {
+      "path": "public/assets/models/map16-3353710ee25d.glb",
+      "bytes": 117256,
+      "sha256": "e7772d8891d3899ec2870c2094fbc0ad496fcafec72d7a5c2cdc6dd872a1f114"
+    },
+    {
+      "path": "public/assets/models/map17-5462ed3b14a6.glb",
+      "bytes": 58388,
+      "sha256": "bf0402105bc69fabbc5ff1dfd82a7eb87aa9c98f3b43aec02fcbe284073e9f33"
+    },
+    {
+      "path": "public/assets/models/map18-48e7e2eb445b.glb",
+      "bytes": 47164,
+      "sha256": "9a01aeaf8ec0394576b05482c7d429b875cc93ef5f726ac5765a2b111feb4dec"
+    },
+    {
+      "path": "public/assets/models/map19-313cd7930215.glb",
+      "bytes": 82396,
+      "sha256": "28459ec7d263c37141cd6197760bf9efb296ba516e3b4330930a82f9146479d2"
+    },
+    {
+      "path": "public/assets/models/map1_a2-ae0ded29620b.glb",
+      "bytes": 44188,
+      "sha256": "54af0b276e452dc6dce884764dbdbe6a0e14752f30e0eaac16cffeb0c7388bfb"
+    },
+    {
+      "path": "public/assets/models/map2-a725121fbb93.glb",
+      "bytes": 35548,
+      "sha256": "d57962dd972b23dcbbdbcee354e371b8ba6fd09ee3e71f08a857af9fb1e9b79e"
+    },
+    {
+      "path": "public/assets/models/map20-525e955b2b94.glb",
+      "bytes": 185708,
+      "sha256": "47679d81b7d6cc16403a88bb5e1fbd9fcc70d10e3013cf9e4a2d5ac072a0db2a"
+    },
+    {
+      "path": "public/assets/models/map21-9f88088f4376.glb",
+      "bytes": 107284,
+      "sha256": "f8132a23d3a9c47fb759e19b28cee1caecd97c9d7dcc8628631256699ec9b28a"
+    },
+    {
+      "path": "public/assets/models/map22-a58fdd90b562.glb",
+      "bytes": 33884,
+      "sha256": "1e810e7e82cd293e8e3ee2abe4d96ea3f98bd957924b477982bfef89de30c59c"
+    },
+    {
+      "path": "public/assets/models/map23-61658b9f5df5.glb",
+      "bytes": 46760,
+      "sha256": "58333344c9b8e17e799cbb9d3958ea708974ad9e9e8dd9f78739810b11b12659"
+    },
+    {
+      "path": "public/assets/models/map24-175072c5adb0.glb",
+      "bytes": 128748,
+      "sha256": "97feefe1d23d41606457c819fde340bfc01ff3c6763f977a75954db5cc0d4ba9"
+    },
+    {
+      "path": "public/assets/models/map26-0765df6275d2.glb",
+      "bytes": 95548,
+      "sha256": "9a2aea5f1c432dc281015e9859c4d3772f2046bf9aedd609b1306d0f06c06a78"
+    },
+    {
+      "path": "public/assets/models/map27-c92c11a65ddd.glb",
+      "bytes": 93568,
+      "sha256": "c9fce25ce5d834b5de75f65eba55d8c8a42bdfd84791f9546f16cd120cd3f083"
+    },
+    {
+      "path": "public/assets/models/map28-d6253aa2b505.glb",
+      "bytes": 43980,
+      "sha256": "98181fa6cc482e175a83b9d013f3e44436aee6cc9c4aaab18dc6bd8f5c9c1ee3"
+    },
+    {
+      "path": "public/assets/models/map2_a2-0b1a6aa4b651.glb",
+      "bytes": 37388,
+      "sha256": "94459521f3e051a0a3a56b264503365fd58b69b922ef054b4deb293bfb39134f"
+    },
+    {
+      "path": "public/assets/models/map3-1d4bc850e18b.glb",
+      "bytes": 144404,
+      "sha256": "2b233d37ebd9725ff4741d8e057e9b4a26b6c8c2594bae3cb18d0f2b69b7c78d"
+    },
+    {
+      "path": "public/assets/models/map3_a2-597c004c9772.glb",
+      "bytes": 59832,
+      "sha256": "5b3d5bfc15c3d079eb8354b11f32c64e0065d66550af46de755a57cc0952a7f5"
+    },
+    {
+      "path": "public/assets/models/map4-d2e9093abb6d.glb",
+      "bytes": 36348,
+      "sha256": "4e7e9ed9cc374f98cc55fb680c5841f97527465a84289c02ba309c81531fffc3"
+    },
+    {
+      "path": "public/assets/models/map4_a2-115bec03750e.glb",
+      "bytes": 62484,
+      "sha256": "c8d41733a89d7172ee399ae3ff309f84bb239dd8ce2920d6086fb8c7a393dc6a"
+    },
+    {
+      "path": "public/assets/models/map5-94609b7cb3b3.glb",
+      "bytes": 36348,
+      "sha256": "942be0f2d3444654598350118221607694ccff73d6c6ac4af560444227bc91fe"
+    },
+    {
+      "path": "public/assets/models/map5_a2-4321e32e6ad1.glb",
+      "bytes": 49532,
+      "sha256": "0ad061aecd5ef76d9976f43954db895840a0efb9df4cbe31f8eabdb761f2d2a3"
+    },
+    {
+      "path": "public/assets/models/map6-13da55e988cf.glb",
+      "bytes": 33916,
+      "sha256": "f86d44de57abbb2aa8326d84e5808ee0628ca4fe9b80aa9131b97ffff7f42572"
+    },
+    {
+      "path": "public/assets/models/map6_a2-402063b3332f.glb",
+      "bytes": 36576,
+      "sha256": "2229f428a9c46ea743a8afd17f17868804417caaae58b3b564668289bfe28d48"
+    },
+    {
+      "path": "public/assets/models/map7-5752932cb2c3.glb",
+      "bytes": 51480,
+      "sha256": "e4fcf8373416a25ab0fe46094098b669d803a970d26ca1a8448cb373313a9a35"
+    },
+    {
+      "path": "public/assets/models/map8-faf7eafd4f57.glb",
+      "bytes": 65528,
+      "sha256": "442e1617f2a786e0bdecb6d03f20e996890bb298e7694e49f9335a843cf29ac2"
+    },
+    {
+      "path": "public/assets/models/map9-67a159cbb122.glb",
+      "bytes": 39408,
+      "sha256": "e72c834a81faff6ecec7dbc553b043e75914333b9782657657bd04caf0691dbb"
+    },
+    {
+      "path": "public/assets/models/map_a1_transition-8eba0a32c0e6.glb",
+      "bytes": 152588,
+      "sha256": "09d57b0cc23178c7d1b3d51da448ac2fa3d9030bc87f4f38d74c531cd8c3f551"
+    },
+    {
+      "path": "public/assets/models/map_a2-dcd4a127209e.glb",
+      "bytes": 29620,
+      "sha256": "b84240ca372cb04cd55eb0935b41056743082f97e7b2f76546a0957d8eafe955"
+    },
+    {
+      "path": "public/assets/models/map_elevator-ff30f809f943.glb",
+      "bytes": 7620,
+      "sha256": "9b809058acf56e337755a904a02e8fadb89ca3f1eb7df383c0478fefa692481a"
+    },
+    {
+      "path": "public/assets/models/map_elevator_end-c446e3bc1ddc.glb",
+      "bytes": 34108,
+      "sha256": "21c8ac7ffc34a6e7f0d3def2f2faa55e3c12e2e94e6468da97cdea5fb8479417"
+    },
+    {
+      "path": "public/assets/models/mapend-1a7810e1eda3.glb",
+      "bytes": 32552,
+      "sha256": "c50a102c45789771c1c8661f19de046ed074bbf2579f9597a17e1c9510605f39"
+    },
+    {
+      "path": "public/assets/models/mapending-37c66c0950f7.glb",
+      "bytes": 134620,
+      "sha256": "ce71757ef520c77a9e761f84589648d7ffdad5e51dc8b1e1e9fcd5b527aeb00b"
+    },
+    {
+      "path": "public/assets/models/mapending_a2-ca204afb36c1.glb",
+      "bytes": 89748,
+      "sha256": "79c7448d69e5c8824f598a9f6a044151fff1e3ebcacd7be7322922691a87108b"
+    },
+    {
+      "path": "public/assets/models/mapnothing-474375bf3e94.glb",
+      "bytes": 344,
+      "sha256": "6ec37f311400944ab4c7c8ec913de9f76bd4933216b04821d0b253b512773360"
+    },
+    {
+      "path": "public/assets/models/maze-960958bf21fd.glb",
+      "bytes": 53096,
+      "sha256": "7ffcf29af5f55cbbea78de2e6adfc468aaf52896025808f5281ebace017a103b"
+    },
+    {
+      "path": "public/assets/models/mental-b06487ad91ae.glb",
+      "bytes": 1003564,
+      "sha256": "d03316ae4e7545c933a8b0a60dc397f6138cfe6f63ed12afc6cd27dbb5e8c0d9"
+    },
+    {
+      "path": "public/assets/models/player-faa73a19ce05.glb",
+      "bytes": 1013220,
+      "sha256": "4c28e05dadeb84d20b7f795e5ebc8bb13e137f91c08b63de4844ae2e929b1f77"
+    },
+    {
+      "path": "public/assets/models/radio-60eaec213de2.glb",
+      "bytes": 210320,
+      "sha256": "fda07a694e352067fd342d493d07c768b846a710007f3de9dfa8d669bdb75dec"
+    },
+    {
+      "path": "public/assets/models/spider-11cc8ddd89d2.glb",
+      "bytes": 220388,
+      "sha256": "11311dfdcac1f3bed7e0789da83b3ac30e5403b24a68553bf4b9ffdb48cd0f16"
+    },
+    {
+      "path": "public/assets/models/stairs-6a5f2c295581.glb",
+      "bytes": 25504,
+      "sha256": "b146d58632c0a91d51be388a759ecabeba6d7ea6e9a34dc32d90c3e140f436fb"
+    },
+    {
+      "path": "public/assets/models/stairs2-c08698018ae1.glb",
+      "bytes": 28560,
+      "sha256": "f34067c05d605bb1ca91f79304c75c016a30aea94647d65b15acbb68574a748a"
+    },
+    {
+      "path": "public/assets/textures/173-573474d0d28b.dds",
+      "bytes": 174904,
+      "sha256": "0632334fb865c3a7d3f4093d9c6aa35a33ba075c15684541c5e58e0eaa1b0b30"
+    },
+    {
+      "path": "public/assets/textures/173-573474d0d28b.etc1.bin",
+      "bytes": 174776,
+      "sha256": "d8d3709b8b19290846a80c918400fd0984372b920c0f82a501511adc91859bf1"
+    },
+    {
+      "path": "public/assets/textures/barrel-78bd70817387.dds",
+      "bytes": 174904,
+      "sha256": "e27f6c42712f802713915f44e46d4bc750675b281e7826f7df953a13dd69c438"
+    },
+    {
+      "path": "public/assets/textures/barrel-78bd70817387.etc1.bin",
+      "bytes": 174776,
+      "sha256": "9a4e01f8d4ca041b7f417ec72f21cc4fefe59e8d7a324c00a685e65d739377aa"
+    },
+    {
+      "path": "public/assets/textures/blackmask-dbf0266d2603.alpha.etc1.bin",
+      "bytes": 43704,
+      "sha256": "d9f4d381f3d4f77bbb650d207a0af87dd26648dc500039ef5eb78818f7b5bb4f"
+    },
+    {
+      "path": "public/assets/textures/blackmask-dbf0266d2603.dds",
+      "bytes": 87536,
+      "sha256": "1dd3d8781bcd699ac65083913b73d245c7da0cec06c67a3de91313286bc1c79e"
+    },
+    {
+      "path": "public/assets/textures/blackmask-dbf0266d2603.etc1.bin",
+      "bytes": 43704,
+      "sha256": "77e745b7dd9bc72ce040327ef5765e6e793b0817e5fd2590f770b7cb2faeb8f4"
+    },
+    {
+      "path": "public/assets/textures/bloodwall-5f420de31624.dds",
+      "bytes": 174904,
+      "sha256": "ee2b313e05122911bf0d0838c5084070696c425168ecc921d02a1e3b0bcd0b7d"
+    },
+    {
+      "path": "public/assets/textures/bloodwall-5f420de31624.etc1.bin",
+      "bytes": 174776,
+      "sha256": "c1a49b9274e8733d0c3db928697cd4c59466ff65242e212b874657399c5e1a60"
+    },
+    {
+      "path": "public/assets/textures/brickwall-bc9881a7eaca.dds",
+      "bytes": 699192,
+      "sha256": "83db01d28ca4493c72238efc039a49e3179b4cb812c0c9e8007d1564ee27b323"
+    },
+    {
+      "path": "public/assets/textures/brickwall-bc9881a7eaca.etc1.bin",
+      "bytes": 699064,
+      "sha256": "073b91255431f0273ae833daa39fb4b7ff6bc3bf575c4e0058b9eae4f9b3eff4"
+    },
+    {
+      "path": "public/assets/textures/brickwall_a2-51c059f7a647.dds",
+      "bytes": 699192,
+      "sha256": "714f6f42a4dc163b97f4ff0acab4147e435ccee19d824946d74e768df8cd4c22"
+    },
+    {
+      "path": "public/assets/textures/brickwall_a2-51c059f7a647.etc1.bin",
+      "bytes": 699064,
+      "sha256": "5ef53d779870dabd01f0ae0c555fb9f1b64d31517cb422ad40852828394b18df"
+    },
+    {
+      "path": "public/assets/textures/brickwallbump-6434ada0e55b.dds",
+      "bytes": 174904,
+      "sha256": "351413067c2ce1ac91b1643bc54827ba54b809063ae023184cea2956ed6192a2"
+    },
+    {
+      "path": "public/assets/textures/brickwallbump-6434ada0e55b.etc1.bin",
+      "bytes": 174776,
+      "sha256": "e2b14cf6b9f28b345676a69adba0c60289fb1959cf2dd527f216e4fc11ff3bce"
+    },
+    {
+      "path": "public/assets/textures/bump-999ef7978c70.dds",
+      "bytes": 43832,
+      "sha256": "502575ed8ed62a665a6129eb490e0265f8a8a460be8a3f13f32125fa91cc00d6"
+    },
+    {
+      "path": "public/assets/textures/bump-999ef7978c70.etc1.bin",
+      "bytes": 43704,
+      "sha256": "1a3c0cdf8f19b34f7f7a1fdd2197c73e197a1eabba8fd90ecf608e858d03adfa"
+    },
+    {
+      "path": "public/assets/textures/clothwander-51ce8ce19a8e.dds",
+      "bytes": 174904,
+      "sha256": "deef3d70603aa671232b13ee5e31e767165da5d0e34229b360c18ac7bdba134d"
+    },
+    {
+      "path": "public/assets/textures/clothwander-51ce8ce19a8e.etc1.bin",
+      "bytes": 174776,
+      "sha256": "784ec3c58d3e83757eafc0a2efb9b5d332b77508309d66fcd89290927d464c7b"
+    },
+    {
+      "path": "public/assets/textures/concretefloor-c4cc715327e5.dds",
+      "bytes": 699192,
+      "sha256": "991b5e92fd34b923ce0171772ec5abe5bf60ae696d15800417f50baaa2d7f27c"
+    },
+    {
+      "path": "public/assets/textures/concretefloor-c4cc715327e5.etc1.bin",
+      "bytes": 699064,
+      "sha256": "8de1fdc4ed236d3af3f9c950d1baa1b747030a2bb1b0a83ecd3084042f2fdbe0"
+    },
+    {
+      "path": "public/assets/textures/concretefloor2-c2caf35f9ec9.dds",
+      "bytes": 699192,
+      "sha256": "1a8694fd7eff15914c78ee133a06a837fefab2652a354b2d2670666a6f93a3ec"
+    },
+    {
+      "path": "public/assets/textures/concretefloor2-c2caf35f9ec9.etc1.bin",
+      "bytes": 699064,
+      "sha256": "d1f4b7f279dcda53fe698573549a1343079a57861497475290e2c31a10268a6a"
+    },
+    {
+      "path": "public/assets/textures/concretefloor_a2-5d82bb75619a.dds",
+      "bytes": 699192,
+      "sha256": "c286a60d816d79e4a1a63151c77d42efe15d9588bf4c21e1ed5b122bc8c97f3b"
+    },
+    {
+      "path": "public/assets/textures/concretefloor_a2-5d82bb75619a.etc1.bin",
+      "bytes": 699064,
+      "sha256": "0f261b6695daa0afd9ea735ec7f7b76517092e5a4e0cde47afa302df2dab7886"
+    },
+    {
+      "path": "public/assets/textures/dirtymetal-6aa9f8c38d99.dds",
+      "bytes": 699192,
+      "sha256": "840db6ecc235259e4ebd1b5ecfc036bbbeb948855215c847d293d9a235f36d45"
+    },
+    {
+      "path": "public/assets/textures/dirtymetal-6aa9f8c38d99.etc1.bin",
+      "bytes": 699064,
+      "sha256": "60cfca3f371e006534b3df1761680ea2d75f151b1da08f536a357a4517577c67"
+    },
+    {
+      "path": "public/assets/textures/door-ed5bff40bd42.dds",
+      "bytes": 174904,
+      "sha256": "0cf84d94cadc13d1f349d68c2c3470d4b80bd5b82ce114965de4398c398b5671"
+    },
+    {
+      "path": "public/assets/textures/door-ed5bff40bd42.etc1.bin",
+      "bytes": 174776,
+      "sha256": "6314b7ed98605aa3a277cc10361da368e3e1690e7e9294bb3c1ebfe51d8544ab"
+    },
+    {
+      "path": "public/assets/textures/door01-f9ca1913cdb7.dds",
+      "bytes": 699192,
+      "sha256": "b5502c2cd1d17f41311be9bb354f5dc6e87375e8a4e0effabecabafb8c405cc5"
+    },
+    {
+      "path": "public/assets/textures/door01-f9ca1913cdb7.etc1.bin",
+      "bytes": 699064,
+      "sha256": "69b972e120f7ea227789ce5916e062c51b4de31294dba60e7ba5effb3a01c2f8"
+    },
+    {
+      "path": "public/assets/textures/door_1-f9b9745dde0f.dds",
+      "bytes": 174904,
+      "sha256": "ad608ee45470bd2b3da71e39247d51c05f8e5a91cff8a4d016aaf13e4e279834"
+    },
+    {
+      "path": "public/assets/textures/door_1-f9b9745dde0f.etc1.bin",
+      "bytes": 174776,
+      "sha256": "4efefecc3ca514f9544686fe3b23b481c2d4d340f3a9af2476262724e1f2c0bb"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap0-8e38bc651856.dds",
+      "bytes": 699192,
+      "sha256": "bba26cf57e478edf2fe7f058e724369bdc74f5b0c6e2bd058174e73704c1e7b7"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap0-8e38bc651856.etc1.bin",
+      "bytes": 699064,
+      "sha256": "7bd120be20d0f51b4c2b7cd06c7175911d5e9bfe49f44dd2145c007580e6d587"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap1-39d778ac899c.dds",
+      "bytes": 699192,
+      "sha256": "a9040227a0d19b7554f0b0030f86271a0cec527bc30240618266ccb6311216a8"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap1-39d778ac899c.etc1.bin",
+      "bytes": 699064,
+      "sha256": "fbfa49fa0a42abb83d7d8e8b5011cad9a590858a16ca3ac88e557691316c1101"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap2-489614ebe656.dds",
+      "bytes": 699192,
+      "sha256": "8078f8b91a5dcc18153b56d9ce9d3650a6d60db9d6c48082f0e5e701a33bece2"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap2-489614ebe656.etc1.bin",
+      "bytes": 699064,
+      "sha256": "4c5fe72e480ce9491fe9232233ca9d38c1857f94110f0a58febd298935d1c04e"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap3-d30026efcea5.dds",
+      "bytes": 699192,
+      "sha256": "98951a30eff18ccb4b785e7385d965f57236b8ffba671d7b2c127f3a9f3b4038"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap3-d30026efcea5.etc1.bin",
+      "bytes": 699064,
+      "sha256": "ad9f4e01fed65956ebd7b13b3bf7b37f6ce7acf2bfe3e18ad95f227f543c29a6"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap4-6cdf33adf40c.dds",
+      "bytes": 699192,
+      "sha256": "7abad4f63fc2695f90023ac3f60123461111b41c1e5235db1a208b74607d2e3f"
+    },
+    {
+      "path": "public/assets/textures/endingscene_lightmap4-6cdf33adf40c.etc1.bin",
+      "bytes": 699064,
+      "sha256": "0e2ad321aa3ef42709e72713967cfe2ee7b14e268ba1158cfc857dacec07fe5f"
+    },
+    {
+      "path": "public/assets/textures/eyekiller-95e926710f14.dds",
+      "bytes": 174904,
+      "sha256": "fc0c4cae3541865fbed3991eb11c4bec02d53e10dd66d2fe804e4278b2a5dcb1"
+    },
+    {
+      "path": "public/assets/textures/eyekiller-95e926710f14.etc1.bin",
+      "bytes": 174776,
+      "sha256": "e6e6f58d44667da6d2c086d2ce75df9b7c0d666f00b7f93644501380820502eb"
+    },
+    {
+      "path": "public/assets/textures/fog-453b9fc73a78.dds",
+      "bytes": 699192,
+      "sha256": "580a8c370394f1f702ed37be6b19c16ce07187e9b36c5b7c0c6e98fef08dd5e7"
+    },
+    {
+      "path": "public/assets/textures/fog-453b9fc73a78.etc1.bin",
+      "bytes": 699064,
+      "sha256": "4c076c1daa3b833a8afd36dc8f8f3c82bec96df1e784d7f830a1257df6a45cf4"
+    },
+    {
+      "path": "public/assets/textures/glimpse1-5e74c122c3f5.alpha.etc1.bin",
+      "bytes": 43704,
+      "sha256": "95e961bdbc50cf4f06f75b6036e793d7bd3010de125aa6065f5ed09e8cb9b7a9"
+    },
+    {
+      "path": "public/assets/textures/glimpse1-5e74c122c3f5.dds",
+      "bytes": 87536,
+      "sha256": "4ebb7659857cf51db2be041770304ca2a110c01a3f4d18cbb0e16db4014f8d5a"
+    },
+    {
+      "path": "public/assets/textures/glimpse1-5e74c122c3f5.etc1.bin",
+      "bytes": 43704,
+      "sha256": "d1f02c40e2b6acae19c662133113eb3f36c5cce1e8519291148b2d355d9567e5"
+    },
+    {
+      "path": "public/assets/textures/glimpse2-9564bc1c7691.alpha.etc1.bin",
+      "bytes": 43704,
+      "sha256": "d5a2d5ec2c33cea722c3a3d1f8d64e4282d88a2937523e8459b5068a43e4b9b7"
+    },
+    {
+      "path": "public/assets/textures/glimpse2-9564bc1c7691.dds",
+      "bytes": 87536,
+      "sha256": "556f550e91abcaf756a0b03a5b528f126b5847038ff63f0c5631f901e7ab1d7f"
+    },
+    {
+      "path": "public/assets/textures/glimpse2-9564bc1c7691.etc1.bin",
+      "bytes": 43704,
+      "sha256": "480ae10e7370b00858652b8da74076e05a7621e0036d5a69fbd463c64469f133"
+    },
+    {
+      "path": "public/assets/textures/glimpse3-08b12bb45baa.alpha.etc1.bin",
+      "bytes": 43704,
+      "sha256": "e79c2eb5cd585b516cb3baf6bf1314de857d7638f8352d3d3228187d9e498043"
+    },
+    {
+      "path": "public/assets/textures/glimpse3-08b12bb45baa.dds",
+      "bytes": 87536,
+      "sha256": "4033d95ae789e52474b72b736cc5ddefb5985d1449c0dbdb04fca0fd9534f3b5"
+    },
+    {
+      "path": "public/assets/textures/glimpse3-08b12bb45baa.etc1.bin",
+      "bytes": 43704,
+      "sha256": "e3391368428c1091ef1b0595e6d4971afb156b10eaafe2ba5ced7c53af008d2a"
+    },
+    {
+      "path": "public/assets/textures/glimpse4-9426795b40d8.dds",
+      "bytes": 174904,
+      "sha256": "f31c33d635bafa6db34ece5c8c6f0f20bb818838c2da90c11d2d291787b142c5"
+    },
+    {
+      "path": "public/assets/textures/glimpse4-9426795b40d8.etc1.bin",
+      "bytes": 174776,
+      "sha256": "30e03f5a43c7fa76c6622c4d1472cdba4b367caaa4b32d38b450c4463e83aaad"
+    },
+    {
+      "path": "public/assets/textures/haar_detail_nrm-72b5e676d4c9.dds",
+      "bytes": 43832,
+      "sha256": "f0bdfeddf6f6d73d3bcfe58a85e7ce1f58e036bd0eaac3c4c017fce747caea97"
+    },
+    {
+      "path": "public/assets/textures/haar_detail_nrm-72b5e676d4c9.etc1.bin",
+      "bytes": 43704,
+      "sha256": "a67fc1018557d266f1476c36c0c56bc9604b94c7e3a520d646bb7941ef3e8525"
+    },
+    {
+      "path": "public/assets/textures/icon-08920570addf.dds",
+      "bytes": 2872,
+      "sha256": "5786b8b6389b048abc736de31548dcc0524cd23b7ce5e4f031318144306809e2"
+    },
+    {
+      "path": "public/assets/textures/icon-08920570addf.etc1.bin",
+      "bytes": 2744,
+      "sha256": "365d8b4c553f647533cefc3ae5656575c7b22ceca0d686f42e6830af73088dd6"
+    },
+    {
+      "path": "public/assets/textures/intro1-170c55ad85c3.dds",
+      "bytes": 1398248,
+      "sha256": "a1dbd3165e4eebea44fa3be376a4ba0e479683f79cd640b25284eb70a21a790c"
+    },
+    {
+      "path": "public/assets/textures/intro1-170c55ad85c3.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "374e7b4c37375bf5d65d0397bc4f3b2d32ab42e7aa23e39ca1eff9ec52301a62"
+    },
+    {
+      "path": "public/assets/textures/intro1-48e1c0584b5b.dds",
+      "bytes": 1398248,
+      "sha256": "3aaa68b57fc6f25d81a64aecafc27cfae7c60a803870840c4371a7a70eac8129"
+    },
+    {
+      "path": "public/assets/textures/intro1-48e1c0584b5b.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "b9f51f9a2f7aa0c8bc0f7028be56b88e70c408e4fa142f54d524e6ff9994c36b"
+    },
+    {
+      "path": "public/assets/textures/intro2-016bd3102a3e.dds",
+      "bytes": 1398248,
+      "sha256": "46e12751e13c754d785129d9d1d119c787bc6aa9d88755e222281fc724895e5e"
+    },
+    {
+      "path": "public/assets/textures/intro2-016bd3102a3e.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "46f0a4478802ee11d5a142c37b8dc53a4751b5bbd96d3b604060752f4ba4123c"
+    },
+    {
+      "path": "public/assets/textures/intro2-546100f7f102.dds",
+      "bytes": 1398248,
+      "sha256": "36de1bfcfedcb95a2fbfaf2b163fa3aae31be17aec5a8ad850cdc22c341879cf"
+    },
+    {
+      "path": "public/assets/textures/intro2-546100f7f102.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "1aaaef3823fa411ad635d0848d6d6b797ae6a404a4fa64ac374ee973e270daf5"
+    },
+    {
+      "path": "public/assets/textures/intro3-baf514f6aa69.dds",
+      "bytes": 1398248,
+      "sha256": "a93ee80380b0b51a11be432b70d062ae1bcb36fa2a0b4699125414213941c93a"
+    },
+    {
+      "path": "public/assets/textures/intro3-baf514f6aa69.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "d36790583b2133be78103a49e8c0f340b2303ef884a6ef1c0afec224ac92545e"
+    },
+    {
+      "path": "public/assets/textures/intro3-f4afa222ff7f.dds",
+      "bytes": 1398248,
+      "sha256": "01cd260c14760f375cf412ae4d661a183d0a147abdbabc1d061df92cc7603964"
+    },
+    {
+      "path": "public/assets/textures/intro3-f4afa222ff7f.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "fb34f46331bb8dbb85751047f3d1e470412ee393b7ef09a4f99af5ea6813f6dd"
+    },
+    {
+      "path": "public/assets/textures/intro4-e7706a1cb69a.dds",
+      "bytes": 1398248,
+      "sha256": "6e6b5e45b9e2fc5738a4ac9acd3b692ef6cef62fd75a44d4c794d9effe044ef5"
+    },
+    {
+      "path": "public/assets/textures/intro4-e7706a1cb69a.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "7687567f4e29dffa0a8aefa7256b3f3697ddf98e53d6c33fd15987e7b7e3dbc6"
+    },
+    {
+      "path": "public/assets/textures/intro4-f13a0c78a98a.dds",
+      "bytes": 1398248,
+      "sha256": "29c48223a545760488e69e65e254c90ce16a546ea3efbba774232abb044971c8"
+    },
+    {
+      "path": "public/assets/textures/intro4-f13a0c78a98a.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "20a64a31361505e8369dd013a4a77d7a06608792d825b4acb9f1739c7efa5c8b"
+    },
+    {
+      "path": "public/assets/textures/intro5-10d18ead66e8.dds",
+      "bytes": 1398248,
+      "sha256": "c75531fc433f0cae402936525d4f79cb599f7ef5eb7d09720ab5c60e8c437a34"
+    },
+    {
+      "path": "public/assets/textures/intro5-10d18ead66e8.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "347b73031fc4e2a43d78fd7000d6a33617d200eb7d5897db3e8b2cc728bd0fa4"
+    },
+    {
+      "path": "public/assets/textures/intro5-59bb0ed5aa11.dds",
+      "bytes": 1398248,
+      "sha256": "1b879baa14fd676a0869242e4a69ca42ce7838c6c29d9f8a50a7e2c6d089be80"
+    },
+    {
+      "path": "public/assets/textures/intro5-59bb0ed5aa11.etc1.bin",
+      "bytes": 1398120,
+      "sha256": "e0897f6fc5d906ad9a5a1794066264066fda51b4d477da5fbdb51ca7f619b3a2"
+    },
+    {
+      "path": "public/assets/textures/label-309442e66122.dds",
+      "bytes": 174904,
+      "sha256": "513c48c99e9a2c98b9f4bc2de4e2d98e1d1be5dbb8b046d840ba4f0318715d28"
+    },
+    {
+      "path": "public/assets/textures/label-309442e66122.etc1.bin",
+      "bytes": 174776,
+      "sha256": "9a1d0558b2fde8d379a6ffb295e2c9709cf538d7b38afdc86da011b0e9e65091"
+    },
+    {
+      "path": "public/assets/textures/label-f5f488826455.dds",
+      "bytes": 174904,
+      "sha256": "e52379fed5c50072e41bb87b30188ec11fdabf1f3dd281c1279c70f5b7d1f302"
+    },
+    {
+      "path": "public/assets/textures/label-f5f488826455.etc1.bin",
+      "bytes": 174776,
+      "sha256": "aaad2676105c50fb01c49267c91d1e93135744e7331454c2d7eee2a69adb8578"
+    },
+    {
+      "path": "public/assets/textures/launcher-851a55a45c43.dds",
+      "bytes": 174904,
+      "sha256": "3aca59bcaeb398b31ad09c0c2b22e4f5d2d34ccfce414e4165bbea7439e9af3e"
+    },
+    {
+      "path": "public/assets/textures/launcher-851a55a45c43.etc1.bin",
+      "bytes": 174776,
+      "sha256": "84482a3ab35d9c3ff22a0c2155c63f222b3dd7c0d4c03285ca39b6e705cedbe0"
+    },
+    {
+      "path": "public/assets/textures/launcher-d9c3b7285102.dds",
+      "bytes": 174904,
+      "sha256": "92f017c77824e221ef48ce2deeed95169e7449480c276a3744b7fb1d698b3fc5"
+    },
+    {
+      "path": "public/assets/textures/launcher-d9c3b7285102.etc1.bin",
+      "bytes": 174776,
+      "sha256": "204af0c915f7c0d248558da915e37e6058857b6ac11f46bb71ff8a9a2fdb2a58"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1-34994c4ba8ac.dds",
+      "bytes": 174904,
+      "sha256": "214afe9016e5e6babc8de39311125a92c8a7d908cfae6da7c2540e8a06ea5c2c"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1-34994c4ba8ac.etc1.bin",
+      "bytes": 174776,
+      "sha256": "3437f22d52a56a133e43c3040146c9a693abafb75cd933f8edc8851c72bb9388"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1-79978f26e3e6.dds",
+      "bytes": 174904,
+      "sha256": "33ce57356db044d0573603bfeec5caa9407083f3d2fcb2db67cf569bbb4826b0"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1-79978f26e3e6.etc1.bin",
+      "bytes": 174776,
+      "sha256": "59bbbcf425d45de56bf5ae6ef28fa16c7d01806b1b1d4b0caea528699ca1890e"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s1-03a76cdcfa32.dds",
+      "bytes": 174904,
+      "sha256": "9a2b9265256a077bb042381e90fe1c529c72e9679181049253c94ee2aee124f1"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s1-03a76cdcfa32.etc1.bin",
+      "bytes": 174776,
+      "sha256": "981a4c7404ce567dce1badc6e2a5987b141ba7804e9ffd7a922bd5f4a631ac45"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s1-a29f122e7e75.dds",
+      "bytes": 174904,
+      "sha256": "7de0cbb5f45a783328cf9d74cc162918b98568a7ca8bd42476677a60cad73fa2"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s1-a29f122e7e75.etc1.bin",
+      "bytes": 174776,
+      "sha256": "023c80417207ec6ffa49434d819f5d98467176595caf7ee3da6a4246fb36b4ff"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s2-06821ccda665.dds",
+      "bytes": 174904,
+      "sha256": "5a96a53827a1f28ac183b99e8040737c5f0638a3da4feff40c4a2011cba8518f"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s2-06821ccda665.etc1.bin",
+      "bytes": 174776,
+      "sha256": "912743b6c438de199ec440ccf6cb619999a337f9ef729712536bedc95f4af534"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s2-a085ef7b055b.dds",
+      "bytes": 174904,
+      "sha256": "8038297ba4671ca663d11083a964285102f95eecb921d7a16dee2a2e1be772f6"
+    },
+    {
+      "path": "public/assets/textures/launcher_a1_s2-a085ef7b055b.etc1.bin",
+      "bytes": 174776,
+      "sha256": "b6796d5f5f5848e538716f8ccee8ba2e375752392d806cf77b624aa1ac78eb4f"
+    },
+    {
+      "path": "public/assets/textures/launcher_a2-33504f198f0d.dds",
+      "bytes": 174904,
+      "sha256": "1b1d80fda61eb733cb5198b934df0a4f55c5981ec636f07baf39e36ab1884064"
+    },
+    {
+      "path": "public/assets/textures/launcher_a2-33504f198f0d.etc1.bin",
+      "bytes": 174776,
+      "sha256": "85d225a3f811237743486cee071da230e252e57ce682848b8d7d2cfef2e7dc97"
+    },
+    {
+      "path": "public/assets/textures/launcher_a2-7b2ddf034545.dds",
+      "bytes": 174904,
+      "sha256": "0e7305b9291f2070d0928b5dcde41098ff0db22156efa5ed2355a6ac5b564cc2"
+    },
+    {
+      "path": "public/assets/textures/launcher_a2-7b2ddf034545.etc1.bin",
+      "bytes": 174776,
+      "sha256": "7bf6131944590d9e5acdd4fbc4ea31310b023a20354b513badb3892778d3591b"
+    },
+    {
+      "path": "public/assets/textures/launcher_s1-2756a5723dab.dds",
+      "bytes": 174904,
+      "sha256": "810988f07e19806fb83c6e224ad0eab5c6def66e00f5431aec69e1aefc2de6df"
+    },
+    {
+      "path": "public/assets/textures/launcher_s1-2756a5723dab.etc1.bin",
+      "bytes": 174776,
+      "sha256": "dd20026635b47b43828e9e435a12ee604af230e1eb07d4244394bbdc54400ffe"
+    },
+    {
+      "path": "public/assets/textures/launcher_s1-416f64b61c05.dds",
+      "bytes": 174904,
+      "sha256": "cbb18a176c78f94374b9b4f178a9baa2ff70fbb6eec0b281c03859a9f0c8773b"
+    },
+    {
+      "path": "public/assets/textures/launcher_s1-416f64b61c05.etc1.bin",
+      "bytes": 174776,
+      "sha256": "81b473598ab05eb15fca4c7a512651aa201fdc6bea7aae3baa4d97fb7f999d10"
+    },
+    {
+      "path": "public/assets/textures/launcher_s2-5bc589a95729.dds",
+      "bytes": 174904,
+      "sha256": "ba366b7992dfedf48988ce4a45966bf910cd419ee4f4dc5f3d686b7c71ecdf38"
+    },
+    {
+      "path": "public/assets/textures/launcher_s2-5bc589a95729.etc1.bin",
+      "bytes": 174776,
+      "sha256": "5dce8872189115994f492d36cd86003a5e7b2407a0262227f0ee871014d681cf"
+    },
+    {
+      "path": "public/assets/textures/launcher_s2-dbbfdb94055e.dds",
+      "bytes": 174904,
+      "sha256": "a29166ec1b78a584af2eadcca591a430c2bbeb27c744c0574fb5db93c32c6473"
+    },
+    {
+      "path": "public/assets/textures/launcher_s2-dbbfdb94055e.etc1.bin",
+      "bytes": 174776,
+      "sha256": "1b11733789bac4f39b6aee683f555c4ba6ec445bf0ae96519a1801ffe0a2bec3"
+    },
+    {
+      "path": "public/assets/textures/light1-251fce92d1ba.dds",
+      "bytes": 43832,
+      "sha256": "2793a2fc2d92ba6b6a523e4e632ed1490f320813afe74a1134dab7f8729d3516"
+    },
+    {
+      "path": "public/assets/textures/light1-251fce92d1ba.etc1.bin",
+      "bytes": 43704,
+      "sha256": "39cdc7fe9b04580643841ce3f0977610ada6c745f9770a06c541fe297e7a93d9"
+    },
+    {
+      "path": "public/assets/textures/lightcone-ed195af0d656.alpha.etc1.bin",
+      "bytes": 174776,
+      "sha256": "fc08460ce26c0228a0837841e25b73e2365bdc9ecf5b46b5f4e94c8f83d31ed7"
+    },
+    {
+      "path": "public/assets/textures/lightcone-ed195af0d656.dds",
+      "bytes": 349680,
+      "sha256": "b6b8f905c8a67f10d8c7eb2d19c35eb6e0ac8bf89730ff2ffe02f6ac1842b631"
+    },
+    {
+      "path": "public/assets/textures/lightcone-ed195af0d656.etc1.bin",
+      "bytes": 174776,
+      "sha256": "50e46eb5a3ce454c844c70ebfe666801fec8ce8f325258e377a07cc5f14840a5"
+    },
+    {
+      "path": "public/assets/textures/marble-f8f82690d34d.dds",
+      "bytes": 174904,
+      "sha256": "d7a5b4eaca08f408eefef0179e21cab1684a4a0a75947bf52ba06577ebca6cee"
+    },
+    {
+      "path": "public/assets/textures/marble-f8f82690d34d.etc1.bin",
+      "bytes": 174776,
+      "sha256": "66f62fe38910bd2096a304570324474566d9b262033e84d2375e02ce49bb666a"
+    },
+    {
+      "path": "public/assets/textures/marble_a2-3bdfcb749a1b.dds",
+      "bytes": 699192,
+      "sha256": "8ee103c0241ab0df10ca9991b98e1a6335eecd09d70e663f072e8d05e63d9878"
+    },
+    {
+      "path": "public/assets/textures/marble_a2-3bdfcb749a1b.etc1.bin",
+      "bytes": 699064,
+      "sha256": "1bacac0851596f68399d3ec3c903f7f1aa0d022decea4b2407f6ac26e0b28d64"
+    },
+    {
+      "path": "public/assets/textures/mental-fa68366187ec.dds",
+      "bytes": 174904,
+      "sha256": "0146887d64c6a07667adce00be62136802a04947a722d6a6418691d447b34543"
+    },
+    {
+      "path": "public/assets/textures/mental-fa68366187ec.etc1.bin",
+      "bytes": 174776,
+      "sha256": "7cb7e5fa1573b860ce4a495d8a987e5cef54fea46f7d04bdd4d4eb060f9c7163"
+    },
+    {
+      "path": "public/assets/textures/player-1d208fc8c57c.dds",
+      "bytes": 174904,
+      "sha256": "1bdf882d71decc3cff16fbbace518e90d088b89bd37fa20ce2c26ba74f21c56b"
+    },
+    {
+      "path": "public/assets/textures/player-1d208fc8c57c.etc1.bin",
+      "bytes": 174776,
+      "sha256": "ce96a3c62f5a112b6399db5ba79e798a7329ce0828df65d890586d538cb28e1e"
+    },
+    {
+      "path": "public/assets/textures/radio-8e6bfadd9395.dds",
+      "bytes": 174904,
+      "sha256": "b64bdfdcd26b765d0e632e5f2fd501517576fc00827f8075d5ec3bbcdd94226b"
+    },
+    {
+      "path": "public/assets/textures/radio-8e6bfadd9395.etc1.bin",
+      "bytes": 174776,
+      "sha256": "0728222315fb8d8582fe074dca8411dfdd850f2de09ad3b54af7efa47b25d850"
+    },
+    {
+      "path": "public/assets/textures/scp-2ea2363452d9.dds",
+      "bytes": 174904,
+      "sha256": "dd4ad15ff0342b7dd9187d786a3366dc734b8933e246f39a14379f227660ae92"
+    },
+    {
+      "path": "public/assets/textures/scp-2ea2363452d9.etc1.bin",
+      "bytes": 174776,
+      "sha256": "6abb8e3b4a0091d8da51d17cea23b6f7a3dce412ec92b396b4329da5f2a704b9"
+    },
+    {
+      "path": "public/assets/textures/scp-cb71659ac365.dds",
+      "bytes": 174904,
+      "sha256": "fdbc4c6cf08056f8c47a692aed54911e4369ffb281ab69c244b169207aaf4b78"
+    },
+    {
+      "path": "public/assets/textures/scp-cb71659ac365.etc1.bin",
+      "bytes": 174776,
+      "sha256": "d950700e61229dd1898dbb428726e299c2b79400bf836b624491c3a77964d277"
+    },
+    {
+      "path": "public/assets/textures/scpdone-43cc41b0569d.dds",
+      "bytes": 174904,
+      "sha256": "00e0fb697ebb4a252ff885a5b3857cdade4fd2443c3aa12d2a60879220bd8a83"
+    },
+    {
+      "path": "public/assets/textures/scpdone-43cc41b0569d.etc1.bin",
+      "bytes": 174776,
+      "sha256": "9cf52541b62816f907cda288a4a3204933465d39a9fc1a6bbdb1c062d6e3a253"
+    },
+    {
+      "path": "public/assets/textures/scpdone-db3db6520c68.dds",
+      "bytes": 174904,
+      "sha256": "742a75f72a400c13ec5325ccab8650f835d8405b419ce0f782b621a699d101c5"
+    },
+    {
+      "path": "public/assets/textures/scpdone-db3db6520c68.etc1.bin",
+      "bytes": 174776,
+      "sha256": "cfaf0f0a251973bde28f4def8cafaeec25dc268bf61c10d3de8b2f84295e1616"
+    },
+    {
+      "path": "public/assets/textures/scplogo-94df9af20342.dds",
+      "bytes": 349672,
+      "sha256": "486a89e21eb29d18a2bb5757a0890b130444a5067a4a0bc014ec5a84aa732dfb"
+    },
+    {
+      "path": "public/assets/textures/scplogo-94df9af20342.etc1.bin",
+      "bytes": 349544,
+      "sha256": "cc39c271dc3e7d052a688fd2434725da2ca6d878a6806b6b8ca3866eef944bdb"
+    },
+    {
+      "path": "public/assets/textures/sh3-92ae3867e237.alpha.etc1.bin",
+      "bytes": 10936,
+      "sha256": "4a11910d2cf66cb7de8b2c1e35f856d3bdffbeb7adf509b2052a598bfa04d1c5"
+    },
+    {
+      "path": "public/assets/textures/sh3-92ae3867e237.dds",
+      "bytes": 22000,
+      "sha256": "8470e1c69755b9ce69819d8a1b6608508e015f215bf53a5dc6da48dbffdba4f0"
+    },
+    {
+      "path": "public/assets/textures/sh3-92ae3867e237.etc1.bin",
+      "bytes": 10936,
+      "sha256": "a698098b884e2cf59a3994e6078e5ec5aefe2290fdba5a30ce60cad3bfcd3b0d"
+    },
+    {
+      "path": "public/assets/textures/sign-937e764f85f9.dds",
+      "bytes": 174904,
+      "sha256": "5534bdc1fce54aabef78d831ccc9d637087e12fe52504e0cff8d9eb963b5a3ed"
+    },
+    {
+      "path": "public/assets/textures/sign-937e764f85f9.etc1.bin",
+      "bytes": 174776,
+      "sha256": "b317c91f0ec3df9fb387aca4ede586d52d7f2b82d69e56c48cc37ac848544e36"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex-caad31b384d4.dds",
+      "bytes": 11080,
+      "sha256": "be64d5315fe55be162f71045cbfd66d1f5a89b7dec7ba215e0acd9c7b4ce53ca"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex-caad31b384d4.etc1.bin",
+      "bytes": 10952,
+      "sha256": "4220e0cf5f96563de57eea92d784a82ef16a6c1c859ca4f6162f48e6d076cad2"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex_2-a83514c5dbf3.dds",
+      "bytes": 11080,
+      "sha256": "9038f4ab4bbd8df31d87fbc2a37df588f532b319e852f381e6d01f6f6e24c893"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex_2-a83514c5dbf3.etc1.bin",
+      "bytes": 10952,
+      "sha256": "e3160033887de69cbdecb24137de0432c2ee4421266e955eee65d646e28c207a"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex_color-6270e06d09a9.dds",
+      "bytes": 11080,
+      "sha256": "233182326b67c59fb7a0e8840ce25a36b84e9344870b37d4435b0f5e0bf8dd14"
+    },
+    {
+      "path": "public/assets/textures/spinnen_bein_tex_color-6270e06d09a9.etc1.bin",
+      "bytes": 10952,
+      "sha256": "b1334fff83cbe1e6c640d28d744f2d28878039138f6178e7253afb2fabb83cf0"
+    },
+    {
+      "path": "public/assets/textures/unknown-e3202db29143.dds",
+      "bytes": 174904,
+      "sha256": "1d574b2d8b23a0f47c8617802cc4f6d1238614e137fceed8158bb09911d0fff3"
+    },
+    {
+      "path": "public/assets/textures/unknown-e3202db29143.etc1.bin",
+      "bytes": 174776,
+      "sha256": "6feffb6df0f9e7b9d0e5442362c2ba3ef55b694f3af6e0a2e6507c40366646e8"
+    },
+    {
+      "path": "public/assets/textures/white-965ca0ccccb7.dds",
+      "bytes": 699192,
+      "sha256": "58fe7ed7767399d133de97af9dd3807703b834fe91e6c6a0939d71a559542024"
+    },
+    {
+      "path": "public/assets/textures/white-965ca0ccccb7.etc1.bin",
+      "bytes": 699064,
+      "sha256": "d2bbf7c5c7b41f741925cf92c772fb755adfff5b9681fac7d2b255563a1eed63"
+    }
+  ]
+}

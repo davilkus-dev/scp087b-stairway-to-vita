@@ -1,0 +1,15 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "longElevatorDoorsStopCueAndLoop": "PASS",
+  "cross34FloorCollisionResetLanding126": "PASS",
+  "terminalTimer1AndOldDoorsRetained": "PASS",
+  "radioMp3SpatialMeshCollisionAndGpuPixels": 10982,
+  "radioViewApparitionAndRestart": "PASS",
+  "bigStairsHeldControllerBehindPlayer": "PASS",
+  "optionalElevatorViewFlashAndCleanup": "PASS",
+  "eyekillerMp3AndFeedback": "PASS",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableAndPhysicalDevices": "not tested"
+}

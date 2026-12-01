@@ -1,0 +1,149 @@
+# Porting guide — Blitz3D BASIC to C++ on PS Vita
+
+How to read `game.bb` correctly and turn it into C++ without changing behaviour. Read
+[SOURCE_MAP.md](SOURCE_MAP.md) to find code, this file to translate it.
+Every rule below was checked against `reference/blitz3d/` source; file references are given
+so you can re-check.
+
+## 1. Workflow for porting a piece of logic
+
+1. Find it in `SOURCE_MAP.md` and read the original lines in
+   `reference/original/scp087b-ee-v4.1/source/` (Windows-1252, CRLF: `iconv -f cp1252`).
+2. Look up every Blitz command you are not 100% sure about in
+   `reference/blitz3d/_release/help/commands/{2d,3d}_commands/<Name>.htm`, and for exact
+   behaviour in `reference/blitz3d/bbruntime/` → `reference/blitz3d/blitz3d/`.
+3. Optionally compare with the web port (`reference/web-port/src/game/`). Treat differences as
+   questions, not answers. The `.bb` file wins.
+4. Port it. Keep original names where reasonable (`FloorTimer`, `KillTimer`, `StaminaTimer`) so
+   code can be compared side by side.
+5. Put a traceability comment on each ported block: `// game.bb:1042-1106 sprint/stamina`.
+6. Preserve observable behaviour, including bugs that affect gameplay. If you deliberately
+   deviate (Vita controls, screen size, removed launcher), record it in
+   [DECISIONS.md](DECISIONS.md) and mark the code `// DEVIATION(D-xxx): …`.
+
+## 2. Language semantics that change results
+
+| Blitz | Meaning | C++ pitfall |
+|---|---|---|
+| `a And b`, `a Or b`, `a Xor b` | **Bitwise** on ints; both sides always evaluated (`compiler/exprnode.cpp`: `IR_AND/IR_OR`) | Do not translate to `&&`/`||` if either side has side effects (e.g. `Rand()`); RNG call order would change. `If Rand(5)=1 Or x` calls `Rand` even when `x` is true. |
+| `Not expr` | `(expr) = 0`, and `Not` takes **the whole rest of the expression** (`compiler/parser.cpp:535`) | `Not a = b` is `!(a == b)`; `Not a And b` is `!(a & b)`. |
+| Comparisons | Yield int `1` / `0` | `x = (a > b) * 3` style arithmetic is legal and used. |
+| Float → int (assignment to `%` var, `Int()`, int parameter) | **Round to nearest, ties to even** (x87 `FISTP`, `compiler/exprnode.cpp`) | C++ casts truncate. Use a `bb_int(float)` helper (`std::lrintf` with default rounding mode), never `(int)`. `Floor()`/`Ceil()` are explicit. |
+| `/` with two ints | Integer division (truncates toward zero) | Same as C++. But `i/2.0` is float. |
+| `Mod` | Remainder with the sign of the dividend | Same as C++ `%` for ints; `fmodf` for floats. |
+| Untyped / `%` variables | 32-bit int | |
+| `#` variables | 32-bit **float** | Use `float`, not `double`, everywhere game math happens. Accumulated timers depend on float rounding. |
+| `$` variables | String; `+` with a number converts the number | |
+| Undeclared variable | Silently a new local int/float initialised to 0 | A typo in the original is a variable that is always 0. Port the *effect* (usually: that code path never triggers). |
+| `Global` declared after use in a function | Still the global | Order in file does not matter for globals. |
+| `Dim A(n)` | Array of **n+1** elements, indices 0..n | `Dim FloorActions(210)` has 211 slots. |
+| `Type` + `New` / `Delete` / `For e.T = Each T` | Global doubly linked list per type, insertion order; objects are ref-counted and a deleted object is skipped by `Each` (`bbruntime/basic.cpp`) | Deleting the current element inside `For … Each` is safe in Blitz; make your container safe for it too. Preserve iteration order. |
+| `Select x … Case a, b … Default` | No fall-through | |
+| `Exit` | Leaves the innermost loop | |
+| Function default args | Evaluated at call | |
+
+## 3. Timing
+
+- The game is **tick-based**: almost every timer is a counter changed once per main-loop
+  iteration (`FloorTimer(i) = FloorTimer(i)+1`, `KillTimer`, `BlurTimer`, `StaminaTimer`, …).
+- The loop is paced by `frameTimer = CreateTimer(60)` + `WaitTimer` (`game.bb:844`, 1271–1282).
+  The `framelimit` option (30/45) **skips rendering only**; the simulation still runs 60 ticks
+  per second (`game.bb:986–995`).
+- If the PC could not keep up, the original simply slowed down (no delta time, no catch-up).
+- A few timers use wall-clock `MilliSecs()` (FPS counter, delays in the intro/ending).
+- Vita: run the simulation at a fixed 60 Hz. The display is ~59.94 Hz, so either accept a dropped
+  frame every ~17 s, or decouple render from ticks with an accumulator. Never scale per-tick
+  constants by a delta time — that changes behaviour.
+
+## 4. Random numbers
+
+Blitz uses Park–Miller "minimal standard" with A=48271 (`bbruntime/bbmath.cpp`):
+
+```cpp
+// state in [1, 2^31-2]; SeedRnd(s): state = s & 0x7fffffff, or 1 if that is 0
+float bb_rnd_unit() {                       // in (0,1)
+    state = 48271 * (state % 44488) - 3399 * (state / 44488);
+    if (state < 0) state += 2147483647;
+    return (state & 65535) / 65536.0f + (0.5f / 65536.0f);
+}
+float Rnd(float from, float to = 0)  { return bb_rnd_unit() * (to - from) + from; }
+int   Rand(int from, int to = 1)     { if (to < from) std::swap(from, to);
+                                       return int(bb_rnd_unit() * (to - from + 1)) + from; } // int(): truncation here
+```
+
+- Defaults are `Rand(from, to=1)` and `Rnd(from, to=0)`: `Rand(n)` is `Rand(1, n)` after the
+  swap, and `Rnd(n)` is `Rnd(n, 0)` = `n - unit*n` — same range as 0..n but a different mapping
+  of each RNG value, which matters for exact replays.
+- The game seeds with `SeedRnd MilliSecs()` (`game.bb:402`). For tests and replays, allow a
+  fixed seed. Generation in `CreateMap` is deterministic for a given seed **only if every
+  `Rand` call happens in the same order** — including calls inside `Or` / `And` expressions.
+- `reference/web-port/tests/reference/block3_rng.cpp` is an independent implementation you can
+  use to cross-check outputs.
+
+## 5. 3D world (Blitz3D engine)
+
+| Concept | Blitz3D behaviour | Where to check |
+|---|---|---|
+| Coordinates | Left-handed, +Y up, +Z forward; angles in **degrees**; `Pitch, Yaw, Roll` | `blitz3d/entity.cpp`, `geom.h` |
+| Entities | Scene graph; `PositionEntity` local to parent unless `global` flag; `MoveEntity` moves along the entity's own axes; `TurnEntity` is relative | `blitz3d/entity.cpp`, `object.cpp` |
+| Camera | `CameraRange camera, 0.001, 10` — very short far plane; fog hides it | `blitz3d/camera.cpp` |
+| Fog | Mode 1 = linear, range 1–2.5 (changes per event), colour black | `gxruntime/gxscene.cpp` |
+| Lighting | Mostly `AmbientLight` + vertex colours; brightness option feeds `AmbientLight` | `blitz3d/light.cpp`, `gxscene.cpp` |
+| `EntityFX` | Bit flags: 1 full-bright, 2 use vertex colours, 4 flat shading, 8 disable fog, 16 no backface culling, 32 force alpha. The game uses 8 (no fog) 16 times and 1 once | help `3d_commands/EntityFX.htm` |
+| `EntityBlend` | 1 alpha, 2 multiply, 3 add | help `EntityBlend.htm` |
+| `EntityOrder` | Non-zero: drawn without depth test, sorted by order | `blitz3d/world.cpp` |
+| Sprites | Camera-facing quads (`CreateSprite`, vignette, glimpses) | `blitz3d/sprite.cpp` |
+| Collisions | Ellipsoid (`EntityRadius x, y`) vs polygons/ellipsoids, resolved in `UpdateWorld`. Solo uses `Collisions hit_player,hit_map,2,2` (ellipsoid-to-polygon, full slide), `hit_monster,hit_map,2,3` and `hit_friendly,hit_map,2,2` (`game.bb:644–649`, plus ellipsoid-to-ellipsoid pairs at 647 and 649; response 3 = slide but no sliding down slopes) | `blitz3d/collision.cpp`, `meshcollider.cpp`, `world.cpp` |
+| Picking / visibility | `EntityVisible`, `EntityInView`, `EntityDistance`, `LinePick` | `blitz3d/world.cpp`, `camera.cpp` |
+| Animation | `.b3d` skinned (`mental.b3d`), `Animate`/`SetAnimTime`, custom `Animate2` | `blitz3d/animator.cpp`, `loader_b3d.cpp` |
+| Model files | `.x` (DirectX text, DeleD/Maplet exports), `.b3d`, `.3ds` | `blitz3d/loader_x.cpp`, `loader_b3d.cpp`, `loader_3ds.cpp`; `reference/web-port/tools/legacy_models.py` notes `.x` quirks |
+| `dreamfilter.bb` | Feedback blur: copy back buffer into a 2048² texture each frame, draw it over the next frame with alpha `power` | Vita: render-to-texture ping-pong at screen size; no 2048² copy |
+
+## 6. Audio (FMOD 3.75 under Blitz)
+
+- `LoadSound` (2D) vs `Load3DSound` (3D). `PlaySound` returns a channel; `EmitSound snd, entity`
+  plays a 3D sound at an entity's position and returns a channel.
+- `CreateListener(camera)` with defaults rolloff=1, doppler=1, distance=1
+  (`bbruntime/bbblitz3d.cpp:2144`).
+- Channel control used by the game: only `ChannelVolume`, `ChannelPlaying` and `StopChannel`.
+- All original audio is Ogg Vorbis (112 files). Music files are long; stream them.
+- `SoundChannel` is reused for voice lines, intro and radio; several waits are
+  `While ChannelPlaying(...)` loops (e.g. intro `game.bb:775`, 795) — they block the frame.
+
+## 7. 2D and UI
+
+- `Text`, `Color`, `SetFont`, `LoadFont(ttf, size)`, `DrawImage`, `ScaleImage`, `Rect`, `Cls`.
+- Layout uses `GraphicsWidth()/GraphicsHeight()`; original resolutions were 640×480 (launcher),
+  configurable (default 800×600) in game; some art is scaled from 1280×720 or 1920×1080.
+  Vita is 960×544 (16:9-ish): scale by height and centre, decide per screen.
+- Fonts: `GFX\pretext.ttf` (shipped as `Pretext.TTF`) and `GFX\Courier.ttf` (**not shipped**:
+  Blitz silently falls back to a default font). Vita has no system TTF API for homebrew; a
+  font rasteriser or pre-baked bitmap font is needed (open decision).
+
+## 8. Input mapping (proposal — confirm in DECISIONS.md before implementing)
+
+| Original | Proposed Vita control |
+|---|---|
+| WASD / arrows | Left stick (with dead zone) |
+| Mouse look (`MouseLook`, sensitivity `0.75` default) | Right stick; separate sensitivity curve |
+| Left Shift (sprint) | L or R trigger (hold) |
+| Left mouse held (press button) | Cross (hold), or R trigger |
+| Esc (pause) | Start |
+| Space (continue / quit from pause) | Cross on the "SCP done" screen; quit via a pause-menu item |
+| `-` / `=` sensitivity | Pause menu option |
+
+Touch screen / rear touch / motion are unused by the original; leave them unused unless decided.
+
+## 9. Files and settings
+
+- `options.ini` is read at start and **written** during the launcher and the pause menu
+  (`PutINIValue`). On Vita: `app0:` is read-only; store settings in `ux0:data/DAVG00087/`
+  (or save data, open decision). Never write inside `ux0:app/DAVG00087/` — the deploy tool
+  replaces that folder wholesale.
+- Path rules for game data on Vita: forward slashes, normalised lowercase names, no spaces
+  (`docs/ASSETS.md`).
+
+## 10. Out of scope until decided
+
+Multiplayer (`server.bb` networking, chat, spooks), the auto-updater (`Download`), the
+Windows launcher (`game.bb:54–358`) and `bumpmapping.bb`. See [DECISIONS.md](DECISIONS.md).

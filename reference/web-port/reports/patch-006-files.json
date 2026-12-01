@@ -1,0 +1,108 @@
+{
+  "patch": 6,
+  "applyAfter": "Patch 005",
+  "changedOrNewFiles": [
+    {
+      "path": "scp087-web/README.md",
+      "previousSha256": "b48d3f7d29674597d85a9da17048e0797c841ef17dd7f641e0a26e4075abae97",
+      "sha256": "3b352f12dae8cddb69064b56a3d450cdb62e5afc766456d71b84f1e31aa0c394"
+    },
+    {
+      "path": "scp087-web/docs/PATCH_006.md",
+      "previousSha256": null,
+      "sha256": "6b858f7aae4f6ffbe35b23701884d8acba380d4e9ff9204d6c40f05dd8b5eb33"
+    },
+    {
+      "path": "scp087-web/docs/SCP087_Implementation_Backlog.md",
+      "previousSha256": "6353f8a7554eb7ae8badd863f07b990f2604865860a45cd0cf6dfa4ad3765248",
+      "sha256": "8c4041ba8e582ec05898ca6954ada7a0de69b68d8c020ea7446c5a24fbb30c46"
+    },
+    {
+      "path": "scp087-web/docs/STARTER_STATUS.md",
+      "previousSha256": "797f5161fa7480dadc7bd9abe2137e2b5e0ebfcc2f51411600aba913fc4eb004",
+      "sha256": "61050ae2b5b69ad28822ba68c7ab43157033f8d5364808636ad7a0f8c772d417"
+    },
+    {
+      "path": "scp087-web/reports/block4-browser-chromium.json",
+      "previousSha256": "4ce51d8512716b74d092065a6d27b8c34a4df1ae9c0eb74bec42f55ce6c07a90",
+      "sha256": "e882a868437198de66805ec1d846e133ecf8dce3982e942658352a1847038f39"
+    },
+    {
+      "path": "scp087-web/reports/block6-browser-chromium.json",
+      "previousSha256": null,
+      "sha256": "239362eceb35bc8211d425be396a67f53a20d388d163b566610842e24f15592d"
+    },
+    {
+      "path": "scp087-web/reports/block6-validation.json",
+      "previousSha256": null,
+      "sha256": "cb5d462aa687f1442fc0394087012627f4a134690548e99a8c3e8c1f1c7cb453"
+    },
+    {
+      "path": "scp087-web/src/audio/game-audio.ts",
+      "previousSha256": "a5f79d9ac849589eb88ccbcfec4d02a7a5f185c72f86aacc73c93e172ce92d0d",
+      "sha256": "9fa9972f6a5ff1aa7eba42c15bde94759ec926c4852db7c5105af43f0448a1ac"
+    },
+    {
+      "path": "scp087-web/src/game/encounter-events.ts",
+      "previousSha256": null,
+      "sha256": "e072a190d8f9f7de06c7eeb328c9b2ac6a6d84b5de1ce9febf33614ecba7b068"
+    },
+    {
+      "path": "scp087-web/src/game/enemies.ts",
+      "previousSha256": "e7710b1f7db0a6e9c48e9cf84b88eb7d2048ef429a546252084d3dd22447bdbb",
+      "sha256": "4e0e784ca6bdecf7e3b2a993fb3e207adf7bf22ee29ce05b9ac973c9b9677a49"
+    },
+    {
+      "path": "scp087-web/src/game/event-registry.ts",
+      "previousSha256": "4d1c3d6f45920aa634c6b83a22cbfee15d7934b855b7eddd42f4c53ed3733529",
+      "sha256": "6e3b39b15c4ed4f637aafb7397515706e52512e7a16e9b400b101873ba210d85"
+    },
+    {
+      "path": "scp087-web/src/game/events.ts",
+      "previousSha256": "f17335d113dc5b8dc65fb70b76a24cb2843531890ebecf285becf335037a007f",
+      "sha256": "6e874629a1774172ccb660ff6b9af718c527cde9cf446bf025f069b5a4906e3f"
+    },
+    {
+      "path": "scp087-web/src/game/resources.ts",
+      "previousSha256": "7c015b3a73ebbb72c709e600afbd5d6872586684b8a8fd829cf992d8c6b61f28",
+      "sha256": "e80917ac6cca03841e1b589efdea6e5dcad590d0e9f35fa1e59503efd5ac8af2"
+    },
+    {
+      "path": "scp087-web/src/main.ts",
+      "previousSha256": "30c7630479743d75f343f449d2ed0266dbc50a31aa8dc936c7758b4a7e2276ed",
+      "sha256": "b5615061983172991ceaef406e44a6aa67c30ebcaf36f24ea616f9a36af7ec02"
+    },
+    {
+      "path": "scp087-web/src/render/rooms.ts",
+      "previousSha256": "78985b50b5db9a3e0dc93646fe4239aa25a097156a3cf5c97b20b06de0e970cd",
+      "sha256": "3ed5c1029c581a14cba7b43ca950bd2ec3916eff6b32fc839a643fa460c37ec3"
+    },
+    {
+      "path": "scp087-web/tests/block6-browser.py",
+      "previousSha256": null,
+      "sha256": "38f57f6c9912a459f22ef1d5194a509421dfe15e56eea0a8c61b8c82fc25ddf0"
+    },
+    {
+      "path": "scp087-web/tests/block6.test.mjs",
+      "previousSha256": null,
+      "sha256": "820567f64c9d717aa4d3ac8dcff6d6561f405c24b5a19613e8ae8fa8dc58b0ef"
+    },
+    {
+      "path": "scp087-web/tests/fixtures/block6-basic.json",
+      "previousSha256": null,
+      "sha256": "fda4ff1a87a7e5aec9be3a3f8c6886a46cdb315cc6f741b6428d6c0e810dd650"
+    },
+    {
+      "path": "scp087-web/tests/fixtures/block6-reference.json",
+      "previousSha256": null,
+      "sha256": "7b93ac2373e7e16179c9a5b5c371f7f52a657bfd7d40f93c567db2caf19f3676"
+    },
+    {
+      "path": "scp087-web/tests/reference/block6_reference.cpp",
+      "previousSha256": null,
+      "sha256": "ada1ed46813f07d7daffe66c8e1a50c46bc30db9e6a97552ef8d12b37d0b0cd3"
+    }
+  ],
+  "deletions": [],
+  "note": "Manifest omits its own hash; archive entries are changed/new files only."
+}

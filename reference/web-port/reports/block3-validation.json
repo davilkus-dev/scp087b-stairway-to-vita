@@ -1,0 +1,24 @@
+{
+  "patch": 3,
+  "baseline": "Patch 002",
+  "logicTests": {
+    "passed": 59,
+    "failed": 0
+  },
+  "sourceOracleCases": 24,
+  "sourceOracleChapters": [
+    "upper",
+    "lower",
+    "second"
+  ],
+  "additionalSeeds": 300,
+  "nativeRngFloatBitChecks": 256,
+  "sourceFixtureSha256": "c4d2e0701b5e32ac663d73917e9a42e806e870a69999db2368269e44e4993422",
+  "build": "PASS strict TypeScript + Vite",
+  "browser": "Chromium software-GPU, three chapter startups/source RNG/shared atlas and prior regressions PASS",
+  "nativeEXE": "Not executed; T012 remains pending",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "checkedTasks": "T001-T011 and T013-T036",
+  "nextTask": "T037"
+}

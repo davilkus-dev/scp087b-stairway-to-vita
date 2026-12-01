@@ -1,0 +1,76 @@
+{
+  "mainLeaderboard": "scp087depth",
+  "leaderboards": [
+    {
+      "id": "scp087depth",
+      "en": "Deepest descent",
+      "ru": "Самый глубокий спуск",
+      "descriptionEn": "Furthest progress reached in a full legitimate expedition.",
+      "descriptionRu": "Наибольший прогресс в полной честной экспедиции.",
+      "type": "numeric",
+      "ascending": false
+    },
+    {
+      "id": "scp087completions",
+      "en": "Completed expeditions",
+      "ru": "Завершённые экспедиции",
+      "descriptionEn": "Number of full legitimate expeditions completed.",
+      "descriptionRu": "Количество полностью завершённых честных экспедиций.",
+      "type": "numeric",
+      "ascending": false
+    },
+    {
+      "id": "scp087fastest",
+      "en": "Fastest escape",
+      "ru": "Быстрейшее прохождение",
+      "descriptionEn": "Best full completion time, excluding menus and pauses.",
+      "descriptionRu": "Лучшее время полного прохождения без меню и пауз.",
+      "type": "time",
+      "ascending": true
+    },
+    {
+      "id": "scp087steps",
+      "en": "Steps into the darkness",
+      "ru": "Шаги во тьму",
+      "descriptionEn": "Total footsteps taken during legitimate expeditions.",
+      "descriptionRu": "Всего шагов в честных экспедициях.",
+      "type": "numeric",
+      "ascending": false
+    }
+  ],
+  "products": [
+    {
+      "id": "disable_ads",
+      "type": "non-consumable",
+      "en": "Disable Ads",
+      "ru": "Отключить рекламу"
+    },
+    {
+      "id": "private_rooms",
+      "type": "non-consumable",
+      "en": "Private rooms",
+      "ru": "Закрытые комнаты",
+      "salesAvailable": false
+    }
+  ],
+  "defaultFlags": {
+    "ads_enabled": "1",
+    "banner_enabled": "1",
+    "interstitial_enabled": "1",
+    "rewarded_enabled": "1",
+    "iap_enabled": "1",
+    "private_rooms_sales_enabled": "0",
+    "leaderboards_enabled": "1",
+    "rating_enabled": "1",
+    "shortcut_enabled": "1",
+    "other_games_enabled": "1",
+    "analytics_enabled": "1",
+    "multiplayer_enabled": "0",
+    "free_multiplayer": "true",
+    "interstitial_cooldown_seconds": "180",
+    "rewarded_quiet_seconds": "600",
+    "carousel_seconds": "7",
+    "menu_variant": "archive",
+    "hint_seconds": "8"
+  }
+}

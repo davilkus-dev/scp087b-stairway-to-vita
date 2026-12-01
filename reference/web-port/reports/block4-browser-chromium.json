@@ -1,0 +1,23 @@
+{
+  "browser": "Chromium software GPU",
+  "forcedEvent": "ACT_LIGHT, floor 2",
+  "allFiveAnimatedSkins": "PASS",
+  "heldMouseGamepadTouch": "PASS",
+  "iPadDetectionInputSwitching": "PASS",
+  "fullDeathRetry": "PASS",
+  "restarts": 4,
+  "desktopAfterRestarts": {
+    "resources": {
+      "actorBuffers": 1,
+      "models": 24,
+      "textures": 26,
+      "sprites": 93,
+      "draws": 688
+    },
+    "decodedBytes": 9489404,
+    "kill": 0
+  },
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableOrPhysicalDevices": "not tested"
+}

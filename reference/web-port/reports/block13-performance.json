@@ -1,0 +1,33 @@
+{
+  "scope": "CPU host microbenchmarks and source-route emulation; not GPU/physical-device FPS",
+  "runtime": "v24.22.1",
+  "routes": 18,
+  "routeMs": 1116.090702,
+  "schedulerTicks": 172164,
+  "routeParity": "Exact RNG/actions/timers/audio hash/milestone match against Patch 010 route baseline",
+  "culling100kMs": 58.753713999999945,
+  "cullingVisible": 20000,
+  "framebuffer": [
+    {
+      "device": "phone",
+      "width": 390,
+      "height": 844,
+      "dpr": 3,
+      "mobile": true,
+      "ratio": 1.9093568173785633
+    },
+    {
+      "device": "4K TV",
+      "width": 3840,
+      "height": 2160,
+      "dpr": 1,
+      "mobile": false,
+      "ratio": 0.5031728036871332
+    }
+  ],
+  "audioLargestDecodedTrackEstimate": {
+    "path": "SFX/Music/Ice Demon.ogg",
+    "pcm48kBytes": 99395666
+  },
+  "audioWarning": "Web Audio transport avoids OS player but full-track decode can exceed the 16MiB cache budget. Active/pending decode memory and physical mobile peaks remain release gates."
+}

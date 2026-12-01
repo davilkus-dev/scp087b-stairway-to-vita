@@ -1,0 +1,1589 @@
+{
+  "sourceSha256": "1221313b009bb06c847e963b8c454f50b0b91caab8b94f1650d1b73400183550",
+  "serverSha256": "dc57652fdd4e5d02ecc8461f9a6bad99b4b5b0ba2bef2d6bbd5231f36ec17e7d",
+  "ids": 53,
+  "sourceCaseCount": 58,
+  "rows": [
+    {
+      "id": 1,
+      "name": "STEPS",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T054",
+      "sourceCases": [
+        {
+          "line": 4539,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 102,
+      "gameReferences": [
+        507,
+        2321,
+        4539
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 2,
+      "name": "LIGHTS",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T057",
+      "sourceCases": [
+        {
+          "line": 3094,
+          "pass": "global"
+        },
+        {
+          "line": 4530,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        507,
+        2337,
+        2588,
+        3094,
+        4530
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 3,
+      "name": "FLASH",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T058, T161",
+      "sourceCases": [
+        {
+          "line": 4466,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 1035,
+      "gameReferences": [
+        507,
+        1619,
+        1620,
+        1621,
+        1717,
+        1718,
+        1719,
+        2332,
+        2373,
+        2438,
+        2624,
+        4466
+      ],
+      "serverReferences": [
+        581,
+        674,
+        718,
+        806,
+        1067,
+        1130,
+        1273,
+        1590,
+        1805,
+        1809,
+        1905,
+        1934
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 4,
+      "name": "WALK",
+      "classification": "inactive-solo/multiplayer-reference",
+      "implementation": "later-block",
+      "owners": "T162",
+      "sourceCases": [],
+      "registeredPasses": [],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 0,
+      "gameReferences": [
+        507,
+        1055,
+        1630,
+        1631,
+        1632,
+        2588
+      ],
+      "serverReferences": [
+        632,
+        718,
+        1136,
+        1285,
+        1603,
+        1821,
+        1942
+      ],
+      "note": "No solo case or generated assignment. CreateMap geometry grouping mentions it; server/client role scare behavior belongs to T162."
+    },
+    {
+      "id": 6,
+      "name": "KALLE",
+      "classification": "inactive-legacy",
+      "implementation": "inactive-verified",
+      "owners": "T110",
+      "sourceCases": [],
+      "registeredPasses": [],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 0,
+      "gameReferences": [
+        507
+      ],
+      "serverReferences": [],
+      "note": "Only a constant in supplied game.bb; no solo case, assignment or server implementation. Remains inactive."
+    },
+    {
+      "id": 7,
+      "name": "BREATH",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T055",
+      "sourceCases": [
+        {
+          "line": 4552,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 90,
+      "gameReferences": [
+        507,
+        2315,
+        4552
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 8,
+      "name": "PROCEED",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T049",
+      "sourceCases": [
+        {
+          "line": 4396,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        508,
+        2293,
+        4396
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 9,
+      "name": "TRAP",
+      "classification": "legacy/not-generated",
+      "implementation": "solo-ported",
+      "owners": "T090",
+      "sourceCases": [
+        {
+          "line": 3501,
+          "pass": "global"
+        },
+        {
+          "line": 4967,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 0,
+      "gameReferences": [
+        508,
+        2588,
+        3501,
+        4967
+      ],
+      "serverReferences": [],
+      "note": "Both solo cases ported; no ordinary generation assignment. Geometry recognition is not reachability."
+    },
+    {
+      "id": 11,
+      "name": "173",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T063, T164",
+      "sourceCases": [
+        {
+          "line": 3343,
+          "pass": "global"
+        },
+        {
+          "line": 4601,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        508,
+        1058,
+        1664,
+        1665,
+        1666,
+        2364,
+        2574,
+        3343,
+        4601
+      ],
+      "serverReferences": [
+        632,
+        722,
+        1049,
+        1148,
+        1229,
+        1312,
+        1631,
+        1701,
+        1840,
+        1956
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 12,
+      "name": "CELL",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T073",
+      "sourceCases": [
+        {
+          "line": 4734,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 88,
+      "gameReferences": [
+        508,
+        2353,
+        2578,
+        4734
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 13,
+      "name": "LOCK",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T053",
+      "sourceCases": [
+        {
+          "line": 4813,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        508,
+        2304,
+        2588,
+        4813
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 15,
+      "name": "RADIO2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T050",
+      "sourceCases": [
+        {
+          "line": 4405,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        509,
+        2297,
+        4405
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 16,
+      "name": "RADIO3",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T051",
+      "sourceCases": [
+        {
+          "line": 4412,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        509,
+        2301,
+        4412
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 17,
+      "name": "RADIO4",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T052",
+      "sourceCases": [
+        {
+          "line": 4419,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 78,
+      "gameReferences": [
+        509,
+        2309,
+        4419
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 18,
+      "name": "TRICK1",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T075",
+      "sourceCases": [
+        {
+          "line": 4878,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 116,
+      "gameReferences": [
+        509,
+        2343,
+        2584,
+        4878
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 19,
+      "name": "TRICK2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T076",
+      "sourceCases": [
+        {
+          "line": 4902,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 118,
+      "gameReferences": [
+        509,
+        2347,
+        2586,
+        4902
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 20,
+      "name": "ROAR",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T077",
+      "sourceCases": [
+        {
+          "line": 4987,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 433,
+      "gameReferences": [
+        510,
+        2435,
+        4987
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 21,
+      "name": "DARKNESS",
+      "classification": "legacy/not-generated",
+      "implementation": "solo-ported",
+      "owners": "T091, T168",
+      "sourceCases": [
+        {
+          "line": 5111,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 0,
+      "gameReferences": [
+        510,
+        1107,
+        1699,
+        1700,
+        1701,
+        5111
+      ],
+      "serverReferences": [
+        632,
+        718,
+        1056,
+        1172,
+        1330,
+        1650,
+        1984
+      ],
+      "note": "Legacy solo case ported; no ordinary solo assignment. Multiplayer darkness remains T168."
+    },
+    {
+      "id": 22,
+      "name": "WAIT",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T065",
+      "sourceCases": [
+        {
+          "line": 3519,
+          "pass": "global"
+        },
+        {
+          "line": 5003,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 501,
+      "gameReferences": [
+        510,
+        2233,
+        2251,
+        2368,
+        2590,
+        3519,
+        5003
+      ],
+      "serverReferences": [
+        272,
+        290
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 23,
+      "name": "BEHIND",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T066, T166",
+      "sourceCases": [
+        {
+          "line": 5030,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 240,
+      "gameReferences": [
+        510,
+        1058,
+        1675,
+        1676,
+        1677,
+        2235,
+        2377,
+        2592,
+        5030
+      ],
+      "serverReferences": [
+        274,
+        632,
+        638,
+        722,
+        1049,
+        1160,
+        1318,
+        1638,
+        1817,
+        1866,
+        1970
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 24,
+      "name": "CHARGE173",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T067",
+      "sourceCases": [
+        {
+          "line": 5061,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 397,
+      "gameReferences": [
+        510,
+        2429,
+        2588,
+        5061
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 25,
+      "name": "ENDING",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T097, T098, T099",
+      "sourceCases": [
+        {
+          "line": 3824,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        510,
+        2494,
+        2608,
+        3824
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 26,
+      "name": "LIGHT",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T056",
+      "sourceCases": [
+        {
+          "line": 3119,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 428,
+      "gameReferences": [
+        510,
+        2327,
+        2562,
+        3119
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 27,
+      "name": "ELEVATOR",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T087",
+      "sourceCases": [
+        {
+          "line": 5230,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 383,
+      "gameReferences": [
+        510,
+        2464,
+        2594,
+        5230
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 28,
+      "name": "BLUR",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T086, T167",
+      "sourceCases": [
+        {
+          "line": 5154,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 389,
+      "gameReferences": [
+        511,
+        1687,
+        1688,
+        1689,
+        2239,
+        2478,
+        2502,
+        2596,
+        5154
+      ],
+      "serverReferences": [
+        278,
+        726,
+        1067,
+        1166,
+        1229,
+        1324,
+        1644,
+        1892,
+        1905,
+        1977
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 29,
+      "name": "BROKENROOM",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T083",
+      "sourceCases": [
+        {
+          "line": 3436,
+          "pass": "global"
+        },
+        {
+          "line": 5172,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 160,
+      "gameReferences": [
+        511,
+        2442,
+        2598,
+        3436,
+        5172
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 30,
+      "name": "173_2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T064",
+      "sourceCases": [
+        {
+          "line": 3390,
+          "pass": "global"
+        },
+        {
+          "line": 4612,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 424,
+      "gameReferences": [
+        511,
+        2244,
+        2469,
+        2576,
+        2602,
+        3390,
+        4612
+      ],
+      "serverReferences": [
+        283
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 31,
+      "name": "BIGSTAIRSROOM",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T084",
+      "sourceCases": [
+        {
+          "line": 3451,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        511,
+        2238,
+        2506,
+        2600,
+        3451
+      ],
+      "serverReferences": [
+        277
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 32,
+      "name": "MAZE",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T085",
+      "sourceCases": [
+        {
+          "line": 5193,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 427,
+      "gameReferences": [
+        511,
+        2250,
+        2459,
+        2606,
+        5193
+      ],
+      "serverReferences": [
+        289
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 33,
+      "name": "NOTHING",
+      "classification": "geometry/terminal-marker",
+      "implementation": "marker",
+      "owners": "T105",
+      "sourceCases": [],
+      "registeredPasses": [],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 2048,
+      "gameReferences": [
+        511,
+        2496,
+        2498,
+        2532,
+        2534,
+        2610,
+        2715
+      ],
+      "serverReferences": [],
+      "note": "Empty room/paired finale marker, no timed case. Do not invent a handler."
+    },
+    {
+      "id": 34,
+      "name": "RUN",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T059, T163",
+      "sourceCases": [
+        {
+          "line": 3131,
+          "pass": "global"
+        },
+        {
+          "line": 4565,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 348,
+      "gameReferences": [
+        511,
+        1641,
+        1642,
+        1643,
+        2359,
+        2382,
+        2432,
+        2588,
+        3131,
+        4565
+      ],
+      "serverReferences": [
+        632,
+        718,
+        1045,
+        1142,
+        1292,
+        1609,
+        1825,
+        1949
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 35,
+      "name": "RUN_2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T060",
+      "sourceCases": [
+        {
+          "line": 3231,
+          "pass": "global"
+        },
+        {
+          "line": 4583,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 351,
+      "gameReferences": [
+        511,
+        2247,
+        2612,
+        3231,
+        4583
+      ],
+      "serverReferences": [
+        286
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 36,
+      "name": "RUN_3",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T061",
+      "sourceCases": [
+        {
+          "line": 3287,
+          "pass": "global"
+        },
+        {
+          "line": 4592,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 337,
+      "gameReferences": [
+        512,
+        2247,
+        2612,
+        3287,
+        4592
+      ],
+      "serverReferences": [
+        286
+      ],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 37,
+      "name": "RUN_4",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T062",
+      "sourceCases": [
+        {
+          "line": 3180,
+          "pass": "global"
+        },
+        {
+          "line": 4574,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current",
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 316,
+      "gameReferences": [
+        512,
+        2588,
+        3180,
+        4574
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 38,
+      "name": "ILLUSIONS",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T093",
+      "sourceCases": [
+        {
+          "line": 3674,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 504,
+      "gameReferences": [
+        512,
+        2264,
+        2518,
+        2526,
+        2705,
+        3674
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 39,
+      "name": "ILLUSIONS_2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T094",
+      "sourceCases": [
+        {
+          "line": 3749,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 520,
+      "gameReferences": [
+        512,
+        2265,
+        2707,
+        3749
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 40,
+      "name": "HALLWAYTRAP",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T095",
+      "sourceCases": [
+        {
+          "line": 5302,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        512,
+        2514,
+        2709,
+        5302
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 41,
+      "name": "TRICK3",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T096",
+      "sourceCases": [
+        {
+          "line": 4926,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        512,
+        2263,
+        2522,
+        2711,
+        4926
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 42,
+      "name": "ENDING_2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T100, T101, T103, T104",
+      "sourceCases": [
+        {
+          "line": 4082,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        512,
+        2530,
+        2713,
+        4082
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 43,
+      "name": "TRANSITION",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T069",
+      "sourceCases": [
+        {
+          "line": 3590,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        512,
+        2484,
+        2614,
+        3590
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 44,
+      "name": "ATTENTION",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T070",
+      "sourceCases": [
+        {
+          "line": 3002,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 113,
+      "gameReferences": [
+        512,
+        2416,
+        2616,
+        3002
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 45,
+      "name": "ELEVATOR_START",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T088",
+      "sourceCases": [
+        {
+          "line": 2906,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        513,
+        2487,
+        2620,
+        2906
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 46,
+      "name": "ELEVATOR_END",
+      "classification": "geometry/terminal-marker",
+      "implementation": "marker",
+      "owners": "T089",
+      "sourceCases": [],
+      "registeredPasses": [],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 512,
+      "gameReferences": [
+        513,
+        2490,
+        2622
+      ],
+      "serverReferences": [],
+      "note": "Fixed slot 126 selects landing geometry. No timed case; verified with ELEVATOR_START."
+    },
+    {
+      "id": 47,
+      "name": "FLASH_2",
+      "classification": "inactive-solo/multiplayer-reference",
+      "implementation": "later-block",
+      "owners": "T165",
+      "sourceCases": [],
+      "registeredPasses": [],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 0,
+      "gameReferences": [
+        513,
+        1058,
+        1653,
+        1654,
+        1655
+      ],
+      "serverReferences": [
+        722,
+        1049,
+        1067,
+        1154,
+        1279,
+        1596,
+        1813,
+        1905,
+        1963
+      ],
+      "note": "No solo case or generated assignment. Multiplayer visibility/attack behavior belongs to T165."
+    },
+    {
+      "id": 48,
+      "name": "CELL_2",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T074",
+      "sourceCases": [
+        {
+          "line": 4777,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 158,
+      "gameReferences": [
+        513,
+        2411,
+        2580,
+        4777
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 49,
+      "name": "CORNER_TRAP",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T072",
+      "sourceCases": [
+        {
+          "line": 5081,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 182,
+      "gameReferences": [
+        513,
+        2401,
+        2582,
+        5081
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 50,
+      "name": "MENTAL_TRAP",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T071",
+      "sourceCases": [
+        {
+          "line": 3046,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 197,
+      "gameReferences": [
+        513,
+        2406,
+        2604,
+        3046
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 51,
+      "name": "TURNAROUND",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T079",
+      "sourceCases": [
+        {
+          "line": 4496,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 70,
+      "gameReferences": [
+        513,
+        2421,
+        4496
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 52,
+      "name": "UNKNOWN",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T078",
+      "sourceCases": [
+        {
+          "line": 4508,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 124,
+      "gameReferences": [
+        513,
+        2396,
+        2618,
+        4508
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 53,
+      "name": "SPIDER",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T080",
+      "sourceCases": [
+        {
+          "line": 4426,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 88,
+      "gameReferences": [
+        513,
+        2391,
+        4426
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 54,
+      "name": "SUDDEN_ATTACK",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T068",
+      "sourceCases": [
+        {
+          "line": 3564,
+          "pass": "global"
+        }
+      ],
+      "registeredPasses": [
+        "global"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 317,
+      "gameReferences": [
+        513,
+        2454,
+        2572,
+        3564
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 55,
+      "name": "GORIGHT",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T082",
+      "sourceCases": [
+        {
+          "line": 4673,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 211,
+      "gameReferences": [
+        514,
+        2449,
+        2570,
+        4673
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    },
+    {
+      "id": 56,
+      "name": "RANDOM_SOUND",
+      "classification": "generated",
+      "implementation": "solo-ported",
+      "owners": "T081",
+      "sourceCases": [
+        {
+          "line": 4438,
+          "pass": "current"
+        }
+      ],
+      "registeredPasses": [
+        "current"
+      ],
+      "frozenSourceCases": true,
+      "observedAssignments512Seeds": 402,
+      "gameReferences": [
+        514,
+        2426,
+        4438
+      ],
+      "serverReferences": [],
+      "note": "Reachable solo handler is ported; branch/control-flow evidence is in the owning block tests. Native executable visual/audio approval is pending."
+    }
+  ],
+  "sideSystems": [
+    {
+      "source": "727–891",
+      "system": "ready/intro/initial lighting",
+      "implementation": "intro.ts, atmosphere.ts",
+      "evidence": "block10-reference.json and block10.test.mjs"
+    },
+    {
+      "source": "893–987,1843–1847",
+      "system": "pause gates/Delay-20 blink/denial",
+      "implementation": "pause-reasons.ts, main.ts",
+      "evidence": "block10 source/clock/browser tests; lifecycle reasons are approved web adaptation"
+    },
+    {
+      "source": "1007–1283,1850–2039",
+      "system": "shared RNG/music/stamina/blackout/movement/look/enemy/audio/collision",
+      "implementation": "player.ts, player-feel.ts, atmosphere.ts, enemies.ts, game-audio.ts",
+      "evidence": "Blocks 1–4 fixtures plus Block 10 locked/dead enemy ordering checks"
+    },
+    {
+      "source": "2042–2186,2219–2797",
+      "system": "rooms/signs/glimpses/animation/generation",
+      "implementation": "generation.ts, glimpses.ts, rig.ts, rooms.ts",
+      "evidence": "Block 3 golden seeds, Block 4 poses, Block 9 UV1 GPU checks"
+    },
+    {
+      "source": "2885–5562",
+      "system": "events/death/retry/teleport/endings",
+      "implementation": "events.ts and handler modules, death.ts, restart.ts",
+      "evidence": "Blocks 4–10 source fixtures, C++ control-flow snapshots and integration routes"
+    },
+    {
+      "source": "2799–2883",
+      "system": "DrawFloorMarkers and CheckHit",
+      "implementation": "intentionally inactive",
+      "evidence": "No call sites in supplied solo source; do not enable weapon/combat/alternative markers"
+    },
+    {
+      "source": "server.bb; game.bb multiplayer branches",
+      "system": "multiplayer roles/scares/UDP transport",
+      "implementation": "deferred T145–T175",
+      "evidence": "Explicit per-ID handoff; solo CreateMap clears actions in multiplayer mode"
+    },
+    {
+      "source": "INI/launcher/download helpers and unused bumpmapping include",
+      "system": "desktop-only configuration/UI/unused helpers",
+      "implementation": "web adaptations/deferred menus and SDK T111–T132",
+      "evidence": "No desktop exit/resolution/INI file or unused InitBump/Download feature introduced"
+    }
+  ],
+  "unresolvedAcceptance": [
+    "Original Windows executable has not been run in this Linux environment (Wine unavailable).",
+    "Source-driven fixtures and scripted waypoint routes are not a native-executable full input-route comparison.",
+    "Physical Safari/Firefox/iOS/Android/controller acceptance and native audio/visual comparison remain open."
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "actualIntroPlayback": [],
+  "normalStartSelector": [
+    "upper",
+    "lower",
+    "second"
+  ],
+  "hiddenSectorPreferenceAndRetry": "PASS",
+  "pointerLockPauseAndAcknowledgement": "PASS",
+  "heldGamepadDoesNotAutoRetry": "PASS",
+  "manualScarePauseAndIndependentLifecycleReasons": "PASS",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableOrPhysicalDevices": "not tested"
+}

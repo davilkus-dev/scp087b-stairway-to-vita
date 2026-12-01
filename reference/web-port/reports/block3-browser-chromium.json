@@ -1,0 +1,16 @@
+{
+  "browser": "chromium",
+  "version": "133.0.6943.16",
+  "seed": 42,
+  "chapterStartupOracle": [
+    "upper",
+    "lower",
+    "second"
+  ],
+  "generatedRoomsUpper": 168,
+  "sharedAtlasSigns": 166,
+  "atlasSize": 2048,
+  "actionsTimersGlimpsesMapString": "source oracle match",
+  "startupRng": "source oracle match in all three chapters",
+  "failures": []
+}

@@ -1,0 +1,11 @@
+{
+  "browser": "chromium",
+  "version": "133.0.6943.16",
+  "streamingPauseSeekClock": true,
+  "boundedDecodedMemory": true,
+  "feedbackResizeAndBlackoutNoGLError": true,
+  "simultaneousTouchMoveLookSprintAction": true,
+  "gamepadSprintPauseResume": true,
+  "autoInputSwitching": true,
+  "failures": []
+}

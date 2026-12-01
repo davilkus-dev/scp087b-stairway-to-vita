@@ -1,0 +1,16 @@
+{
+  "patch": 1,
+  "baseline": "SCP087_WebGL_Starter.zip",
+  "logicTests": {
+    "passed": 16,
+    "failed": 0
+  },
+  "build": "strict TypeScript + Vite PASS",
+  "sourceComparison": "Original Basic excerpts and 600-tick transliteration; X vertex geometry checks",
+  "route": "PASS: original entry plus three flights across alternating stairs",
+  "nativeExeReference": "Not run; T012 reference approval pending",
+  "collisionEquivalence": "New swept ellipsoid solver; native edge/epsilon parity pending",
+  "browser": "See current browser-chromium.json and browser-firefox.json",
+  "assetsChanged": false,
+  "dependenciesChanged": false
+}

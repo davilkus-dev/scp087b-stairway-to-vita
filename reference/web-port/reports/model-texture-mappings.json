@@ -1,0 +1,50 @@
+[
+  {
+    "model": "GFX/endingScene.x",
+    "original": "mat_1.jpg",
+    "resolved": "GFX/brickwall.jpg",
+    "reason": "legacy missing/editor texture mapping"
+  },
+  {
+    "model": "GFX/map.b3d",
+    "original": "new scene_LightMap0.bmp",
+    "resolved": "GFX/white.jpg",
+    "reason": "legacy missing/editor texture mapping"
+  },
+  {
+    "model": "GFX/map.b3d",
+    "original": "new scene_LightMap0.bmp",
+    "resolved": "GFX/white.jpg",
+    "reason": "legacy missing/editor texture mapping"
+  },
+  {
+    "model": "GFX/npc/mental.b3d",
+    "original": "C:\\Documents and Settings\\HP_Administrator\\My Documents\\Joonas\\mental.png",
+    "resolved": "GFX/npc/mental.jpg",
+    "reason": "runtime texture override"
+  },
+  {
+    "model": "GFX/npc/mental.b3d",
+    "original": "C:\\Documents and Settings\\HP_Administrator\\My Documents\\Joonas\\mental.png",
+    "resolved": "GFX/npc/mental.jpg",
+    "reason": "runtime texture override"
+  },
+  {
+    "model": "GFX/npc/player.b3d",
+    "original": "C:\\Documents and Settings\\HP_Administrator\\My Documents\\Joonas\\mental.png",
+    "resolved": "GFX/npc/mental.jpg",
+    "reason": "runtime texture override"
+  },
+  {
+    "model": "GFX/npc/player.b3d",
+    "original": "C:\\Documents and Settings\\HP_Administrator\\My Documents\\Joonas\\mental.png",
+    "resolved": "GFX/npc/mental.jpg",
+    "reason": "runtime texture override"
+  },
+  {
+    "model": "GFX/stairs2.x",
+    "original": "mat_1.jpg",
+    "resolved": "GFX/brickwall.jpg",
+    "reason": "legacy missing/editor texture mapping"
+  }
+]

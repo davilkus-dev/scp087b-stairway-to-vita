@@ -1,0 +1,4337 @@
+{
+"aliases": {
+"GFX/Door_1.jpg": {
+"en": "door_1-f9b9745dde0f",
+"ru": "door_1-f9b9745dde0f"
+},
+"GFX/act_maze.x": {
+"en": "act_maze-30ae495437eb",
+"ru": "act_maze-30ae495437eb"
+},
+"GFX/barrel.jpg": {
+"en": "barrel-78bd70817387",
+"ru": "barrel-78bd70817387"
+},
+"GFX/blackmask.png": {
+"en": "blackmask-dbf0266d2603",
+"ru": "blackmask-dbf0266d2603"
+},
+"GFX/bloodwall.jpg": {
+"en": "bloodwall-5f420de31624",
+"ru": "bloodwall-5f420de31624"
+},
+"GFX/brickwall.jpg": {
+"en": "brickwall-bc9881a7eaca",
+"ru": "brickwall-bc9881a7eaca"
+},
+"GFX/brickwall_a2.jpg": {
+"en": "brickwall_a2-51c059f7a647",
+"ru": "brickwall_a2-51c059f7a647"
+},
+"GFX/brickwallbump.jpg": {
+"en": "brickwallbump-6434ada0e55b",
+"ru": "brickwallbump-6434ada0e55b"
+},
+"GFX/bump.jpg": {
+"en": "bump-999ef7978c70",
+"ru": "bump-999ef7978c70"
+},
+"GFX/concretefloor.jpg": {
+"en": "concretefloor-c4cc715327e5",
+"ru": "concretefloor-c4cc715327e5"
+},
+"GFX/concretefloor2.jpg": {
+"en": "concretefloor2-c2caf35f9ec9",
+"ru": "concretefloor2-c2caf35f9ec9"
+},
+"GFX/concretefloor_a2.jpg": {
+"en": "concretefloor_a2-5d82bb75619a",
+"ru": "concretefloor_a2-5d82bb75619a"
+},
+"GFX/concretewall.jpg": {
+"en": "concretefloor-c4cc715327e5",
+"ru": "concretefloor-c4cc715327e5"
+},
+"GFX/concretewall_a2.jpg": {
+"en": "concretefloor_a2-5d82bb75619a",
+"ru": "concretefloor_a2-5d82bb75619a"
+},
+"GFX/dirtymetal.jpg": {
+"en": "dirtymetal-6aa9f8c38d99",
+"ru": "dirtymetal-6aa9f8c38d99"
+},
+"GFX/elevator.x": {
+"en": "elevator-ed5fcc4bad5a",
+"ru": "elevator-ed5fcc4bad5a"
+},
+"GFX/endindScene.x": {
+"en": "endindscene-eae9cf5a2720",
+"ru": "endindscene-eae9cf5a2720"
+},
+"GFX/ending.x": {
+"en": "ending-fe68d536de4b",
+"ru": "ending-fe68d536de4b"
+},
+"GFX/ending2.x": {
+"en": "ending2-a2766f059866",
+"ru": "ending2-a2766f059866"
+},
+"GFX/endingScene.b3d": {
+"en": "endingscene-1dae10f1bd37",
+"ru": "endingscene-1dae10f1bd37"
+},
+"GFX/endingScene.x": {
+"en": "endingscene-6f65555190df",
+"ru": "endingscene-6f65555190df"
+},
+"GFX/endingScene_LightMap0.jpg": {
+"en": "endingscene_lightmap0-8e38bc651856",
+"ru": "endingscene_lightmap0-8e38bc651856"
+},
+"GFX/endingScene_LightMap1.jpg": {
+"en": "endingscene_lightmap1-39d778ac899c",
+"ru": "endingscene_lightmap1-39d778ac899c"
+},
+"GFX/endingScene_LightMap2.jpg": {
+"en": "endingscene_lightmap2-489614ebe656",
+"ru": "endingscene_lightmap2-489614ebe656"
+},
+"GFX/endingScene_LightMap3.jpg": {
+"en": "endingscene_lightmap3-d30026efcea5",
+"ru": "endingscene_lightmap3-d30026efcea5"
+},
+"GFX/endingScene_LightMap4.jpg": {
+"en": "endingscene_lightmap4-6cdf33adf40c",
+"ru": "endingscene_lightmap4-6cdf33adf40c"
+},
+"GFX/endingscene2.x": {
+"en": "endingscene2-2ccc15f9eeb3",
+"ru": "endingscene2-2ccc15f9eeb3"
+},
+"GFX/fog.jpg": {
+"en": "fog-453b9fc73a78",
+"ru": "fog-453b9fc73a78"
+},
+"GFX/intro1.jpg": {
+"en": "intro1-170c55ad85c3",
+"ru": "intro1-48e1c0584b5b"
+},
+"GFX/intro2.jpg": {
+"en": "intro2-016bd3102a3e",
+"ru": "intro2-546100f7f102"
+},
+"GFX/intro3.jpg": {
+"en": "intro3-baf514f6aa69",
+"ru": "intro3-f4afa222ff7f"
+},
+"GFX/intro4.jpg": {
+"en": "intro4-f13a0c78a98a",
+"ru": "intro4-e7706a1cb69a"
+},
+"GFX/intro5.jpg": {
+"en": "intro5-59bb0ed5aa11",
+"ru": "intro5-10d18ead66e8"
+},
+"GFX/launcher.jpg": {
+"en": "launcher-d9c3b7285102",
+"ru": "launcher-851a55a45c43"
+},
+"GFX/launcher_a1.png": {
+"en": "launcher_a1-79978f26e3e6",
+"ru": "launcher_a1-34994c4ba8ac"
+},
+"GFX/launcher_a1_s1.png": {
+"en": "launcher_a1_s1-03a76cdcfa32",
+"ru": "launcher_a1_s1-a29f122e7e75"
+},
+"GFX/launcher_a1_s2.png": {
+"en": "launcher_a1_s2-06821ccda665",
+"ru": "launcher_a1_s2-a085ef7b055b"
+},
+"GFX/launcher_a2.png": {
+"en": "launcher_a2-33504f198f0d",
+"ru": "launcher_a2-7b2ddf034545"
+},
+"GFX/launcher_s1.png": {
+"en": "launcher_s1-2756a5723dab",
+"ru": "launcher_s1-416f64b61c05"
+},
+"GFX/launcher_s2.png": {
+"en": "launcher_s2-5bc589a95729",
+"ru": "launcher_s2-dbbfdb94055e"
+},
+"GFX/light1.jpg": {
+"en": "light1-251fce92d1ba",
+"ru": "light1-251fce92d1ba"
+},
+"GFX/lightcone.b3d": {
+"en": "lightcone-3bd59918cb7b",
+"ru": "lightcone-3bd59918cb7b"
+},
+"GFX/lightcone.png": {
+"en": "lightcone-ed195af0d656",
+"ru": "lightcone-ed195af0d656"
+},
+"GFX/map.b3d": {
+"en": "map-4a278e357431",
+"ru": "map-4a278e357431"
+},
+"GFX/map.x": {
+"en": "map-d30c5780bc77",
+"ru": "map-d30c5780bc77"
+},
+"GFX/map/Door.3ds": {
+"en": "door-20971dba1cf6",
+"ru": "door-20971dba1cf6"
+},
+"GFX/map/Door01.jpg": {
+"en": "door01-f9ca1913cdb7",
+"ru": "door01-f9ca1913cdb7"
+},
+"GFX/map/SH3.png": {
+"en": "sh3-92ae3867e237",
+"ru": "sh3-92ae3867e237"
+},
+"GFX/map/Spinnen_Bein_tex.jpg": {
+"en": "spinnen_bein_tex-caad31b384d4",
+"ru": "spinnen_bein_tex-caad31b384d4"
+},
+"GFX/map/Spinnen_Bein_tex_2.jpg": {
+"en": "spinnen_bein_tex_2-a83514c5dbf3",
+"ru": "spinnen_bein_tex_2-a83514c5dbf3"
+},
+"GFX/map/Spinnen_Bein_tex_COLOR_.jpg": {
+"en": "spinnen_bein_tex_color-6270e06d09a9",
+"ru": "spinnen_bein_tex_color-6270e06d09a9"
+},
+"GFX/map/Spinnen_Bein_tex_COLOR_.png": {
+"en": "spinnen_bein_tex_color-6270e06d09a9",
+"ru": "spinnen_bein_tex_color-6270e06d09a9"
+},
+"GFX/map/door.jpg": {
+"en": "door-ed5bff40bd42",
+"ru": "door-ed5bff40bd42"
+},
+"GFX/map/haar_detail_NRM.jpg": {
+"en": "haar_detail_nrm-72b5e676d4c9",
+"ru": "haar_detail_nrm-72b5e676d4c9"
+},
+"GFX/map/label.jpg": {
+"en": "label-309442e66122",
+"ru": "label-f5f488826455"
+},
+"GFX/map/radio.png": {
+"en": "radio-8e6bfadd9395",
+"ru": "radio-8e6bfadd9395"
+},
+"GFX/map/radio.x": {
+"en": "radio-60eaec213de2",
+"ru": "radio-60eaec213de2"
+},
+"GFX/map/spider.x": {
+"en": "spider-11cc8ddd89d2",
+"ru": "spider-11cc8ddd89d2"
+},
+"GFX/map0.x": {
+"en": "map0-be2cf5f3281a",
+"ru": "map0-be2cf5f3281a"
+},
+"GFX/map0_a2.x": {
+"en": "map0_a2-309b261d3267",
+"ru": "map0_a2-309b261d3267"
+},
+"GFX/map1.x": {
+"en": "map1-21284266f849",
+"ru": "map1-21284266f849"
+},
+"GFX/map10.x": {
+"en": "map10-c51aa7c61dd0",
+"ru": "map10-c51aa7c61dd0"
+},
+"GFX/map11.x": {
+"en": "map11-0c8ba156e219",
+"ru": "map11-0c8ba156e219"
+},
+"GFX/map12.x": {
+"en": "map12-c0a10ad0524a",
+"ru": "map12-c0a10ad0524a"
+},
+"GFX/map13.x": {
+"en": "map13-453519f58e26",
+"ru": "map13-453519f58e26"
+},
+"GFX/map14.x": {
+"en": "map14-c3d55124ed9a",
+"ru": "map14-c3d55124ed9a"
+},
+"GFX/map15.x": {
+"en": "map15-92818d328f2f",
+"ru": "map15-92818d328f2f"
+},
+"GFX/map16.x": {
+"en": "map16-3353710ee25d",
+"ru": "map16-3353710ee25d"
+},
+"GFX/map17.x": {
+"en": "map17-5462ed3b14a6",
+"ru": "map17-5462ed3b14a6"
+},
+"GFX/map18.x": {
+"en": "map18-48e7e2eb445b",
+"ru": "map18-48e7e2eb445b"
+},
+"GFX/map19.x": {
+"en": "map19-313cd7930215",
+"ru": "map19-313cd7930215"
+},
+"GFX/map1_a2.x": {
+"en": "map1_a2-ae0ded29620b",
+"ru": "map1_a2-ae0ded29620b"
+},
+"GFX/map2.x": {
+"en": "map2-a725121fbb93",
+"ru": "map2-a725121fbb93"
+},
+"GFX/map20.x": {
+"en": "map20-525e955b2b94",
+"ru": "map20-525e955b2b94"
+},
+"GFX/map21.x": {
+"en": "map21-9f88088f4376",
+"ru": "map21-9f88088f4376"
+},
+"GFX/map22.x": {
+"en": "map22-a58fdd90b562",
+"ru": "map22-a58fdd90b562"
+},
+"GFX/map23.x": {
+"en": "map23-61658b9f5df5",
+"ru": "map23-61658b9f5df5"
+},
+"GFX/map24.x": {
+"en": "map24-175072c5adb0",
+"ru": "map24-175072c5adb0"
+},
+"GFX/map26.x": {
+"en": "map26-0765df6275d2",
+"ru": "map26-0765df6275d2"
+},
+"GFX/map27.x": {
+"en": "map27-c92c11a65ddd",
+"ru": "map27-c92c11a65ddd"
+},
+"GFX/map28.x": {
+"en": "map28-d6253aa2b505",
+"ru": "map28-d6253aa2b505"
+},
+"GFX/map2_a2.x": {
+"en": "map2_a2-0b1a6aa4b651",
+"ru": "map2_a2-0b1a6aa4b651"
+},
+"GFX/map3.x": {
+"en": "map3-1d4bc850e18b",
+"ru": "map3-1d4bc850e18b"
+},
+"GFX/map3_a2.x": {
+"en": "map3_a2-597c004c9772",
+"ru": "map3_a2-597c004c9772"
+},
+"GFX/map4.x": {
+"en": "map4-d2e9093abb6d",
+"ru": "map4-d2e9093abb6d"
+},
+"GFX/map4_a2.x": {
+"en": "map4_a2-115bec03750e",
+"ru": "map4_a2-115bec03750e"
+},
+"GFX/map5.x": {
+"en": "map5-94609b7cb3b3",
+"ru": "map5-94609b7cb3b3"
+},
+"GFX/map5_a2.x": {
+"en": "map5_a2-4321e32e6ad1",
+"ru": "map5_a2-4321e32e6ad1"
+},
+"GFX/map6.x": {
+"en": "map6-13da55e988cf",
+"ru": "map6-13da55e988cf"
+},
+"GFX/map6_a2.x": {
+"en": "map6_a2-402063b3332f",
+"ru": "map6_a2-402063b3332f"
+},
+"GFX/map7.x": {
+"en": "map7-5752932cb2c3",
+"ru": "map7-5752932cb2c3"
+},
+"GFX/map8.x": {
+"en": "map8-faf7eafd4f57",
+"ru": "map8-faf7eafd4f57"
+},
+"GFX/map9.x": {
+"en": "map9-67a159cbb122",
+"ru": "map9-67a159cbb122"
+},
+"GFX/map_a1_transition.x": {
+"en": "map_a1_transition-8eba0a32c0e6",
+"ru": "map_a1_transition-8eba0a32c0e6"
+},
+"GFX/map_a2.x": {
+"en": "map_a2-dcd4a127209e",
+"ru": "map_a2-dcd4a127209e"
+},
+"GFX/map_elevator.x": {
+"en": "map_elevator-ff30f809f943",
+"ru": "map_elevator-ff30f809f943"
+},
+"GFX/map_elevator_end.x": {
+"en": "map_elevator_end-c446e3bc1ddc",
+"ru": "map_elevator_end-c446e3bc1ddc"
+},
+"GFX/mapend.x": {
+"en": "mapend-1a7810e1eda3",
+"ru": "mapend-1a7810e1eda3"
+},
+"GFX/mapending.x": {
+"en": "mapending-37c66c0950f7",
+"ru": "mapending-37c66c0950f7"
+},
+"GFX/mapending_a2.x": {
+"en": "mapending_a2-ca204afb36c1",
+"ru": "mapending_a2-ca204afb36c1"
+},
+"GFX/mapnothing.x": {
+"en": "mapnothing-474375bf3e94",
+"ru": "mapnothing-474375bf3e94"
+},
+"GFX/marble.jpg": {
+"en": "marble-f8f82690d34d",
+"ru": "marble-f8f82690d34d"
+},
+"GFX/marble_a2.jpg": {
+"en": "marble_a2-3bdfcb749a1b",
+"ru": "marble_a2-3bdfcb749a1b"
+},
+"GFX/maze.x": {
+"en": "maze-960958bf21fd",
+"ru": "maze-960958bf21fd"
+},
+"GFX/npc/173.jpg": {
+"en": "173-573474d0d28b",
+"ru": "173-573474d0d28b"
+},
+"GFX/npc/clothwander.jpg": {
+"en": "clothwander-51ce8ce19a8e",
+"ru": "clothwander-51ce8ce19a8e"
+},
+"GFX/npc/eyekiller.jpg": {
+"en": "eyekiller-95e926710f14",
+"ru": "eyekiller-95e926710f14"
+},
+"GFX/npc/glimpse1.png": {
+"en": "glimpse1-5e74c122c3f5",
+"ru": "glimpse1-5e74c122c3f5"
+},
+"GFX/npc/glimpse2.png": {
+"en": "glimpse2-9564bc1c7691",
+"ru": "glimpse2-9564bc1c7691"
+},
+"GFX/npc/glimpse3.png": {
+"en": "glimpse3-08b12bb45baa",
+"ru": "glimpse3-08b12bb45baa"
+},
+"GFX/npc/glimpse4.png": {
+"en": "glimpse4-9426795b40d8",
+"ru": "glimpse4-9426795b40d8"
+},
+"GFX/npc/mental.b3d": {
+"en": "mental-b06487ad91ae",
+"ru": "mental-b06487ad91ae"
+},
+"GFX/npc/mental.jpg": {
+"en": "mental-fa68366187ec",
+"ru": "mental-fa68366187ec"
+},
+"GFX/npc/player.b3d": {
+"en": "player-faa73a19ce05",
+"ru": "player-faa73a19ce05"
+},
+"GFX/npc/player.jpg": {
+"en": "player-1d208fc8c57c",
+"ru": "player-1d208fc8c57c"
+},
+"GFX/npc/unknown.jpg": {
+"en": "unknown-e3202db29143",
+"ru": "unknown-e3202db29143"
+},
+"GFX/scp.jpg": {
+"en": "scp-2ea2363452d9",
+"ru": "scp-cb71659ac365"
+},
+"GFX/scpdone.jpg": {
+"en": "scpdone-db3db6520c68",
+"ru": "scpdone-43cc41b0569d"
+},
+"GFX/scplogo.png": {
+"en": "scplogo-94df9af20342",
+"ru": "scplogo-94df9af20342"
+},
+"GFX/sign.jpg": {
+"en": "sign-937e764f85f9",
+"ru": "sign-937e764f85f9"
+},
+"GFX/stairs.x": {
+"en": "stairs-6a5f2c295581",
+"ru": "stairs-6a5f2c295581"
+},
+"GFX/stairs2.x": {
+"en": "stairs2-c08698018ae1",
+"ru": "stairs2-c08698018ae1"
+},
+"GFX/white.jpg": {
+"en": "white-965ca0ccccb7",
+"ru": "white-965ca0ccccb7"
+},
+"SFX/Ambients/ambient1.ogg": {
+"en": "ambient1-4ae71b9fd61b",
+"ru": "ambient1-4ae71b9fd61b"
+},
+"SFX/Ambients/ambient10.ogg": {
+"en": "ambient10-cb3b86433afc",
+"ru": "ambient10-cb3b86433afc"
+},
+"SFX/Ambients/ambient11.ogg": {
+"en": "ambient11-a5880312290e",
+"ru": "ambient11-a5880312290e"
+},
+"SFX/Ambients/ambient12.ogg": {
+"en": "ambient12-3eaed74d6f2c",
+"ru": "ambient12-3eaed74d6f2c"
+},
+"SFX/Ambients/ambient13.ogg": {
+"en": "ambient13-c94f24c74fea",
+"ru": "ambient13-c94f24c74fea"
+},
+"SFX/Ambients/ambient14.ogg": {
+"en": "ambient14-f305afb928ca",
+"ru": "ambient14-f305afb928ca"
+},
+"SFX/Ambients/ambient15.ogg": {
+"en": "ambient15-51d47992f1e0",
+"ru": "ambient15-51d47992f1e0"
+},
+"SFX/Ambients/ambient16.ogg": {
+"en": "ambient16-1159958b26f9",
+"ru": "ambient16-1159958b26f9"
+},
+"SFX/Ambients/ambient17.ogg": {
+"en": "ambient17-ab3b60fc64be",
+"ru": "ambient17-ab3b60fc64be"
+},
+"SFX/Ambients/ambient18.ogg": {
+"en": "ambient18-4a0e975bcbd6",
+"ru": "ambient18-4a0e975bcbd6"
+},
+"SFX/Ambients/ambient19.ogg": {
+"en": "ambient19-6b039691f7f5",
+"ru": "ambient19-6b039691f7f5"
+},
+"SFX/Ambients/ambient2.ogg": {
+"en": "ambient2-8be71c3b03fc",
+"ru": "ambient2-8be71c3b03fc"
+},
+"SFX/Ambients/ambient20.ogg": {
+"en": "ambient20-79f127bb2770",
+"ru": "ambient20-79f127bb2770"
+},
+"SFX/Ambients/ambient21.ogg": {
+"en": "ambient21-b0d11446799a",
+"ru": "ambient21-f1f101d208df"
+},
+"SFX/Ambients/ambient22.ogg": {
+"en": "ambient22-5eef22a00ae1",
+"ru": "ambient22-5eef22a00ae1"
+},
+"SFX/Ambients/ambient23.ogg": {
+"en": "ambient23-c7b1282bd111",
+"ru": "ambient23-c7b1282bd111"
+},
+"SFX/Ambients/ambient24.ogg": {
+"en": "ambient24-e5d50aaba444",
+"ru": "ambient24-e5d50aaba444"
+},
+"SFX/Ambients/ambient25.ogg": {
+"en": "ambient25-23feeba8cac9",
+"ru": "ambient25-23feeba8cac9"
+},
+"SFX/Ambients/ambient26.ogg": {
+"en": "ambient26-b7c514578381",
+"ru": "ambient26-b7c514578381"
+},
+"SFX/Ambients/ambient27.ogg": {
+"en": "ambient27-4b10f5ef8d2e",
+"ru": "ambient27-4b10f5ef8d2e"
+},
+"SFX/Ambients/ambient28.ogg": {
+"en": "ambient28-10f8a9b93453",
+"ru": "ambient28-10f8a9b93453"
+},
+"SFX/Ambients/ambient29.ogg": {
+"en": "ambient29-15b5a790e004",
+"ru": "ambient29-15b5a790e004"
+},
+"SFX/Ambients/ambient3.ogg": {
+"en": "ambient3-915c22874764",
+"ru": "ambient3-915c22874764"
+},
+"SFX/Ambients/ambient30.ogg": {
+"en": "ambient30-169fc7f33acc",
+"ru": "ambient30-169fc7f33acc"
+},
+"SFX/Ambients/ambient31.ogg": {
+"en": "ambient31-ed77966e66ef",
+"ru": "ambient31-d5bd8d880f9e"
+},
+"SFX/Ambients/ambient4.ogg": {
+"en": "ambient4-439ada7b6dec",
+"ru": "ambient4-439ada7b6dec"
+},
+"SFX/Ambients/ambient5.ogg": {
+"en": "ambient5-30d1e73e2d65",
+"ru": "ambient5-30d1e73e2d65"
+},
+"SFX/Ambients/ambient6.ogg": {
+"en": "ambient6-1197b35437b3",
+"ru": "ambient6-1197b35437b3"
+},
+"SFX/Ambients/ambient7.ogg": {
+"en": "ambient7-14588041df6b",
+"ru": "ambient7-14588041df6b"
+},
+"SFX/Ambients/ambient8.ogg": {
+"en": "ambient8-8e9c87d18cc2",
+"ru": "ambient8-8e9c87d18cc2"
+},
+"SFX/Ambients/ambient9.ogg": {
+"en": "ambient9-cb445dcd9f57",
+"ru": "ambient9-cb445dcd9f57"
+},
+"SFX/Button.ogg": {
+"en": "button-3359ffc0e473",
+"ru": "button-3359ffc0e473"
+},
+"SFX/Events/ambient_cave.ogg": {
+"en": "ambient_cave-e00e7c6ceaa9",
+"ru": "ambient_cave-e00e7c6ceaa9"
+},
+"SFX/Events/bell.ogg": {
+"en": "bell-e83456a4952b",
+"ru": "bell-e83456a4952b"
+},
+"SFX/Events/bellEnding.ogg": {
+"en": "bellending-369e0078bc79",
+"ru": "bellending-369e0078bc79"
+},
+"SFX/Events/breath.ogg": {
+"en": "breath-35f9764a58f7",
+"ru": "breath-35f9764a58f7"
+},
+"SFX/Events/chase.ogg": {
+"en": "chase-ac7d12ac05e4",
+"ru": "chase-ac7d12ac05e4"
+},
+"SFX/Events/columnmove.ogg": {
+"en": "columnmove-3cf324fe9ca4",
+"ru": "columnmove-3cf324fe9ca4"
+},
+"SFX/Events/crush1.ogg": {
+"en": "crush1-62ecdd141ade",
+"ru": "crush1-895fd1f098e6"
+},
+"SFX/Events/crush2.ogg": {
+"en": "crush2-a2996ec1d219",
+"ru": "crush2-a2996ec1d219"
+},
+"SFX/Events/fireout.ogg": {
+"en": "fireout-e593135b144a",
+"ru": "fireout-e593135b144a"
+},
+"SFX/Events/light.ogg": {
+"en": "light-edfed982c36a",
+"ru": "light-62afaed8be86"
+},
+"SFX/Events/lightsOn.ogg": {
+"en": "lightson-56d973cfbe7a",
+"ru": "lightson-56d973cfbe7a"
+},
+"SFX/Events/loudstep.ogg": {
+"en": "loudstep-18695fe77baf",
+"ru": "loudstep-18695fe77baf"
+},
+"SFX/Events/match.ogg": {
+"en": "match-05a4f74268f8",
+"ru": "match-05a4f74268f8"
+},
+"SFX/Events/metal.ogg": {
+"en": "metal-74b229aae343",
+"ru": "metal-74b229aae343"
+},
+"SFX/Events/roar.ogg": {
+"en": "roar-ee6e41ffd213",
+"ru": "roar-ee6e41ffd213"
+},
+"SFX/Events/stone.ogg": {
+"en": "stone-61905cde3579",
+"ru": "stone-61905cde3579"
+},
+"SFX/Events/transition.ogg": {
+"en": "transition-0311ad88f768",
+"ru": "transition-0311ad88f768"
+},
+"SFX/Horror/horror1.ogg": {
+"en": "horror1-88eff4582025",
+"ru": "horror1-88eff4582025"
+},
+"SFX/Horror/horror2.ogg": {
+"en": "horror2-f62fa21e1269",
+"ru": "horror2-f62fa21e1269"
+},
+"SFX/Horror/horror3.ogg": {
+"en": "horror3-31efe5762da1",
+"ru": "horror3-31efe5762da1"
+},
+"SFX/Horror/horror4.ogg": {
+"en": "horror4-a7ab012158ae",
+"ru": "horror4-a7ab012158ae"
+},
+"SFX/Horror/horror5.ogg": {
+"en": "horror5-cd97c5167a73",
+"ru": "horror5-cd97c5167a73"
+},
+"SFX/Horror/horror6.ogg": {
+"en": "horror6-052eaf65187a",
+"ru": "horror6-052eaf65187a"
+},
+"SFX/Monsters/Derp/Ambient9.ogg": {
+"en": "ambient9-271008be6bca",
+"ru": "ambient9-271008be6bca"
+},
+"SFX/Monsters/behind.ogg": {
+"en": "behind-a323bccbbe74",
+"ru": "behind-3ad018b9eab4"
+},
+"SFX/Monsters/dontgoleft.ogg": {
+"en": "dontgoleft-6fa1ab82a187",
+"ru": "dontgoleft-e5aab5e04492"
+},
+"SFX/Monsters/dontlook.ogg": {
+"en": "dontlook-4f140e750e4f",
+"ru": "dontlook-4d96ae1ca89b"
+},
+"SFX/Monsters/dontlook_reverb.ogg": {
+"en": "dontlook_reverb-98da80448d26",
+"ru": "dontlook_reverb-409dd38a213a"
+},
+"SFX/Monsters/eyekiller.ogg": {
+"en": "eyekiller-60119a4ecfe3",
+"ru": "eyekiller-60119a4ecfe3"
+},
+"SFX/Monsters/goright.ogg": {
+"en": "goright-6e758bc2f3ce",
+"ru": "goright-e5eda72ff870"
+},
+"SFX/Monsters/no.ogg": {
+"en": "no-b965d502b52a",
+"ru": "no-dd60326842e8"
+},
+"SFX/Monsters/step1.ogg": {
+"en": "step1-71d56c1aea3b",
+"ru": "step1-71d56c1aea3b"
+},
+"SFX/Monsters/step2.ogg": {
+"en": "step2-ce93d173feb5",
+"ru": "step2-ce93d173feb5"
+},
+"SFX/Monsters/step3.ogg": {
+"en": "step3-c5157e6a80c9",
+"ru": "step3-c5157e6a80c9"
+},
+"SFX/Monsters/step4.ogg": {
+"en": "step4-a595630ef62e",
+"ru": "step4-a595630ef62e"
+},
+"SFX/Monsters/wait.ogg": {
+"en": "wait-9e8768f735ff",
+"ru": "wait-c8073d5cb59a"
+},
+"SFX/Monsters/youarebrave.ogg": {
+"en": "youarebrave-cdabb1173eef",
+"ru": "youarebrave-be1ef176369a"
+},
+"SFX/Monsters/youwillstayforever.ogg": {
+"en": "youwillstayforever-5c233aa4aba3",
+"ru": "youwillstayforever-160bf1589282"
+},
+"SFX/Music/Deep Hell.ogg": {
+"en": "deep_hell-762af68aae10",
+"ru": "deep_hell-762af68aae10"
+},
+"SFX/Music/Elevator.ogg": {
+"en": "elevator-4e7ed1b44b21",
+"ru": "elevator-4e7ed1b44b21"
+},
+"SFX/Music/Ending.ogg": {
+"en": "ending-8bc4924be577",
+"ru": "ending-8bc4924be577"
+},
+"SFX/Music/Escape.ogg": {
+"en": "escape-51283409111d",
+"ru": "escape-51283409111d"
+},
+"SFX/Music/Gathering Darkness.ogg": {
+"en": "gathering_darkness-25ae97c6010e",
+"ru": "gathering_darkness-25ae97c6010e"
+},
+"SFX/Music/Ice Demon.ogg": {
+"en": "ice_demon-457187e80efa",
+"ru": "ice_demon-457187e80efa"
+},
+"SFX/Music/Last Seconds Of Life.ogg": {
+"en": "last_seconds_of_life-8da8f07986b1",
+"ru": "last_seconds_of_life-8da8f07986b1"
+},
+"SFX/Music/The Beginning.ogg": {
+"en": "the_beginning-c9632856369f",
+"ru": "the_beginning-c9632856369f"
+},
+"SFX/Other/spider.ogg": {
+"en": "spider-472e2531ad30",
+"ru": "spider-472e2531ad30"
+},
+"SFX/PDExplosion.ogg": {
+"en": "pdexplosion-0080a3e75b8b",
+"ru": "pdexplosion-0080a3e75b8b"
+},
+"SFX/PDrumble.ogg": {
+"en": "pdrumble-16fee7aa5b30",
+"ru": "pdrumble-16fee7aa5b30"
+},
+"SFX/Player/breath0.ogg": {
+"en": "breath0-4a154ac29782",
+"ru": "breath0-4a154ac29782"
+},
+"SFX/Player/breath1.ogg": {
+"en": "breath1-3a447f726c3e",
+"ru": "breath1-3a447f726c3e"
+},
+"SFX/Player/breath2.ogg": {
+"en": "breath2-efe3391fdd9e",
+"ru": "breath2-efe3391fdd9e"
+},
+"SFX/Player/breath3.ogg": {
+"en": "breath3-130a4cb1e0fa",
+"ru": "breath3-130a4cb1e0fa"
+},
+"SFX/Player/damage.ogg": {
+"en": "damage-e08be60eab77",
+"ru": "damage-e08be60eab77"
+},
+"SFX/Player/run1.ogg": {
+"en": "run1-cf39395b4970",
+"ru": "run1-cf39395b4970"
+},
+"SFX/Player/run2.ogg": {
+"en": "run2-f8120ea65a9c",
+"ru": "run2-f8120ea65a9c"
+},
+"SFX/Player/run3.ogg": {
+"en": "run3-a1a1528837a6",
+"ru": "run3-a1a1528837a6"
+},
+"SFX/Player/run4.ogg": {
+"en": "run4-fba436344cd6",
+"ru": "run4-fba436344cd6"
+},
+"SFX/Player/run5.ogg": {
+"en": "run5-f944dca673b5",
+"ru": "run5-f944dca673b5"
+},
+"SFX/Player/run6.ogg": {
+"en": "run6-a0dbf8dd7c0e",
+"ru": "run6-a0dbf8dd7c0e"
+},
+"SFX/Player/run7.ogg": {
+"en": "run7-f8118e970978",
+"ru": "run7-f8118e970978"
+},
+"SFX/Player/run8.ogg": {
+"en": "run8-c655c0d90b8f",
+"ru": "run8-c655c0d90b8f"
+},
+"SFX/Player/step1.ogg": {
+"en": "step1-3eb6fc08b823",
+"ru": "step1-3eb6fc08b823"
+},
+"SFX/Player/step2.ogg": {
+"en": "step2-5220422917cc",
+"ru": "step2-5220422917cc"
+},
+"SFX/Player/step3.ogg": {
+"en": "step3-502a5d735f80",
+"ru": "step3-502a5d735f80"
+},
+"SFX/Player/step4.ogg": {
+"en": "step4-2a8dcda86720",
+"ru": "step4-2a8dcda86720"
+},
+"SFX/Player/step5.ogg": {
+"en": "step5-05140700b529",
+"ru": "step5-05140700b529"
+},
+"SFX/Player/step6.ogg": {
+"en": "step6-6dfe44fba09f",
+"ru": "step6-6dfe44fba09f"
+},
+"SFX/Player/step7.ogg": {
+"en": "step7-b1db08f34958",
+"ru": "step7-b1db08f34958"
+},
+"SFX/Player/step8.ogg": {
+"en": "step8-ec74c6bbd8e0",
+"ru": "step8-ec74c6bbd8e0"
+},
+"SFX/Radio/radio1.ogg": {
+"en": "radio1-914bd3678b34",
+"ru": "radio1-83eb38c46f98"
+},
+"SFX/Radio/radio2.ogg": {
+"en": "radio2-e31ba201c1f5",
+"ru": "radio2-a5b94e6c0709"
+},
+"SFX/Radio/radio3.ogg": {
+"en": "radio3-8867ff4efd65",
+"ru": "radio3-b88fba70afc8"
+},
+"SFX/Radio/radio4.ogg": {
+"en": "radio4-c313fc484354",
+"ru": "radio4-c313fc484354"
+},
+"SFX/Radio/radio5.ogg": {
+"en": "radio5-46d72c045f81",
+"ru": "radio5-5adaf6c67189"
+},
+"SFX/Radio/radioEnding.ogg": {
+"en": "radioending-83f4188b325c",
+"ru": "radioending-045fa3dd2832"
+},
+"SFX/Radio/radioMusic.ogg": {
+"en": "radiomusic-38730f76879b",
+"ru": "radiomusic-38730f76879b"
+},
+"SFX/death.ogg": {
+"en": "death-7f76e272b5ab",
+"ru": "death-7f76e272b5ab"
+},
+"SFX/intro1.ogg": {
+"en": "intro1-f6b669338fd9",
+"ru": "intro1-92131487452f"
+},
+"SFX/intro2.ogg": {
+"en": "intro2-916a8f939cc7",
+"ru": "intro2-d54186b27384"
+},
+"icon.ico": {
+"en": "icon-08920570addf",
+"ru": "icon-08920570addf"
+}
+},
+"audio": {
+"ambient1-4ae71b9fd61b": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient1.ogg"
+}
+]
+},
+"ambient10-cb3b86433afc": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient10.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient10.ogg"
+}
+]
+},
+"ambient11-a5880312290e": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient11.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient11.ogg"
+}
+]
+},
+"ambient12-3eaed74d6f2c": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient12.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient12.ogg"
+}
+]
+},
+"ambient13-c94f24c74fea": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient13.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient13.ogg"
+}
+]
+},
+"ambient14-f305afb928ca": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient14.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient14.ogg"
+}
+]
+},
+"ambient15-51d47992f1e0": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient15.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient15.ogg"
+}
+]
+},
+"ambient16-1159958b26f9": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient16.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient16.ogg"
+}
+]
+},
+"ambient17-ab3b60fc64be": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient17.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient17.ogg"
+}
+]
+},
+"ambient18-4a0e975bcbd6": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient18.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient18.ogg"
+}
+]
+},
+"ambient19-6b039691f7f5": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient19.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient19.ogg"
+}
+]
+},
+"ambient2-8be71c3b03fc": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient2.ogg"
+}
+]
+},
+"ambient20-79f127bb2770": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient20.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient20.ogg"
+}
+]
+},
+"ambient21-b0d11446799a": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient21.ogg"
+}
+]
+},
+"ambient21-f1f101d208df": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient21.ogg"
+}
+]
+},
+"ambient22-5eef22a00ae1": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient22.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient22.ogg"
+}
+]
+},
+"ambient23-c7b1282bd111": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient23.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient23.ogg"
+}
+]
+},
+"ambient24-e5d50aaba444": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient24.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient24.ogg"
+}
+]
+},
+"ambient25-23feeba8cac9": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient25.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient25.ogg"
+}
+]
+},
+"ambient26-b7c514578381": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient26.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient26.ogg"
+}
+]
+},
+"ambient27-4b10f5ef8d2e": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient27.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient27.ogg"
+}
+]
+},
+"ambient28-10f8a9b93453": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient28.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient28.ogg"
+}
+]
+},
+"ambient29-15b5a790e004": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient29.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient29.ogg"
+}
+]
+},
+"ambient3-915c22874764": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient3.ogg"
+}
+]
+},
+"ambient30-169fc7f33acc": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient30.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient30.ogg"
+}
+]
+},
+"ambient31-d5bd8d880f9e": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient31.ogg"
+}
+]
+},
+"ambient31-ed77966e66ef": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient31.ogg"
+}
+]
+},
+"ambient4-439ada7b6dec": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient4.ogg"
+}
+]
+},
+"ambient5-30d1e73e2d65": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient5.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient5.ogg"
+}
+]
+},
+"ambient6-1197b35437b3": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient6.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient6.ogg"
+}
+]
+},
+"ambient7-14588041df6b": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient7.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient7.ogg"
+}
+]
+},
+"ambient8-8e9c87d18cc2": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient8.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient8.ogg"
+}
+]
+},
+"ambient9-271008be6bca": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/Derp/Ambient9.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/Derp/Ambient9.ogg"
+}
+]
+},
+"ambient9-cb445dcd9f57": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Ambients/ambient9.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Ambients/ambient9.ogg"
+}
+]
+},
+"ambient_cave-e00e7c6ceaa9": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/ambient_cave.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/ambient_cave.ogg"
+}
+]
+},
+"behind-3ad018b9eab4": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/behind.ogg"
+}
+]
+},
+"behind-a323bccbbe74": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/behind.ogg"
+}
+]
+},
+"bell-e83456a4952b": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/bell.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/bell.ogg"
+}
+]
+},
+"bellending-369e0078bc79": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/bellEnding.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/bellEnding.ogg"
+}
+]
+},
+"breath-35f9764a58f7": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/breath.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/breath.ogg"
+}
+]
+},
+"breath0-4a154ac29782": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/breath0.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/breath0.ogg"
+}
+]
+},
+"breath1-3a447f726c3e": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/breath1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/breath1.ogg"
+}
+]
+},
+"breath2-efe3391fdd9e": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/breath2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/breath2.ogg"
+}
+]
+},
+"breath3-130a4cb1e0fa": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/breath3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/breath3.ogg"
+}
+]
+},
+"button-3359ffc0e473": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Button.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Button.ogg"
+}
+]
+},
+"chase-ac7d12ac05e4": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/chase.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/chase.ogg"
+}
+]
+},
+"columnmove-3cf324fe9ca4": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/columnmove.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/columnmove.ogg"
+}
+]
+},
+"crush1-62ecdd141ade": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/crush1.ogg"
+}
+]
+},
+"crush1-895fd1f098e6": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Events/crush1.ogg"
+}
+]
+},
+"crush2-a2996ec1d219": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/crush2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/crush2.ogg"
+}
+]
+},
+"damage-e08be60eab77": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/damage.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/damage.ogg"
+}
+]
+},
+"death-7f76e272b5ab": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/death.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/death.ogg"
+}
+]
+},
+"deep_hell-762af68aae10": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Deep Hell.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Deep Hell.ogg"
+}
+]
+},
+"dontgoleft-6fa1ab82a187": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/dontgoleft.ogg"
+}
+]
+},
+"dontgoleft-e5aab5e04492": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/dontgoleft.ogg"
+}
+]
+},
+"dontlook-4d96ae1ca89b": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/dontlook.ogg"
+}
+]
+},
+"dontlook-4f140e750e4f": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/dontlook.ogg"
+}
+]
+},
+"dontlook_reverb-409dd38a213a": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/dontlook_reverb.ogg"
+}
+]
+},
+"dontlook_reverb-98da80448d26": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/dontlook_reverb.ogg"
+}
+]
+},
+"elevator-4e7ed1b44b21": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Elevator.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Elevator.ogg"
+}
+]
+},
+"ending-8bc4924be577": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Ending.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Ending.ogg"
+}
+]
+},
+"escape-51283409111d": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Escape.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Escape.ogg"
+}
+]
+},
+"eyekiller-60119a4ecfe3": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/eyekiller.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/eyekiller.ogg"
+}
+]
+},
+"fireout-e593135b144a": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/fireout.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/fireout.ogg"
+}
+]
+},
+"gathering_darkness-25ae97c6010e": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Gathering Darkness.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Gathering Darkness.ogg"
+}
+]
+},
+"goright-6e758bc2f3ce": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/goright.ogg"
+}
+]
+},
+"goright-e5eda72ff870": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/goright.ogg"
+}
+]
+},
+"horror1-88eff4582025": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror1.ogg"
+}
+]
+},
+"horror2-f62fa21e1269": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror2.ogg"
+}
+]
+},
+"horror3-31efe5762da1": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror3.ogg"
+}
+]
+},
+"horror4-a7ab012158ae": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror4.ogg"
+}
+]
+},
+"horror5-cd97c5167a73": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror5.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror5.ogg"
+}
+]
+},
+"horror6-052eaf65187a": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Horror/horror6.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Horror/horror6.ogg"
+}
+]
+},
+"ice_demon-457187e80efa": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Ice Demon.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Ice Demon.ogg"
+}
+]
+},
+"intro1-92131487452f": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/intro1.ogg"
+}
+]
+},
+"intro1-f6b669338fd9": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/intro1.ogg"
+}
+]
+},
+"intro2-916a8f939cc7": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/intro2.ogg"
+}
+]
+},
+"intro2-d54186b27384": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/intro2.ogg"
+}
+]
+},
+"last_seconds_of_life-8da8f07986b1": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/Last Seconds Of Life.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/Last Seconds Of Life.ogg"
+}
+]
+},
+"light-62afaed8be86": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Events/light.ogg"
+}
+]
+},
+"light-edfed982c36a": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/light.ogg"
+}
+]
+},
+"lightson-56d973cfbe7a": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/lightsOn.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/lightsOn.ogg"
+}
+]
+},
+"loudstep-18695fe77baf": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/loudstep.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/loudstep.ogg"
+}
+]
+},
+"match-05a4f74268f8": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/match.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/match.ogg"
+}
+]
+},
+"metal-74b229aae343": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/metal.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/metal.ogg"
+}
+]
+},
+"no-b965d502b52a": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/no.ogg"
+}
+]
+},
+"no-dd60326842e8": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/no.ogg"
+}
+]
+},
+"pdexplosion-0080a3e75b8b": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/PDExplosion.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/PDExplosion.ogg"
+}
+]
+},
+"pdrumble-16fee7aa5b30": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/PDrumble.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/PDrumble.ogg"
+}
+]
+},
+"radio1-83eb38c46f98": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Radio/radio1.ogg"
+}
+]
+},
+"radio1-914bd3678b34": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radio1.ogg"
+}
+]
+},
+"radio2-a5b94e6c0709": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Radio/radio2.ogg"
+}
+]
+},
+"radio2-e31ba201c1f5": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radio2.ogg"
+}
+]
+},
+"radio3-8867ff4efd65": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radio3.ogg"
+}
+]
+},
+"radio3-b88fba70afc8": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Radio/radio3.ogg"
+}
+]
+},
+"radio4-c313fc484354": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radio4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Radio/radio4.ogg"
+}
+]
+},
+"radio5-46d72c045f81": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radio5.ogg"
+}
+]
+},
+"radio5-5adaf6c67189": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Radio/radio5.ogg"
+}
+]
+},
+"radioending-045fa3dd2832": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Radio/radioEnding.ogg"
+}
+]
+},
+"radioending-83f4188b325c": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radioEnding.ogg"
+}
+]
+},
+"radiomusic-38730f76879b": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Radio/radioMusic.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Radio/radioMusic.ogg"
+}
+]
+},
+"roar-ee6e41ffd213": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/roar.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/roar.ogg"
+}
+]
+},
+"run1-cf39395b4970": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run1.ogg"
+}
+]
+},
+"run2-f8120ea65a9c": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run2.ogg"
+}
+]
+},
+"run3-a1a1528837a6": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run3.ogg"
+}
+]
+},
+"run4-fba436344cd6": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run4.ogg"
+}
+]
+},
+"run5-f944dca673b5": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run5.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run5.ogg"
+}
+]
+},
+"run6-a0dbf8dd7c0e": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run6.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run6.ogg"
+}
+]
+},
+"run7-f8118e970978": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run7.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run7.ogg"
+}
+]
+},
+"run8-c655c0d90b8f": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/run8.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/run8.ogg"
+}
+]
+},
+"spider-472e2531ad30": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Other/spider.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Other/spider.ogg"
+}
+]
+},
+"step1-3eb6fc08b823": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step1.ogg"
+}
+]
+},
+"step1-71d56c1aea3b": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/step1.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/step1.ogg"
+}
+]
+},
+"step2-5220422917cc": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step2.ogg"
+}
+]
+},
+"step2-ce93d173feb5": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/step2.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/step2.ogg"
+}
+]
+},
+"step3-502a5d735f80": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step3.ogg"
+}
+]
+},
+"step3-c5157e6a80c9": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/step3.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/step3.ogg"
+}
+]
+},
+"step4-2a8dcda86720": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step4.ogg"
+}
+]
+},
+"step4-a595630ef62e": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/step4.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Monsters/step4.ogg"
+}
+]
+},
+"step5-05140700b529": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step5.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step5.ogg"
+}
+]
+},
+"step6-6dfe44fba09f": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step6.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step6.ogg"
+}
+]
+},
+"step7-b1db08f34958": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step7.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step7.ogg"
+}
+]
+},
+"step8-ec74c6bbd8e0": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Player/step8.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Player/step8.ogg"
+}
+]
+},
+"stone-61905cde3579": {
+"channels": 1,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/stone.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/stone.ogg"
+}
+]
+},
+"the_beginning-c9632856369f": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Music/The Beginning.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Music/The Beginning.ogg"
+}
+]
+},
+"transition-0311ad88f768": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Events/transition.ogg"
+},
+{
+"locale": "ru",
+"path": "SFX/Events/transition.ogg"
+}
+]
+},
+"wait-9e8768f735ff": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/wait.ogg"
+}
+]
+},
+"wait-c8073d5cb59a": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/wait.ogg"
+}
+]
+},
+"youarebrave-be1ef176369a": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/youarebrave.ogg"
+}
+]
+},
+"youarebrave-cdabb1173eef": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/youarebrave.ogg"
+}
+]
+},
+"youwillstayforever-160bf1589282": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "SFX/Monsters/youwillstayforever.ogg"
+}
+]
+},
+"youwillstayforever-5c233aa4aba3": {
+"channels": 2,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "SFX/Monsters/youwillstayforever.ogg"
+}
+]
+}
+},
+"fonts": {
+"pretext": {
+"note": "Latin title/sign font; use system monospace for Cyrillic UI",
+"sourceSha256": "6b4876b460586c99cca1899bd1d4c85bacc9a9b225501271e6b0338299a4ca1d",
+"url": "assets/fonts/pretext.woff2"
+}
+},
+"models": {
+"act_maze-30ae495437eb": {
+"glb": "act_maze-30ae495437eb.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/act_maze.x"
+},
+{
+"locale": "ru",
+"path": "GFX/act_maze.x"
+}
+]
+},
+"door-20971dba1cf6": {
+"glb": "door-20971dba1cf6.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/Door.3ds"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Door.3ds"
+}
+]
+},
+"elevator-ed5fcc4bad5a": {
+"glb": "elevator-ed5fcc4bad5a.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/elevator.x"
+},
+{
+"locale": "ru",
+"path": "GFX/elevator.x"
+}
+]
+},
+"endindscene-eae9cf5a2720": {
+"glb": "endindscene-eae9cf5a2720.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endindScene.x"
+},
+{
+"locale": "ru",
+"path": "GFX/endindScene.x"
+}
+]
+},
+"ending-fe68d536de4b": {
+"glb": "ending-fe68d536de4b.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/ending.x"
+},
+{
+"locale": "ru",
+"path": "GFX/ending.x"
+}
+]
+},
+"ending2-a2766f059866": {
+"glb": "ending2-a2766f059866.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/ending2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/ending2.x"
+}
+]
+},
+"endingscene-1dae10f1bd37": {
+"glb": "endingscene-1dae10f1bd37.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene.b3d"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene.b3d"
+}
+]
+},
+"endingscene-6f65555190df": {
+"glb": "endingscene-6f65555190df.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene.x"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene.x"
+}
+]
+},
+"endingscene2-2ccc15f9eeb3": {
+"glb": "endingscene2-2ccc15f9eeb3.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingscene2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/endingscene2.x"
+}
+]
+},
+"lightcone-3bd59918cb7b": {
+"glb": "lightcone-3bd59918cb7b.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/lightcone.b3d"
+},
+{
+"locale": "ru",
+"path": "GFX/lightcone.b3d"
+}
+]
+},
+"map-4a278e357431": {
+"glb": "map-4a278e357431.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map.b3d"
+},
+{
+"locale": "ru",
+"path": "GFX/map.b3d"
+}
+]
+},
+"map-d30c5780bc77": {
+"glb": "map-d30c5780bc77.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map.x"
+}
+]
+},
+"map0-be2cf5f3281a": {
+"glb": "map0-be2cf5f3281a.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map0.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map0.x"
+}
+]
+},
+"map0_a2-309b261d3267": {
+"glb": "map0_a2-309b261d3267.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map0_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map0_a2.x"
+}
+]
+},
+"map1-21284266f849": {
+"glb": "map1-21284266f849.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map1.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map1.x"
+}
+]
+},
+"map10-c51aa7c61dd0": {
+"glb": "map10-c51aa7c61dd0.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map10.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map10.x"
+}
+]
+},
+"map11-0c8ba156e219": {
+"glb": "map11-0c8ba156e219.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map11.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map11.x"
+}
+]
+},
+"map12-c0a10ad0524a": {
+"glb": "map12-c0a10ad0524a.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map12.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map12.x"
+}
+]
+},
+"map13-453519f58e26": {
+"glb": "map13-453519f58e26.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map13.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map13.x"
+}
+]
+},
+"map14-c3d55124ed9a": {
+"glb": "map14-c3d55124ed9a.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map14.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map14.x"
+}
+]
+},
+"map15-92818d328f2f": {
+"glb": "map15-92818d328f2f.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map15.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map15.x"
+}
+]
+},
+"map16-3353710ee25d": {
+"glb": "map16-3353710ee25d.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map16.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map16.x"
+}
+]
+},
+"map17-5462ed3b14a6": {
+"glb": "map17-5462ed3b14a6.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map17.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map17.x"
+}
+]
+},
+"map18-48e7e2eb445b": {
+"glb": "map18-48e7e2eb445b.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map18.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map18.x"
+}
+]
+},
+"map19-313cd7930215": {
+"glb": "map19-313cd7930215.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map19.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map19.x"
+}
+]
+},
+"map1_a2-ae0ded29620b": {
+"glb": "map1_a2-ae0ded29620b.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map1_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map1_a2.x"
+}
+]
+},
+"map2-a725121fbb93": {
+"glb": "map2-a725121fbb93.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map2.x"
+}
+]
+},
+"map20-525e955b2b94": {
+"glb": "map20-525e955b2b94.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map20.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map20.x"
+}
+]
+},
+"map21-9f88088f4376": {
+"glb": "map21-9f88088f4376.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map21.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map21.x"
+}
+]
+},
+"map22-a58fdd90b562": {
+"glb": "map22-a58fdd90b562.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map22.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map22.x"
+}
+]
+},
+"map23-61658b9f5df5": {
+"glb": "map23-61658b9f5df5.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map23.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map23.x"
+}
+]
+},
+"map24-175072c5adb0": {
+"glb": "map24-175072c5adb0.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map24.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map24.x"
+}
+]
+},
+"map26-0765df6275d2": {
+"glb": "map26-0765df6275d2.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map26.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map26.x"
+}
+]
+},
+"map27-c92c11a65ddd": {
+"glb": "map27-c92c11a65ddd.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map27.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map27.x"
+}
+]
+},
+"map28-d6253aa2b505": {
+"glb": "map28-d6253aa2b505.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map28.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map28.x"
+}
+]
+},
+"map2_a2-0b1a6aa4b651": {
+"glb": "map2_a2-0b1a6aa4b651.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map2_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map2_a2.x"
+}
+]
+},
+"map3-1d4bc850e18b": {
+"glb": "map3-1d4bc850e18b.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map3.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map3.x"
+}
+]
+},
+"map3_a2-597c004c9772": {
+"glb": "map3_a2-597c004c9772.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map3_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map3_a2.x"
+}
+]
+},
+"map4-d2e9093abb6d": {
+"glb": "map4-d2e9093abb6d.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map4.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map4.x"
+}
+]
+},
+"map4_a2-115bec03750e": {
+"glb": "map4_a2-115bec03750e.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map4_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map4_a2.x"
+}
+]
+},
+"map5-94609b7cb3b3": {
+"glb": "map5-94609b7cb3b3.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map5.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map5.x"
+}
+]
+},
+"map5_a2-4321e32e6ad1": {
+"glb": "map5_a2-4321e32e6ad1.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map5_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map5_a2.x"
+}
+]
+},
+"map6-13da55e988cf": {
+"glb": "map6-13da55e988cf.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map6.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map6.x"
+}
+]
+},
+"map6_a2-402063b3332f": {
+"glb": "map6_a2-402063b3332f.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map6_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map6_a2.x"
+}
+]
+},
+"map7-5752932cb2c3": {
+"glb": "map7-5752932cb2c3.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map7.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map7.x"
+}
+]
+},
+"map8-faf7eafd4f57": {
+"glb": "map8-faf7eafd4f57.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map8.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map8.x"
+}
+]
+},
+"map9-67a159cbb122": {
+"glb": "map9-67a159cbb122.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map9.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map9.x"
+}
+]
+},
+"map_a1_transition-8eba0a32c0e6": {
+"glb": "map_a1_transition-8eba0a32c0e6.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map_a1_transition.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map_a1_transition.x"
+}
+]
+},
+"map_a2-dcd4a127209e": {
+"glb": "map_a2-dcd4a127209e.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map_a2.x"
+}
+]
+},
+"map_elevator-ff30f809f943": {
+"glb": "map_elevator-ff30f809f943.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map_elevator.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map_elevator.x"
+}
+]
+},
+"map_elevator_end-c446e3bc1ddc": {
+"glb": "map_elevator_end-c446e3bc1ddc.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map_elevator_end.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map_elevator_end.x"
+}
+]
+},
+"mapend-1a7810e1eda3": {
+"glb": "mapend-1a7810e1eda3.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/mapend.x"
+},
+{
+"locale": "ru",
+"path": "GFX/mapend.x"
+}
+]
+},
+"mapending-37c66c0950f7": {
+"glb": "mapending-37c66c0950f7.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/mapending.x"
+},
+{
+"locale": "ru",
+"path": "GFX/mapending.x"
+}
+]
+},
+"mapending_a2-ca204afb36c1": {
+"glb": "mapending_a2-ca204afb36c1.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/mapending_a2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/mapending_a2.x"
+}
+]
+},
+"mapnothing-474375bf3e94": {
+"glb": "mapnothing-474375bf3e94.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/mapnothing.x"
+},
+{
+"locale": "ru",
+"path": "GFX/mapnothing.x"
+}
+]
+},
+"maze-960958bf21fd": {
+"glb": "maze-960958bf21fd.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/maze.x"
+},
+{
+"locale": "ru",
+"path": "GFX/maze.x"
+}
+]
+},
+"mental-b06487ad91ae": {
+"glb": "mental-b06487ad91ae.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/mental.b3d"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/mental.b3d"
+}
+]
+},
+"player-faa73a19ce05": {
+"glb": "player-faa73a19ce05.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/player.b3d"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/player.b3d"
+}
+]
+},
+"radio-60eaec213de2": {
+"glb": "radio-60eaec213de2.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/radio.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map/radio.x"
+}
+]
+},
+"spider-11cc8ddd89d2": {
+"glb": "spider-11cc8ddd89d2.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/spider.x"
+},
+{
+"locale": "ru",
+"path": "GFX/map/spider.x"
+}
+]
+},
+"stairs-6a5f2c295581": {
+"glb": "stairs-6a5f2c295581.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/stairs.x"
+},
+{
+"locale": "ru",
+"path": "GFX/stairs.x"
+}
+]
+},
+"stairs2-c08698018ae1": {
+"glb": "stairs2-c08698018ae1.glb",
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/stairs2.x"
+},
+{
+"locale": "ru",
+"path": "GFX/stairs2.x"
+}
+]
+}
+},
+"textures": {
+"173-573474d0d28b": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/173.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/173.jpg"
+}
+],
+"width": 567
+},
+"barrel-78bd70817387": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/barrel.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/barrel.jpg"
+}
+],
+"width": 512
+},
+"blackmask-dbf0266d2603": {
+"hasAlpha": true,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/blackmask.png"
+},
+{
+"locale": "ru",
+"path": "GFX/blackmask.png"
+}
+],
+"width": 256
+},
+"bloodwall-5f420de31624": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/bloodwall.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/bloodwall.jpg"
+}
+],
+"width": 512
+},
+"brickwall-bc9881a7eaca": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/brickwall.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/brickwall.jpg"
+}
+],
+"width": 1024
+},
+"brickwall_a2-51c059f7a647": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/brickwall_a2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/brickwall_a2.jpg"
+}
+],
+"width": 1024
+},
+"brickwallbump-6434ada0e55b": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/brickwallbump.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/brickwallbump.jpg"
+}
+],
+"width": 512
+},
+"bump-999ef7978c70": {
+"hasAlpha": false,
+"height": 300,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/bump.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/bump.jpg"
+}
+],
+"width": 300
+},
+"clothwander-51ce8ce19a8e": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/clothwander.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/clothwander.jpg"
+}
+],
+"width": 567
+},
+"concretefloor-c4cc715327e5": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/concretefloor.jpg"
+},
+{
+"locale": "en",
+"path": "GFX/concretewall.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/concretefloor.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/concretewall.jpg"
+}
+],
+"width": 1024
+},
+"concretefloor2-c2caf35f9ec9": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/concretefloor2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/concretefloor2.jpg"
+}
+],
+"width": 1024
+},
+"concretefloor_a2-5d82bb75619a": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/concretefloor_a2.jpg"
+},
+{
+"locale": "en",
+"path": "GFX/concretewall_a2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/concretefloor_a2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/concretewall_a2.jpg"
+}
+],
+"width": 1024
+},
+"dirtymetal-6aa9f8c38d99": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/dirtymetal.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/dirtymetal.jpg"
+}
+],
+"width": 1024
+},
+"door-ed5bff40bd42": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/door.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/door.jpg"
+}
+],
+"width": 512
+},
+"door01-f9ca1913cdb7": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/Door01.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Door01.jpg"
+}
+],
+"width": 1024
+},
+"door_1-f9b9745dde0f": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/Door_1.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/Door_1.jpg"
+}
+],
+"width": 512
+},
+"endingscene_lightmap0-8e38bc651856": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene_LightMap0.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene_LightMap0.jpg"
+}
+],
+"width": 1024
+},
+"endingscene_lightmap1-39d778ac899c": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene_LightMap1.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene_LightMap1.jpg"
+}
+],
+"width": 1024
+},
+"endingscene_lightmap2-489614ebe656": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene_LightMap2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene_LightMap2.jpg"
+}
+],
+"width": 1024
+},
+"endingscene_lightmap3-d30026efcea5": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene_LightMap3.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene_LightMap3.jpg"
+}
+],
+"width": 1024
+},
+"endingscene_lightmap4-6cdf33adf40c": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/endingScene_LightMap4.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/endingScene_LightMap4.jpg"
+}
+],
+"width": 1024
+},
+"eyekiller-95e926710f14": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/eyekiller.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/eyekiller.jpg"
+}
+],
+"width": 567
+},
+"fog-453b9fc73a78": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/fog.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/fog.jpg"
+}
+],
+"width": 1024
+},
+"glimpse1-5e74c122c3f5": {
+"hasAlpha": true,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/glimpse1.png"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/glimpse1.png"
+}
+],
+"width": 256
+},
+"glimpse2-9564bc1c7691": {
+"hasAlpha": true,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/glimpse2.png"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/glimpse2.png"
+}
+],
+"width": 256
+},
+"glimpse3-08b12bb45baa": {
+"hasAlpha": true,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/glimpse3.png"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/glimpse3.png"
+}
+],
+"width": 256
+},
+"glimpse4-9426795b40d8": {
+"hasAlpha": false,
+"height": 529,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/glimpse4.png"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/glimpse4.png"
+}
+],
+"width": 434
+},
+"haar_detail_nrm-72b5e676d4c9": {
+"hasAlpha": false,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/haar_detail_NRM.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/haar_detail_NRM.jpg"
+}
+],
+"width": 256
+},
+"icon-08920570addf": {
+"hasAlpha": false,
+"height": 48,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "icon.ico"
+},
+{
+"locale": "ru",
+"path": "icon.ico"
+}
+],
+"width": 48
+},
+"intro1-170c55ad85c3": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/intro1.jpg"
+}
+],
+"width": 1920
+},
+"intro1-48e1c0584b5b": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/intro1.jpg"
+}
+],
+"width": 1920
+},
+"intro2-016bd3102a3e": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/intro2.jpg"
+}
+],
+"width": 1920
+},
+"intro2-546100f7f102": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/intro2.jpg"
+}
+],
+"width": 1920
+},
+"intro3-baf514f6aa69": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/intro3.jpg"
+}
+],
+"width": 1920
+},
+"intro3-f4afa222ff7f": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/intro3.jpg"
+}
+],
+"width": 1920
+},
+"intro4-e7706a1cb69a": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/intro4.jpg"
+}
+],
+"width": 1920
+},
+"intro4-f13a0c78a98a": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/intro4.jpg"
+}
+],
+"width": 1920
+},
+"intro5-10d18ead66e8": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/intro5.jpg"
+}
+],
+"width": 1920
+},
+"intro5-59bb0ed5aa11": {
+"hasAlpha": false,
+"height": 1080,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/intro5.jpg"
+}
+],
+"width": 1920
+},
+"label-309442e66122": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/label.jpg"
+}
+],
+"width": 512
+},
+"label-f5f488826455": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/map/label.jpg"
+}
+],
+"width": 512
+},
+"launcher-851a55a45c43": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher.jpg"
+}
+],
+"width": 640
+},
+"launcher-d9c3b7285102": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher.jpg"
+}
+],
+"width": 640
+},
+"launcher_a1-34994c4ba8ac": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_a1.png"
+}
+],
+"width": 640
+},
+"launcher_a1-79978f26e3e6": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_a1.png"
+}
+],
+"width": 640
+},
+"launcher_a1_s1-03a76cdcfa32": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_a1_s1.png"
+}
+],
+"width": 640
+},
+"launcher_a1_s1-a29f122e7e75": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_a1_s1.png"
+}
+],
+"width": 640
+},
+"launcher_a1_s2-06821ccda665": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_a1_s2.png"
+}
+],
+"width": 640
+},
+"launcher_a1_s2-a085ef7b055b": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_a1_s2.png"
+}
+],
+"width": 640
+},
+"launcher_a2-33504f198f0d": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_a2.png"
+}
+],
+"width": 640
+},
+"launcher_a2-7b2ddf034545": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_a2.png"
+}
+],
+"width": 640
+},
+"launcher_s1-2756a5723dab": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_s1.png"
+}
+],
+"width": 640
+},
+"launcher_s1-416f64b61c05": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_s1.png"
+}
+],
+"width": 640
+},
+"launcher_s2-5bc589a95729": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/launcher_s2.png"
+}
+],
+"width": 640
+},
+"launcher_s2-dbbfdb94055e": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/launcher_s2.png"
+}
+],
+"width": 640
+},
+"light1-251fce92d1ba": {
+"hasAlpha": false,
+"height": 256,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/light1.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/light1.jpg"
+}
+],
+"width": 256
+},
+"lightcone-ed195af0d656": {
+"hasAlpha": true,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/lightcone.png"
+},
+{
+"locale": "ru",
+"path": "GFX/lightcone.png"
+}
+],
+"width": 512
+},
+"marble-f8f82690d34d": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/marble.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/marble.jpg"
+}
+],
+"width": 512
+},
+"marble_a2-3bdfcb749a1b": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/marble_a2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/marble_a2.jpg"
+}
+],
+"width": 1024
+},
+"mental-fa68366187ec": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/mental.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/mental.jpg"
+}
+],
+"width": 567
+},
+"player-1d208fc8c57c": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/player.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/player.jpg"
+}
+],
+"width": 567
+},
+"radio-8e6bfadd9395": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/radio.png"
+},
+{
+"locale": "ru",
+"path": "GFX/map/radio.png"
+}
+],
+"width": 512
+},
+"scp-2ea2363452d9": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/scp.jpg"
+}
+],
+"width": 640
+},
+"scp-cb71659ac365": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/scp.jpg"
+}
+],
+"width": 640
+},
+"scpdone-43cc41b0569d": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "ru",
+"path": "GFX/scpdone.jpg"
+}
+],
+"width": 640
+},
+"scpdone-db3db6520c68": {
+"hasAlpha": false,
+"height": 480,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/scpdone.jpg"
+}
+],
+"width": 640
+},
+"scplogo-94df9af20342": {
+"hasAlpha": false,
+"height": 720,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/scplogo.png"
+},
+{
+"locale": "ru",
+"path": "GFX/scplogo.png"
+}
+],
+"width": 1280
+},
+"sh3-92ae3867e237": {
+"hasAlpha": true,
+"height": 100,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/SH3.png"
+},
+{
+"locale": "ru",
+"path": "GFX/map/SH3.png"
+}
+],
+"width": 100
+},
+"sign-937e764f85f9": {
+"hasAlpha": false,
+"height": 512,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/sign.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/sign.jpg"
+}
+],
+"width": 512
+},
+"spinnen_bein_tex-caad31b384d4": {
+"hasAlpha": false,
+"height": 202,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/Spinnen_Bein_tex.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Spinnen_Bein_tex.jpg"
+}
+],
+"width": 74
+},
+"spinnen_bein_tex_2-a83514c5dbf3": {
+"hasAlpha": false,
+"height": 202,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/Spinnen_Bein_tex_2.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Spinnen_Bein_tex_2.jpg"
+}
+],
+"width": 74
+},
+"spinnen_bein_tex_color-6270e06d09a9": {
+"hasAlpha": false,
+"height": 202,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/map/Spinnen_Bein_tex_COLOR_.jpg"
+},
+{
+"locale": "en",
+"path": "GFX/map/Spinnen_Bein_tex_COLOR_.png"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Spinnen_Bein_tex_COLOR_.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/map/Spinnen_Bein_tex_COLOR_.png"
+}
+],
+"width": 74
+},
+"unknown-e3202db29143": {
+"hasAlpha": false,
+"height": 567,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/npc/unknown.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/npc/unknown.jpg"
+}
+],
+"width": 567
+},
+"white-965ca0ccccb7": {
+"hasAlpha": false,
+"height": 1024,
+"sourcePaths": [
+{
+"locale": "en",
+"path": "GFX/white.jpg"
+},
+{
+"locale": "ru",
+"path": "GFX/white.jpg"
+}
+],
+"width": 1024
+}
+}
+}

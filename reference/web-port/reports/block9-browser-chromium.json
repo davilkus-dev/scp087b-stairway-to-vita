@@ -1,0 +1,18 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "firstFiveHeldButtonsAndPlatformCarry": "PASS",
+  "whiteLoopNoFlipAndFrozenGameplay": "PASS",
+  "continuousSecondAreaMusicCheckpointAndRetry": "PASS",
+  "secondPuzzleEscapeFinalTeleportAndActors": "PASS",
+  "fiveUv1LightmapsGpuDifferencePixels": 268583,
+  "fogColourIndependentFromBlackCameraClear": "PASS",
+  "creditsAudioLogoFadesPauseResumeAndCompletedMenu": [
+    "en",
+    "ru"
+  ],
+  "competitiveFloor200": "not awarded; development completion ineligible",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableAndPhysicalDevices": "not tested"
+}

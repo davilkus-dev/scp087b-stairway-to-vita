@@ -1,8 +1,36 @@
 {
   "version": 3,
+  "cmakeMinimumRequired": { "major": 3, "minor": 21, "patch": 0 },
   "configurePresets": [
-    {"name": "vita", "generator": "Ninja", "binaryDir": "${sourceDir}/build/vita", "cacheVariables": {"CMAKE_BUILD_TYPE": "RelWithDebInfo"}},
-    {"name": "vita-release", "inherits": "vita", "binaryDir": "${sourceDir}/build/release", "cacheVariables": {"CMAKE_BUILD_TYPE": "Release"}}
+    {
+      "name": "vita-base",
+      "hidden": true,
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/${presetName}",
+      "toolchainFile": "$env{VITASDK}/share/vita.toolchain.cmake"
+    },
+    {
+      "name": "vita",
+      "displayName": "Vita (RelWithDebInfo, default)",
+      "inherits": "vita-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "RelWithDebInfo" }
+    },
+    {
+      "name": "vita-release",
+      "displayName": "Vita (Release)",
+      "inherits": "vita-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Release" }
+    },
+    {
+      "name": "vita-debug",
+      "displayName": "Vita (Debug, -O0)",
+      "inherits": "vita-base",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" }
+    }
   ],
-  "buildPresets": [{"name": "vita", "configurePreset": "vita"}, {"name": "vita-release", "configurePreset": "vita-release"}]
+  "buildPresets": [
+    { "name": "vita", "configurePreset": "vita" },
+    { "name": "vita-release", "configurePreset": "vita-release" },
+    { "name": "vita-debug", "configurePreset": "vita-debug" }
+  ]
 }

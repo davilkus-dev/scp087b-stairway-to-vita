@@ -1,1 +1,46 @@
-{"version":"2.0.0","tasks":[{"label":"Vita: Build","type":"shell","command":"bash ./build.sh","group":{"kind":"build","isDefault":true},"problemMatcher":"$gcc"},{"label":"Vita: Build and deploy USB","type":"shell","command":"bash ./deploy.sh","problemMatcher":"$gcc","presentation":{"reveal":"always"}}]}
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Vita: Build",
+      "type": "shell",
+      "command": "./build.sh",
+      "group": { "kind": "build", "isDefault": true },
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Vita: Build (Release)",
+      "type": "shell",
+      "command": "./build.sh --release",
+      "group": "build",
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Vita: Clean build",
+      "type": "shell",
+      "command": "./build.sh --clean",
+      "group": "build",
+      "problemMatcher": "$gcc"
+    },
+    {
+      "label": "Vita: Build and deploy USB",
+      "type": "shell",
+      "command": "./deploy.sh",
+      "problemMatcher": "$gcc",
+      "presentation": { "reveal": "always", "focus": true }
+    },
+    {
+      "label": "Tests: tools",
+      "type": "shell",
+      "command": "python3 -m unittest discover -s tests -v",
+      "group": "test",
+      "problemMatcher": []
+    },
+    {
+      "label": "Reference: asset inventory",
+      "type": "shell",
+      "command": "python3 tools/asset_inventory.py",
+      "problemMatcher": []
+    }
+  ]
+}

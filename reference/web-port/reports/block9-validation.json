@@ -1,0 +1,45 @@
+{
+  "patch": 9,
+  "applyAfter": "Patch 008",
+  "logicTests": {
+    "passed": 351,
+    "failed": 0
+  },
+  "independentCppControlFlowTraces": 3,
+  "controlFlowSnapshots": {
+    "first": 4153,
+    "second": 4714,
+    "credits": 3761
+  },
+  "totalControlFlowSnapshots": 12628,
+  "oracleScope": "Focused puzzle/timer/platform/button/audio/escape/fog/credits control flow; common physics/animation and actor/query/RNG behavior have separate source/logic tests. Not a full executable oracle.",
+  "frozenBasicBodies": 6,
+  "portedEventIds": [
+    38,
+    39,
+    40,
+    41,
+    25,
+    42
+  ],
+  "verifiedMarkerId": 33,
+  "finalSceneIndex": 200,
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 198232,
+  "mainJavaScriptGzipBytes": 60048,
+  "browser": "PASS Chromium software GPU Block 9 integration in EN/RU and Block 2/3/4/5/6/7/8 regressions",
+  "browserEvidence": "reports/block9-browser-chromium.json",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "fullOriginalVsPortRun": "pending Block 10/final fidelity gates",
+  "checkedTasks": "T001\u2013T011 and T013\u2013T105",
+  "checkedTaskCount": 104,
+  "nextTask": "T106",
+  "referenceSha256": {
+    "tests/reference/block9_reference.cpp": "69ff149c0b3fb97d72ccf122366929d6af4b337e5cbc9ca81ba168e58e38a381",
+    "tests/fixtures/block9-reference.json": "3886992f8d04252162dd9221ea9ebc0ea2f6fc03a65a85ca97de11b20cbd2480",
+    "tests/fixtures/block9-basic.json": "a41bcf0221e25f6b170a2accba83b8b956f4cde1ab3bf743032678822591e81a"
+  }
+}

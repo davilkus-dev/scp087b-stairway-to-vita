@@ -1,0 +1,207 @@
+# Source map — SCP-087-B Extended Edition v4.1
+
+Line map of the original Blitz3D source in `reference/original/scp087b-ee-v4.1/source/`.
+Line numbers are for the files exactly as shipped (verify with `original/SHA256SUMS`).
+"Solo" = single-player path, "MP" = multiplayer only, "dead" = never executed.
+
+Port target names (`game/…`, `engine/…`) refer to the *proposed* layout in
+[ARCHITECTURE.md](ARCHITECTURE.md); they are suggestions, not existing files.
+
+Regenerate the function table with:
+
+```bash
+tr -d '\r' < reference/original/scp087b-ee-v4.1/source/game.bb \
+  | awk '/^Function /{n=$2;s=NR} /^End Function/{print s"-"NR, n}'
+```
+
+## Files
+
+| File | Lines | Role |
+|---|---|---|
+| `game.bb` | 5949 | Entry point: launcher, init, asset loading, intro, main loop, all gameplay functions. Includes the three files below. |
+| `server.bb` | 2177 | Included at `game.bb:26`. Multiplayer, **plus** globals the solo game needs (see below). |
+| `dreamfilter.bb` | 40 | Included at `game.bb:479`. Feedback motion blur (`CreateBlurImage`, `UpdateBlur`). |
+| `bumpmapping.bb` | 166 | Included at `game.bb:480`. Never called — dead. |
+
+### Things in `server.bb` that single-player depends on
+
+| Line | Item | Why it matters |
+|---|---|---|
+| 4–6 | `GAME_SOLO/SERVER/CLIENT`, `PlayState` (40) | Every branch checks `PlayState = GAME_SOLO`. |
+| 25 | `Global flooramount = 210` | Size of the floor arrays and of the generated world. |
+| 26–27 | `Dim FloorActions(flooramount)`, `Dim FloorTimer(flooramount)` | The per-floor event table driving the whole game. |
+| 29 | `isFlying` | Read by gravity code in the main loop. |
+| 116–117 | `PlayerMesh` (`GFX\npc\mental.b3d`), `PlayerTex` | `game.bb:622` reuses `PlayerMesh` as `mentalmesh`. |
+| 500–567 | `Button()`, `RectBox()` | Launcher and pause UI. |
+
+Everything else in `server.bb` (`ConnectToServer`, `LoadMap`, `JoinServer`, `UpdateServer`,
+chat, `UpdateLights`) is MP-only.
+
+## `game.bb` top level (runs once, top to bottom)
+
+| Lines | Block | Solo? | Port target |
+|---|---|---|---|
+| 1–10 | Banner; `Graphics3D 640,480,32,2` (launcher window) | yes | `platform/` display init |
+| 12–37 | Version `v4.1`, button sound, menu fonts, `Include "server.bb"` (26) | yes | `game/menu` |
+| 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/config` |
+| 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
+| 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot` |
+| 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources` |
+| 395–400 | Collision type constants `hit_*` | yes | `game/collision_types` |
+| 402 | `SeedRnd MilliSecs()` | yes | `core/random` |
+| 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
+| 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
+| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/camera`, `engine/audio` |
+| 479–481 | Includes; `CreateBlurImage()` | yes | `engine/fx_blur` |
+| 484–503 | Ambient light, player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
+| 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
+| 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
+| 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` |
+| 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
+| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` |
+| 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
+| 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | `game/state` |
+| 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
+| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro` |
+| 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | `game/intro` |
+| 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | `game/start_run` |
+
+## Main loop `game.bb:852–1865` (`While QUIT`, one iteration = one 1/60 s tick)
+
+| Lines | Step | Solo? | Port target |
+|---|---|---|---|
+| 853–857 | `UpdateServer()` | MP | — |
+| 870–885 | Intro match-light (`IntroTimer`) | yes | `game/intro` |
+| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | `game/pause` |
+| 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | `game/pause` |
+| 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | main loop |
+| 997–1006 | FPS counter, `timerlowfps` (computed, never read) | dead-ish | skip |
+| 1008–1031 | Music selection and fade-in | yes | `game/music` |
+| 1034–1040 | `FogTimer` | yes | `game/atmosphere` |
+| 1042–1106 | Sprint (LShift), stamina, exhaustion, crouch timer | yes | `game/player` |
+| 1107–1112 | `ACT_DARKNESS` visibility | MP | — |
+| 1114–1122 | Match/lighter flicker (`MatchTimer`) | yes | `game/atmosphere` |
+| 1124–1208 | Movement (WASD/arrows), head bob/shake, strafe, zoom | yes | `game/player` |
+| 1209–1214 | `UpdateEnemies()` | yes | `game/enemies` |
+| 1216–1226 | Gravity, collision count/floor contact | yes | `game/player` |
+| 1227–1232 | Random ambient sounds (`AmbientTimer`) | yes | `game/atmosphere` |
+| 1233–1262 | Fall death, landing/step sounds, MP input history | mostly yes | `game/player` |
+| 1264–1267 | `UpdateFloors()`, `UpdateGlimpses()` | yes | `game/events`, `game/glimpses` |
+| 1269 | `Kill()` while `KillTimer > 0` | yes | `game/death` |
+| 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | main loop |
+| 1283 | `UpdateWorld : RenderWorld` | yes | `engine/` |
+| 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` |
+| 1304–1347 | Chat, client timeout | MP | — |
+| 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
+| 1843–1848 | "Can't pause on this floor" text | yes | `game/pause` |
+| 1850–1854 | `MouseLook()` or frozen camera | yes | `game/player` |
+| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `platform/` |
+
+## Functions
+
+| Lines | Function | Called from | Solo? | Port target |
+|---|---|---|---|---|
+| 1870–1880 | `min`, `max`, `even` | everywhere | yes | `core/blitz_math` |
+| 1882–1884 | `CurveValue` | nowhere | dead | — |
+| 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
+| 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
+| 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation` |
+| 2121–2126 | `CreateObject` | events | yes | `game/events` |
+| 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
+| 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |
+| 2192–2217 | `GetMentalRoomMesh` | only a commented-out call | dead | — |
+| 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288; assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | `game/generation` |
+| 2799–2868 | `DrawFloorMarkers` | nowhere | dead | — |
+| 2871–2883 | `CheckHit` | nowhere | dead | — |
+| 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | `game/events` |
+| 5341–5346 | `Distance2` | everywhere | yes | `core/blitz_math` |
+| 5348–5427 | `RestartGame` | `Kill` | yes | `game/restart` |
+| 5429–5535 | `Kill` | 1269, MP | yes | `game/death` |
+| 5537–5562 | `TeleportToFloor` | events | yes | `game/events` |
+| 5564–5598 | `GetINIString/Int/Float` | init | yes | `core/config` |
+| 5601–5633 | `WordWrap` | nowhere | dead | — |
+| 5634–5744 | `PutINIValue`, `INI_*` helpers | pause, launcher | yes | `core/config` |
+| 5746–5800 | `MouseOn`, `rInput`, `InputBox` | launcher, MP chat | launcher | `game/menu` if kept |
+| 5802–5945 | `Download` (auto-update) | only itself | dead | — |
+
+`dreamfilter.bb`: `CreateBlurImage` 3–33, `UpdateBlur` 35–39.
+
+## Floor events (`ACT_*`)
+
+`FloorActions(floor)` holds an event id, `FloorTimer(floor)` its state (0 = inactive). Columns:
+**Assigned** — where `CreateMap` writes the id (random placement; the order of `Rand` calls
+matters for seeded reproduction). **Room** — `Select` in `CreateMap` that picks the room mesh.
+**All-floors** — handler in `UpdateFloors` part A. **Player floor** — handler in part B.
+`ACT_RUN+Rand(0,3)` assigns RUN…RUN_4 and `ACT_ILLUSIONS+Rand(0,1)` both illusions.
+
+| Id | Name | Assigned | Room | All-floors | Player floor | Notes |
+|---:|---|---|---|---|---|---|
+| 1 | STEPS | 2321 | — | — | 4539 | |
+| 2 | LIGHTS | 2337 | 2588 | 3094 | 4530 | |
+| 3 | FLASH | 2332, 2373, 2438 | 2624 | — | 4466 | |
+| 4 | WALK | — | 2588 | — | — | Not assigned in solo; MP spook |
+| 6 | KALLE | — | — | — | — | Unused |
+| 7 | BREATH | 2315 | — | — | 4552 | |
+| 8 | PROCEED | 2293 | — | — | 4396 | Floor 1, opening |
+| 9 | TRAP | — | 2588 | 3501 | 4967 | Not assigned by `CreateMap` |
+| 11 | 173 | 2364 | 2574 | 3343 | 4601 | |
+| 12 | CELL | 2353 | 2578 | — | 4734 | |
+| 13 | LOCK | 2304 | 2588 | — | 4813 | Floor 7 |
+| 15 | RADIO2 | 2297 | — | — | 4405 | Floor 3–4 |
+| 16 | RADIO3 | 2301 | — | — | 4412 | Floor 5–6 |
+| 17 | RADIO4 | 2309 | — | — | 4419 | 1 in 6 |
+| 18 | TRICK1 | 2343 | 2584 | — | 4878 | |
+| 19 | TRICK2 | 2347 | 2586 | — | 4902 | |
+| 20 | ROAR | 2435 | — | — | 4987 | |
+| 21 | DARKNESS | — | — | — | 5111 | MP spook only |
+| 22 | WAIT | 2368 | 2590 | 3519 | 5003 | |
+| 23 | BEHIND | 2377 | 2592 | — | 5030 | |
+| 24 | CHARGE173 | 2429 | 2588 | — | 5061 | |
+| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale |
+| 26 | LIGHT | 2327 | 2562 | 3119 | — | |
+| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | |
+| 28 | BLUR | 2478, 2502 | 2596 | — | 5154 | |
+| 29 | BROKENROOM | 2442 | 2598 | 3436 | 5172 | |
+| 30 | 173_2 | 2469 | 2576, 2602 | 3390 | 4612 | |
+| 31 | BIGSTAIRSROOM | 2506 | 2600 | 3451 | — | |
+| 32 | MAZE | 2459 | 2606 | — | 5193 | |
+| 33 | NOTHING | 2496, 2498, 2532, 2534 | 2610, 2715 | — | — | Empty room |
+| 34–37 | RUN, RUN_2, RUN_3, RUN_4 | 2359, 2382, 2432 (+`Rand(0,3)`) | 2588, 2612 | 3131, 3231, 3287, 3180 | 4565, 4583, 4592, 4574 | |
+| 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+) |
+| 40 | HALLWAYTRAP | 2514 | 2709 | — | 5302 | |
+| 41 | TRICK3 | 2522 | 2711 | — | 4926 | |
+| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale |
+| 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector |
+| 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
+| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 |
+| 46 | ELEVATOR_END | 2490 | 2622 | — | — | Fixed floor 126; room only |
+| 47 | FLASH_2 | — | — | — | — | MP spook only |
+| 48 | CELL_2 | 2411 | 2580 | — | 4777 | |
+| 49 | CORNER_TRAP | 2401 | 2582 | — | 5081 | |
+| 50 | MENTAL_TRAP | 2406 | 2604 | 3046 | — | |
+| 51 | TURNAROUND | 2421 | — | — | 4496 | |
+| 52 | UNKNOWN | 2396 | 2618 | — | 4508 | |
+| 53 | SPIDER | 2391 | — | — | 4426 | |
+| 54 | SUDDEN_ATTACK | 2454 | 2572 | 3564 | — | |
+| 55 | GORIGHT | 2449 | 2570 | — | 4673 | |
+| 56 | RANDOM_SOUND | 2426 | — | — | 4438 | |
+
+Ids 5, 10 and 14 are not defined. The web port's ledger
+(`reference/web-port/reports/singleplayer-source-coverage.json`) is a second opinion on which
+handlers are reachable; trust this table and the source over it when they differ.
+
+## Input actually read by the solo game
+
+| Blitz | Key | Use |
+|---|---|---|
+| `KeyDown(17/30/31/32)`, `KeyDown(200/203/205/208)` | W A S D, arrows | Move |
+| `KeyDown(42)` | Left Shift | Sprint |
+| `MouseXSpeed/MouseYSpeed` (in `MouseLook`) | Mouse | Look |
+| `MouseDown(1)` | Left button (held) | Press buttons in events (3475, 3627, 3882–3987, 4136–4152, 4647) |
+| `KeyHit(1)` | Esc | Pause / resume |
+| `KeyDown(12)`, `KeyDown(13)` | `-`, `=` | Sensitivity while paused |
+| `KeyHit(57)`, `KeyDown(57)` | Space | Continue after "SCP done" screen; **quit** from pause |
+
+MP-only: `KeyHit(28)` Enter (chat), `KeyDown(15)` Tab (player list). Scancode reference:
+`reference/blitz3d/_release/help/commands/scancodes.htm`.

@@ -1,0 +1,41 @@
+{
+  "patch": 13,
+  "tests": {
+    "total": 434,
+    "passed": 434,
+    "failed": 0,
+    "includes": "394 original gameplay/source tests, 30 platform/main/DOM tests, 10 focused compatibility/performance/input/audio tests"
+  },
+  "build": "PASS strict TypeScript and Vite",
+  "routes": {
+    "count": 18,
+    "updates": 172164,
+    "parity": "Exact RNG/actions/timers/audio-command hashes/milestones against earlier baseline",
+    "scope": "Scheduler waypoint routes; not physical collision/input playthrough"
+  },
+  "browser": {
+    "attempted": "Chromium software-GPU launch",
+    "result": "BLOCKED: sandbox denies Unix socket; not a rendered-browser pass"
+  },
+  "implemented": [
+    "TV arrow/OK/Back controls and TV purchase/developer-link exclusions",
+    "standard gamepad switching/disconnect pause on all device classes",
+    "touch drag/right joystick, pointer cancellation and rotation cleanup",
+    "haptic cancellation",
+    "native PNG upload without BC/ETC extensions",
+    "bounded presentation pixels and static clip/frustum culling",
+    "GPU disposal on locale switch",
+    "context reconstruction preserving CPU RNG/player/event state",
+    "Web Audio channel transport without HTML media elements"
+  ],
+  "open": [
+    "Physical controllers/remotes and complete TV route",
+    "Safari/Firefox/Android/iOS/iPadOS rendered full routes and audio interruptions",
+    "Active long-track decoded audio memory: approximately 95MiB worst single track at 48kHz",
+    "Actual device CPU/GPU/FPS/thermal/process-memory budgets",
+    "Later-chapter/long-audio staging completion",
+    "Native executable comparison T012/T109",
+    "Live Yandex moderation and console transactions"
+  ],
+  "releaseStatus": "Single-player candidate; NOT universal-device-certified or all Block 13 gates closed"
+}

@@ -1,0 +1,44 @@
+{
+  "patch": 7,
+  "applyAfter": "Patch 006",
+  "logicTests": {
+    "passed": 274,
+    "failed": 0
+  },
+  "independentCppReplays": 86,
+  "independentCppTicks": 90500,
+  "frozenBasicBodies": 14,
+  "newEventIds": [
+    43,
+    44,
+    50,
+    49,
+    12,
+    48,
+    18,
+    19,
+    20,
+    52,
+    51,
+    53,
+    56,
+    55
+  ],
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 172734,
+  "mainJavaScriptGzipBytes": 53579,
+  "browser": "PASS Chromium software GPU Block 7 integration and Block 2/3/4/5/6 regressions",
+  "browserEvidence": "reports/block7-browser-chromium.json",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "checkpoint": "Lower-sector session retry, preserved provenance and serializable intent; durable SDK persistence deferred to T124\u2013T127",
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "checkedTasks": "T001\u2013T011 and T013\u2013T082",
+  "nextTask": "T083",
+  "referenceSha256": {
+    "tests/reference/block7_reference.cpp": "d031f370cef2e1117bdb4ac87d175f5c3d45d4256765a4ba0fa8ec4c32f9d9c7",
+    "tests/fixtures/block7-reference.json": "56f334d9be02af2142b99976103273b7560c58cba1ed40631cfc1137bd720221",
+    "tests/fixtures/block7-basic.json": "1b7588387faccc5af2069ee523d05f423eb0f284be4e63bad429e4e58e75e8fb"
+  }
+}

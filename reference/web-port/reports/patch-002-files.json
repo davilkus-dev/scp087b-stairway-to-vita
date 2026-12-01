@@ -1,0 +1,132 @@
+{
+  "patch": 2,
+  "applyAfter": "SCP087_Patch_001_Block1.zip",
+  "deletedFiles": [],
+  "changedFiles": [
+    {
+      "path": "README.md",
+      "previousSha256": "7fd6963c1417444205b7cbd4f4c33c7c510db7abd266f620af9bee80e147157e",
+      "sha256": "0b2fd92fb837bd3f0ba378f6fd68af57e67d2a781ee353b8686a480f2b95db4c"
+    },
+    {
+      "path": "docs/PATCH_002.md",
+      "previousSha256": null,
+      "sha256": "a2c57d818527f5186d469a48d515a38fb151545297811d5c5847b8de4656ae2d"
+    },
+    {
+      "path": "docs/SCP087_Implementation_Backlog.md",
+      "previousSha256": "e8154ecb2fdaa00e73dd908f4996662f72dc3b99b86a54c86ac9469db8d3ef2f",
+      "sha256": "1a37eec61888c9e5f8a1835797a234d3ff89a3555c7504bf5a64813068217c0c"
+    },
+    {
+      "path": "docs/STARTER_STATUS.md",
+      "previousSha256": "4bbdf4986c09cf5c264f39c61eed320bdf7da4c03ca0d71a829c7c3db7892c13",
+      "sha256": "14c1f9d422e11c1c54ec945e2b21dc294164f21fe1ebfe5b3fa6fd20d31fdd5b"
+    },
+    {
+      "path": "index.html",
+      "previousSha256": "5362848c491238e7ab19b2c374e154c62efc299fe23ca7ac97f67da05c9c5660",
+      "sha256": "718ecf64210d0cd30a5d4092d101f0261b31fe94337b75054a035e4f6f0a3696"
+    },
+    {
+      "path": "reports/block2-browser-chromium.json",
+      "previousSha256": null,
+      "sha256": "4c51165076f868c2989b85079dd775b69b04b0fa18b9d317387a2700462d5b51"
+    },
+    {
+      "path": "reports/block2-validation.json",
+      "previousSha256": null,
+      "sha256": "79b0feb8a2f1c4c91d11550c549961256936bd703bd73039e9da0f72ab43d714"
+    },
+    {
+      "path": "src/audio/audio.ts",
+      "previousSha256": "dd2c6593646b30c43c7bac3db9c86a6d67b63e7b3f833e495464c9fe97996c10",
+      "sha256": "e40e52f408f6d2a34e01b7c3366312ca6aa6dd792b133eb57cc9e7e9c814ad8b"
+    },
+    {
+      "path": "src/audio/game-audio.ts",
+      "previousSha256": null,
+      "sha256": "c85632f77a0ad967b6920f15515c2fab501585d44eb3a23cd575446c9df54b06"
+    },
+    {
+      "path": "src/audio/spatial.ts",
+      "previousSha256": null,
+      "sha256": "f655d126d3f9e0f8a27c4ea26cf85db102b72cebc650ab504d6cf680df3a55c1"
+    },
+    {
+      "path": "src/game/atmosphere.ts",
+      "previousSha256": null,
+      "sha256": "03e5c55ae608ba4668c155421ad56f0a51add684d7f0eec158779a1133134ce3"
+    },
+    {
+      "path": "src/game/camera-frame.ts",
+      "previousSha256": null,
+      "sha256": "c4605938107f2b325cdde4a8e19340e7c0b6465aae130c9c5737379121b64908"
+    },
+    {
+      "path": "src/game/player-feel.ts",
+      "previousSha256": null,
+      "sha256": "3ce915fe21b7631074de6d10e70b773993eef5b6db0154663439d35f74e4afbd"
+    },
+    {
+      "path": "src/game/player.ts",
+      "previousSha256": "0ec0da24f72b4ef15c6712832da1f00ec2af3ee6a3945ec354db999668d77209",
+      "sha256": "56726a3c8ed73e153ad3d534b8b79b37bbd6350c2b89b073cd79efbba5cd0818"
+    },
+    {
+      "path": "src/game/random.ts",
+      "previousSha256": null,
+      "sha256": "ca565ba55c30ea780a66656e7469d26b61c4dd61c5c2d46ac3c4c89f67b642ad"
+    },
+    {
+      "path": "src/input/input.ts",
+      "previousSha256": "553092db343aeef82af86e06bd8a05f8f38a6090a01e381c353ea69a22eb1364",
+      "sha256": "01a41769a6f5e8ac1bdac831e5340122c59db60fef692f5c7f2c66c4e7c2721b"
+    },
+    {
+      "path": "src/main.ts",
+      "previousSha256": "f087c6cf49cc3ba9d7ca3b898059413abb11fca99ac652e621d6cd4e70ce9f3f",
+      "sha256": "09142458215d1a5594a46236ccc08bf50eac5e6973a8bc4a913cab34eacf07ac"
+    },
+    {
+      "path": "src/render/feedback.ts",
+      "previousSha256": null,
+      "sha256": "ef99170ad26f24fc5b8cf2cbf7279d55908cfaacc65b3a54026f1d458b6b2431"
+    },
+    {
+      "path": "src/render/rooms.ts",
+      "previousSha256": "eb2963dfbf40c52666c159c06dd13abd96aed65e9693dc54d5807ba1bef04603",
+      "sha256": "9c1ac558b4913c9577bead1b5b6f453e01b3c99ac84f9f1fab66909d8835187b"
+    },
+    {
+      "path": "src/style.css",
+      "previousSha256": "4b77356309f85ce156f233dd4df6e94f0f7c05cc8f27e2c448a32e7ba0a613f7",
+      "sha256": "051be1d006ff6cc2e5f659267c5be039e85aa6bf4f0b5a6d4dd191d0ee1e20e3"
+    },
+    {
+      "path": "tests/block2.test.mjs",
+      "previousSha256": null,
+      "sha256": "7bd37b6edd6d98262463c6ccf4848e6a080310596c9c68e79b24148ab4187958"
+    },
+    {
+      "path": "tests/browser.py",
+      "previousSha256": "c920a459ecc4a121252e265539009274e122234cb26c685515154151d4ad6d03",
+      "sha256": "9b506bf4ea9ca0c0be364482eb7fd91f3a763b85b35979738fd401f6b59eb1d6"
+    },
+    {
+      "path": "tests/fixtures/block2-basic.json",
+      "previousSha256": null,
+      "sha256": "84d762f653a356a05eb6af7db18d6a9f75d2a91494a0ea6dffafa1856c80e70b"
+    },
+    {
+      "path": "tests/fixtures/block2-oracle.cpp",
+      "previousSha256": null,
+      "sha256": "c581ac7d19f013462c76820e9b603f6e94404d93e6371202f5e48ed36de6fc70"
+    },
+    {
+      "path": "tests/fixtures/block2-stamina.csv",
+      "previousSha256": null,
+      "sha256": "89681f19e9225d5a9a8cfd5dec08917cddcca983d16322b23a2ae52a403da01f"
+    }
+  ]
+}

@@ -1,0 +1,57 @@
+{
+  "patch": 11,
+  "applyAfter": "Patch 010",
+  "tasksCompleted": [
+    "T111",
+    "T112",
+    "T113",
+    "T114",
+    "T115",
+    "T116",
+    "T117",
+    "T118",
+    "T119",
+    "T120"
+  ],
+  "checkedTaskCount": 118,
+  "openAcceptance": [
+    "T012",
+    "T109",
+    "native executable full-run comparison",
+    "physical target browsers/devices/controllers"
+  ],
+  "logicTests": {
+    "passed": 394,
+    "failed": 0
+  },
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 235051,
+  "mainJavaScriptGzipBytes": 72661,
+  "menuFontsBytes": 54748,
+  "menuFonts": "Bundled Oswald 500 / Roboto Mono 400, WOFF Latin+Cyrillic, OFL notices",
+  "originalAssetsChanged": false,
+  "dependenciesChanged": false,
+  "languageIds": {
+    "-1": "Auto SDK environment",
+    "0": "Russian",
+    "1": "English"
+  },
+  "settingsPersistence": "Validated localStorage scp087.settings.v1; schemaVersion/revision/settings export; cloud sync deferred",
+  "liveLocale": "Paused run retained; locale scene/artwork reloaded, active recordings retain elapsed time with HTTP Range seek",
+  "simulationHz": 60,
+  "renderCaps": [
+    30,
+    60,
+    90,
+    120,
+    144,
+    0
+  ],
+  "vsync": "Browser-managed read-only; no ineffective toggle",
+  "browserEvidence": "reports/block11-browser-chromium.json",
+  "browserRegressions": "PASS Chromium Block 2/3/4/5/6/7/8 and Block 9 finales/lightmaps/audio/menu; no physical-device claim",
+  "screenshotsPackaged": false,
+  "services": "Multiplayer/leaderboards visibly unavailable; no fake successes; More games points to developer homepage until SDK GamesAPI milestone",
+  "sourceContinuity": "Previous Basic/C++ fixtures and 18 generated scheduler routes remain in logic regression suite",
+  "nextTask": "T121"
+}

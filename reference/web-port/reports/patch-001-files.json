@@ -1,0 +1,92 @@
+{
+  "patch": 1,
+  "applyAfter": "SCP087_WebGL_Starter.zip",
+  "deletedFiles": [],
+  "changedFiles": [
+    {
+      "path": "README.md",
+      "previousSha256": "a0c6b6e2358eae6ca3f4f75fd35b19089307a772cca722d1f875f910fb56fa6c",
+      "sha256": "7fd6963c1417444205b7cbd4f4c33c7c510db7abd266f620af9bee80e147157e"
+    },
+    {
+      "path": "docs/PATCH_001.md",
+      "previousSha256": null,
+      "sha256": "5acd265f86a5c149f66ef8dcb3a1136a93dcbe549937291a81f5a278e15d9f15"
+    },
+    {
+      "path": "docs/SCP087_Implementation_Backlog.md",
+      "previousSha256": null,
+      "sha256": "e8154ecb2fdaa00e73dd908f4996662f72dc3b99b86a54c86ac9469db8d3ef2f"
+    },
+    {
+      "path": "docs/STARTER_STATUS.md",
+      "previousSha256": "54051052e17fcb44138b6dfc37fbc2e51c25d1d47ad021c4e4aabb216c984e7c",
+      "sha256": "4bbdf4986c09cf5c264f39c61eed320bdf7da4c03ca0d71a829c7c3db7892c13"
+    },
+    {
+      "path": "reports/block1-validation.json",
+      "previousSha256": null,
+      "sha256": "3a0576a892df0ba0142a66dcc667a696c714dfbfce3dda636ae27e704065a6ab"
+    },
+    {
+      "path": "src/assets/glb.ts",
+      "previousSha256": null,
+      "sha256": "fd047d869128cba2264f83c2fc467901931ff166b30f7348df82896ed9c952ba"
+    },
+    {
+      "path": "src/core/simulation-clock.ts",
+      "previousSha256": null,
+      "sha256": "0e949ade3ce7cbcb872bacf67007d13fb59b8fa8debcf6fcd5af5e182d54ceae"
+    },
+    {
+      "path": "src/game/collision.ts",
+      "previousSha256": null,
+      "sha256": "33bed2ee992c6591216a35887fad8a83075869f3f8855467ebb1263b48e8beac"
+    },
+    {
+      "path": "src/game/math.ts",
+      "previousSha256": null,
+      "sha256": "5cceb5499f70df76356273295402d0ed56f3d21638f77c047bc9e6d1a8dfa3ae"
+    },
+    {
+      "path": "src/game/player.ts",
+      "previousSha256": null,
+      "sha256": "0ec0da24f72b4ef15c6712832da1f00ec2af3ee6a3945ec354db999668d77209"
+    },
+    {
+      "path": "src/input/input.ts",
+      "previousSha256": "5944aadffa2ac0f667c2209ae4ff778f71536dff9b9d088f5d5e1f03a4332d08",
+      "sha256": "553092db343aeef82af86e06bd8a05f8f38a6090a01e381c353ea69a22eb1364"
+    },
+    {
+      "path": "src/main.ts",
+      "previousSha256": "d05ed9081c8471b7fb38d9082896fffd6f48b3ea935a157aa3402b29a250ae1f",
+      "sha256": "f087c6cf49cc3ba9d7ca3b898059413abb11fca99ac652e621d6cd4e70ce9f3f"
+    },
+    {
+      "path": "src/render/rooms.ts",
+      "previousSha256": null,
+      "sha256": "eb2963dfbf40c52666c159c06dd13abd96aed65e9693dc54d5807ba1bef04603"
+    },
+    {
+      "path": "tests/block1.test.mjs",
+      "previousSha256": null,
+      "sha256": "a45c583c6f7ae2b448d97a9d6adcf5b336e5f63f4976beb86e24828df6d8eb88"
+    },
+    {
+      "path": "tests/browser.py",
+      "previousSha256": "bd941634871850a88ae1c1b9f55676bcef22884986e591c9b67ce32b30a33048",
+      "sha256": "c920a459ecc4a121252e265539009274e122234cb26c685515154151d4ad6d03"
+    },
+    {
+      "path": "tests/fixtures/block1-basic.json",
+      "previousSha256": null,
+      "sha256": "fe908b2bd5a0cbb3e1533cf36c44852cc3f690a8215a8d981d760d4ed4c5f8a6"
+    },
+    {
+      "path": "tsconfig.json",
+      "previousSha256": "cf44d098914bf0099d3837bb5521330d62bd433886006d37c4d6005e059206e9",
+      "sha256": "4a3f44e2608a126d0842a3d36901b00ecbffbf9e6405e302feb9f910d1c13b70"
+    }
+  ]
+}

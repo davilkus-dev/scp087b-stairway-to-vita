@@ -1,0 +1,16 @@
+{
+  "patch": 2,
+  "baseline": "Patch 001",
+  "logicTests": {
+    "passed": 28,
+    "failed": 0
+  },
+  "nativeOracleTicks": 1800,
+  "build": "PASS: strict TypeScript and Vite",
+  "chromium": "PASS: streaming, pause/resume, memory, feedback resize/blackout, simultaneous touch and gamepad controls",
+  "firefox": "Current executable absent; no new Firefox run claimed",
+  "nativeEXE": "Not run; T012 remains pending",
+  "backlog": "T001-T011 and T013-T024 checked for implementation; T012 unchecked",
+  "assetsChanged": false,
+  "dependenciesChanged": false
+}

@@ -1,0 +1,181 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "actualIntroPlayback": [
+    {
+      "locale": "en",
+      "voice1": "intro1-f6b669338fd9.mp3",
+      "voice2": "intro2-916a8f939cc7.mp3",
+      "imageOrder": [
+        [
+          "black-before",
+          0,
+          0
+        ],
+        [
+          "reverse",
+          5,
+          0
+        ],
+        [
+          "reverse",
+          4,
+          0
+        ],
+        [
+          "reverse",
+          3,
+          0
+        ],
+        [
+          "reverse",
+          2,
+          0
+        ],
+        [
+          "reverse",
+          1,
+          0
+        ],
+        [
+          "voice1",
+          1,
+          0
+        ],
+        [
+          "forward",
+          1,
+          0
+        ],
+        [
+          "forward",
+          2,
+          0
+        ],
+        [
+          "forward",
+          3,
+          0
+        ],
+        [
+          "forward",
+          4,
+          0
+        ],
+        [
+          "forward",
+          5,
+          0
+        ],
+        [
+          "black-after",
+          0,
+          0
+        ],
+        [
+          "voice2",
+          0,
+          0
+        ],
+        [
+          "play",
+          0,
+          0
+        ]
+      ],
+      "gameplayFrozenThroughIntro": true
+    },
+    {
+      "locale": "ru",
+      "voice1": "intro1-92131487452f.mp3",
+      "voice2": "intro2-d54186b27384.mp3",
+      "imageOrder": [
+        [
+          "black-before",
+          0,
+          0
+        ],
+        [
+          "reverse",
+          5,
+          0
+        ],
+        [
+          "reverse",
+          4,
+          0
+        ],
+        [
+          "reverse",
+          3,
+          0
+        ],
+        [
+          "reverse",
+          2,
+          0
+        ],
+        [
+          "reverse",
+          1,
+          0
+        ],
+        [
+          "voice1",
+          1,
+          0
+        ],
+        [
+          "forward",
+          1,
+          0
+        ],
+        [
+          "forward",
+          2,
+          0
+        ],
+        [
+          "forward",
+          3,
+          0
+        ],
+        [
+          "forward",
+          4,
+          0
+        ],
+        [
+          "forward",
+          5,
+          0
+        ],
+        [
+          "black-after",
+          0,
+          0
+        ],
+        [
+          "voice2",
+          0,
+          0
+        ],
+        [
+          "play",
+          0,
+          0
+        ]
+      ],
+      "gameplayFrozenThroughIntro": true
+    }
+  ],
+  "normalStartSelector": [
+    "upper",
+    "lower",
+    "second"
+  ],
+  "manualScarePauseAndIndependentLifecycleReasons": "PASS",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableOrPhysicalDevices": "not tested"
+}

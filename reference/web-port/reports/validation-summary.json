@@ -1,0 +1,31 @@
+{
+  "milestone": "Red triangle starter",
+  "build": "PASS: strict TypeScript and Vite production build",
+  "unitTests": "PASS: device detection and 60 FPS clock at 60/120/144 Hz",
+  "gltfValidation": {
+    "files": 62,
+    "errors": 0
+  },
+  "chromium": {
+    "version": "133.0.6943.16",
+    "PNG": 74,
+    "MP3": 132,
+    "GLB": 62,
+    "compressedTextureUploadChecks": 222,
+    "launcher": "PASS: red/black pixels, keyboard/mouse, audio unlock, font loading, SDK init/language/Ready/clipboard/pause/resume with stub",
+    "touch": "PASS: iPad desktop-UA detection, real CDP touch start/cancel, simulated standard pad switching"
+  },
+  "firefox": {
+    "version": "153.0",
+    "PNG": 74,
+    "MP3": 132,
+    "GLB": 62,
+    "GPU": "Unavailable in this headless environment; CPU asset checks pass"
+  },
+  "limitations": [
+    "Real Yandex SDK integration requires a console draft; bridge calls were tested against a stub.",
+    "Physical gamepads were simulated, and OS gamepad listeners suppressed in this sandbox automation.",
+    "No physical iOS/Android/Safari/Windows tests performed.",
+    "No gameplay fidelity claims: scene is only the requested triangle."
+  ]
+}

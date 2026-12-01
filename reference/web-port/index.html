@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="color-scheme" content="dark">
+<title>SCP-087-B</title>
+<link rel="icon" href="data:,">
+<style>
+html,body{margin:0;width:100%;height:100%;position:fixed;inset:0;overflow:hidden;overscroll-behavior:none;background:#030303;color:#d9d3c6;touch-action:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}[hidden]{display:none!important}
+input,textarea{-webkit-user-select:text;user-select:text}
+img{-webkit-user-drag:none}
+#game{position:fixed;inset:0;width:100%;height:100%;display:block;outline:none;touch-action:none}
+#boot-shell{position:fixed;inset:0;z-index:1;display:flex;align-items:center;padding:0 clamp(20px,7vw,96px);background:radial-gradient(ellipse 60% 55% at 70% 55%,#14110d 0,#030303 70%);font:500 clamp(40px,9vmin,104px)/.9 Oswald,'Arial Narrow',Impact,sans-serif;letter-spacing:.04em;color:#e6dfd0;pointer-events:none}
+#boot-shell span{opacity:.92}
+#loading-screen{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;justify-content:center;gap:12px;padding:0 clamp(20px,7vw,96px);background:#030303;font:14px/1.5 'Roboto Mono',monospace}
+#loading-screen h1{margin:0;font:500 28px Oswald,'Arial Narrow',sans-serif;letter-spacing:.06em;text-transform:uppercase}
+#loading-screen button{align-self:flex-start;padding:12px 20px;color:#e6dfd0;background:#141210;border:1px solid #5c554a;font:inherit}
+</style>
+<script>
+(function(){var allow=function(t){return t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA')};
+var stop=function(e){if(!allow(e.target))e.preventDefault()};
+['contextmenu','selectstart','dragstart','gesturestart','gesturechange','gestureend','dblclick'].forEach(function(n){document.addEventListener(n,stop,{capture:true})});
+document.addEventListener('touchmove',function(e){if(e.touches.length>1)e.preventDefault()},{passive:false,capture:true});
+document.addEventListener('wheel',function(e){if(e.ctrlKey)e.preventDefault()},{passive:false,capture:true});
+document.addEventListener('keydown',function(e){if((e.ctrlKey||e.metaKey)&&['Equal','Minus','NumpadAdd','NumpadSubtract','Digit0'].indexOf(e.code)>=0)e.preventDefault()},{capture:true});})();
+</script>
+</head>
+<body>
+<canvas id="game" tabindex="0" aria-label="SCP-087-B"></canvas>
+<div id="boot-shell" aria-hidden="true"><span>SCP-087-B</span></div>
+<button id="start" type="button">Начать</button>
+<section id="loading-screen" role="alert" hidden><h1>SCP-087-B</h1><p></p><p id="load-detail"></p><button type="button" onclick="location.reload()">Retry / Повторить</button></section>
+<p id="status" role="status" hidden></p>
+<div id="touch-controls" hidden>
+<div id="stick" aria-label="Movement joystick"><span></span></div>
+<div id="look" aria-label="Look area"></div>
+<button id="sprint" type="button">Sprint</button>
+<button id="pause" type="button">Pause</button>
+<button id="action" type="button">Action</button>
+</div>
+<script type="module" src="/src/main.ts"></script>
+</body>
+</html>

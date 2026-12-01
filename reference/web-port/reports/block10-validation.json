@@ -1,0 +1,92 @@
+{
+  "patch": 10,
+  "applyAfter": "Patch 009",
+  "blockGate": "OPEN: T109 continuous physical input/navigation and native executable comparison not performed",
+  "checkedTasksThisPatch": [
+    "T106",
+    "T107",
+    "T108",
+    "T110"
+  ],
+  "openTasks": [
+    "T012",
+    "T109"
+  ],
+  "logicTests": {
+    "passed": 382,
+    "failed": 0
+  },
+  "sourceCoverage": {
+    "actIds": 53,
+    "soloCases": 58,
+    "ledger": "reports/singleplayer-source-coverage.json",
+    "frozenBasicSpans": 5,
+    "fullNativeBranchCoverageClaimed": false
+  },
+  "independentCppRecords": {
+    "introTransitions": 16,
+    "initialLightingTicks": 150,
+    "pauseBlinkRecords": 500
+  },
+  "schedulerRoutes": {
+    "count": 18,
+    "updates": 172164,
+    "seeds": [
+      42,
+      1337,
+      2026
+    ],
+    "starts": [
+      "upper",
+      "lower",
+      "second"
+    ],
+    "locales": [
+      "en",
+      "ru"
+    ],
+    "scope": "Continuous generated-world scheduler/waypoint integration, with explicit pose/LOS fixtures. Not a collision/input/native-executable full playthrough.",
+    "forcedEvents": false,
+    "directTimerWrites": false,
+    "physicalInputOrCollisionPlaythrough": false,
+    "evidence": "reports/block10-routes.json"
+  },
+  "build": "PASS strict TypeScript + Vite",
+  "mainJavaScriptBytes": 205885,
+  "mainJavaScriptGzipBytes": 62472,
+  "browserEvidence": [
+    "reports/block10-browser-chromium.json",
+    "reports/block10-starts-chromium.json"
+  ],
+  "browser": "PASS Chromium software GPU actual EN/RU intro playback, image order, gameplay/input/RNG lock, normal start selection and pause ownership; prior suites recorded separately",
+  "browserRegression": {
+    "status": "PASS",
+    "suites": [
+      "Block 2/3",
+      "Block 4",
+      "Block 5",
+      "Block 6",
+      "Block 7",
+      "Block 8",
+      "Block 9"
+    ],
+    "scope": "Chromium software GPU; isolated replays explicitly skip the newly ported cinematic. Block 4 fixed-pose setup explicitly freezes animation, retaining its pose/geometry/interaction assertions."
+  },
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "nativeExecutable": {
+    "file": "SCP 087-B_v4.1.exe",
+    "format": "PE32 Intel i386 Windows GUI",
+    "executed": false,
+    "reason": "Neither wine nor wine64 is installed; no Windows runtime",
+    "sha256": "6ce23ccd07deb77024de92a8e5698578a5e541f30d257d72f58f2f6fbff5b274"
+  },
+  "physicalDevices": "not tested",
+  "checkedTaskCount": 108,
+  "nextAcceptanceTask": "T109",
+  "referenceSha256": {
+    "tests/reference/block10_reference.cpp": "6452581421a093a9691542e834a2f72965433b61ad4fc3ed8aedb1ddf7504f39",
+    "tests/fixtures/block10-reference.json": "6fec74843b89a2b03ec819695ff6879798f6acc02d66bc96ba8511bc50b578cd",
+    "tests/fixtures/block10-basic.json": "8bbfee74f2e228fda9ffe88df9bfbd8a860edf51960992fc37ac1f7a723f6644"
+  }
+}

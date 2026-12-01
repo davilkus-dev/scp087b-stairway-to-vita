@@ -1,0 +1,30 @@
+{
+  "patch": 12,
+  "date": "2026-11-15",
+  "logicAndDomTests": {
+    "total": 424,
+    "passed": 424,
+    "failed": 0,
+    "priorGameplayRegressionTests": 394,
+    "newSdkDomAndRealMainEmulationTests": 30
+  },
+  "build": "PASS: strict TypeScript + Vite production build",
+  "sourceParity": "Existing independent C++/Basic fixtures all pass; event observation does not consume source RNG",
+  "mainStateEmulation": "PASS with GPU/assets/audio I/O explicitly mocked; one init/Ready, menu/start/SDK pause/resume/manual-pause ownership",
+  "saves": "PASS immediate acknowledged writes, merge/migrations/future protection/account isolation/failure/reward races",
+  "monetization": "PASS SDK mocks for permanent entitlement restoration/ad suppression/reward-only grants; no real transaction performed",
+  "publicPrivateStats": "PASS: private counters absent from public UI and public SDK numeric snapshot; no backend transmission",
+  "browserAttempt": {
+    "status": "BLOCKED",
+    "reason": "Chromium process singleton Unix socket denied by execution sandbox (Operation not permitted)",
+    "notClaimed": [
+      "new GPU rendering verification",
+      "real SDK/draft transaction checks",
+      "Safari/Firefox/iOS/Android/iPadOS/TV acceptance"
+    ]
+  },
+  "console": "Four boards and two products require manual creation/configuration; see docs/YANDEX_CONSOLE_SETUP.md",
+  "multiplayer": "No backend implemented; room operations, private-room sales and multiplayer rewarded entry disabled while servers unavailable",
+  "assetChanges": [],
+  "nativeAcceptance": "T012/T109 remain open"
+}

@@ -1,0 +1,22 @@
+import type {EventRuntime,EventContext} from './events.ts';import type {Enemy} from './enemies.ts';import type {ScriptObject} from './resources.ts';import {entityDistance} from './visibility.ts';import {f32} from './math.ts';import {clearActors,spawnWanderers,turnWanderers} from './area-events.ts';
+export function secondFinale(e:EventRuntime,c:EventContext){const {world:w,index:i,coords:p,resources:r,atmosphere:a,player}=c;if(e.playerFloor<i)return;
+ const obj=(name:string)=>r.read<ScriptObject>(name),actor=(name:string)=>r.read<Enemy>(name),sound=(path:string,o?:ScriptObject)=>e.emit({path,...(o?{position:[...o.worldPosition],follow:()=>o.worldPosition}:{})});
+ const click=(name:string)=>{const o=obj(name);return !!o&&c.interact({id:o,position:o.worldPosition,bounds:{min:[-1,-1,-1],max:[1,1,1]},matrix:o.matrix},1);};
+ const make=(name:string,pos:number[],scale:number[],texture:string)=>{const o=r.cube(i,name,pos,scale);o.type=1;o.texture=texture;r.write(name,o);};
+ if(w.timers[i]===1){a.ambientTimer=1000000;spawnWanderers(e,c,[[-2,5.5],[-2,2],[3,5.5],[4.5,.5]],.013);make('door',[.2,p.y-4,17.45],[.5,1,.5],'GFX/map/door.jpg');make('btn1',[-1.5,p.y-1.6,7.9],[.1,.1,.1],'GFX/sign.jpg');make('btn2',[1.5,p.y-1.6,7.9],[.1,.1,.1],'GFX/sign.jpg');make('wall',[0,p.y-4,9.5],[1,1,1],'GFX/brickwall_a2.jpg');w.timers[i]=3;}
+ if(w.timers[i]>=3&&w.timers[i]<100){e.musicVolume(1-w.timers[i]/99);if(w.timers[i]===99){e.replaceMusic('SFX/Events/chase.ogg',true);a.musicTimer=100;}w.timers[i]++;}
+ if(w.timers[i]===100&&click('btn1')){sound('SFX/Events/stone.ogg',obj('btn1'));w.timers[i]=101;}
+ if(w.timers[i]>=101&&w.timers[i]<160){obj('btn1')?.move([0,0,.002]);w.timers[i]++;}if(w.timers[i]===160)w.timers[i]=200;
+ if(w.timers[i]===200&&click('btn2')){sound('SFX/Events/stone.ogg',obj('btn2'));w.timers[i]=201;}
+ if(w.timers[i]>=201&&w.timers[i]<260){obj('btn2')?.move([0,0,.002]);w.timers[i]++;}if(w.timers[i]===260){obj('wall')?.positionAt([0,20,0]);sound('SFX/Ambients/ambient2.ogg');w.timers[i]=300;}
+ if(w.timers[i]<=300)turnWanderers(e,c,[-3.5,4.5,.5,6]);
+ if(w.timers[i]===300&&entityDistance(player.position,[0,p.y-4,14])<1){a.matchTimer=100000;w.timers[i]=1000;sound('SFX/Music/Escape.ogg');e.musicVolume(0);e.endingFogLight=0;e.endingFogRange=4.8;a.cameraFar=30;player.feel.speedLimit=.5;clearActors(e);}
+ if(w.timers[i]===2020){sound('SFX/Music/Last Seconds Of Life.ogg');player.feel.zoom=.5;e.playerFloor=100;player.position=[1,-399.28,1.2].map(f32);player.resetCollision();player.dropSpeed=0;}
+ if(w.timers[i]>=2020&&w.timers[i]<2920){if(w.timers[i]%4===0)e.endingFogLight=Math.max(0,e.endingFogLight-1);e.endingFogRange=.15;a.fogNear=.1;a.fogFar=.15;a.fogColor=new Array(3).fill(e.endingFogLight);player.feel.stamina=150;w.timers[i]++;}
+ if(w.timers[i]>=2920&&w.timers[i]<5500){if(w.timers[i]<3000)e.endingFogRange=f32(e.endingFogRange+.13);player.feel.ending=true;a.fogNear=.1;a.fogFar=e.endingFogRange;a.fogColor=[0,0,0];player.feel.stamina=150;
+ const t=w.timers[i];if(t===2920){player.feel.blurTimer=150;e.enemies.doAnimation=true;const m=e.createEnemy(i,player.position[0],player.position[1],player.position[2]+1.2,'mental','EnemyMental');m.speed=.007;m.doRotation=false;m.yaw=0;const u=e.createEnemy(i,4.5,player.position[1],21,'unknown');u.speed=.01;u.doRotation=false;u.yaw=180;}
+ if(t===3700&&e.currentEnemy)e.currentEnemy.yaw=270;if(t===4000)e.deleteCurrentEnemy();const m=actor('EnemyMental');if(t===4590&&m){player.feel.blurTimer=300;m.speed=0;m.doRotation=true;m.position=[2.35,f32(m.position[1]+1.5),19.2];}if(t===4591)player.position[2]=17;
+ e.cameraTurns.push([0,0,player.feel.shakeZ+player.feel.side*2]);player.position[2]=f32(player.position[2]+(t<4590?.007:.0055));if(t>=4590)e.enemies.doAnimation=false;w.timers[i]++;}
+ if(w.timers[i]>=5500){player.feel.blurTimer=200;e.finale.credits(i,path=>e.emit({path}),()=>{w.timers[i]=9261;e.completionIntent={completed:true,eligible:w.competitiveEligible&&w.progress.eligible};player.feel.canMove=false;});return;}
+ if(w.timers[i]>=1000&&w.timers[i]<2020){const t=w.timers[i];player.feel.stamina=150;a.matchTimer=100000;player.feel.speedLimit=f32(Math.max(0,player.feel.speedLimit-.001));e.endingFogRange=f32(e.endingFogRange-.006);if(t%3===0)e.endingFogLight=Math.min(255,e.endingFogLight+1);a.fogNear=.1;a.fogFar=Math.max(.1,e.endingFogRange);a.fogColor=new Array(3).fill(e.endingFogLight);player.feel.zoom=Math.max(.5,1+(t-1000)/700);e.cameraTurns.push([a.random.rand(-.3,.3),a.random.rand(-.3,.3),a.random.rand(-.3,.3)]);w.timers[i]++;}
+}

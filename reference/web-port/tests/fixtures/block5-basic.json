@@ -1,0 +1,71 @@
+{
+  "sourceSha256": "1221313b009bb06c847e963b8c454f50b0b91caab8b94f1650d1b73400183550",
+  "cases": [
+    {
+      "event": "LIGHTS",
+      "phase": "global",
+      "line": 3094,
+      "source": "Case ACT_LIGHTS\n\t\t\t\t\tIf FloorTimer(i)>1 Then\n\t\t\t\t\t\tDO_ANIMATION = True\n\t\t\t\t\t\tFloorTimer(i) = FloorTimer(i)+1\n\t\t\t\t\t\tChannelVolume MusicChannel, 0.5\n\t\t\t\t\t\t\n\t\t\t\t\t\tIf FloorTimer(i) >100 Then\n\t\t\t\t\t\t\tIf Distance2(EntityX(CurrEnemy\\collider),EntityY(CurrEnemy\\collider),EntityZ(CurrEnemy\\collider))<0.8 Then\n\t\t\t\t\t\t\t\tKillTimer = max(KillTimer,1)\n\t\t\t\t\t\t\tEndIf\n\t\t\t\t\t\tEndIf\n\t\t\t\t\t\t\n\t\t\t\t\t\tIf FloorTimer(i) = 100 Then CurrEnemy = CreateEnemy(EndX, FloorY-0.5, FloorZ, mental) : CurrEnemy\\speed = 0.013\n\t\t\t\t\t\tIf FloorTimer(i) = 210 Then PlaySound (FireOn)\n\t\t\t\t\t\tIf FloorTimer(i) = 250 Then AmbientLight Brightness,Brightness,Brightness\n\t\t\t\t\t\tIf FloorTimer(i) = 320  Then PlaySound(HorrorSFX(2))\n\t\t\t\t\t\tIf FloorTimer(i) = 500 Then\n\t\t\t\t\t\t\tChannelVolume MusicChannel, 1.0\n\t\t\t\t\t\t\tFreeEntity CurrEnemy\\collider\n\t\t\t\t\t\t\tFreeEntity CurrEnemy\\obj\n\t\t\t\t\t\t\tDelete CurrEnemy\n\t\t\t\t\t\t\t\n\t\t\t\t\t\t\tFloorTimer(i)=0\n\t\t\t\t\t\tEndIf\n\t\t\t\t\tEndIf"
+    },
+    {
+      "event": "LIGHT",
+      "phase": "global",
+      "line": 3119,
+      "source": "Case ACT_LIGHT\n\t\t\t\t\tIf Distance2(FloorX, FloorY, FloorZ)<3.0 And FloorTimer(i) = 1 Then\n\t\t\t\t\t\tFloorTimer(i) = 2\n\t\t\t\t\tEndIf\n\t\t\t\t\tIf FloorTimer(i)>1 Then\n\t\t\t\t\t\tFloorTimer(i) = FloorTimer(i)+1\n\t\t\t\t\t\t\n\t\t\t\t\t\tUpdateBlur(0.95)\n\t\t\t\t\t\tIf FloorTimer(i) = 100 Then AmbientLight 0,0,0 : PlaySound(FireOff) : BlurTimer = 200\n\t\t\t\t\t\tIf FloorTimer(i) = 290 Then PlaySound(FireOn)\n\t\t\t\t\t\tIf FloorTimer(i) = 340 Then AmbientLight Brightness,Brightness,Brightness : FloorTimer(i) = 0\n\t\t\t\t\tEndIf"
+    },
+    {
+      "event": "PROCEED",
+      "phase": "current",
+      "line": 4396,
+      "source": "Case ACT_PROCEED\n\t\t\t\tIf FloorTimer(1) > 0 Then\n\t\t\t\t\tFloorTimer(1) = FloorTimer(1)+1\n\t\t\t\t\tChannelVolume MusicChannel,max((FloorTimer(1)-50),0.00)/100.0\n\t\t\t\tEndIf\n\t\t\t\tIf FloorTimer(1) =200 Then\n\t\t\t\t\tPlaySound RadioSFX(0)\n\t\t\t\t\tFloorTimer(1)=0\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "RADIO2",
+      "phase": "current",
+      "line": 4405,
+      "source": "Case ACT_RADIO2\n\t\t\t\tIf FloorTimer(PlayerFloor)=150 Then\n\t\t\t\t\tPlaySound RadioSFX(1)\t;signal seems to be getting weaker\n\t\t\t\t\tFloorTimer(PlayerFloor)=0\n\t\t\t\tElseIf FloorTimer(PlayerFloor) > 0 Then\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor) + 1\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "RADIO3",
+      "phase": "current",
+      "line": 4412,
+      "source": "Case ACT_RADIO3\t\t\n\t\t\t\tIf FloorTimer(PlayerFloor)=150 Then\n\t\t\t\t\tPlaySound RadioSFX(2)\t;good luck\n\t\t\t\t\tFloorTimer(PlayerFloor)=0\n\t\t\t\tElseIf FloorTimer(PlayerFloor) > 0 Then\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor) + 1\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "RADIO4",
+      "phase": "current",
+      "line": 4419,
+      "source": "Case ACT_RADIO4\t\t\n\t\t\t\tIf FloorTimer(PlayerFloor)=150 Then\n\t\t\t\t\tPlaySound RadioSFX(3)\t;M?RK?ILY?\t\n\t\t\t\t\tFloorTimer(PlayerFloor)=0\n\t\t\t\tElseIf FloorTimer(PlayerFloor) > 0 Then\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor) + 1\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "FLASH",
+      "phase": "current",
+      "line": 4466,
+      "source": "Case ACT_FLASH ;m?rk? vilahtaa k?yt?v?n p??ss?\n\t\t\t\tDO_ANIMATION = False\n\t\t\t\tIf FloorTimer(PlayerFloor)= 1 Then\n\t\t\t\t\tIf Distance2(EndX, FloorY, FloorZ)<1.5 Then\n\t\t\t\t\t\tCurrEnemy = CreateEnemy(EndX, FloorY-0.5, FloorZ,mental)\n\t\t\t\t\t\tPlaySound(HorrorSFX(Rand(0,2)))\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = 5\n\t\t\t\t\tEndIf\n\t\t\t\tElseIf FloorTimer(PlayerFloor)= 2\n\t\t\t\t\tIf Distance2(FloorX, FloorY, FloorZ)<1.5 Then\n\t\t\t\t\t\tCurrEnemy = CreateEnemy(FloorX, FloorY-0.5, FloorZ,mental)\n\t\t\t\t\t\tPlaySound(HorrorSFX(Rand(0,2)))\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = 5\n\t\t\t\t\tEndIf\n\t\t\t\tElseIf FloorTimer(PlayerFloor)= 3\n\t\t\t\t\tIf Distance2(startX, FloorY, FloorZ)<1.5 Then\n\t\t\t\t\t\tCurrEnemy = CreateEnemy(startX, FloorY-0.5, FloorZ,mental)\n\t\t\t\t\t\tPlaySound(HorrorSFX(Rand(0,2)))\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = 5\n\t\t\t\t\tEndIf\t\n\t\t\t\tElse\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor)+1\n\t\t\t\t\tIf FloorTimer(PlayerFloor) > 40 Then\n\t\t\t\t\t \tFreeEntity CurrEnemy\\collider\n\t\t\t\t\t\tFreeEntity CurrEnemy\\obj\t\t\t\t\t\t\n\t\t\t\t\t\tDelete CurrEnemy\n\t\t\t\t\t\t\n\t\t\t\t\t\tFloorTimer(PlayerFloor)=0\n\t\t\t\t\tEndIf\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "LIGHTS",
+      "phase": "current",
+      "line": 4530,
+      "source": "Case ACT_LIGHTS\n\t\t\t\tIf FloorTimer(PlayerFloor)= 1 Then\n\t\t\t\t\tIf Distance2(FloorX, FloorY, FloorZ)<1.0 Then\n\t\t\t\t\t\tPlaySound(HorrorSFX(1))\n\t\t\t\t\t\tPlaySound(FireOff)\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = 2\n\t\t\t\t\t\tAmbientLight Max(BRIGHTNESS*0.25,0),Max(BRIGHTNESS*0.25,0),Max(BRIGHTNESS*0.25,0)\n\t\t\t\t\tEndIf\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "STEPS",
+      "phase": "current",
+      "line": 4539,
+      "source": "Case ACT_STEPS\n\t\t\t\tIf FloorTimer(PlayerFloor)= 1 Then\n\t\t\t\t\tFloorTimer(PlayerFloor)= 2\n\t\t\t\tElseIf FloorTimer(PlayerFloor)< 3000\n\t\t\t\t\tIf Distance2(EndX, FloorY, FloorZ)<6 Then \n\t\t\t\t\t\tPositionEntity SoundEmitter,FloorX+(FloorX-EndX)*1.1,FloorY,FloorZ\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor)+1\n\t\t\t\t\t\tIf FloorTimer(PlayerFloor) Mod 150 < Rand(50) Then\n\t\t\t\t\t\t\tEmitSound(loudstepsound, SoundEmitter)\n\t\t\t\t\t\t\tFloorTimer(PlayerFloor) = 51\n\t\t\t\t\t\tEndIf\n\t\t\t\t\tEndIf\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "BREATH",
+      "phase": "current",
+      "line": 4552,
+      "source": "Case ACT_BREATH  \n\t\t\t\tIf FloorTimer( PlayerFloor)= 1 Then\n\t\t\t\t\tFloorTimer(PlayerFloor)= 2\n\t\t\t\tElseIf FloorTimer(PlayerFloor)< 3000\n\t\t\t\t\tIf Distance2(EndX, FloorY, FloorZ)<7 Then \n\t\t\t\t\t\tPositionEntity SoundEmitter,FloorX+(FloorX-EndX)*1.1,FloorY,FloorZ\n\t\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor)+1\n\t\t\t\t\t\tIf (FloorTimer(PlayerFloor) Mod 600) < 10 Then\n\t\t\t\t\t\t\tEmitSound(BreathSFX, SoundEmitter)\n\t\t\t\t\t\t\tFloorTimer(PlayerFloor) = 11\n\t\t\t\t\t\tEndIf\n\t\t\t\t\tEndIf\n\t\t\t\tEndIf"
+    },
+    {
+      "event": "LOCK",
+      "phase": "current",
+      "line": 4813,
+      "source": "Case ACT_LOCK\n\t\t\t\tIf FloorTimer(PlayerFloor) =1 Then\n\t\t\t\t\tdoor = CreateObject()\n\t\t\t\t\tPositionEntity (door, 6.0, FloorY, -0.5)\n\t\t\t\t\tEntityTexture door,brickwalltexture\t\n\t\t\t\t\tEntityType door, hit_map\n\t\t\t\t\tScaleEntity door, 1, 1, 1\n\t\t\t\t\tFloorTimer(PlayerFloor) = 2\n\t\t\t\tEndIf\n\t\t\t\tIf Distance2(FloorX, FloorY, FloorZ)<2.0 And FloorTimer(PlayerFloor) = 2 Then\n\t\t\t\t\twall = CreateObject()\n\t\t\t\t\tScaleEntity(wall, 0.5,1,1.0)\n\t\t\t\t\tIf Floor(PlayerFloor/2.0)=Ceil(PlayerFloor/2.0) Then ;parillinen\n\t\t\t\t\t\tPositionEntity (wall, startx-0.5, FloorY, FloorZ)\n\t\t\t\t\tElse ;pariton\n\t\t\t\t\t\tPositionEntity (wall, startx+0.5, FloorY, FloorZ)\t\n\t\t\t\t\tEndIf\n\t\t\t\t\tEntityTexture wall,brickwalltexture\t\n\t\t\t\t\tEntityType wall, hit_map\n\t\t\t\t\tGameStarted = True\n\t\t\t\t\tBlurTimer = 200\n\t\t\t\t\tEmitSound(RoarSFX, SoundEmitter)\n\t\t\t\t\tChannelVolume (MusicChannel,0)\n\t\t\t\t\tMusicChannel = PlaySound(Music)\n\t\t\t\t\tFloorTimer(PlayerFloor)= 3\n\t\t\t\tEndIf\n\t\t\t\tIf FloorTimer(PlayerFloor) > 2 And FloorTimer(PlayerFloor) < 250 Then\n\t\t\t\t\n\t\t\t\t\tIf FloorTimer(PlayerFloor) < 101 Then ChannelVolume (MusicChannel,(FloorTimer(PlayerFloor)/100.0))\n\t\t\t\t\t\n\t\t\t\t\tMoveEntity(door, 0,0.007,0)\n\t\t\t\t\t\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 180 Then EmitSound (AmbientSFX(1),door)\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 340 Then EmitSound (AmbientSFX(16),door)\n\t\t\t\t\t\n\t\t\t\t\tr = FloorTimer(PlayerFloor)/10.0\n\t\t\t\t\t\n\t\t\t\t\tIf FloorTimer(PlayerFloor) < 150 Then \n\t\t\t\t\t\tTurnEntity(camera, Rnd(-1,1), Rnd(-1,1), Rnd(-1,1) )\n\t\t\t\t\tElse \n\t\t\t\t\t\tTurnEntity(camera, Rnd(-0.5,0.5), Rnd(-0.5,0.5), Rnd(-0.5,0.5))\n\t\t\t\t\tEndIf\n\t\t\t\t\tAmbientLight max(10,Brightness+24-r), max(10,Brightness+24-r), max(10,Brightness+24-r)\n\t\t\t\t\tCameraFogRange(camera, 1, 2.8+((min(4.0,250.0/FloorTimer(PlayerFloor)))-1.0))\n\t\t\t\t\t\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor) + 1\n\t\t\t\tEndIf\n\t\t\t\tIf FloorTimer(PlayerFloor) >= 250 Then\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 410 Then EmitSound (AmbientSFX(18),door)\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 510\n\t\t\t\t\t\tPlaySound (AmbientSFX(17))\t\n\t\t\t\t\tEndIf\t\t\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 610 Then \n\t\t\t\t\t\tEmitSound (AmbientSFX(2),SoundEmitter)\t\t\n\t\t\t\t\tEndIf\t\t\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 720\n\t\t\t\t\t\tPlaySound (AmbientSFX(18))\t\n\t\t\t\t\tEndIf\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 800 Or FloorTimer(PlayerFloor) = 840 Or FloorTimer(PlayerFloor) = 880\n\t\t\t\t\t\tPlaySound (loudstepsound)\t\n\t\t\t\t\tEndIf\n\t\t\t\t\t\t\t\t\t\t\n\t\t\t\t\tFloorTimer(PlayerFloor) = FloorTimer(PlayerFloor) + 1\n\t\t\t\t\tIf FloorTimer(PlayerFloor) = 1000 Then FloorTimer(PlayerFloor) = 0\n\t\t\t\tEndIf"
+    }
+  ]
+}

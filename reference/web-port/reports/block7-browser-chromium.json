@@ -1,0 +1,14 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "transitionPrefabHeldControllerAndAudio": "PASS",
+  "lowerCheckpointIntentAndRetry": "PASS; forced run remains ineligible, durable SDK storage is Block 12",
+  "spiderWorldTranslationAndGpuPixels": 10985,
+  "spiderRestartCleanup": "PASS",
+  "goRightThreeVoicesBothLocales": "PASS",
+  "goRightPairedActorsCleanup": "PASS",
+  "randomMetalAudioDisturbance": "PASS",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "nativeExecutableAndPhysicalDevices": "not tested"
+}

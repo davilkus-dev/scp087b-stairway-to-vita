@@ -1,0 +1,34 @@
+{
+  "patch": 4,
+  "baseline": "Patch 003",
+  "logicTests": {
+    "passed": 79,
+    "failed": 0
+  },
+  "independentCppEnemyTicks": 240,
+  "independentCppDeathTicks": 240,
+  "independentCppGlimpseScenarios": 28,
+  "sourcePoseFrames": 15,
+  "originalB3dSampleVerticesPerFrame": 60,
+  "actRegistryEntries": 53,
+  "cleanupCycles": 100,
+  "modelsValidated": 62,
+  "glbErrors": 0,
+  "build": "PASS strict TypeScript + Vite",
+  "browser": "PASS Chromium software GPU foundations and prior regressions",
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "dependenciesChanged": false,
+  "assetChanges": [
+    "assets/manifest.json: mental byte count",
+    "assets/models/mental-b06487ad91ae.glb: preserved all original KEYS chunks"
+  ],
+  "texturesAudioChanged": false,
+  "checkedTasks": "T001–T011, T013–T048",
+  "nextTask": "T049",
+  "referenceSha256": {
+    "tests/reference/block4-original.bb": "512c37ee746358048cc8e59c0d3e78cce1e37edd83fbfe30c326f64acca4888d",
+    "tests/fixtures/block4-pose.json": "641352f60dcb109ef7b98bf8b4d84685c64c5f0b8fc6bee10536d483fb4d32f2",
+    "tests/fixtures/block4-reference.json": "cd5a10b4eb2133a70b7d7e6238c592b8c427991e0a88c181873b5158b0787d55"
+  }
+}

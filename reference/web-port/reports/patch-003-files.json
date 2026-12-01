@@ -1,0 +1,112 @@
+{
+  "patch": 3,
+  "applyAfter": "SCP087_Patch_002_Block2.zip",
+  "deletedFiles": [],
+  "changedFiles": [
+    {
+      "path": "README.md",
+      "previousSha256": "0b2fd92fb837bd3f0ba378f6fd68af57e67d2a781ee353b8686a480f2b95db4c",
+      "sha256": "5c13ff1728b988e942d1a1a03c7541826a13de06fe91ff182b9d95948870e682"
+    },
+    {
+      "path": "docs/PATCH_003.md",
+      "previousSha256": null,
+      "sha256": "0c15da250603834edda85f07cd398e6b342e70778ad2d399b38db7e90731e21b"
+    },
+    {
+      "path": "docs/SCP087_Implementation_Backlog.md",
+      "previousSha256": "1a37eec61888c9e5f8a1835797a234d3ff89a3555c7504bf5a64813068217c0c",
+      "sha256": "8ab9080b0059ed2de0e3148e15928709adf0fab4a312281e34c4dfce6c41d4a2"
+    },
+    {
+      "path": "docs/STARTER_STATUS.md",
+      "previousSha256": "14c1f9d422e11c1c54ec945e2b21dc294164f21fe1ebfe5b3fa6fd20d31fdd5b",
+      "sha256": "87466541eb3a6d4d3294d5d8fd9d9e5f3aec855ed5d85cd8002938d1d6f46425"
+    },
+    {
+      "path": "reports/block2-browser-chromium.json",
+      "previousSha256": "4c51165076f868c2989b85079dd775b69b04b0fa18b9d317387a2700462d5b51",
+      "sha256": "fb48d015efba072b0b98943f5aecb73733c29b90ac8fd13cb084d657243bf6d8"
+    },
+    {
+      "path": "reports/block3-browser-chromium.json",
+      "previousSha256": null,
+      "sha256": "e0d4a37c239ff60c4be6d006a6178df05c103f35015f06bdc2f9126aab600539"
+    },
+    {
+      "path": "reports/block3-validation.json",
+      "previousSha256": null,
+      "sha256": "7bca3d70d6862c28b90068aee36b3c4ddb295c7d9cdbedddb5e6774eb45edf2e"
+    },
+    {
+      "path": "src/game/atmosphere.ts",
+      "previousSha256": "03e5c55ae608ba4668c155421ad56f0a51add684d7f0eec158779a1133134ce3",
+      "sha256": "b123ae02fc9f7b4a09b02c4f9fb07843d35337c8cc8303c089a7a04551ba224d"
+    },
+    {
+      "path": "src/game/collision.ts",
+      "previousSha256": "33bed2ee992c6591216a35887fad8a83075869f3f8855467ebb1263b48e8beac",
+      "sha256": "195fc441257d7f0ec371ac04f907b70dfe5640649272706d9946072c8c0b71fc"
+    },
+    {
+      "path": "src/game/generation.ts",
+      "previousSha256": null,
+      "sha256": "1742f4894d29f789db3efd989cb6233ee1bdec8139f3de1d80f72d6ec20a58c3"
+    },
+    {
+      "path": "src/game/random.ts",
+      "previousSha256": "ca565ba55c30ea780a66656e7469d26b61c4dd61c5c2d46ac3c4c89f67b642ad",
+      "sha256": "766bd8e9f1d82ffeca82147efc5fcae869b1e76e11a53a46cdb215fabb52929e"
+    },
+    {
+      "path": "src/main.ts",
+      "previousSha256": "09142458215d1a5594a46236ccc08bf50eac5e6973a8bc4a913cab34eacf07ac",
+      "sha256": "d909fc986a1276f7bdff792994422d532304fa0c6d1fd784ad49b23dec076ab0"
+    },
+    {
+      "path": "src/render/rooms.ts",
+      "previousSha256": "9c1ac558b4913c9577bead1b5b6f453e01b3c99ac84f9f1fab66909d8835187b",
+      "sha256": "3def067e1f4e7375042c15ed87835bb4095461ec30978bdfb0c99807fae6e674"
+    },
+    {
+      "path": "src/render/sign-atlas.ts",
+      "previousSha256": null,
+      "sha256": "60e9b357a096f4d247816d68cab0a718dbbbdec0b30b10f1092240e8b0aaf5e6"
+    },
+    {
+      "path": "tests/block3.test.mjs",
+      "previousSha256": null,
+      "sha256": "6054bb61353d1a72ebbcf840bd3964d02765cea6074a9a020ca9378a3093f82a"
+    },
+    {
+      "path": "tests/browser.py",
+      "previousSha256": "9b506bf4ea9ca0c0be364482eb7fd91f3a763b85b35979738fd401f6b59eb1d6",
+      "sha256": "f1fae2d599013ac8cd1ae8faad1c1c23dc5f2ea06ea78d6aaca01c703903a07b"
+    },
+    {
+      "path": "tests/fixtures/block3-golden.json",
+      "previousSha256": null,
+      "sha256": "20012ecc0c499fb9a89884648f5682734684186f9083b7edc468f460ba8e3a06"
+    },
+    {
+      "path": "tests/fixtures/block3-rng.json",
+      "previousSha256": null,
+      "sha256": "36fddf12e648d5667b6a16d9af81c8b436af2ff3c0908fc9bca27202729af88f"
+    },
+    {
+      "path": "tests/reference/block3_reference.py",
+      "previousSha256": null,
+      "sha256": "8c50ec40a929b53f2fbaccba4f3e1edb94bdc21789e2c43c17de800046590e46"
+    },
+    {
+      "path": "tests/reference/block3_rng.cpp",
+      "previousSha256": null,
+      "sha256": "aa940f19325dda66034579e637862c4f1e30a654ca698a0c8956193208b5fcd0"
+    },
+    {
+      "path": "tests/reference/generation-original.bb",
+      "previousSha256": null,
+      "sha256": "c4d2e0701b5e32ac663d73917e9a42e806e870a69999db2368269e44e4993422"
+    }
+  ]
+}

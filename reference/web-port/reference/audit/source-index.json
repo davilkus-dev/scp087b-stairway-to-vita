@@ -1,0 +1,2202 @@
+{
+  "bumpmapping.bb": {
+    "lines": 166,
+    "functions": [
+      {
+        "name": "InitBump",
+        "line": 9
+      },
+      {
+        "name": "LoadLightBox",
+        "line": 40
+      },
+      {
+        "name": "RenderLight",
+        "line": 89
+      }
+    ],
+    "loaders": [],
+    "missing_literal_paths": [],
+    "acts": [],
+    "event_cases": [],
+    "animation_calls": []
+  },
+  "dreamfilter.bb": {
+    "lines": 41,
+    "functions": [
+      {
+        "name": "CreateBlurImage",
+        "line": 3
+      },
+      {
+        "name": "UpdateBlur",
+        "line": 35
+      }
+    ],
+    "loaders": [],
+    "missing_literal_paths": [],
+    "acts": [],
+    "event_cases": [],
+    "animation_calls": []
+  },
+  "game.bb": {
+    "lines": 5950,
+    "functions": [
+      {
+        "name": "min",
+        "line": 1870
+      },
+      {
+        "name": "max",
+        "line": 1874
+      },
+      {
+        "name": "even",
+        "line": 1878
+      },
+      {
+        "name": "CurveValue",
+        "line": 1882
+      },
+      {
+        "name": "MouseLook",
+        "line": 1886
+      },
+      {
+        "name": "UpdateEnemies",
+        "line": 1943
+      },
+      {
+        "name": "CreateEnemy",
+        "line": 2002
+      },
+      {
+        "name": "CreateFloor",
+        "line": 2042
+      },
+      {
+        "name": "CreateObject",
+        "line": 2121
+      },
+      {
+        "name": "CreateGlimpse",
+        "line": 2129
+      },
+      {
+        "name": "UpdateGlimpses",
+        "line": 2137
+      },
+      {
+        "name": "CreateGlimpses",
+        "line": 2157
+      },
+      {
+        "name": "Animate2",
+        "line": 2186
+      },
+      {
+        "name": "GetMentalRoomMesh",
+        "line": 2192
+      },
+      {
+        "name": "CreateMap",
+        "line": 2219
+      },
+      {
+        "name": "DrawFloorMarkers",
+        "line": 2799
+      },
+      {
+        "name": "CheckHit",
+        "line": 2871
+      },
+      {
+        "name": "UpdateFloors",
+        "line": 2885
+      },
+      {
+        "name": "Distance2",
+        "line": 5341
+      },
+      {
+        "name": "RestartGame",
+        "line": 5348
+      },
+      {
+        "name": "Kill",
+        "line": 5429
+      },
+      {
+        "name": "TeleportToFloor",
+        "line": 5537
+      },
+      {
+        "name": "GetINIString",
+        "line": 5564
+      },
+      {
+        "name": "GetINIInt",
+        "line": 5585
+      },
+      {
+        "name": "GetINIFloat",
+        "line": 5596
+      },
+      {
+        "name": "WordWrap",
+        "line": 5601
+      },
+      {
+        "name": "PutINIValue",
+        "line": 5634
+      },
+      {
+        "name": "INI_FileToString",
+        "line": 5717
+      },
+      {
+        "name": "INI_CreateSection",
+        "line": 5731
+      },
+      {
+        "name": "INI_CreateKey",
+        "line": 5739
+      },
+      {
+        "name": "MouseOn",
+        "line": 5746
+      },
+      {
+        "name": "rInput",
+        "line": 5755
+      },
+      {
+        "name": "InputBox",
+        "line": 5774
+      },
+      {
+        "name": "Download",
+        "line": 5802
+      }
+    ],
+    "loaders": [
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Button.ogg",
+        "line": 16,
+        "code": "Global ButtonSFX = LoadSound(\"SFX\\Button.ogg\")"
+      },
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "verdana",
+        "line": 38,
+        "code": "MenuFont1 = LoadFont(\"verdana\",16)"
+      },
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "GFX/Courier.ttf",
+        "line": 39,
+        "code": "MenuFont2=LoadFont( \"GFX\\Courier.ttf\",16)"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher.jpg",
+        "line": 80,
+        "code": "launchertex =\t\t LoadImage(\"GFX\\launcher.jpg\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_a1.png",
+        "line": 81,
+        "code": "launchertex_a1 =\t LoadImage(\"GFX\\launcher_a1.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_a2.png",
+        "line": 82,
+        "code": "launchertex_a2 =\t LoadImage(\"GFX\\launcher_a2.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_a1_s1.png",
+        "line": 83,
+        "code": "launchertex_a1_s1 =  LoadImage(\"GFX\\launcher_a1_s1.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_a1_s2.png",
+        "line": 84,
+        "code": "launchertex_a1_s2 =  LoadImage(\"GFX\\launcher_a1_s2.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_s1.png",
+        "line": 85,
+        "code": "launchertex_s1 = \t LoadImage(\"GFX\\launcher_s1.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/launcher_s2.png",
+        "line": 86,
+        "code": "launchertex_s2 = \t LoadImage(\"GFX\\launcher_s2.png\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/scp.jpg",
+        "line": 384,
+        "code": "tempImg = LoadImage(\"GFX\\scp.jpg\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/scplogo.png",
+        "line": 389,
+        "code": "Global LogoImg = LoadImage(\"GFX\\scplogo.png\")"
+      },
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "GFX/Courier.ttf",
+        "line": 392,
+        "code": "Global font1=LoadFont( \"GFX\\Courier.ttf\",18 )"
+      },
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "GFX/pretext.ttf",
+        "line": 393,
+        "code": "Global font=LoadFont( \"GFX\\pretext.ttf\",128 )"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/brickwall.jpg",
+        "line": 496,
+        "code": "Global brickwalltexture = LoadTexture(\"GFX\\brickwall.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/brickwall_a2.jpg",
+        "line": 497,
+        "code": "Global brickwalltexture_a2 = LoadTexture(\"GFX\\brickwall_a2.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/white.jpg",
+        "line": 498,
+        "code": "Global whitetexture = LoadTexture(\"GFX\\white.jpg\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 499,
+        "code": "Global sign = LoadImage(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Monsters/step",
+        "line": 525,
+        "code": "MonsterStepSFX(i)=Load3DSound(\"SFX\\Monsters\\step\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Player/step",
+        "line": 528,
+        "code": "StepSFX(i)=Load3DSound(\"SFX\\Player\\step\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Player/run",
+        "line": 529,
+        "code": "RunSFX(i)=Load3DSound(\"SFX\\Player\\run\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Player/breath",
+        "line": 534,
+        "code": "RunBreathSFX(i)=LoadSound(\"SFX\\Player\\breath\"+i+\".ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Player/breath3.ogg",
+        "line": 537,
+        "code": "RunBreathSFX(3)=LoadSound(\"SFX\\Player\\breath3.ogg\")"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Events/loudstep.ogg",
+        "line": 541,
+        "code": "loudstepsound=Load3DSound(\"SFX\\Events\\loudstep.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Horror/horror",
+        "line": 544,
+        "code": "HorrorSFX(i)=LoadSound(\"SFX\\Horror\\horror\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/death.ogg",
+        "line": 546,
+        "code": "Global DeathSFX = LoadSound(\"SFX\\death.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/roar.ogg",
+        "line": 548,
+        "code": "Global RoarSFX = LoadSound(\"SFX\\Events\\roar.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/breath.ogg",
+        "line": 549,
+        "code": "Global BreathSFX = LoadSound(\"SFX\\Events\\breath.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/stone.ogg",
+        "line": 550,
+        "code": "Global StoneSFX = LoadSound(\"SFX\\Events\\stone.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/no.ogg",
+        "line": 551,
+        "code": "Global NoSFX = LoadSound(\"SFX\\Monsters\\no.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/behind.ogg",
+        "line": 552,
+        "code": "Global BehindSFX = LoadSound(\"SFX\\Monsters\\behind.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/wait.ogg",
+        "line": 553,
+        "code": "Global WaitSFX = LoadSound(\"SFX\\Monsters\\wait.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/columnmove.ogg",
+        "line": 554,
+        "code": "Global ColumnmoveSFX = LoadSound(\"SFX\\Events\\columnmove.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/light.ogg",
+        "line": 555,
+        "code": "Global LightSFX = LoadSound(\"SFX\\Events\\light.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/act_radio6.ogg",
+        "line": 556,
+        "code": "Global ActRadioSFX = LoadSound(\"SFX\\Monsters\\act_radio6.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/dontlook_reverb.ogg",
+        "line": 557,
+        "code": "Global DontlookSFXReverb = LoadSound(\"SFX\\Monsters\\dontlook_reverb.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/dontlook.ogg",
+        "line": 558,
+        "code": "Global DontlookSFX = LoadSound(\"SFX\\Monsters\\dontlook.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Player/damage.ogg",
+        "line": 559,
+        "code": "Global DamageSFX = LoadSound(\"SFX\\Player\\damage.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/crush1.ogg",
+        "line": 560,
+        "code": "Global Crush1SFX = LoadSound(\"SFX\\Events\\crush1.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/crush2.ogg",
+        "line": 561,
+        "code": "Global Crush2SFX = LoadSound(\"SFX\\Events\\crush2.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/bell.ogg",
+        "line": 562,
+        "code": "Global BellSFX = LoadSound(\"SFX\\Events\\bell.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/eyekiller.ogg",
+        "line": 563,
+        "code": "Global EyeKillerSFX = LoadSound(\"SFX\\Monsters\\eyekiller.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/transition.ogg",
+        "line": 564,
+        "code": "Global TransitionSFX = LoadSound(\"SFX\\Events\\transition.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Other/spider.ogg",
+        "line": 565,
+        "code": "Global SpiderSFX = LoadSound(\"SFX\\Other\\spider.ogg\")"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Ambients/ambient",
+        "line": 571,
+        "code": "AmbientSFX(i)=Load3DSound(\"SFX\\Ambients\\ambient\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Radio/radio",
+        "line": 576,
+        "code": "RadioSFX(i)=LoadSound(\"SFX\\Radio\\radio\"+(i+1)+\".ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/The Beginning.ogg",
+        "line": 579,
+        "code": "Global MusicIntro = LoadSound(\"SFX\\Music\\The Beginning.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Deep Hell.ogg",
+        "line": 580,
+        "code": "Global MusicDeep = LoadSound(\"SFX\\Music\\Deep Hell.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Ice Demon.ogg",
+        "line": 581,
+        "code": "Global MusicSecondArea = LoadSound(\"SFX\\Music\\Ice Demon.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Elevator.ogg",
+        "line": 582,
+        "code": "Global MusicElevator = LoadSound(\"SFX\\Music\\Elevator.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Gathering Darkness.ogg",
+        "line": 583,
+        "code": "Global Music = LoadSound(\"SFX\\Music\\Gathering Darkness.ogg\"), MusicChannel"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/chase.ogg",
+        "line": 584,
+        "code": "Global ChaseSFX = LoadSound(\"SFX\\Events\\chase.ogg\"), ChaseChannel"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Monsters/dontlook.ogg",
+        "line": 585,
+        "code": "Global SoundSFX = Load3DSound(\"SFX\\Monsters\\dontlook.ogg\"), SoundChannel"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Monsters/dontlook_reverb.ogg",
+        "line": 586,
+        "code": "Global SoundSFXReverb = Load3DSound(\"SFX\\Monsters\\dontlook_reverb.ogg\"), SoundChannelReverb"
+      },
+      {
+        "loader": "Load3DSound",
+        "path_or_prefix": "SFX/Radio/radioMusic.ogg",
+        "line": 588,
+        "code": "Global RadioMusic = Load3DSound(\"SFX\\Radio\\radioMusic.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/match.ogg",
+        "line": 590,
+        "code": "Global FireOn = LoadSound(\"SFX\\Events\\match.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/fireout.ogg",
+        "line": 591,
+        "code": "Global FireOff = LoadSound(\"SFX\\Events\\fireout.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/transision.ogg",
+        "line": 593,
+        "code": "Global TransisionSFX = LoadSound(\"SFX\\Events\\transision.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/dontgoleft.ogg",
+        "line": 596,
+        "code": "GoRightSFX(0) = LoadSound(\"SFX\\Monsters\\dontgoleft.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/goright.ogg",
+        "line": 597,
+        "code": "GoRightSFX(1) = LoadSound(\"SFX\\Monsters\\goright.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/youwillstayforever.ogg",
+        "line": 598,
+        "code": "GoRightSFX(2) = LoadSound(\"SFX\\Monsters\\youwillstayforever.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/bellEnding.ogg",
+        "line": 601,
+        "code": "Global BellEndingSFX = LoadSound(\"SFX\\Events\\bellEnding.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Escape.ogg",
+        "line": 602,
+        "code": "Global EscapeSFX = LoadSound(\"SFX\\Music\\Escape.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Last Seconds Of Life.ogg",
+        "line": 603,
+        "code": "Global LastSecondsOfLifeSFX = LoadSound(\"SFX\\Music\\Last Seconds Of Life.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Music/Ending.ogg",
+        "line": 604,
+        "code": "Global EndingSFX = LoadSound(\"SFX\\Music\\Ending.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Radio/radioEnding.ogg",
+        "line": 605,
+        "code": "Global RadioEndingSFX = LoadSound(\"SFX\\Radio\\radioEnding.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/lightsOn.ogg",
+        "line": 606,
+        "code": "Global LightsOnSFX = LoadSound(\"SFX\\Events\\lightsOn.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/PDExplosion.ogg",
+        "line": 608,
+        "code": "Global PDExplosionSFX = LoadSound(\"SFX\\PDExplosion.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/metal.ogg",
+        "line": 609,
+        "code": "Global MetalSFX = LoadSound(\"SFX\\Events\\metal.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/youarebrave.ogg",
+        "line": 610,
+        "code": "Global YouAreBraveSFX = LoadSound(\"SFX\\Monsters\\youarebrave.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/ambient_cave.ogg",
+        "line": 612,
+        "code": "Global AmbientCaveSFX = LoadSound(\"SFX\\Events\\ambient_cave.ogg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/mental.jpg",
+        "line": 625,
+        "code": "Global mental = LoadTexture(\"GFX\\npc\\mental.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/173.jpg",
+        "line": 626,
+        "code": "Global tex173 = LoadTexture(\"GFX\\npc\\173.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/eyekiller.jpg",
+        "line": 627,
+        "code": "Global eyekiller = LoadTexture(\"GFX\\npc\\eyekiller.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/clothwander.jpg",
+        "line": 628,
+        "code": "Global clothwandertex = LoadTexture(\"GFX\\npc\\clothwander.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/unknown.jpg",
+        "line": 629,
+        "code": "Global unknownTex = LoadTexture(\"GFX\\npc\\unknown.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/glimpse1.png",
+        "line": 632,
+        "code": "GlimpseTextures(0)= LoadTexture(\"GFX\\npc\\glimpse1.png\",1+2)"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/glimpse2.png",
+        "line": 633,
+        "code": "GlimpseTextures(1)= LoadTexture(\"GFX\\npc\\glimpse2.png\",1+2)"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/glimpse3.png",
+        "line": 634,
+        "code": "GlimpseTextures(2)= LoadTexture(\"GFX\\npc\\glimpse3.png\",1+2)"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/glimpse4.png",
+        "line": 635,
+        "code": "GlimpseTextures(3)= LoadTexture(\"GFX\\npc\\glimpse4.png\",1+2)"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/fog.jpg",
+        "line": 661,
+        "code": "VignetteTexture = LoadTexture(\"GFX\\fog.jpg\", 1)"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/intro1.ogg",
+        "line": 732,
+        "code": "intro1SFX = LoadSound(\"SFX\\intro1.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/intro2.ogg",
+        "line": 733,
+        "code": "intro2SFX = LoadSound(\"SFX\\intro2.ogg\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/intro",
+        "line": 737,
+        "code": "introimg(i) = LoadImage(\"GFX\\intro\"+(i+1)+\".jpg\")"
+      },
+      {
+        "loader": "LoadImage",
+        "path_or_prefix": "GFX/scpdone.jpg",
+        "line": 746,
+        "code": "tempImg = LoadImage(\"GFX\\scpdone.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 1596,
+        "code": "EntityTexture GetChild(Players(i)\\Pivot,1),LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadAnimMesh",
+        "path_or_prefix": "GFX/npc/mental.b3d",
+        "line": 2018,
+        "code": "enemy\\obj = LoadAnimMesh(\"GFX\\npc\\mental.b3d\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map0.x",
+        "line": 2221,
+        "code": "map0 = LoadMesh(\"GFX\\map0.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map.x",
+        "line": 2222,
+        "code": "map = LoadMesh(\"GFX\\map.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map1.x",
+        "line": 2223,
+        "code": "map1 = LoadMesh(\"GFX\\map1.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map2.x",
+        "line": 2224,
+        "code": "map2 = LoadMesh(\"GFX\\map2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map3.x",
+        "line": 2225,
+        "code": "map3 = LoadMesh(\"GFX\\map3.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map4.x",
+        "line": 2226,
+        "code": "map4 = LoadMesh(\"GFX\\map4.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map5.x",
+        "line": 2227,
+        "code": "map5 = LoadMesh(\"GFX\\map5.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map6.x",
+        "line": 2228,
+        "code": "map6 = LoadMesh(\"GFX\\map6.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map7.x",
+        "line": 2229,
+        "code": "map7 = LoadMesh(\"GFX\\map7.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map8.x",
+        "line": 2230,
+        "code": "map8 = LoadMesh(\"GFX\\map8.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map9.x",
+        "line": 2231,
+        "code": "map9 = LoadMesh(\"GFX\\map9.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map10.x",
+        "line": 2232,
+        "code": "map10 = LoadMesh(\"GFX\\map10.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map11.x",
+        "line": 2233,
+        "code": "map11 = LoadMesh(\"GFX\\map11.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map12.x",
+        "line": 2234,
+        "code": "map12 = LoadMesh(\"GFX\\map12.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map13.x",
+        "line": 2235,
+        "code": "map13 = LoadMesh(\"GFX\\map13.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map14.x",
+        "line": 2236,
+        "code": "map14 = LoadMesh(\"GFX\\map14.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map15.x",
+        "line": 2237,
+        "code": "map15 = LoadMesh(\"GFX\\map15.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map16.x",
+        "line": 2238,
+        "code": "map16 = LoadMesh(\"GFX\\map16.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map17.x",
+        "line": 2239,
+        "code": "map17 = LoadMesh(\"GFX\\map17.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map18.x",
+        "line": 2240,
+        "code": "map18 = LoadMesh(\"GFX\\map18.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map19.x",
+        "line": 2241,
+        "code": "map19 = LoadMesh(\"GFX\\map19.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map20.x",
+        "line": 2242,
+        "code": "map20 = LoadMesh(\"GFX\\map20.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map21.x",
+        "line": 2243,
+        "code": "map21 = LoadMesh(\"GFX\\map21.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map22.x",
+        "line": 2244,
+        "code": "map22 = LoadMesh(\"GFX\\map22.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map23.x",
+        "line": 2245,
+        "code": "map23 = LoadMesh(\"GFX\\map23.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/ending.x",
+        "line": 2246,
+        "code": "map24 = LoadMesh(\"GFX\\ending.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map26.x",
+        "line": 2247,
+        "code": "map26 = LoadMesh(\"GFX\\map26.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map27.x",
+        "line": 2248,
+        "code": "map27 = LoadMesh(\"GFX\\map27.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map28.x",
+        "line": 2249,
+        "code": "map28 = LoadMesh(\"GFX\\map28.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/act_maze.x",
+        "line": 2250,
+        "code": "map_maze = LoadMesh(\"GFX\\act_maze.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/elevator.x",
+        "line": 2251,
+        "code": "elevator = LoadMesh(\"GFX\\elevator.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/mapending.x",
+        "line": 2252,
+        "code": "mapending = LoadMesh(\"GFX\\mapending.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/mapnothing.x",
+        "line": 2253,
+        "code": "mapnothing = LoadMesh(\"GFX\\mapnothing.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_a1_transition.x",
+        "line": 2254,
+        "code": "map_transition = LoadMesh(\"GFX\\map_a1_transition.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_elevator.x",
+        "line": 2255,
+        "code": "map_elevator = LoadMesh(\"GFX\\map_elevator.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_elevator_end.x",
+        "line": 2256,
+        "code": "map_elevator_end = LoadMesh(\"GFX\\map_elevator_end.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/endingScene.b3d",
+        "line": 2257,
+        "code": "map_endingScene = LoadMesh(\"GFX\\endingScene.b3d\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map0_a2.x",
+        "line": 2260,
+        "code": "map0_a2 = LoadMesh(\"GFX\\map0_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_a2.x",
+        "line": 2261,
+        "code": "map_a2 = LoadMesh(\"GFX\\map_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map1_a2.x",
+        "line": 2262,
+        "code": "map1_a2 = LoadMesh(\"GFX\\map1_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map2_a2.x",
+        "line": 2263,
+        "code": "map2_a2 = LoadMesh(\"GFX\\map2_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map3_a2.x",
+        "line": 2264,
+        "code": "map3_a2 = LoadMesh(\"GFX\\map3_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map4_a2.x",
+        "line": 2265,
+        "code": "map4_a2 = LoadMesh(\"GFX\\map4_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map5_a2.x",
+        "line": 2266,
+        "code": "map5_a2 = LoadMesh(\"GFX\\map5_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map6_a2.x",
+        "line": 2267,
+        "code": "map6_a2 = LoadMesh(\"GFX\\map6_a2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/mapending_a2.x",
+        "line": 2268,
+        "code": "mapending_a2 = LoadMesh(\"GFX\\mapending_a2.x\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/map/door.jpg",
+        "line": 2278,
+        "code": "doortexture = LoadTexture(\"GFX\\map\\door.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/map/label.jpg",
+        "line": 2286,
+        "code": "labeltexture = LoadTexture(\"GFX\\map\\label.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/brickwall.jpg",
+        "line": 2910,
+        "code": "brick = LoadTexture(\"GFX\\brickwall.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/brickwall.jpg",
+        "line": 2966,
+        "code": "brick = LoadTexture(\"GFX\\brickwall.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3471,
+        "code": "EntityTexture btn3,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3622,
+        "code": "EntityTexture btn,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/white.jpg",
+        "line": 3836,
+        "code": "EntityTexture platform1,LoadTexture(\"GFX\\white.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/white.jpg",
+        "line": 3842,
+        "code": "EntityTexture platform2,LoadTexture(\"GFX\\white.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3848,
+        "code": "EntityTexture btn1,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3854,
+        "code": "EntityTexture btn2,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3860,
+        "code": "EntityTexture btn3,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3866,
+        "code": "EntityTexture btn4,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 3872,
+        "code": "EntityTexture btn5,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/map/door.jpg",
+        "line": 4105,
+        "code": "doortexture = LoadTexture(\"GFX\\map\\door.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 4111,
+        "code": "EntityTexture btn1,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 4117,
+        "code": "EntityTexture btn2,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadAnimMesh",
+        "path_or_prefix": "GFX/map/spider.x",
+        "line": 4428,
+        "code": "spider = LoadAnimMesh(\"GFX\\map\\spider.x\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/sign.jpg",
+        "line": 4639,
+        "code": "EntityTexture btn1,LoadTexture(\"GFX\\sign.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/brickwall.jpg",
+        "line": 5022,
+        "code": "brick = LoadTexture(\"GFX\\brickwall.jpg\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map/radio.x",
+        "line": 5174,
+        "code": "Radio = LoadMesh(\"GFX\\map\\radio.x\")"
+      }
+    ],
+    "missing_literal_paths": [
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "GFX/Courier.ttf",
+        "line": 39,
+        "code": "MenuFont2=LoadFont( \"GFX\\Courier.ttf\",16)"
+      },
+      {
+        "loader": "LoadFont",
+        "path_or_prefix": "GFX/Courier.ttf",
+        "line": 392,
+        "code": "Global font1=LoadFont( \"GFX\\Courier.ttf\",18 )"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Monsters/act_radio6.ogg",
+        "line": 556,
+        "code": "Global ActRadioSFX = LoadSound(\"SFX\\Monsters\\act_radio6.ogg\")"
+      },
+      {
+        "loader": "LoadSound",
+        "path_or_prefix": "SFX/Events/transision.ogg",
+        "line": 593,
+        "code": "Global TransisionSFX = LoadSound(\"SFX\\Events\\transision.ogg\")"
+      }
+    ],
+    "acts": [
+      {
+        "name": "ACT_STEPS",
+        "id": 1,
+        "line": 507
+      },
+      {
+        "name": "ACT_LIGHTS",
+        "id": 2,
+        "line": 507
+      },
+      {
+        "name": "ACT_FLASH",
+        "id": 3,
+        "line": 507
+      },
+      {
+        "name": "ACT_WALK",
+        "id": 4,
+        "line": 507
+      },
+      {
+        "name": "ACT_KALLE",
+        "id": 6,
+        "line": 507
+      },
+      {
+        "name": "ACT_BREATH",
+        "id": 7,
+        "line": 507
+      },
+      {
+        "name": "ACT_PROCEED",
+        "id": 8,
+        "line": 508
+      },
+      {
+        "name": "ACT_TRAP",
+        "id": 9,
+        "line": 508
+      },
+      {
+        "name": "ACT_173",
+        "id": 11,
+        "line": 508
+      },
+      {
+        "name": "ACT_CELL",
+        "id": 12,
+        "line": 508
+      },
+      {
+        "name": "ACT_LOCK",
+        "id": 13,
+        "line": 508
+      },
+      {
+        "name": "ACT_RADIO2",
+        "id": 15,
+        "line": 509
+      },
+      {
+        "name": "ACT_RADIO3",
+        "id": 16,
+        "line": 509
+      },
+      {
+        "name": "ACT_RADIO4",
+        "id": 17,
+        "line": 509
+      },
+      {
+        "name": "ACT_TRICK1",
+        "id": 18,
+        "line": 509
+      },
+      {
+        "name": "ACT_TRICK2",
+        "id": 19,
+        "line": 509
+      },
+      {
+        "name": "ACT_ROAR",
+        "id": 20,
+        "line": 510
+      },
+      {
+        "name": "ACT_DARKNESS",
+        "id": 21,
+        "line": 510
+      },
+      {
+        "name": "ACT_WAIT",
+        "id": 22,
+        "line": 510
+      },
+      {
+        "name": "ACT_BEHIND",
+        "id": 23,
+        "line": 510
+      },
+      {
+        "name": "ACT_CHARGE173",
+        "id": 24,
+        "line": 510
+      },
+      {
+        "name": "ACT_ENDING",
+        "id": 25,
+        "line": 510
+      },
+      {
+        "name": "ACT_LIGHT",
+        "id": 26,
+        "line": 510
+      },
+      {
+        "name": "ACT_ELEVATOR",
+        "id": 27,
+        "line": 510
+      },
+      {
+        "name": "ACT_BLUR",
+        "id": 28,
+        "line": 511
+      },
+      {
+        "name": "ACT_BROKENROOM",
+        "id": 29,
+        "line": 511
+      },
+      {
+        "name": "ACT_173_2",
+        "id": 30,
+        "line": 511
+      },
+      {
+        "name": "ACT_BIGSTAIRSROOM",
+        "id": 31,
+        "line": 511
+      },
+      {
+        "name": "ACT_MAZE",
+        "id": 32,
+        "line": 511
+      },
+      {
+        "name": "ACT_NOTHING",
+        "id": 33,
+        "line": 511
+      },
+      {
+        "name": "ACT_RUN",
+        "id": 34,
+        "line": 511
+      },
+      {
+        "name": "ACT_RUN_2",
+        "id": 35,
+        "line": 511
+      },
+      {
+        "name": "ACT_RUN_3",
+        "id": 36,
+        "line": 512
+      },
+      {
+        "name": "ACT_RUN_4",
+        "id": 37,
+        "line": 512
+      },
+      {
+        "name": "ACT_ILLUSIONS",
+        "id": 38,
+        "line": 512
+      },
+      {
+        "name": "ACT_ILLUSIONS_2",
+        "id": 39,
+        "line": 512
+      },
+      {
+        "name": "ACT_HALLWAYTRAP",
+        "id": 40,
+        "line": 512
+      },
+      {
+        "name": "ACT_TRICK3",
+        "id": 41,
+        "line": 512
+      },
+      {
+        "name": "ACT_ENDING_2",
+        "id": 42,
+        "line": 512
+      },
+      {
+        "name": "ACT_TRANSITION",
+        "id": 43,
+        "line": 512
+      },
+      {
+        "name": "ACT_ATTENTION",
+        "id": 44,
+        "line": 512
+      },
+      {
+        "name": "ACT_ELEVATOR_START",
+        "id": 45,
+        "line": 513
+      },
+      {
+        "name": "ACT_ELEVATOR_END",
+        "id": 46,
+        "line": 513
+      },
+      {
+        "name": "ACT_FLASH_2",
+        "id": 47,
+        "line": 513
+      },
+      {
+        "name": "ACT_CELL_2",
+        "id": 48,
+        "line": 513
+      },
+      {
+        "name": "ACT_CORNER_TRAP",
+        "id": 49,
+        "line": 513
+      },
+      {
+        "name": "ACT_MENTAL_TRAP",
+        "id": 50,
+        "line": 513
+      },
+      {
+        "name": "ACT_TURNAROUND",
+        "id": 51,
+        "line": 513
+      },
+      {
+        "name": "ACT_UNKNOWN",
+        "id": 52,
+        "line": 513
+      },
+      {
+        "name": "ACT_SPIDER",
+        "id": 53,
+        "line": 513
+      },
+      {
+        "name": "ACT_SUDDEN_ATTACK",
+        "id": 54,
+        "line": 513
+      },
+      {
+        "name": "ACT_GORIGHT",
+        "id": 55,
+        "line": 514
+      },
+      {
+        "name": "ACT_RANDOM_SOUND",
+        "id": 56,
+        "line": 514
+      }
+    ],
+    "event_cases": [
+      {
+        "case": "Case ACT_LIGHT",
+        "line": 2562
+      },
+      {
+        "case": "Case ACT_GORIGHT",
+        "line": 2570
+      },
+      {
+        "case": "Case ACT_SUDDEN_ATTACK",
+        "line": 2572
+      },
+      {
+        "case": "Case ACT_173",
+        "line": 2574
+      },
+      {
+        "case": "Case ACT_173_2",
+        "line": 2576
+      },
+      {
+        "case": "Case ACT_CELL",
+        "line": 2578
+      },
+      {
+        "case": "Case ACT_CELL_2",
+        "line": 2580
+      },
+      {
+        "case": "Case ACT_CORNER_TRAP",
+        "line": 2582
+      },
+      {
+        "case": "Case ACT_TRICK1",
+        "line": 2584
+      },
+      {
+        "case": "Case ACT_TRICK2",
+        "line": 2586
+      },
+      {
+        "case": "Case ACT_RUN, ACT_RUN_4, ACT_WALK, ACT_LIGHTS, ACT_TRAP, ACT_LOCK, ACT_CHARGE173",
+        "line": 2588
+      },
+      {
+        "case": "Case ACT_WAIT",
+        "line": 2590
+      },
+      {
+        "case": "Case ACT_BEHIND",
+        "line": 2592
+      },
+      {
+        "case": "Case ACT_ELEVATOR",
+        "line": 2594
+      },
+      {
+        "case": "Case ACT_BLUR",
+        "line": 2596
+      },
+      {
+        "case": "Case ACT_BROKENROOM",
+        "line": 2598
+      },
+      {
+        "case": "Case ACT_BIGSTAIRSROOM",
+        "line": 2600
+      },
+      {
+        "case": "Case ACT_173_2",
+        "line": 2602
+      },
+      {
+        "case": "Case ACT_MENTAL_TRAP",
+        "line": 2604
+      },
+      {
+        "case": "Case ACT_MAZE",
+        "line": 2606
+      },
+      {
+        "case": "Case ACT_ENDING",
+        "line": 2608
+      },
+      {
+        "case": "Case ACT_NOTHING",
+        "line": 2610
+      },
+      {
+        "case": "Case ACT_RUN_2, ACT_RUN_3",
+        "line": 2612
+      },
+      {
+        "case": "Case ACT_TRANSITION",
+        "line": 2614
+      },
+      {
+        "case": "Case ACT_ATTENTION",
+        "line": 2616
+      },
+      {
+        "case": "Case ACT_UNKNOWN",
+        "line": 2618
+      },
+      {
+        "case": "Case ACT_ELEVATOR_START",
+        "line": 2620
+      },
+      {
+        "case": "Case ACT_ELEVATOR_END",
+        "line": 2622
+      },
+      {
+        "case": "Case ACT_ILLUSIONS",
+        "line": 2705
+      },
+      {
+        "case": "Case ACT_ILLUSIONS_2",
+        "line": 2707
+      },
+      {
+        "case": "Case ACT_HALLWAYTRAP",
+        "line": 2709
+      },
+      {
+        "case": "Case ACT_TRICK3",
+        "line": 2711
+      },
+      {
+        "case": "Case ACT_ENDING_2",
+        "line": 2713
+      },
+      {
+        "case": "Case ACT_NOTHING",
+        "line": 2715
+      },
+      {
+        "case": "Case ACT_ELEVATOR_START",
+        "line": 2906
+      },
+      {
+        "case": "Case ACT_ATTENTION",
+        "line": 3002
+      },
+      {
+        "case": "Case ACT_MENTAL_TRAP",
+        "line": 3046
+      },
+      {
+        "case": "Case ACT_LIGHTS",
+        "line": 3094
+      },
+      {
+        "case": "Case ACT_LIGHT",
+        "line": 3119
+      },
+      {
+        "case": "Case ACT_RUN",
+        "line": 3131
+      },
+      {
+        "case": "Case ACT_RUN_4",
+        "line": 3180
+      },
+      {
+        "case": "Case ACT_RUN_2",
+        "line": 3231
+      },
+      {
+        "case": "Case ACT_RUN_3",
+        "line": 3287
+      },
+      {
+        "case": "Case ACT_173",
+        "line": 3343
+      },
+      {
+        "case": "Case ACT_173_2",
+        "line": 3390
+      },
+      {
+        "case": "Case ACT_BROKENROOM",
+        "line": 3436
+      },
+      {
+        "case": "Case ACT_BIGSTAIRSROOM",
+        "line": 3451
+      },
+      {
+        "case": "Case ACT_TRAP",
+        "line": 3501
+      },
+      {
+        "case": "Case ACT_WAIT",
+        "line": 3519
+      },
+      {
+        "case": "Case ACT_SUDDEN_ATTACK",
+        "line": 3564
+      },
+      {
+        "case": "Case ACT_TRANSITION",
+        "line": 3590
+      },
+      {
+        "case": "Case ACT_ILLUSIONS",
+        "line": 3674
+      },
+      {
+        "case": "Case ACT_ILLUSIONS_2",
+        "line": 3749
+      },
+      {
+        "case": "Case ACT_ENDING",
+        "line": 3824
+      },
+      {
+        "case": "Case ACT_ENDING_2",
+        "line": 4082
+      },
+      {
+        "case": "Case ACT_PROCEED",
+        "line": 4396
+      },
+      {
+        "case": "Case ACT_RADIO2",
+        "line": 4405
+      },
+      {
+        "case": "Case ACT_RADIO3",
+        "line": 4412
+      },
+      {
+        "case": "Case ACT_RADIO4",
+        "line": 4419
+      },
+      {
+        "case": "Case ACT_SPIDER",
+        "line": 4426
+      },
+      {
+        "case": "Case ACT_RANDOM_SOUND",
+        "line": 4438
+      },
+      {
+        "case": "Case ACT_FLASH",
+        "line": 4466
+      },
+      {
+        "case": "Case ACT_TURNAROUND",
+        "line": 4496
+      },
+      {
+        "case": "Case ACT_UNKNOWN",
+        "line": 4508
+      },
+      {
+        "case": "Case ACT_LIGHTS",
+        "line": 4530
+      },
+      {
+        "case": "Case ACT_STEPS",
+        "line": 4539
+      },
+      {
+        "case": "Case ACT_BREATH",
+        "line": 4552
+      },
+      {
+        "case": "Case ACT_RUN",
+        "line": 4565
+      },
+      {
+        "case": "Case ACT_RUN_4",
+        "line": 4574
+      },
+      {
+        "case": "Case ACT_RUN_2",
+        "line": 4583
+      },
+      {
+        "case": "Case ACT_RUN_3",
+        "line": 4592
+      },
+      {
+        "case": "Case ACT_173",
+        "line": 4601
+      },
+      {
+        "case": "Case ACT_173_2",
+        "line": 4612
+      },
+      {
+        "case": "Case ACT_GORIGHT",
+        "line": 4673
+      },
+      {
+        "case": "Case ACT_CELL",
+        "line": 4734
+      },
+      {
+        "case": "Case ACT_CELL_2",
+        "line": 4777
+      },
+      {
+        "case": "Case ACT_LOCK",
+        "line": 4813
+      },
+      {
+        "case": "Case ACT_TRICK1",
+        "line": 4878
+      },
+      {
+        "case": "Case ACT_TRICK2",
+        "line": 4902
+      },
+      {
+        "case": "Case ACT_TRICK3",
+        "line": 4926
+      },
+      {
+        "case": "Case ACT_TRAP",
+        "line": 4967
+      },
+      {
+        "case": "Case ACT_ROAR",
+        "line": 4987
+      },
+      {
+        "case": "Case ACT_WAIT",
+        "line": 5003
+      },
+      {
+        "case": "Case ACT_BEHIND",
+        "line": 5030
+      },
+      {
+        "case": "Case ACT_CHARGE173",
+        "line": 5061
+      },
+      {
+        "case": "Case ACT_CORNER_TRAP",
+        "line": 5081
+      },
+      {
+        "case": "Case ACT_DARKNESS",
+        "line": 5111
+      },
+      {
+        "case": "Case ACT_BLUR",
+        "line": 5154
+      },
+      {
+        "case": "Case ACT_BROKENROOM",
+        "line": 5172
+      },
+      {
+        "case": "Case ACT_MAZE",
+        "line": 5193
+      },
+      {
+        "case": "Case ACT_ELEVATOR",
+        "line": 5230
+      },
+      {
+        "case": "Case ACT_HALLWAYTRAP",
+        "line": 5302
+      }
+    ],
+    "animation_calls": [
+      {
+        "line": 1968,
+        "code": "If DO_ANIMATION=True And enemy\\speed > 0.00 Then Animate2(enemy\\obj, AnimTime(enemy\\obj), 0, 14, 10*enemy\\speed)"
+      },
+      {
+        "line": 1969,
+        "code": "If DO_ANIMATION=True And enemy\\speed = 0.00 Then Animate2(enemy\\obj, AnimTime(enemy\\obj), 205, 299, 0.08)"
+      },
+      {
+        "line": 1971,
+        "code": "If DO_ANIMATION=True Then Animate2(enemy\\obj, AnimTime(enemy\\obj), 32, 44, 0.2)"
+      },
+      {
+        "line": 2186,
+        "code": "Function Animate2(ent, curr#, start, quit, speed#)"
+      },
+      {
+        "line": 2187,
+        "code": "SetAnimTime ent, curr + speed"
+      },
+      {
+        "line": 2188,
+        "code": "If AnimTime(ent) > quit Then SetAnimTime ent, start"
+      },
+      {
+        "line": 2189,
+        "code": "If AnimTime(ent) < start Then SetAnimTime ent, quit"
+      },
+      {
+        "line": 3397,
+        "code": "Animate2(EnemyRedmist\\obj,AnimTime(EnemyRedmist\\obj),206,250,0.05)"
+      },
+      {
+        "line": 3607,
+        "code": "Animate2(CurrEnemy\\obj, AnimTime(CurrEnemy\\obj), 88, 94, 0.018)"
+      },
+      {
+        "line": 4760,
+        "code": "SetAnimTime(CurrEnemy\\obj, 0)"
+      },
+      {
+        "line": 4796,
+        "code": "SetAnimTime(CurrEnemy\\obj, 0)"
+      }
+    ]
+  },
+  "server.bb": {
+    "lines": 2178,
+    "functions": [
+      {
+        "name": "ConnectToServer",
+        "line": 121
+      },
+      {
+        "name": "LoadMap",
+        "line": 257
+      },
+      {
+        "name": "JoinServer",
+        "line": 442
+      },
+      {
+        "name": "SendToServer",
+        "line": 481
+      },
+      {
+        "name": "SendToPlayers",
+        "line": 489
+      },
+      {
+        "name": "Button",
+        "line": 500
+      },
+      {
+        "name": "RectBox",
+        "line": 552
+      },
+      {
+        "name": "UpdateServer",
+        "line": 569
+      },
+      {
+        "name": "AddChatMsg",
+        "line": 2045
+      },
+      {
+        "name": "UpdateChatMsgs",
+        "line": 2093
+      },
+      {
+        "name": "UpdateLights",
+        "line": 2150
+      },
+      {
+        "name": "FloatEquals",
+        "line": 2176
+      }
+    ],
+    "loaders": [
+      {
+        "loader": "LoadAnimMesh",
+        "path_or_prefix": "GFX/npc/mental.b3d",
+        "line": 116,
+        "code": "Global PlayerMesh = LoadAnimMesh(\"GFX\\npc\\mental.b3d\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 117,
+        "code": "Global PlayerTex = LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map0.x",
+        "line": 259,
+        "code": "map0 = LoadMesh(\"GFX\\map0.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map.x",
+        "line": 261,
+        "code": "map = LoadMesh(\"GFX\\map.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map1.x",
+        "line": 262,
+        "code": "map1 = LoadMesh(\"GFX\\map1.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map2.x",
+        "line": 263,
+        "code": "map2 = LoadMesh(\"GFX\\map2.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map3.x",
+        "line": 264,
+        "code": "map3 = LoadMesh(\"GFX\\map3.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map4.x",
+        "line": 265,
+        "code": "map4 = LoadMesh(\"GFX\\map4.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map5.x",
+        "line": 266,
+        "code": "map5 = LoadMesh(\"GFX\\map5.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map6.x",
+        "line": 267,
+        "code": "map6 = LoadMesh(\"GFX\\map6.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map7.x",
+        "line": 268,
+        "code": "map7 = LoadMesh(\"GFX\\map7.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map8.x",
+        "line": 269,
+        "code": "map8 = LoadMesh(\"GFX\\map8.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map9.x",
+        "line": 270,
+        "code": "map9 = LoadMesh(\"GFX\\map9.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map10.x",
+        "line": 271,
+        "code": "map10 = LoadMesh(\"GFX\\map10.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map11.x",
+        "line": 272,
+        "code": "map11 = LoadMesh(\"GFX\\map11.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map12.x",
+        "line": 273,
+        "code": "map12 = LoadMesh(\"GFX\\map12.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map13.x",
+        "line": 274,
+        "code": "map13 = LoadMesh(\"GFX\\map13.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map14.x",
+        "line": 275,
+        "code": "map14 = LoadMesh(\"GFX\\map14.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map15.x",
+        "line": 276,
+        "code": "map15 = LoadMesh(\"GFX\\map15.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map16.x",
+        "line": 277,
+        "code": "map16 = LoadMesh(\"GFX\\map16.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map17.x",
+        "line": 278,
+        "code": "map17 = LoadMesh(\"GFX\\map17.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map18.x",
+        "line": 279,
+        "code": "map18 = LoadMesh(\"GFX\\map18.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map19.x",
+        "line": 280,
+        "code": "map19 = LoadMesh(\"GFX\\map19.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map20.x",
+        "line": 281,
+        "code": "map20 = LoadMesh(\"GFX\\map20.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map21.x",
+        "line": 282,
+        "code": "map21 = LoadMesh(\"GFX\\map21.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map22.x",
+        "line": 283,
+        "code": "map22 = LoadMesh(\"GFX\\map22.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map23.x",
+        "line": 284,
+        "code": "map23 = LoadMesh(\"GFX\\map23.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/ending.x",
+        "line": 285,
+        "code": "map24 = LoadMesh(\"GFX\\ending.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map26.x",
+        "line": 286,
+        "code": "map26 = LoadMesh(\"GFX\\map26.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map27.x",
+        "line": 287,
+        "code": "map27 = LoadMesh(\"GFX\\map27.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map28.x",
+        "line": 288,
+        "code": "map28 = LoadMesh(\"GFX\\map28.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/act_maze.x",
+        "line": 289,
+        "code": "map_maze = LoadMesh(\"GFX\\act_maze.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/elevator.x",
+        "line": 290,
+        "code": "elevator = LoadMesh(\"GFX\\elevator.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/mapending.x",
+        "line": 291,
+        "code": "mapending = LoadMesh(\"GFX\\mapending.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/mapnothing.x",
+        "line": 292,
+        "code": "mapnothing = LoadMesh(\"GFX\\mapnothing.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_a1_transition.x",
+        "line": 293,
+        "code": "map_transition = LoadMesh(\"GFX\\map_a1_transition.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_elevator.x",
+        "line": 294,
+        "code": "map_elevator = LoadMesh(\"GFX\\map_elevator.x\")"
+      },
+      {
+        "loader": "LoadMesh",
+        "path_or_prefix": "GFX/map_elevator_end.x",
+        "line": 295,
+        "code": "map_elevator_end = LoadMesh(\"GFX\\map_elevator_end.x\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/map/door.jpg",
+        "line": 303,
+        "code": "doortexture = LoadTexture(\"GFX\\map\\door.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/map/label.jpg",
+        "line": 311,
+        "code": "labeltexture = LoadTexture(\"GFX\\map\\label.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 458,
+        "code": "PlayerTex = LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadAnimMesh",
+        "path_or_prefix": "GFX/npc/mental.b3d",
+        "line": 461,
+        "code": "Local TmpMesh = LoadAnimMesh(\"GFX\\npc\\mental.b3d\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 716,
+        "code": "EntityTexture GetChild(Players(PlayerID)\\Pivot,1),LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 746,
+        "code": "EntityTexture GetChild(Players(PlayerID)\\Pivot,1),LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 799,
+        "code": "Local PlayerTex = LoadTexture(\"GFX\\npc\\player.jpg\")"
+      },
+      {
+        "loader": "LoadAnimMesh",
+        "path_or_prefix": "GFX/npc/mental.b3d",
+        "line": 813,
+        "code": "Local tempMesh = LoadAnimMesh(\"GFX\\npc\\mental.b3d\")"
+      },
+      {
+        "loader": "LoadTexture",
+        "path_or_prefix": "GFX/npc/player.jpg",
+        "line": 1480,
+        "code": "Local PlayerTexture = LoadTexture(\"GFX\\npc\\player.jpg\")"
+      }
+    ],
+    "missing_literal_paths": [],
+    "acts": [],
+    "event_cases": [],
+    "animation_calls": [
+      {
+        "line": 1204,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),AnimTime(GetChild(Players(i)\\Pivot,1))+0.2*speedMult"
+      },
+      {
+        "line": 1206,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),1"
+      },
+      {
+        "line": 1230,
+        "code": "Animate2(GetChild(Players(i)\\Pivot,1), AnimTime(GetChild(Players(i)\\Pivot,1)), 205, 299, 0.08)"
+      },
+      {
+        "line": 1233,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),AnimStandTime"
+      },
+      {
+        "line": 1368,
+        "code": "If AnimTime(GetChild(Players(i)\\Pivot,1)) = 301.0 Then SetAnimTime GetChild(Players(i)\\Pivot,1),166"
+      },
+      {
+        "line": 1369,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),min(max(AnimTime(GetChild(Players(i)\\Pivot,1))+0.1,166),173)"
+      },
+      {
+        "line": 1696,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),AnimTime(GetChild(Players(i)\\Pivot,1))+animationtime"
+      },
+      {
+        "line": 1698,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),1"
+      },
+      {
+        "line": 1702,
+        "code": "Animate2(GetChild(Players(i)\\Pivot,1), AnimTime(GetChild(Players(i)\\Pivot,1)), 205, 299, 0.08)"
+      },
+      {
+        "line": 1704,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),AnimStandTime"
+      },
+      {
+        "line": 1708,
+        "code": "If AnimTime(GetChild(Players(i)\\Pivot,1)) = 301.0 Then SetAnimTime GetChild(Players(i)\\Pivot,1),166"
+      },
+      {
+        "line": 1709,
+        "code": "SetAnimTime GetChild(Players(i)\\Pivot,1),min(max(AnimTime(GetChild(Players(i)\\Pivot,1))+0.1,166),173)"
+      }
+    ]
+  }
+}

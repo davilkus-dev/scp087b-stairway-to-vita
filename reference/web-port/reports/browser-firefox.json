@@ -1,0 +1,2638 @@
+{
+  "browser": "Mozilla/5.0 (X11; Linux x86_64; rv:153.0) Gecko/20100101 Firefox/153.0",
+  "models": [
+    {
+      "id": "act_maze-30ae495437eb",
+      "source": "GFX/act_maze.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "elevator-ed5fcc4bad5a",
+      "source": "GFX/elevator.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "endindscene-eae9cf5a2720",
+      "source": "GFX/endindScene.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "ending-fe68d536de4b",
+      "source": "GFX/ending.x",
+      "primitives": 16,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "ending2-a2766f059866",
+      "source": "GFX/ending2.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "endingscene-1dae10f1bd37",
+      "source": "GFX/endingScene.b3d",
+      "primitives": 17,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "endingscene-6f65555190df",
+      "source": "GFX/endingScene.x",
+      "primitives": 17,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "endingscene2-2ccc15f9eeb3",
+      "source": "GFX/endingscene2.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "lightcone-3bd59918cb7b",
+      "source": "GFX/lightcone.b3d",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map-4a278e357431",
+      "source": "GFX/map.b3d",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map-d30c5780bc77",
+      "source": "GFX/map.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "door-20971dba1cf6",
+      "source": "GFX/map/Door.3ds",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "radio-60eaec213de2",
+      "source": "GFX/map/radio.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "spider-11cc8ddd89d2",
+      "source": "GFX/map/spider.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map0-be2cf5f3281a",
+      "source": "GFX/map0.x",
+      "primitives": 3,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map0_a2-309b261d3267",
+      "source": "GFX/map0_a2.x",
+      "primitives": 7,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map1-21284266f849",
+      "source": "GFX/map1.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map10-c51aa7c61dd0",
+      "source": "GFX/map10.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map11-0c8ba156e219",
+      "source": "GFX/map11.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map12-c0a10ad0524a",
+      "source": "GFX/map12.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map13-453519f58e26",
+      "source": "GFX/map13.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map14-c3d55124ed9a",
+      "source": "GFX/map14.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map15-92818d328f2f",
+      "source": "GFX/map15.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map16-3353710ee25d",
+      "source": "GFX/map16.x",
+      "primitives": 6,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map17-5462ed3b14a6",
+      "source": "GFX/map17.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map18-48e7e2eb445b",
+      "source": "GFX/map18.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map19-313cd7930215",
+      "source": "GFX/map19.x",
+      "primitives": 6,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map1_a2-ae0ded29620b",
+      "source": "GFX/map1_a2.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map2-a725121fbb93",
+      "source": "GFX/map2.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map20-525e955b2b94",
+      "source": "GFX/map20.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map21-9f88088f4376",
+      "source": "GFX/map21.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map22-a58fdd90b562",
+      "source": "GFX/map22.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map23-61658b9f5df5",
+      "source": "GFX/map23.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map24-175072c5adb0",
+      "source": "GFX/map24.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map26-0765df6275d2",
+      "source": "GFX/map26.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map27-c92c11a65ddd",
+      "source": "GFX/map27.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map28-d6253aa2b505",
+      "source": "GFX/map28.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map2_a2-0b1a6aa4b651",
+      "source": "GFX/map2_a2.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map3-1d4bc850e18b",
+      "source": "GFX/map3.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map3_a2-597c004c9772",
+      "source": "GFX/map3_a2.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map4-d2e9093abb6d",
+      "source": "GFX/map4.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map4_a2-115bec03750e",
+      "source": "GFX/map4_a2.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map5-94609b7cb3b3",
+      "source": "GFX/map5.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map5_a2-4321e32e6ad1",
+      "source": "GFX/map5_a2.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map6-13da55e988cf",
+      "source": "GFX/map6.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map6_a2-402063b3332f",
+      "source": "GFX/map6_a2.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map7-5752932cb2c3",
+      "source": "GFX/map7.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map8-faf7eafd4f57",
+      "source": "GFX/map8.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map9-67a159cbb122",
+      "source": "GFX/map9.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map_a1_transition-8eba0a32c0e6",
+      "source": "GFX/map_a1_transition.x",
+      "primitives": 6,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map_a2-dcd4a127209e",
+      "source": "GFX/map_a2.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map_elevator-ff30f809f943",
+      "source": "GFX/map_elevator.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "map_elevator_end-c446e3bc1ddc",
+      "source": "GFX/map_elevator_end.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "mapend-1a7810e1eda3",
+      "source": "GFX/mapend.x",
+      "primitives": 1,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "mapending-37c66c0950f7",
+      "source": "GFX/mapending.x",
+      "primitives": 4,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "mapending_a2-ca204afb36c1",
+      "source": "GFX/mapending_a2.x",
+      "primitives": 5,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "mapnothing-474375bf3e94",
+      "source": "GFX/mapnothing.x",
+      "primitives": 0,
+      "empty": true,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "maze-960958bf21fd",
+      "source": "GFX/maze.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "mental-b06487ad91ae",
+      "source": "GFX/npc/mental.b3d",
+      "primitives": 1,
+      "empty": false,
+      "skins": 1,
+      "animations": 1,
+      "gpu": false
+    },
+    {
+      "id": "player-faa73a19ce05",
+      "source": "GFX/npc/player.b3d",
+      "primitives": 1,
+      "empty": false,
+      "skins": 1,
+      "animations": 1,
+      "gpu": false
+    },
+    {
+      "id": "stairs-6a5f2c295581",
+      "source": "GFX/stairs.x",
+      "primitives": 2,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    },
+    {
+      "id": "stairs2-c08698018ae1",
+      "source": "GFX/stairs2.x",
+      "primitives": 3,
+      "empty": false,
+      "skins": 0,
+      "animations": 0,
+      "gpu": false
+    }
+  ],
+  "images": [
+    {
+      "id": "door_1-f9b9745dde0f",
+      "decoded": true
+    },
+    {
+      "id": "barrel-78bd70817387",
+      "decoded": true
+    },
+    {
+      "id": "blackmask-dbf0266d2603",
+      "decoded": true
+    },
+    {
+      "id": "bloodwall-5f420de31624",
+      "decoded": true
+    },
+    {
+      "id": "brickwall-bc9881a7eaca",
+      "decoded": true
+    },
+    {
+      "id": "brickwall_a2-51c059f7a647",
+      "decoded": true
+    },
+    {
+      "id": "brickwallbump-6434ada0e55b",
+      "decoded": true
+    },
+    {
+      "id": "bump-999ef7978c70",
+      "decoded": true
+    },
+    {
+      "id": "concretefloor-c4cc715327e5",
+      "decoded": true
+    },
+    {
+      "id": "concretefloor2-c2caf35f9ec9",
+      "decoded": true
+    },
+    {
+      "id": "concretefloor_a2-5d82bb75619a",
+      "decoded": true
+    },
+    {
+      "id": "dirtymetal-6aa9f8c38d99",
+      "decoded": true
+    },
+    {
+      "id": "endingscene_lightmap0-8e38bc651856",
+      "decoded": true
+    },
+    {
+      "id": "endingscene_lightmap1-39d778ac899c",
+      "decoded": true
+    },
+    {
+      "id": "endingscene_lightmap2-489614ebe656",
+      "decoded": true
+    },
+    {
+      "id": "endingscene_lightmap3-d30026efcea5",
+      "decoded": true
+    },
+    {
+      "id": "endingscene_lightmap4-6cdf33adf40c",
+      "decoded": true
+    },
+    {
+      "id": "fog-453b9fc73a78",
+      "decoded": true
+    },
+    {
+      "id": "intro1-170c55ad85c3",
+      "decoded": true
+    },
+    {
+      "id": "intro2-016bd3102a3e",
+      "decoded": true
+    },
+    {
+      "id": "intro3-baf514f6aa69",
+      "decoded": true
+    },
+    {
+      "id": "intro4-f13a0c78a98a",
+      "decoded": true
+    },
+    {
+      "id": "intro5-59bb0ed5aa11",
+      "decoded": true
+    },
+    {
+      "id": "launcher-d9c3b7285102",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1-79978f26e3e6",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1_s1-03a76cdcfa32",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1_s2-06821ccda665",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a2-33504f198f0d",
+      "decoded": true
+    },
+    {
+      "id": "launcher_s1-2756a5723dab",
+      "decoded": true
+    },
+    {
+      "id": "launcher_s2-5bc589a95729",
+      "decoded": true
+    },
+    {
+      "id": "light1-251fce92d1ba",
+      "decoded": true
+    },
+    {
+      "id": "lightcone-ed195af0d656",
+      "decoded": true
+    },
+    {
+      "id": "door01-f9ca1913cdb7",
+      "decoded": true
+    },
+    {
+      "id": "sh3-92ae3867e237",
+      "decoded": true
+    },
+    {
+      "id": "spinnen_bein_tex-caad31b384d4",
+      "decoded": true
+    },
+    {
+      "id": "spinnen_bein_tex_2-a83514c5dbf3",
+      "decoded": true
+    },
+    {
+      "id": "spinnen_bein_tex_color-6270e06d09a9",
+      "decoded": true
+    },
+    {
+      "id": "door-ed5bff40bd42",
+      "decoded": true
+    },
+    {
+      "id": "haar_detail_nrm-72b5e676d4c9",
+      "decoded": true
+    },
+    {
+      "id": "label-309442e66122",
+      "decoded": true
+    },
+    {
+      "id": "radio-8e6bfadd9395",
+      "decoded": true
+    },
+    {
+      "id": "marble-f8f82690d34d",
+      "decoded": true
+    },
+    {
+      "id": "marble_a2-3bdfcb749a1b",
+      "decoded": true
+    },
+    {
+      "id": "173-573474d0d28b",
+      "decoded": true
+    },
+    {
+      "id": "clothwander-51ce8ce19a8e",
+      "decoded": true
+    },
+    {
+      "id": "eyekiller-95e926710f14",
+      "decoded": true
+    },
+    {
+      "id": "glimpse1-5e74c122c3f5",
+      "decoded": true
+    },
+    {
+      "id": "glimpse2-9564bc1c7691",
+      "decoded": true
+    },
+    {
+      "id": "glimpse3-08b12bb45baa",
+      "decoded": true
+    },
+    {
+      "id": "glimpse4-9426795b40d8",
+      "decoded": true
+    },
+    {
+      "id": "mental-fa68366187ec",
+      "decoded": true
+    },
+    {
+      "id": "player-1d208fc8c57c",
+      "decoded": true
+    },
+    {
+      "id": "unknown-e3202db29143",
+      "decoded": true
+    },
+    {
+      "id": "scp-2ea2363452d9",
+      "decoded": true
+    },
+    {
+      "id": "scpdone-db3db6520c68",
+      "decoded": true
+    },
+    {
+      "id": "scplogo-94df9af20342",
+      "decoded": true
+    },
+    {
+      "id": "sign-937e764f85f9",
+      "decoded": true
+    },
+    {
+      "id": "white-965ca0ccccb7",
+      "decoded": true
+    },
+    {
+      "id": "icon-08920570addf",
+      "decoded": true
+    },
+    {
+      "id": "intro1-48e1c0584b5b",
+      "decoded": true
+    },
+    {
+      "id": "intro2-546100f7f102",
+      "decoded": true
+    },
+    {
+      "id": "intro3-f4afa222ff7f",
+      "decoded": true
+    },
+    {
+      "id": "intro4-e7706a1cb69a",
+      "decoded": true
+    },
+    {
+      "id": "intro5-10d18ead66e8",
+      "decoded": true
+    },
+    {
+      "id": "launcher-851a55a45c43",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1-34994c4ba8ac",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1_s1-a29f122e7e75",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a1_s2-a085ef7b055b",
+      "decoded": true
+    },
+    {
+      "id": "launcher_a2-7b2ddf034545",
+      "decoded": true
+    },
+    {
+      "id": "launcher_s1-416f64b61c05",
+      "decoded": true
+    },
+    {
+      "id": "launcher_s2-dbbfdb94055e",
+      "decoded": true
+    },
+    {
+      "id": "label-f5f488826455",
+      "decoded": true
+    },
+    {
+      "id": "scp-cb71659ac365",
+      "decoded": true
+    },
+    {
+      "id": "scpdone-43cc41b0569d",
+      "decoded": true
+    }
+  ],
+  "compressed": [
+    {
+      "id": "door_1-f9b9745dde0f",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door_1-f9b9745dde0f",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door_1-f9b9745dde0f",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "barrel-78bd70817387",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "barrel-78bd70817387",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "barrel-78bd70817387",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "blackmask-dbf0266d2603",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "blackmask-dbf0266d2603",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "blackmask-dbf0266d2603",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bloodwall-5f420de31624",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bloodwall-5f420de31624",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bloodwall-5f420de31624",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall-bc9881a7eaca",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall-bc9881a7eaca",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall-bc9881a7eaca",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall_a2-51c059f7a647",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall_a2-51c059f7a647",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwall_a2-51c059f7a647",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwallbump-6434ada0e55b",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwallbump-6434ada0e55b",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "brickwallbump-6434ada0e55b",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bump-999ef7978c70",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bump-999ef7978c70",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "bump-999ef7978c70",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor-c4cc715327e5",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor-c4cc715327e5",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor-c4cc715327e5",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor2-c2caf35f9ec9",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor2-c2caf35f9ec9",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor2-c2caf35f9ec9",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor_a2-5d82bb75619a",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor_a2-5d82bb75619a",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "concretefloor_a2-5d82bb75619a",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "dirtymetal-6aa9f8c38d99",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "dirtymetal-6aa9f8c38d99",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "dirtymetal-6aa9f8c38d99",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap0-8e38bc651856",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap0-8e38bc651856",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap0-8e38bc651856",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap1-39d778ac899c",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap1-39d778ac899c",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap1-39d778ac899c",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap2-489614ebe656",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap2-489614ebe656",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap2-489614ebe656",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap3-d30026efcea5",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap3-d30026efcea5",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap3-d30026efcea5",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap4-6cdf33adf40c",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap4-6cdf33adf40c",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "endingscene_lightmap4-6cdf33adf40c",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "fog-453b9fc73a78",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "fog-453b9fc73a78",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "fog-453b9fc73a78",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-170c55ad85c3",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-170c55ad85c3",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-170c55ad85c3",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-016bd3102a3e",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-016bd3102a3e",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-016bd3102a3e",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-baf514f6aa69",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-baf514f6aa69",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-baf514f6aa69",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-f13a0c78a98a",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-f13a0c78a98a",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-f13a0c78a98a",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-59bb0ed5aa11",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-59bb0ed5aa11",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-59bb0ed5aa11",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-d9c3b7285102",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-d9c3b7285102",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-d9c3b7285102",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-79978f26e3e6",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-79978f26e3e6",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-79978f26e3e6",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-03a76cdcfa32",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-03a76cdcfa32",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-03a76cdcfa32",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-06821ccda665",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-06821ccda665",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-06821ccda665",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-33504f198f0d",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-33504f198f0d",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-33504f198f0d",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-2756a5723dab",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-2756a5723dab",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-2756a5723dab",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-5bc589a95729",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-5bc589a95729",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-5bc589a95729",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "light1-251fce92d1ba",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "light1-251fce92d1ba",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "light1-251fce92d1ba",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "lightcone-ed195af0d656",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "lightcone-ed195af0d656",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "lightcone-ed195af0d656",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door01-f9ca1913cdb7",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door01-f9ca1913cdb7",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door01-f9ca1913cdb7",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sh3-92ae3867e237",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sh3-92ae3867e237",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sh3-92ae3867e237",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex-caad31b384d4",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex-caad31b384d4",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex-caad31b384d4",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_2-a83514c5dbf3",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_2-a83514c5dbf3",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_2-a83514c5dbf3",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_color-6270e06d09a9",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_color-6270e06d09a9",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "spinnen_bein_tex_color-6270e06d09a9",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door-ed5bff40bd42",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door-ed5bff40bd42",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "door-ed5bff40bd42",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "haar_detail_nrm-72b5e676d4c9",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "haar_detail_nrm-72b5e676d4c9",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "haar_detail_nrm-72b5e676d4c9",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-309442e66122",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-309442e66122",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-309442e66122",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "radio-8e6bfadd9395",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "radio-8e6bfadd9395",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "radio-8e6bfadd9395",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble-f8f82690d34d",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble-f8f82690d34d",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble-f8f82690d34d",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble_a2-3bdfcb749a1b",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble_a2-3bdfcb749a1b",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "marble_a2-3bdfcb749a1b",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "173-573474d0d28b",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "173-573474d0d28b",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "173-573474d0d28b",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "clothwander-51ce8ce19a8e",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "clothwander-51ce8ce19a8e",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "clothwander-51ce8ce19a8e",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "eyekiller-95e926710f14",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "eyekiller-95e926710f14",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "eyekiller-95e926710f14",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse1-5e74c122c3f5",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse1-5e74c122c3f5",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse1-5e74c122c3f5",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse2-9564bc1c7691",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse2-9564bc1c7691",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse2-9564bc1c7691",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse3-08b12bb45baa",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse3-08b12bb45baa",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse3-08b12bb45baa",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse4-9426795b40d8",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse4-9426795b40d8",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "glimpse4-9426795b40d8",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "mental-fa68366187ec",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "mental-fa68366187ec",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "mental-fa68366187ec",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "player-1d208fc8c57c",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "player-1d208fc8c57c",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "player-1d208fc8c57c",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "unknown-e3202db29143",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "unknown-e3202db29143",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "unknown-e3202db29143",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-2ea2363452d9",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-2ea2363452d9",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-2ea2363452d9",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-db3db6520c68",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-db3db6520c68",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-db3db6520c68",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scplogo-94df9af20342",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scplogo-94df9af20342",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scplogo-94df9af20342",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sign-937e764f85f9",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sign-937e764f85f9",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "sign-937e764f85f9",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "white-965ca0ccccb7",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "white-965ca0ccccb7",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "white-965ca0ccccb7",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "icon-08920570addf",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "icon-08920570addf",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "icon-08920570addf",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-48e1c0584b5b",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-48e1c0584b5b",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro1-48e1c0584b5b",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-546100f7f102",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-546100f7f102",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro2-546100f7f102",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-f4afa222ff7f",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-f4afa222ff7f",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro3-f4afa222ff7f",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-e7706a1cb69a",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-e7706a1cb69a",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro4-e7706a1cb69a",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-10d18ead66e8",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-10d18ead66e8",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "intro5-10d18ead66e8",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-851a55a45c43",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-851a55a45c43",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher-851a55a45c43",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-34994c4ba8ac",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-34994c4ba8ac",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1-34994c4ba8ac",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-a29f122e7e75",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-a29f122e7e75",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s1-a29f122e7e75",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-a085ef7b055b",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-a085ef7b055b",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a1_s2-a085ef7b055b",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-7b2ddf034545",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-7b2ddf034545",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_a2-7b2ddf034545",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-416f64b61c05",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-416f64b61c05",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s1-416f64b61c05",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-dbbfdb94055e",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-dbbfdb94055e",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "launcher_s2-dbbfdb94055e",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-f5f488826455",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-f5f488826455",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "label-f5f488826455",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-cb71659ac365",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-cb71659ac365",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scp-cb71659ac365",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-43cc41b0569d",
+      "mode": "bc",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-43cc41b0569d",
+      "mode": "etc1",
+      "status": "not exposed by test browser"
+    },
+    {
+      "id": "scpdone-43cc41b0569d",
+      "mode": "etc2",
+      "status": "not exposed by test browser"
+    }
+  ],
+  "audio": [
+    {
+      "id": "ambient1-4ae71b9fd61b",
+      "frames": 185804,
+      "duration": 4.213242630385488
+    },
+    {
+      "id": "ambient10-cb3b86433afc",
+      "frames": 406226,
+      "duration": 9.211473922902494
+    },
+    {
+      "id": "ambient11-a5880312290e",
+      "frames": 954954,
+      "duration": 21.654285714285713
+    },
+    {
+      "id": "ambient12-3eaed74d6f2c",
+      "frames": 419375,
+      "duration": 9.509637188208616
+    },
+    {
+      "id": "ambient13-c94f24c74fea",
+      "frames": 190464,
+      "duration": 4.31891156462585
+    },
+    {
+      "id": "ambient14-f305afb928ca",
+      "frames": 217600,
+      "duration": 4.934240362811791
+    },
+    {
+      "id": "ambient15-51d47992f1e0",
+      "frames": 148753,
+      "duration": 3.3730839002267574
+    },
+    {
+      "id": "ambient16-1159958b26f9",
+      "frames": 198464,
+      "duration": 4.5003174603174605
+    },
+    {
+      "id": "ambient17-ab3b60fc64be",
+      "frames": 273926,
+      "duration": 6.211473922902495
+    },
+    {
+      "id": "ambient18-4a0e975bcbd6",
+      "frames": 404092,
+      "duration": 9.163083900226757
+    },
+    {
+      "id": "ambient19-6b039691f7f5",
+      "frames": 137565,
+      "duration": 3.119387755102041
+    },
+    {
+      "id": "ambient2-8be71c3b03fc",
+      "frames": 305868,
+      "duration": 6.93578231292517
+    },
+    {
+      "id": "ambient20-79f127bb2770",
+      "frames": 299951,
+      "duration": 6.801609977324263
+    },
+    {
+      "id": "ambient21-b0d11446799a",
+      "frames": 101942,
+      "duration": 2.311609977324263
+    },
+    {
+      "id": "ambient22-5eef22a00ae1",
+      "frames": 478890,
+      "duration": 10.859183673469389
+    },
+    {
+      "id": "ambient23-c7b1282bd111",
+      "frames": 216987,
+      "duration": 4.920340136054421
+    },
+    {
+      "id": "ambient24-e5d50aaba444",
+      "frames": 223488,
+      "duration": 5.067755102040817
+    },
+    {
+      "id": "ambient25-23feeba8cac9",
+      "frames": 639927,
+      "duration": 14.510816326530612
+    },
+    {
+      "id": "ambient26-b7c514578381",
+      "frames": 246784,
+      "duration": 5.596009070294785
+    },
+    {
+      "id": "ambient27-4b10f5ef8d2e",
+      "frames": 64000,
+      "duration": 1.4512471655328798
+    },
+    {
+      "id": "ambient28-10f8a9b93453",
+      "frames": 272384,
+      "duration": 6.176507936507937
+    },
+    {
+      "id": "ambient29-15b5a790e004",
+      "frames": 377234,
+      "duration": 8.5540589569161
+    },
+    {
+      "id": "ambient3-915c22874764",
+      "frames": 345804,
+      "duration": 7.841360544217687
+    },
+    {
+      "id": "ambient30-169fc7f33acc",
+      "frames": 537096,
+      "duration": 12.17904761904762
+    },
+    {
+      "id": "ambient31-ed77966e66ef",
+      "frames": 201796,
+      "duration": 4.575873015873016
+    },
+    {
+      "id": "ambient4-439ada7b6dec",
+      "frames": 332492,
+      "duration": 7.539501133786848
+    },
+    {
+      "id": "ambient5-30d1e73e2d65",
+      "frames": 305356,
+      "duration": 6.924172335600907
+    },
+    {
+      "id": "ambient6-1197b35437b3",
+      "frames": 528588,
+      "duration": 11.986122448979591
+    },
+    {
+      "id": "ambient7-14588041df6b",
+      "frames": 188620,
+      "duration": 4.277097505668935
+    },
+    {
+      "id": "ambient8-8e9c87d18cc2",
+      "frames": 454444,
+      "duration": 10.304852607709751
+    },
+    {
+      "id": "ambient9-cb445dcd9f57",
+      "frames": 304844,
+      "duration": 6.912562358276644
+    },
+    {
+      "id": "button-3359ffc0e473",
+      "frames": 44125,
+      "duration": 1.0005668934240364
+    },
+    {
+      "id": "ambient_cave-e00e7c6ceaa9",
+      "frames": 3625263,
+      "duration": 82.20551020408163
+    },
+    {
+      "id": "bell-e83456a4952b",
+      "frames": 302597,
+      "duration": 6.861609977324263
+    },
+    {
+      "id": "bellending-369e0078bc79",
+      "frames": 285646,
+      "duration": 6.477233560090703
+    },
+    {
+      "id": "breath-35f9764a58f7",
+      "frames": 487738,
+      "duration": 11.059818594104309
+    },
+    {
+      "id": "chase-ac7d12ac05e4",
+      "frames": 1142784,
+      "duration": 25.913469387755104
+    },
+    {
+      "id": "columnmove-3cf324fe9ca4",
+      "frames": 954078,
+      "duration": 21.634421768707483
+    },
+    {
+      "id": "crush1-62ecdd141ade",
+      "frames": 828617,
+      "duration": 18.78950113378685
+    },
+    {
+      "id": "crush2-a2996ec1d219",
+      "frames": 416787,
+      "duration": 9.450952380952382
+    },
+    {
+      "id": "fireout-e593135b144a",
+      "frames": 195276,
+      "duration": 4.428027210884354
+    },
+    {
+      "id": "light-edfed982c36a",
+      "frames": 325363,
+      "duration": 7.377845804988662
+    },
+    {
+      "id": "lightson-56d973cfbe7a",
+      "frames": 122939,
+      "duration": 2.787732426303855
+    },
+    {
+      "id": "loudstep-18695fe77baf",
+      "frames": 237772,
+      "duration": 5.391655328798186
+    },
+    {
+      "id": "match-05a4f74268f8",
+      "frames": 216780,
+      "duration": 4.9156462585034015
+    },
+    {
+      "id": "metal-74b229aae343",
+      "frames": 200720,
+      "duration": 4.5514739229024945
+    },
+    {
+      "id": "roar-ee6e41ffd213",
+      "frames": 380144,
+      "duration": 8.620045351473923
+    },
+    {
+      "id": "stone-61905cde3579",
+      "frames": 143496,
+      "duration": 3.253877551020408
+    },
+    {
+      "id": "transition-0311ad88f768",
+      "frames": 596699,
+      "duration": 13.530589569160998
+    },
+    {
+      "id": "horror1-88eff4582025",
+      "frames": 341950,
+      "duration": 7.753968253968254
+    },
+    {
+      "id": "horror2-f62fa21e1269",
+      "frames": 660021,
+      "duration": 14.966462585034014
+    },
+    {
+      "id": "horror3-31efe5762da1",
+      "frames": 619026,
+      "duration": 14.03687074829932
+    },
+    {
+      "id": "horror4-a7ab012158ae",
+      "frames": 607638,
+      "duration": 13.778639455782313
+    },
+    {
+      "id": "horror5-cd97c5167a73",
+      "frames": 396672,
+      "duration": 8.99482993197279
+    },
+    {
+      "id": "horror6-052eaf65187a",
+      "frames": 108779,
+      "duration": 2.4666439909297053
+    },
+    {
+      "id": "ambient9-271008be6bca",
+      "frames": 333824,
+      "duration": 7.569705215419501
+    },
+    {
+      "id": "behind-a323bccbbe74",
+      "frames": 139776,
+      "duration": 3.1695238095238096
+    },
+    {
+      "id": "dontgoleft-6fa1ab82a187",
+      "frames": 159339,
+      "duration": 3.61312925170068
+    },
+    {
+      "id": "dontlook-4f140e750e4f",
+      "frames": 494592,
+      "duration": 11.215238095238096
+    },
+    {
+      "id": "dontlook_reverb-98da80448d26",
+      "frames": 494592,
+      "duration": 11.215238095238096
+    },
+    {
+      "id": "eyekiller-60119a4ecfe3",
+      "frames": 1173440,
+      "duration": 26.608616780045352
+    },
+    {
+      "id": "goright-6e758bc2f3ce",
+      "frames": 231456,
+      "duration": 5.248435374149659
+    },
+    {
+      "id": "no-b965d502b52a",
+      "frames": 79120,
+      "duration": 1.7941043083900228
+    },
+    {
+      "id": "step1-71d56c1aea3b",
+      "frames": 60662,
+      "duration": 1.3755555555555556
+    },
+    {
+      "id": "step2-ce93d173feb5",
+      "frames": 55861,
+      "duration": 1.266689342403628
+    },
+    {
+      "id": "step3-c5157e6a80c9",
+      "frames": 57816,
+      "duration": 1.3110204081632653
+    },
+    {
+      "id": "step4-a595630ef62e",
+      "frames": 58247,
+      "duration": 1.3207936507936509
+    },
+    {
+      "id": "wait-9e8768f735ff",
+      "frames": 109915,
+      "duration": 2.492403628117914
+    },
+    {
+      "id": "youarebrave-cdabb1173eef",
+      "frames": 599547,
+      "duration": 13.59517006802721
+    },
+    {
+      "id": "youwillstayforever-5c233aa4aba3",
+      "frames": 612352,
+      "duration": 13.885532879818594
+    },
+    {
+      "id": "deep_hell-762af68aae10",
+      "frames": 5893252,
+      "duration": 133.63383219954648
+    },
+    {
+      "id": "elevator-4e7ed1b44b21",
+      "frames": 1401952,
+      "duration": 31.7902947845805
+    },
+    {
+      "id": "ending-8bc4924be577",
+      "frames": 2158541,
+      "duration": 48.946507936507935
+    },
+    {
+      "id": "escape-51283409111d",
+      "frames": 947200,
+      "duration": 21.478458049886623
+    },
+    {
+      "id": "gathering_darkness-25ae97c6010e",
+      "frames": 1401295,
+      "duration": 31.775396825396825
+    },
+    {
+      "id": "ice_demon-457187e80efa",
+      "frames": 11414971,
+      "duration": 258.8428798185941
+    },
+    {
+      "id": "last_seconds_of_life-8da8f07986b1",
+      "frames": 2640752,
+      "duration": 59.8809977324263
+    },
+    {
+      "id": "the_beginning-c9632856369f",
+      "frames": 2134016,
+      "duration": 48.39038548752834
+    },
+    {
+      "id": "spider-472e2531ad30",
+      "frames": 30656,
+      "duration": 0.6951473922902495
+    },
+    {
+      "id": "pdexplosion-0080a3e75b8b",
+      "frames": 416678,
+      "duration": 9.448480725623583
+    },
+    {
+      "id": "pdrumble-16fee7aa5b30",
+      "frames": 166752,
+      "duration": 3.7812244897959184
+    },
+    {
+      "id": "breath0-4a154ac29782",
+      "frames": 305119,
+      "duration": 6.918798185941043
+    },
+    {
+      "id": "breath1-3a447f726c3e",
+      "frames": 77892,
+      "duration": 1.7662585034013605
+    },
+    {
+      "id": "breath2-efe3391fdd9e",
+      "frames": 80452,
+      "duration": 1.8243083900226758
+    },
+    {
+      "id": "breath3-130a4cb1e0fa",
+      "frames": 79172,
+      "duration": 1.7952834467120182
+    },
+    {
+      "id": "damage-e08be60eab77",
+      "frames": 19184,
+      "duration": 0.43501133786848073
+    },
+    {
+      "id": "run1-cf39395b4970",
+      "frames": 50274,
+      "duration": 1.14
+    },
+    {
+      "id": "run2-f8120ea65a9c",
+      "frames": 53331,
+      "duration": 1.2093197278911565
+    },
+    {
+      "id": "run3-a1a1528837a6",
+      "frames": 51450,
+      "duration": 1.1666666666666667
+    },
+    {
+      "id": "run4-fba436344cd6",
+      "frames": 53097,
+      "duration": 1.2040136054421768
+    },
+    {
+      "id": "run5-f944dca673b5",
+      "frames": 53567,
+      "duration": 1.2146712018140589
+    },
+    {
+      "id": "run6-a0dbf8dd7c0e",
+      "frames": 52155,
+      "duration": 1.1826530612244899
+    },
+    {
+      "id": "run7-f8118e970978",
+      "frames": 54507,
+      "duration": 1.235986394557823
+    },
+    {
+      "id": "run8-c655c0d90b8f",
+      "frames": 52509,
+      "duration": 1.1906802721088436
+    },
+    {
+      "id": "step1-3eb6fc08b823",
+      "frames": 59094,
+      "duration": 1.34
+    },
+    {
+      "id": "step2-5220422917cc",
+      "frames": 55095,
+      "duration": 1.2493197278911565
+    },
+    {
+      "id": "step3-502a5d735f80",
+      "frames": 57330,
+      "duration": 1.3
+    },
+    {
+      "id": "step4-2a8dcda86720",
+      "frames": 56575,
+      "duration": 1.2828798185941044
+    },
+    {
+      "id": "step5-05140700b529",
+      "frames": 57801,
+      "duration": 1.3106802721088435
+    },
+    {
+      "id": "step6-6dfe44fba09f",
+      "frames": 55214,
+      "duration": 1.2520181405895692
+    },
+    {
+      "id": "step7-b1db08f34958",
+      "frames": 56531,
+      "duration": 1.2818820861678004
+    },
+    {
+      "id": "step8-ec74c6bbd8e0",
+      "frames": 56495,
+      "duration": 1.2810657596371882
+    },
+    {
+      "id": "radio1-914bd3678b34",
+      "frames": 275328,
+      "duration": 6.243265306122449
+    },
+    {
+      "id": "radio2-e31ba201c1f5",
+      "frames": 235378,
+      "duration": 5.337369614512472
+    },
+    {
+      "id": "radio3-8867ff4efd65",
+      "frames": 388224,
+      "duration": 8.80326530612245
+    },
+    {
+      "id": "radio4-c313fc484354",
+      "frames": 191743,
+      "duration": 4.347913832199547
+    },
+    {
+      "id": "radio5-46d72c045f81",
+      "frames": 284911,
+      "duration": 6.460566893424036
+    },
+    {
+      "id": "radioending-83f4188b325c",
+      "frames": 1696464,
+      "duration": 38.46857142857143
+    },
+    {
+      "id": "radiomusic-38730f76879b",
+      "frames": 11028088,
+      "duration": 250.07002267573696
+    },
+    {
+      "id": "death-7f76e272b5ab",
+      "frames": 137284,
+      "duration": 3.1130158730158732
+    },
+    {
+      "id": "intro1-f6b669338fd9",
+      "frames": 1604634,
+      "duration": 36.38625850340136
+    },
+    {
+      "id": "intro2-916a8f939cc7",
+      "frames": 1027021,
+      "duration": 23.28845804988662
+    },
+    {
+      "id": "ambient21-f1f101d208df",
+      "frames": 176868,
+      "duration": 4.010612244897959
+    },
+    {
+      "id": "ambient31-d5bd8d880f9e",
+      "frames": 220487,
+      "duration": 4.999705215419501
+    },
+    {
+      "id": "crush1-895fd1f098e6",
+      "frames": 828625,
+      "duration": 18.78968253968254
+    },
+    {
+      "id": "light-62afaed8be86",
+      "frames": 308836,
+      "duration": 7.003083900226757
+    },
+    {
+      "id": "behind-3ad018b9eab4",
+      "frames": 132375,
+      "duration": 3.001700680272109
+    },
+    {
+      "id": "dontgoleft-e5aab5e04492",
+      "frames": 194039,
+      "duration": 4.3999773242630384
+    },
+    {
+      "id": "dontlook-4d96ae1ca89b",
+      "frames": 519333,
+      "duration": 11.77625850340136
+    },
+    {
+      "id": "dontlook_reverb-409dd38a213a",
+      "frames": 519333,
+      "duration": 11.77625850340136
+    },
+    {
+      "id": "goright-e5eda72ff870",
+      "frames": 211710,
+      "duration": 4.800680272108844
+    },
+    {
+      "id": "no-dd60326842e8",
+      "frames": 76853,
+      "duration": 1.7426984126984126
+    },
+    {
+      "id": "wait-c8073d5cb59a",
+      "frames": 105870,
+      "duration": 2.4006802721088434
+    },
+    {
+      "id": "youarebrave-be1ef176369a",
+      "frames": 617552,
+      "duration": 14.00344671201814
+    },
+    {
+      "id": "youwillstayforever-160bf1589282",
+      "frames": 618019,
+      "duration": 14.014036281179138
+    },
+    {
+      "id": "radio1-83eb38c46f98",
+      "frames": 282049,
+      "duration": 6.395668934240363
+    },
+    {
+      "id": "radio2-a5b94e6c0709",
+      "frames": 178676,
+      "duration": 4.051609977324263
+    },
+    {
+      "id": "radio3-b88fba70afc8",
+      "frames": 226459,
+      "duration": 5.135124716553288
+    },
+    {
+      "id": "radio5-5adaf6c67189",
+      "frames": 242632,
+      "duration": 5.501859410430839
+    },
+    {
+      "id": "radioending-045fa3dd2832",
+      "frames": 1688216,
+      "duration": 38.28154195011338
+    },
+    {
+      "id": "intro1-92131487452f",
+      "frames": 1719983,
+      "duration": 39.001882086167804
+    },
+    {
+      "id": "intro2-d54186b27384",
+      "frames": 1027021,
+      "duration": 23.28845804988662
+    }
+  ],
+  "failures": [],
+  "webgl": null,
+  "launcherGpuTested": false
+}

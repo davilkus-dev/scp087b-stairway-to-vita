@@ -1,1 +1,12 @@
-{"C_Cpp.default.compileCommands":"${workspaceFolder}/build/vita/compile_commands.json","cmake.configureOnOpen":false}
+{
+  "C_Cpp.default.compileCommands": "${workspaceFolder}/build/vita/compile_commands.json",
+  "clangd.arguments": ["--query-driver=**/arm-vita-eabi-*", "--compile-commands-dir=build/vita"],
+  "cmake.configureOnOpen": false,
+  "cmake.useCMakePresets": "always",
+
+  "files.associations": { "*.bb": "vb" },
+  "[vb]": { "files.encoding": "windows1252" },
+  "files.readonlyInclude": { "reference/**": true },
+  "files.watcherExclude": { "**/build/**": true, "reference/**": true },
+  "search.exclude": { "**/build/**": true }
+}

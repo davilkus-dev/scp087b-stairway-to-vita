@@ -1,0 +1,33 @@
+{
+  "patch": 13,
+  "applyAfter": "Patch 012",
+  "root": "scp087-web/",
+  "deletions": [],
+  "sha256": {
+    "scp087-web/README.md": "a66db653dca707d8879c727447b327e8d3a578571cb7138aea2fc17c0b0842df",
+    "scp087-web/docs/DEVICE_ACCEPTANCE.md": "238722fc0e3e58d2c469d63e5383c7de226c3dece8a4de9701d1d0617b9b4c22",
+    "scp087-web/docs/PATCH_013.md": "5d371e2974248e78ab692be02ca5cfbab3ab85479415bf9dd408316270f53ebd",
+    "scp087-web/docs/SCP087_Implementation_Backlog.md": "0ca1c4851dc21bf2749c0e62c252c98dd2166794d30dcd6ecc87897aaf148b30",
+    "scp087-web/docs/STARTER_STATUS.md": "feb32d2165320cf4d763113cff68fa277467c43a3b5393f036779ce04179bf42",
+    "scp087-web/reports/block13-performance.json": "c5c4dfc8817580908e74955d15c35ae352edf7c4e5d44771a66eedba88dae713",
+    "scp087-web/reports/block13-validation.json": "803979ee689cedaf5aec3ca0e00a158295c984630539d87bdf9cde3f2ff95a4c",
+    "scp087-web/src/assets/assets.ts": "67e60350dea5084893b7f8eb57740dcf3edf00d372de21c6728fe8c14e91f230",
+    "scp087-web/src/audio/audio.ts": "487850e69f19f70f191049f0f780e2d0a92a41efbaaf94fb62ccbc7b7b503007",
+    "scp087-web/src/core/presentation.ts": "99f14985e28293ea8a751c715303093920846a7b99f5e5dc1e75c6e8c1908e73",
+    "scp087-web/src/input/input.ts": "7faf17154797018d50b523a2c88c4b0da8cfabfba42f798dbab018291004afa8",
+    "scp087-web/src/input/tv-remote.ts": "6728dc3e2c4f664b66880e0b7c2fec07a4f8fad2145c60546078bfb1400fe026",
+    "scp087-web/src/main.ts": "d1fe41cee1b7e571f78327f723a90f4e0300f6d372d2bf654e5bdca00a0ac053",
+    "scp087-web/src/platform/services.ts": "a0cc13bc123b6bc41db0fb2dbdf8f2af52ce4e96570f3f1707ada8b939c8a241",
+    "scp087-web/src/platform/yandex-bridge.js": "9b4005657e81337989ea1f9dee6bcbd9c347420c4f351033f792906f9cd281b8",
+    "scp087-web/src/render/rooms.ts": "9c8112d9008b44222fc9770b11d2b5df3f7d8848e9f64291428f15150f0e8b5b",
+    "scp087-web/src/style.css": "d8442a9ad27c6088b35f97ff26360e373d7ef820ae1bf8307895999f47200203",
+    "scp087-web/src/ui/i18n.ts": "cf3b85fc4eb5bb7fda448e49624d1f6bd0873740a9ad6844c261c0b742d18843",
+    "scp087-web/src/ui/menu.css": "d503f7ed268c758786e24e8aef716818df223cf87ab4e557e3e059a7c4e24d0f",
+    "scp087-web/src/ui/menu.ts": "fa2ee526277b594174928f790eca7a642b8a8a32eb0c5ab7e12f5f20ca6b1ecf",
+    "scp087-web/src/ui/platform-menu.ts": "18c155e634d9cb001e7a7cfcb3235f108a429be5db0110a731962a8673fddd36",
+    "scp087-web/src/ui/settings.ts": "6bc5fada948159ee221f37788d83586adcc5e5eb58e64a46faa8f5958180a8fc",
+    "scp087-web/tests/block12-main.test.mjs": "8a7057a85102901dd02340ed85cfa1387a2f93216b04a9c23935dd4fe0fd5fb3",
+    "scp087-web/tests/block13.test.mjs": "23c05e8e950e40371141d27c53a834504cca01d15c667402627add12cf93f387",
+    "SCP087_Implementation_Backlog.md": "0ca1c4851dc21bf2749c0e62c252c98dd2166794d30dcd6ecc87897aaf148b30"
+  }
+}

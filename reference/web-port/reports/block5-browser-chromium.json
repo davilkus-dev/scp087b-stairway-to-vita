@@ -1,0 +1,13 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "openingRadioAndLocalePlayback": "PASS",
+  "lockMusicReplacementAndMovingEmitter": "PASS",
+  "lockBoundaryAndLateCues": "PASS",
+  "stepsAndRepeatingBreath": "PASS",
+  "threeFlashVariants": "PASS",
+  "lightsDeathAndRetryCleanup": "PASS",
+  "webglErrors": 0,
+  "pageErrors": [],
+  "nativeOrPhysicalDevices": "not tested"
+}

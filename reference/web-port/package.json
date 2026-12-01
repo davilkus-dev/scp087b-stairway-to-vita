@@ -1,0 +1,36 @@
+{
+  "name": "scp087-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "vite --host 0.0.0.0",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview --host 0.0.0.0",
+    "test": "node --experimental-transform-types --test tests/*.test.mjs",
+    "test:browser": "python3 tests/browser.py",
+    "test:models": "node tests/gltf.mjs",
+    "test:platform": "node --experimental-transform-types --test tests/block12*.test.mjs",
+    "dev:yandex": "sdk-dev-proxy --path dist --port 8080",
+    "package": "npm run build && node tools/package-yandex.mjs",
+    "assets": "python3 tools/build_assets.py",
+    "test:streaming": "python3 tests/streaming-browser.py",
+    "test:layout": "python3 tests/layout-browser.py",
+    "test:menu": "python3 tests/menu-browser.py"
+  },
+  "dependencies": {
+    "ogg-opus-decoder": "^1.7.5",
+    "twgl.js": "7.0.0"
+  },
+  "devDependencies": {
+    "@types/ysdk": "^1.2.0",
+    "@yandex-games/sdk-dev-proxy": "^0.0.2",
+    "gltf-validator": "^2.0.0-dev.3.10",
+    "happy-dom": "^21.0.4",
+    "typescript": "~5.9.3",
+    "vite": "^7.2.2"
+  }
+}

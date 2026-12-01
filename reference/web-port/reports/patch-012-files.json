@@ -1,0 +1,33 @@
+{
+  "patch": 12,
+  "applyAfter": "Patch 011",
+  "root": "scp087-web/",
+  "deletions": [],
+  "sha256": {
+    "scp087-web/README.md": "982987338e0ab3a5598eaa26b7c733f4c9d2bad816aa893c2a0181f3b1248e65",
+    "scp087-web/config/yandex.console.json": "c564e93603fcd85d082018f60678ac638e455d37f7ef801bbb7ce40da8aa4dc1",
+    "scp087-web/docs/PATCH_012.md": "7fc44b074f6e4e3d286a1bacfe16af53ca0b2affbe8374593bd45ced2f9bfa31",
+    "scp087-web/docs/SCP087_Implementation_Backlog.md": "74cb214c2a6afb602e9046f968a930de5d5620cae2b19e4eab270474c0dfa358",
+    "scp087-web/docs/SCP087_Technical_Design.md": "ab05b0b552e5e7109220971344cfd5a26cfd65aa99c66de55ecc02d287a43bc1",
+    "scp087-web/docs/STARTER_STATUS.md": "69d18a1013a775944ce674e7f27b4c8cb94a30e6defdb48f39c68fa2c44e94f3",
+    "scp087-web/docs/YANDEX_CONSOLE_SETUP.md": "80637385dcfe81e253ab349ac2ff241d84b3213dc844f2e47f61016342e81419",
+    "scp087-web/package-lock.json": "55668045ac2d759bb5cbfce10bda78195d5fc57a029af762522004e359c18c56",
+    "scp087-web/package.json": "0ee22a3876588d1307730c08dbde7c54a065ef03a3875a914bdc75be7ba5c24c",
+    "scp087-web/reports/block12-validation.json": "19ed12a4fd8c7599ee8e0290e1f6bb1ca5d09369ed1b3b7b44880f421d13ef1c",
+    "scp087-web/src/game/events.ts": "f3f1438c8a1938cb3ba3305bb6441f59a6989df17a9356cc3615a54f340790bd",
+    "scp087-web/src/globals.d.ts": "d88f3ab28be26844ceefe259e5d7e4ccd809a445002d3ba3bd939876f92d1d22",
+    "scp087-web/src/main.ts": "9502f914affa8b34a0a39393b844d16f056dcd7eeca0e20506a69acdb5a4d861",
+    "scp087-web/src/platform/analytics.ts": "73c751f1fe7bfd8cffb0851282aa736cccaea4c1f0b9171b0ae522cd4e4d9839",
+    "scp087-web/src/platform/services.ts": "1fbd9970b7883d12351386598217f44523199390bee9f9d3414e6ff06a8a7fab",
+    "scp087-web/src/platform/state.ts": "af48c35b0534acdd98e8b4912f0c636a088ae7fa1c84233811ff0589cb9546a3",
+    "scp087-web/src/platform/yandex-bridge.js": "0627c6f9747ec466148cb0c543adc0a02a6ba96e124fe463691abbfd4039b66d",
+    "scp087-web/src/ui/i18n.ts": "f657cf9b7d44317f0dfdad7d762cf1665b61c2acc57df27c51abe5e966f4c790",
+    "scp087-web/src/ui/menu.css": "5ffaf6fc0380946c5691a9c2dd1052f5df065663a56b5aa8fe9210d4a5c0b1eb",
+    "scp087-web/src/ui/menu.ts": "371c42a694a2396eaa74788b0dac8b14ded3c6421c4a391ed8ec09692151bea1",
+    "scp087-web/src/ui/platform-menu.ts": "382a72765d62f38ff6bb9a392e9fed8280590e206b7caf3398fe0c968944d41d",
+    "scp087-web/tests/block12-dom.test.mjs": "a832323fe5b4b2a1d234e61b70306070311cf50aaf1290f6024b16869d35d194",
+    "scp087-web/tests/block12-main.test.mjs": "4b782bc8e8637de6bfc4febd29802acf48aabfbb7fb6a4a57bdd57b6e9a03b05",
+    "scp087-web/tests/block12.test.mjs": "2c5aaf82a8bc6af0ee8bdf0b119b02c2ffb3ac934c1f8c4518cac11ef09b1436",
+    "SCP087_Implementation_Backlog.md": "74cb214c2a6afb602e9046f968a930de5d5620cae2b19e4eab270474c0dfa358"
+  }
+}

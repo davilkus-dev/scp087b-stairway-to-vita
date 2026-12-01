@@ -1,0 +1,22 @@
+{
+  "browser": "133.0.6943.16",
+  "gpu": "Chromium software GPU",
+  "sourceChasePrefabs": [
+    "RUN",
+    "RUN_2",
+    "RUN_3",
+    "RUN_4"
+  ],
+  "runDeathAndRetry": "PASS",
+  "chaseCleanup": "PASS",
+  "redmistVoiceAndReverb": "PASS",
+  "heldControllerButtonAndDoor": "PASS",
+  "noFogPixels": {
+    "fogged": 13440,
+    "fx8": 13792
+  },
+  "restartOldResourcesFreed": "PASS",
+  "pageErrors": [],
+  "glErrors": 0,
+  "nativeExecutableAndPhysicalDevices": "not tested"
+}

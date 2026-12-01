@@ -1,0 +1,87 @@
+<!doctype html><meta charset="utf-8"><title>Offline asset verification</title>
+<canvas id="check" width="32" height="32"></canvas><pre id="status"></pre>
+<script>
+window.runAssetCheck = async () => {
+ const results={browser:navigator.userAgent,models:[],images:[],compressed:[],audio:[],failures:[]};
+ const manifest=await fetch('/assets/manifest.json').then(r=>r.json());
+ const get=async path=>{const r=await fetch('/'+path);if(!r.ok)throw Error(path+': '+r.status);return r.arrayBuffer()};
+ const gl=document.querySelector('canvas').getContext('webgl',{alpha:true,antialias:false});
+ results.webgl=gl?{version:gl.getParameter(gl.VERSION),extensions:gl.getSupportedExtensions()}:null;
+ const assert=(v,msg)=>{if(!v)throw Error(msg)};
+ function program(v,f){
+  const p=gl.createProgram();
+  for(const [type,src]of [[gl.VERTEX_SHADER,v],[gl.FRAGMENT_SHADER,f]]){const s=gl.createShader(type);gl.shaderSource(s,src);gl.compileShader(s);assert(gl.getShaderParameter(s,gl.COMPILE_STATUS),gl.getShaderInfoLog(s));gl.attachShader(p,s);gl.deleteShader(s)}
+  gl.linkProgram(p);assert(gl.getProgramParameter(p,gl.LINK_STATUS),gl.getProgramInfoLog(p));return p;
+ }
+ let meshProgram,texProgram;
+ if(gl){
+  meshProgram=program('attribute vec3 p;uniform vec3 centre;uniform float scale;void main(){vec3 q=p-centre;gl_Position=vec4((q.xy+q.z*vec2(.31,.47))*scale,0.,1.);}', 'precision mediump float;void main(){gl_FragColor=vec4(.8,.4,.2,1.);}');
+  texProgram=program('attribute vec2 p;varying vec2 uv;void main(){uv=(p+1.)*.5;gl_Position=vec4(p,0.,1.);}', 'precision mediump float;varying vec2 uv;uniform sampler2D colour;uniform sampler2D mask;uniform float useMask;void main(){vec4 c=texture2D(colour,uv);c.a=mix(c.a,texture2D(mask,uv).r,useMask);gl_FragColor=c;}');
+ }
+ function accessor(doc,bin,index){
+  const a=doc.accessors[index],v=doc.bufferViews[a.bufferView],width={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type];
+  const readers={5120:['getInt8',1],5121:['getUint8',1],5122:['getInt16',2],5123:['getUint16',2],5125:['getUint32',4],5126:['getFloat32',4]};
+  const [method,size]=readers[a.componentType],view=new DataView(bin),out=[];
+  for(let i=0;i<a.count;i++)for(let j=0;j<width;j++){
+   const offset=(v.byteOffset||0)+(a.byteOffset||0)+i*(v.byteStride||width*size)+j*size;
+   assert(offset+size<=bin.byteLength,'accessor bounds');const value=view[method](offset,true);assert(Number.isFinite(value),'nonfinite accessor');out.push(value);
+  }
+  return {values:out,width,count:a.count,type:a.componentType};
+ }
+ for(const [id,item]of Object.entries(manifest.models)){
+  try{
+   const raw=await get(item.url),view=new DataView(raw);assert(view.getUint32(0,true)===0x46546c67&&view.getUint32(8,true)===raw.byteLength,'GLB header');
+   const jsonLength=view.getUint32(12,true),doc=JSON.parse(new TextDecoder().decode(new Uint8Array(raw,20,jsonLength)));let bin=new ArrayBuffer(0);
+   const next=20+jsonLength;if(next<raw.byteLength)bin=raw.slice(next+8,next+8+view.getUint32(next,true));
+   for(let i=0;i<(doc.accessors||[]).length;i++)accessor(doc,bin,i);
+   for(const im of doc.images||[]){if(im.uri){const u=new URL(im.uri,new URL('/'+item.url,location.origin));await get(u.pathname.slice(1));}assert(!im.extras?.assetId||manifest.textures[im.extras.assetId],'image asset id')}
+   let primitives=0;
+   for(const mesh of doc.meshes||[])for(const p of mesh.primitives){
+    const pos=accessor(doc,bin,p.attributes.POSITION),index=accessor(doc,bin,p.indices);assert(index.type===5123,'Uint16 indices');assert(Math.max(...index.values)<pos.count,'index range');
+    for(const ai of Object.values(p.attributes)){const a=accessor(doc,bin,ai);assert(a.count===pos.count,'attribute vertex count');if(gl){const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(a.values),gl.STATIC_DRAW);gl.deleteBuffer(b)}}
+    if(gl){
+     gl.useProgram(meshProgram);const vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos.values),gl.STATIC_DRAW);
+     const at=gl.getAttribLocation(meshProgram,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,3,gl.FLOAT,false,0,0);
+     const min=[Infinity,Infinity,Infinity],max=[-Infinity,-Infinity,-Infinity];for(let i=0;i<pos.values.length;i++) {const j=i%3;min[j]=Math.min(min[j],pos.values[i]);max[j]=Math.max(max[j],pos.values[i]);}
+     gl.uniform3fv(gl.getUniformLocation(meshProgram,'centre'),min.map((x,i)=>(x+max[i])*.5));gl.uniform1f(gl.getUniformLocation(meshProgram,'scale'),1/Math.max(1,...min.map((x,i)=>max[i]-x)));
+     gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(index.values),gl.STATIC_DRAW);gl.drawElements(gl.TRIANGLES,index.values.length,gl.UNSIGNED_SHORT,0);gl.finish();assert(gl.getError()===gl.NO_ERROR,'mesh GPU upload/draw');gl.disableVertexAttribArray(at);gl.deleteBuffer(vb);gl.deleteBuffer(ib);
+    }primitives++;
+   }
+   results.models.push({id,source:item.sourcePath,primitives,empty:item.empty,skins:(doc.skins||[]).length,animations:(doc.animations||[]).length,gpu:!!gl});
+  }catch(e){results.failures.push({kind:'model',id,error:String(e)})}
+ }
+ const quad=gl?.createBuffer();if(gl){gl.bindBuffer(gl.ARRAY_BUFFER,quad);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW)}
+ function upload(bytes,item,mode,alpha=false){
+  const texture=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,texture);
+  const fmt=mode==='bc'?(item.bcFormat==='bc3'?0x83f3:0x83f1):mode==='etc2'?0x9274:0x8d64;
+  for(let i=0;i<item.mips.length;i++){
+   const level=item.mips[i],offset=mode==='bc'?level.bcOffset:level.etcOffset,length=mode==='bc'?level.bcLength:level.etcLength;
+   assert(offset+length<=bytes.byteLength,'mip bounds');gl.compressedTexImage2D(gl.TEXTURE_2D,i,fmt,level.width,level.height,0,new Uint8Array(bytes,offset,length));assert(gl.getError()===gl.NO_ERROR,mode+' mip '+i);
+  }
+  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.REPEAT);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.REPEAT);return texture;
+ }
+ for(const [id,item]of Object.entries(manifest.textures)){
+  try{
+   const imageBytes=await get(item.image);const image=await createImageBitmap(new Blob([imageBytes]));assert(image.width===item.sourceWidth&&image.height===item.sourceHeight,'image dimensions');image.close();results.images.push({id,decoded:true});
+   const bc=await get(item.bc),etc=await get(item.etc),alpha=item.etcAlpha?await get(item.etcAlpha):null;
+   const last=item.mips.at(-1);assert(last.width===1&&last.height===1,'full mip chain');assert(bc.byteLength===last.bcOffset+last.bcLength,'DDS length');assert(etc.byteLength===last.etcOffset+last.etcLength,'ETC length');assert(!alpha||alpha.byteLength===etc.byteLength,'alpha length');
+   for(const mode of ['bc','etc1','etc2']){
+    const extension=mode==='bc'?'WEBGL_compressed_texture_s3tc':mode==='etc1'?'WEBGL_compressed_texture_etc1':'WEBGL_compressed_texture_etc';
+    if(!gl||!gl.getExtension(extension)){results.compressed.push({id,mode,status:'not exposed by test browser'});continue}
+    gl.useProgram(texProgram);gl.activeTexture(gl.TEXTURE0);const rgb=upload(mode==='bc'?bc:etc,item,mode);gl.activeTexture(gl.TEXTURE1);const mask=upload(mode==='bc'?bc:(alpha||etc),item,mode,true);
+    gl.uniform1i(gl.getUniformLocation(texProgram,'colour'),0);gl.uniform1i(gl.getUniformLocation(texProgram,'mask'),1);gl.uniform1f(gl.getUniformLocation(texProgram,'useMask'),mode!=='bc'&&!!alpha?1:0);
+    gl.bindBuffer(gl.ARRAY_BUFFER,quad);const at=gl.getAttribLocation(texProgram,'p');gl.enableVertexAttribArray(at);gl.vertexAttribPointer(at,2,gl.FLOAT,false,0,0);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);gl.finish();assert(gl.getError()===gl.NO_ERROR,'compressed draw');const pixels=new Uint8Array(32*32*4);gl.readPixels(0,0,32,32,gl.RGBA,gl.UNSIGNED_BYTE,pixels);assert(gl.getError()===gl.NO_ERROR,'compressed readback');
+    results.compressed.push({id,mode,status:'uploaded and sampled',sampleSum:pixels.reduce((s,v)=>s+v,0)});gl.disableVertexAttribArray(at);gl.deleteTexture(rgb);gl.deleteTexture(mask);
+   }
+  }catch(e){results.failures.push({kind:'texture',id,error:String(e)})}
+ }
+ const audioContext=new OfflineAudioContext(2,1,44100);
+ for(const [id,item]of Object.entries(manifest.audio)){
+  try{const bytes=await get(item.url);let decoded=await audioContext.decodeAudioData(bytes);assert(decoded.numberOfChannels===item.channels&&decoded.sampleRate===44100&&decoded.length>0,'audio decode format');results.audio.push({id,frames:decoded.length,duration:decoded.duration});decoded=null;if(window.gc)window.gc()}
+  catch(e){results.failures.push({kind:'audio',id,error:String(e)})}
+ }
+ if(gl){gl.deleteBuffer(quad);gl.deleteProgram(meshProgram);gl.deleteProgram(texProgram)}
+ document.querySelector('#status').textContent=JSON.stringify({models:results.models.length,images:results.images.length,compressed:results.compressed.length,audio:results.audio.length,failures:results.failures},null,2);
+ return results;
+};
+</script>

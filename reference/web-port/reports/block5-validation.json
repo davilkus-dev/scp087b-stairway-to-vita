@@ -1,0 +1,36 @@
+{
+  "patch": 5,
+  "applyAfter": "Patch 004",
+  "logicTests": {
+    "passed": 120,
+    "failed": 0
+  },
+  "independentCppReplays": 32,
+  "independentCppTicks": 17280,
+  "frozenBasicBodies": 11,
+  "newEventIds": [
+    8,
+    15,
+    16,
+    17,
+    13,
+    1,
+    7,
+    26,
+    2,
+    3
+  ],
+  "build": "PASS strict TypeScript + Vite",
+  "browser": "PASS Chromium software GPU Block 5 integration and Block 2/3/4 regressions",
+  "assetsChanged": false,
+  "dependenciesChanged": false,
+  "nativeExecutable": "not executed; T012 pending",
+  "physicalDevices": "not tested",
+  "checkedTasks": "T001–T011 and T013–T058",
+  "nextTask": "T059",
+  "referenceSha256": {
+    "tests/reference/block5_reference.cpp": "de08964d983ec2160147b5fb09457147e93344c415662d33ea54c86f60e3c6d0",
+    "tests/fixtures/block5-reference.json": "0d16402e34fbfe20b40f36f8ae382c2ed8293b8aa39b4b67f4ef9b634d008fb4",
+    "tests/fixtures/block5-basic.json": "a0b62cca93d1e4355a4a9a4a8cb1d76b88298d33267f4acc5edfdd9bb7667038"
+  }
+}

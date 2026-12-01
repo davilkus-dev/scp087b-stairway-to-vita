@@ -1,0 +1,18 @@
+{
+  "browser": "133.0.6943.16",
+  "mainPauseDeathSettings": "PASS",
+  "manualLanguagePersistenceAndAutoId": "PASS -1/0/1",
+  "liveLanguageArtworkAudioSwitchPreservesRun": "PASS",
+  "activeVoicePositionPreserved": "PASS",
+  "settingsApplyAcrossScenes": "PASS",
+  "renderCapAndBrowserManagedVsync": "PASS",
+  "keyboardFocusAndControllerConfirmBack": "PASS",
+  "unavailableServicesDoNotFakeSuccess": "PASS",
+  "portraitLayout390x844": "PASS",
+  "touchOnlyMenusAndPauseSettingsResume": "PASS Chromium emulation",
+  "pageErrors": [],
+  "webglErrors": 0,
+  "cloudSync": "not implemented; versioned settings payload only",
+  "requiredAssetFailureAndReloadRecovery": "PASS",
+  "physicalDevices": "not tested"
+}
