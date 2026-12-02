@@ -206,7 +206,7 @@ The manual's controls page follows this table.
 
 ### D-106 Russian game content
 Decided by the owner on 2026-12-01 (plan §16, P-07): **one build contains English and Russian**.
-The 35 Russian media files (voice, intro, launcher and sign textures) ship in the same package.
+The 35 Russian media files (voice, intro, launcher and sign textures) ship in the same package (the 7 launcher images are dropped, D-122).
 Language follows the system language (Russian or English) and can be changed in Settings.
 In-game text stays English in both, as in the original Russian release.
 
@@ -270,6 +270,23 @@ Decided by the owner on 2026-12-02 for M2:
   build directory with a cache keyed on input file hashes and tool versions; the packs are added
   to the VPK from there. Nothing converted from `reference/` is committed to `assets/`.
 
+### D-122 Pack layout, manifest and pack assignment (M2 step 1)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; format in [ASSETS.md](ASSETS.md#packs-and-manifest).
+- Four uncompressed packs with a sorted table of contents, 4 KiB-aligned entries and a CRC-32
+  per entry. The pack TOC is the runtime lookup; `manifest.json` is the host-side record
+  (Blitz path, sizes, SHA-256 of the source, tool versions) and is not needed at run time.
+- Runtime names are the normalised Blitz path (lowercase, `/`, spaces to `_`); the game applies
+  the same function to the strings it ports, so `"GFX\pretext.ttf"` finds `Pretext.TTF`.
+- Assignment: `menu.pak` = `SFX/Button.ogg` only (the one language-neutral asset the original
+  loads before play; menu art, font and music are new and arrive later). `en.pak`/`ru.pak` hold
+  every shipped path that exists in the Russian overlay (the English file in `en.pak`, the
+  overlay file in `ru.pak`), including `GFX/scp.jpg` (the loading screen), so the language pack
+  must be mounted before Play. `game.pak` holds the rest.
+- The 7 `GFX/launcher*` images are not shipped in either language (owner, 2026-12-02): the main
+  menu replaces the launcher (plan §13). This supersedes the launcher entries in D-106's list of
+  Russian files, so `ru.pak` has 28 entries, not 35.
+- `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
+
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)
@@ -325,25 +342,23 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
-### D-122 Pack layout, manifest and pack assignment (M2 step 1)
-Proposed by the M2 worker, 2026-12-02; format in [ASSETS.md](ASSETS.md#packs-and-manifest).
-- Four uncompressed packs with a sorted table of contents, 4 KiB-aligned entries and a CRC-32
-  per entry. The pack TOC is the runtime lookup; `manifest.json` is the host-side record
-  (Blitz path, sizes, SHA-256 of the source, tool versions) and is not needed at run time.
-- Runtime names are the normalised Blitz path (lowercase, `/`, spaces to `_`); the game applies
-  the same function to the strings it ports, so `"GFX\pretext.ttf"` finds `Pretext.TTF`.
-- Assignment: `menu.pak` = `SFX/Button.ogg` only (the one language-neutral asset the original
-  loads before play; menu art, font and music are new and arrive later). `en.pak`/`ru.pak` hold
-  every shipped path that exists in the Russian overlay (the English file in `en.pak`, the
-  overlay file in `ru.pak`), including `GFX/scp.jpg` (the loading screen), so the language pack
-  must be mounted before Play. `game.pak` holds the rest.
-- **Conflict to settle:** D-106 lists "launcher" textures among the 35 Russian files, but plan
-  §13 says the launcher images are replaced by the main menu. The pipeline follows §13: the 7
-  `launcher*` images are not shipped in either language, so `ru.pak` has 28 entries. Say so if
-  they should ship (a future menu may reuse them).
-- `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
-
 ## Open — owner decides
+
+### D-123 "Press SPACEBAR" prompts
+The Vita has no Space key, but the original asks for it in two places:
+- `GFX/scpdone.jpg` (EN and RU overlay, 640×480) has "Press SPACEBAR to continue" baked into the
+  picture. It is shown after loading and waits for `KeyHit(57)` (`game.bb:746-755`). `scp.jpg`
+  shows "Creating stairwell . . ." and needs no change.
+- "Press SPACEBAR to quit" is drawn as text at run time (`game.bb:906-908`, `5502-5504`).
+
+Options for the image (the original files in `reference/` stay untouched in every case):
+- A. The converter covers the prompt line with black (fixed rectangle, both languages) and the
+  game draws a Vita prompt with the baked font, e.g. "Press ✕ to continue" (the enter button per
+  D-105, Circle when the system uses it), in English or Russian.
+- B. The converter covers the line, and no prompt is drawn; any button continues.
+- C. Hand-made replacement images (EN and RU) committed under `assets/` and used instead.
+The run-time text follows the same choice of wording. Until decided, step 2 converts
+`scpdone.jpg` unchanged.
 
 ### D-108 Performance targets
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
