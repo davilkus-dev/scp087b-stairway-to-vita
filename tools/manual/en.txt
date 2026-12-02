@@ -46,6 +46,8 @@ Based on SCP-087 from the SCP Wiki
 scp-wiki.wikidot.com/scp-087
 
 # Licences
+- This port: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
+- Music by Kevin MacLeod (incompetech.com): "Gathering Darkness" and "Ice Demon", and edits of them. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
 - SCP Foundation content: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
 - Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.
 - SoLoud audio engine, (c) 2013-2015 Jari Komppa, zlib/libpng licence; includes stb_vorbis (public domain).

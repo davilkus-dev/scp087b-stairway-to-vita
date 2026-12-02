@@ -146,7 +146,12 @@ texts in [licenses/](licenses/).
 - Libraries and fonts: Blitz3D (zlib/libpng, parts ported), vitaGL and vitaShaRK (LGPL-3.0),
   SoLoud (zlib/libpng) with stb_vorbis (public domain), Liberation Mono (SIL OFL 1.1), vita-headers
   and libvita2d (MIT), VitaSDK samples (CC0). Details and licence texts are in the notices file.
-- **The original game's own licence statement and the music, texture and model credits still have
-  to be added** before any release that ships game assets. The original Windows executable and its
-  `fmod.dll` are not part of this repository.
+- The original game (Regalis) and the Extended Edition (JackFastGame) are released under Creative
+  Commons, so this port is too (CC BY-SA 4.0). The exact variants and the authors' statements are
+  not recorded yet: see the licensing chain in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- Music: Kevin MacLeod (incompetech.com), CC BY 3.0, credited in the e-manual. The origin of the
+  other textures, models and sounds is not recorded in the game files.
+- **Attribution.** If you reuse this work, credit "Davilkus Games" as the author, link here and to
+  the licence, and state any changes (this is what CC BY-SA 4.0 asks for).
+- The original Windows executable and its `fmod.dll` are not part of this repository.
 - `reference/` snapshots keep their own licences. This repository does not relicense them.

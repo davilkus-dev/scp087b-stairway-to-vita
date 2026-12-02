@@ -46,6 +46,8 @@ Davilkus Games
 scp-wiki.wikidot.com/scp-087
 
 # Лицензии
+- Этот порт: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
+- Музыка Kevin MacLeod (incompetech.com): «Gathering Darkness» и «Ice Demon», а также их обработки. Лицензия Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
 - Материалы SCP Foundation: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
 - Части движка перенесены из Blitz3D, (c) 2013 Blitz Research Ltd, лицензия zlib/libpng.
 - Аудиодвижок SoLoud, (c) 2013-2015 Jari Komppa, лицензия zlib/libpng; включает stb_vorbis (общественное достояние).
