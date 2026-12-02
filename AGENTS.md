@@ -49,6 +49,7 @@ following it. A passing build does not mean the rules were followed: check them.
 1. `README.md` (commands, map). 2. `docs/STACK.md` and `docs/DECISIONS.md` (Accepted, Proposed,
 Open). 3. For gameplay work: `docs/SOURCE_MAP.md` (where), `docs/PORTING_GUIDE.md` (how).
 4. `reference/README.md` (what each snapshot is and how far to trust it).
+5. Maintainers and reviewers: `docs/HANDOVER.md` (state, owner's workflow, pitfalls).
 
 ## Build, test, verify
 ```bash
