@@ -5,7 +5,7 @@ SCP-087-B Extended Edition v4.1 by Davilkus Games. Goal: behave like the origina
 meant to be reused later for SCP – Containment Breach. PS Vita only, tested in Vita3K and accepted
 on hardware. Stack (docs/STACK.md): vitaGL, SoLoud, direct Vita APIs, offline-converted assets
 (DXT textures, own mesh format, baked bitmap fonts, original Ogg audio). Current stage: M1 done (boot, fixed 60 Hz tick, input, pause/resume, clock profiles,
-Blitz primitives); asset pipeline next.
+Blitz primitives); M2 done (asset pipeline, packs in the VPK, tested on hardware); engine rendering (M3) next.
 
 ## HARD RULES — never break these. If a task seems to need one broken, STOP and ask the owner.
 

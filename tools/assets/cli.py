@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, fonts, manifest as mf, mesh, pack, paths, plan, textures
+from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -127,14 +127,24 @@ def _convert_meshes(items, report, texture_entries, jobs, disk_files):
     return out
 
 
-def build(game_dir, overlay_dir, out_dir, jobs=1):
+def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None):
     """Write the four packs and manifest.json into out_dir. Returns the manifest dict.
 
     ``jobs`` is the number of converter processes; it never changes the output bytes.
+    ``versions`` and ``cache_key`` (``cache.compute_key``'s (key, input file count)): the tool
+    versions and cache key of the inputs, if the caller has already made them for
+    ``cache.stale_reason``; otherwise they are made here. The cache record
+    in the manifest is written last: a build that stops half way leaves no manifest, so it can
+    never be mistaken for a finished one.
     """
-    items, report = plan.build_plan(game_dir, overlay_dir)
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
+    (out_dir / 'manifest.json').unlink(missing_ok=True)
+    if versions is None:
+        versions = mf.tool_versions()
+    if cache_key is None:
+        cache_key = cache.compute_key(game_dir, overlay_dir, versions)
+    items, report = plan.build_plan(game_dir, overlay_dir)
     converted = _convert_textures(items, report, jobs)
     sounds = _convert_sounds(items, report, jobs)
     fonts_done = _convert_fonts(items, report, jobs)
@@ -215,8 +225,11 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
                             'overlay': it.overlay, 'type': e['type'], 'size': e['size'],
                             'source_size': e['source_size'], 'source_sha256': digest,
                             'crc32': e['crc32'], 'offset': e['offset'], 'extra': extra})
-    manifest = mf.build_manifest(records, report)
-    (out_dir / 'manifest.json').write_text(mf.dumps(manifest), encoding='ascii')
+    manifest = mf.build_manifest(records, report, versions, {
+        'key': cache_key[0], 'input_files': cache_key[1], 'packs': cache.pack_records(out_dir)})
+    tmp = out_dir / 'manifest.json.tmp'
+    tmp.write_text(mf.dumps(manifest), encoding='ascii')
+    os.replace(tmp, out_dir / 'manifest.json')
     return manifest
 
 
@@ -308,7 +321,15 @@ def main(argv=None):
             return 1
         t0 = time.time()
         try:
-            m = build(args.game, args.overlay, args.out, args.jobs)
+            # tool_versions() needs ffmpeg: a missing one stops here with a clear message.
+            versions = mf.tool_versions()
+            cache_key = cache.compute_key(args.game, args.overlay, versions)
+            reason = cache.stale_reason(args.out, cache_key[0])
+            if reason is None:
+                print('[OK] assets up to date')
+                return 0
+            print(f'[INFO] rebuilding all assets: {reason}')
+            m = build(args.game, args.overlay, args.out, args.jobs, versions, cache_key)
         except audio.AudioError as exc:      # ffmpeg missing or failing: stop, no fallback (D-015)
             print(f'[ERROR] audio: {exc}', file=sys.stderr)
             return 1

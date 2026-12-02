@@ -1,4 +1,5 @@
 #include "core/fixed_tick.h"
+#include "engine/assets/pack.h"
 #include "engine/render/boot_renderer.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
@@ -11,6 +12,8 @@
 #include <algorithm>
 #include <atomic>
 #include <cinttypes>
+#include <cstddef>
+#include <cstdio>
 #include <cstdlib>
 
 namespace {
@@ -51,6 +54,143 @@ int MoveTriangle(int offset, const platform::PadState &pad) {
         return std::clamp(offset + stick, -kOffsetLimit, kOffsetLimit);
     }
     return offset;
+}
+
+// --- Asset boot check (M2 step 7) -----------------------------------------------------------
+// Opens the four packs, checks every header and TOC, then reads a fixed sample of entries and
+// compares each CRC-32 with the TOC. Everything goes to boot.log; a failure never stops the boot,
+// so the owner can read the log. Temporary: the real loaders (M3 and later) replace it.
+
+struct PackFile {
+    const char *file;
+    std::uint32_t id; // pack id in the header; also the index in kPackFiles
+};
+constexpr PackFile kPackFiles[] = {{"menu.pak", 0}, {"game.pak", 1}, {"en.pak", 2}, {"ru.pak", 3}};
+constexpr unsigned kPackCount = sizeof(kPackFiles) / sizeof(kPackFiles[0]);
+
+// Entries read by name besides the first and last entry of every pack. The names are the
+// normalised paths in build/<preset>/assets/manifest.json (checked 2026-12-02).
+struct NamedSample {
+    unsigned pack;
+    const char *path;
+};
+constexpr NamedSample kNamedSamples[] = {
+    {0, "sfx/button.ogg.2d"}, {1, "gfx/pretext.ttf.f128"}, {1, "gfx/npc/mental.b3d.h"}};
+
+// Largest sampled entry: sfx/radio/radiomusic.ogg.3d, the last entry of game.pak, 1,595,985
+// bytes (the others: pretext.ttf.f128 1,399,605; en.pak last 647,496; ru.pak last 482,075;
+// mental.b3d.h 230,272), rounded up to a multiple of 4 KiB. A static buffer: nothing is
+// allocated for the check. If the pipeline output changes and a sample no longer fits, the
+// check logs "buffer too small" and fails; raise this number then.
+constexpr std::size_t kSampleBufferBytes = 1597440;
+static_assert(kSampleBufferBytes % 4096 == 0 && kSampleBufferBytes >= 1595985, "see the comment above");
+alignas(16) std::uint8_t g_sampleBuffer[kSampleBufferBytes];
+
+struct AssetCheckResult {
+    unsigned failures = 0;
+    unsigned samples = 0;
+    char firstFailure[96] = "";
+
+    void Fail(const char *what) {
+        if (failures++ == 0) {
+            std::snprintf(firstFailure, sizeof(firstFailure), "%s", what);
+        }
+    }
+};
+
+void CheckSample(platform::Log &log, AssetCheckResult &result, assets::Pack &pack, const PackFile &file,
+                 const char *how, std::uint32_t index) {
+    const assets::Entry *entry = pack.At(index);
+    if (entry == nullptr) {
+        log.Write("ASSETS: sample %s [%s] entry %" PRIu32 " does not exist\n", file.file, how, index);
+        log.Flush();
+        result.Fail("sample entry does not exist");
+        return;
+    }
+    const assets::Name name = pack.PathOf(*entry);
+    const int nameLength = static_cast<int>(name.length);
+    ++result.samples;
+    const assets::Status status = pack.Read(index, g_sampleBuffer, sizeof(g_sampleBuffer));
+    if (status != assets::Status::Ok) {
+        log.Write("ASSETS: sample %s [%s] %.*s size=%" PRIu32 " read failed: %s\n", file.file, how, nameLength,
+                  name.data, entry->dataSize, assets::StatusText(status));
+        log.Flush();
+        char what[96];
+        std::snprintf(what, sizeof(what), "%s %.*s: %s", file.file, nameLength, name.data, assets::StatusText(status));
+        result.Fail(what);
+        return;
+    }
+    const std::uint32_t crc = assets::Crc32(g_sampleBuffer, entry->dataSize);
+    const bool match = crc == entry->crc32;
+    log.Write("ASSETS: sample %s [%s] %.*s type=%u size=%" PRIu32 " crc=0x%08" PRIx32 " toc=0x%08" PRIx32 " %s\n",
+              file.file, how, nameLength, name.data, static_cast<unsigned>(entry->type), entry->dataSize, crc,
+              entry->crc32, match ? "ok" : "MISMATCH");
+    log.Flush();
+    if (!match) {
+        char what[96];
+        std::snprintf(what, sizeof(what), "%s %.*s: CRC-32 differs from the TOC", file.file, nameLength, name.data);
+        result.Fail(what);
+    }
+}
+
+void RunAssetCheck(platform::Log &log) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    AssetCheckResult result;
+    assets::Pack packs[kPackCount];
+    bool opened[kPackCount] = {};
+    log.Write("ASSETS: checking app0:assets/*.pak, sample buffer %lu bytes\n",
+              static_cast<unsigned long>(kSampleBufferBytes));
+    for (unsigned i = 0; i < kPackCount; ++i) {
+        char path[48];
+        std::snprintf(path, sizeof(path), "app0:assets/%s", kPackFiles[i].file);
+        const assets::Status status = packs[i].Open(path, kPackFiles[i].id);
+        opened[i] = status == assets::Status::Ok;
+        log.Write("ASSETS: pack %s entries=%" PRIu32 " size=%" PRIu32 " header+toc=%s\n", kPackFiles[i].file,
+                  packs[i].EntryCount(), packs[i].FileSize(), opened[i] ? "ok" : assets::StatusText(status));
+        log.Flush();
+        if (!opened[i]) {
+            char what[96];
+            std::snprintf(what, sizeof(what), "%s: %s", kPackFiles[i].file, assets::StatusText(status));
+            result.Fail(what);
+        } else if (packs[i].EntryCount() == 0) {
+            opened[i] = false;
+            result.Fail("empty pack");
+        }
+    }
+    for (unsigned i = 0; i < kPackCount; ++i) {
+        if (!opened[i]) {
+            continue;
+        }
+        const std::uint32_t count = packs[i].EntryCount();
+        CheckSample(log, result, packs[i], kPackFiles[i], "first", 0);
+        if (count > 1) {
+            CheckSample(log, result, packs[i], kPackFiles[i], "last", count - 1);
+        }
+    }
+    for (const NamedSample &sample : kNamedSamples) {
+        if (!opened[sample.pack]) {
+            continue;
+        }
+        const PackFile &file = kPackFiles[sample.pack];
+        const std::uint32_t index = packs[sample.pack].Find(sample.path);
+        if (index == assets::Pack::kNotFound) {
+            log.Write("ASSETS: sample %s [name] %s not found\n", file.file, sample.path);
+            log.Flush();
+            char what[96];
+            std::snprintf(what, sizeof(what), "%s %s: not found", file.file, sample.path);
+            result.Fail(what);
+            continue;
+        }
+        CheckSample(log, result, packs[sample.pack], file, "name", index);
+    }
+    const std::uint64_t elapsedUs = platform::MonotonicMicros() - startUs;
+    log.Write("ASSETS: %u samples read and checked in %" PRIu64 " ms\n", result.samples, (elapsedUs + 500) / 1000);
+    if (result.failures == 0) {
+        log.Write("ASSETS: OK\n");
+    } else {
+        log.Write("ASSETS: FAIL %s (%u failure(s))\n", result.firstFailure, result.failures);
+    }
+    log.Flush();
 }
 
 void ApplyClockProfileWithRetry(platform::ClockProfile profile, const char *event, platform::Log &log) {
@@ -169,6 +309,8 @@ int main() {
     }
     const auto profile = platform::LoadAndLogClockProfile(platformLog);
     ApplyClockProfileWithRetry(profile, "startup", platformLog);
+
+    RunAssetCheck(bootLog);
 
     const char *error = boot_renderer::Init();
     if (error != nullptr) {

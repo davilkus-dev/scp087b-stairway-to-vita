@@ -520,7 +520,9 @@ engine matter).
 
 Everything converted is packed into a few uncompressed, 4 KiB-aligned pack files read with large
 sequential reads: `menu.pak` (menu set), `game.pak` (language-neutral gameplay set), `en.pak` /
-`ru.pak` (the language overlay). Estimated VPK size ≈ 85–95 MiB.
+`ru.pak` (the language overlay). The earlier estimate of ≈ 85–95 MiB was too high: the four packs
+measure 58.2 MiB together (M2 step 7, [ASSETS.md](ASSETS.md#build-integration-m2-step-7)), so the VPK is about
+59 MiB if the packer stores them, about 42 MiB if it deflates them.
 
 ---
 
@@ -846,7 +848,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 |---|---|---|
 | M0 | **Spikes** | S-1 MSAA + offscreen scene + history copy in vitaGL; S-2 NPOT DXT support; S-3 clocks set/read on hardware; S-4 SoLoud pinned to core 2 with an int16 source; S-5 precompiled `.gxp` loaded with `glProgramBinary` on a console with `libshacccg.suprx` renamed. Results recorded in DECISIONS. **Done 2026-12-01** (all five passed on a Vita Slim; D-101, D-102, D-108). |
 | M1 | Platform + core | vitaGL (own build, no splash) linked, clocks, controls, threads with affinities, tick clock, Blitz RNG/maths/strings with unit tests against values from the Blitz sources |
-| M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13 |
+| M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13  **Done 2026-12-02** (steps 1-7; packs checked on a Vita Slim, D-132). |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
 | M4 | Engine physics | Ported collisions, picks, `EntityInView`, animation + GPU skinning |
 | M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo |

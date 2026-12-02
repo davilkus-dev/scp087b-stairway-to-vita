@@ -5,8 +5,12 @@
 #   ./build.sh --release     Release        (preset "vita-release")
 #   ./build.sh --debug       Debug, -O0     (preset "vita-debug")
 #   ./build.sh --target APP  game (default), shader_baker, graphics_probe, platform_probe, or blitz_probe
-#   ./build.sh --clean ...   delete build/<preset> first
+#   ./build.sh --clean ...   delete build/<preset> first (this also rebuilds the converted assets)
 #   ./build.sh --verbose ... show full compiler command lines
+#
+# The game target also runs the asset pipeline (python3 tools/assets build --out build/<preset>/assets,
+# cached on input hashes and tool versions); it needs python3 with Pillow and ffmpeg (no fallback).
+# The other targets do not touch it.
 #
 # Environment: VITASDK (default $HOME/vitasdk), VITA_PRESET (overridden by the flags above).
 set -euo pipefail
@@ -76,6 +80,13 @@ command -v arm-vita-eabi-gcc >/dev/null || die "arm-vita-eabi-gcc not found in $
 for tool in cmake ninja unzip python3 git; do
     command -v "$tool" >/dev/null || die "'$tool' is required (Ubuntu packages: cmake ninja-build unzip python3 git)."
 done
+if [[ $target == game ]]; then
+    # The asset pipeline (tools/assets) has no fallback: stop here with a clear message (D-015).
+    python3 -c 'import PIL' 2>/dev/null || die "Python Pillow is required by the asset pipeline (Ubuntu: sudo apt install python3-pil)."
+    for tool in ffmpeg ffprobe; do
+        command -v "$tool" >/dev/null || die "'$tool' is required by the asset pipeline (Ubuntu: sudo apt install ffmpeg)."
+    done
+fi
 cmake_version="$(cmake --version | awk 'NR==1 {print $3}')"
 printf '3.21.0\n%s\n' "$cmake_version" | sort -V -C || die "CMake >= 3.21 required for presets (found $cmake_version)."
 if [[ "$PWD" =~ [[:space:]] || "$VITASDK" =~ [[:space:]] ]]; then

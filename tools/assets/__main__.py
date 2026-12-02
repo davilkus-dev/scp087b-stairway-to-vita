@@ -8,7 +8,14 @@ if not __package__:
     here = os.path.dirname(os.path.abspath(__file__))
     sys.path[0] = os.path.dirname(here)
 
-from assets.cli import main  # noqa: E402
+try:
+    from assets.cli import main  # noqa: E402
+except ModuleNotFoundError as exc:
+    if exc.name != 'PIL':
+        raise
+    # No fallback (D-015): the converters need Pillow to decode JPG/PNG and rasterise glyphs.
+    sys.exit('[ERROR] Pillow is required by the asset pipeline and was not found. '
+             'Ubuntu/WSL: sudo apt install python3-pil')
 
 # The guard matters: converter worker processes may import this module again.
 if __name__ == '__main__':

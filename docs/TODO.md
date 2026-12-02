@@ -3,6 +3,14 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
+## Asset loading speed (measured 2026-12-02, not blocking)
+The M2 boot check read 5.2 MB from `app0:` in 2019 ms on the owner's Vita Slim with SD2Vita
+(about 2.6 MB/s, plain `fread`; D-132). At that rate the full game set (about 60 MB) would take
+about 23 s at Play, against the plan's < 5 s (plan §14). The owner accepts long loading as long
+as the game runs. When the real loaders are written (M3 onwards): measure large direct reads
+(`sceIoRead` into big aligned buffers, or bigger stdio buffers) against `fread`, read on cores
+1-2 while core 0 draws the loading screen (plan §4), and record the numbers in D-108.
+
 ## Boot sequence (production-grade)
 
 Implement with the engine's platform layer. Goal: the player sees something within a second of
