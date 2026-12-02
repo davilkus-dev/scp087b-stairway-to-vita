@@ -211,11 +211,15 @@ calls SoLoud (AGENTS.md).
 **GPU skinning (replaces Blitz CPU skinning).** Blitz transforms skinned vertices on the CPU
 every frame (up to 4 bones per vertex). The port:
 
-- Converts `mental.b3d` (35 bones, one animation sequence, 69 key chunks) offline into a vertex
-  format with 4 bone indices (u8) and 4 weights (u8, normalised), weights and bone order taken
-  exactly as Blitz's B3D loader reads them (same truncation to 4, same normalisation).
+- Converts `mental.b3d` (35 bones, one animation sequence of 305 frames, 69 key chunks) offline
+  (M2 step 5, D-130) into a vertex format with 4 bone indices (u8) and 4 weights (u8, sum 255),
+  weights and bone order taken exactly as Blitz's B3D loader reads them (same truncation to 4,
+  same normalisation). **Measured: all 3,348 vertices have exactly one bone** (weight 1.0), 20 of
+  the 35 bones carry vertices; the 4-weight path is never used by this model.
 - Samples the animation on the simulation thread (ported Blitz animator → bone local transforms →
-  world matrices) and stores 35 bone matrices per enemy in the snapshot.
+  world matrices; the sampling rules with file:line are in [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5))
+  and stores 35 bone matrices (plus the mesh object's, which no vertex of this model uses) per
+  enemy in the snapshot.
 - The render thread uploads `world × inverseBind` as 35 `float3x4` (105 `vec4` uniforms) per
   visible skinned entity; the vertex shader blends 4 bones (§8).
 - Gameplay never reads skinned vertex positions (enemy collisions use pivot ellipsoids; picks
@@ -224,7 +228,8 @@ every frame (up to 4 bones per vertex). The port:
   instances it; each instance keeps its own animation state. Same behaviour, a fraction of the
   memory.
 - Culling bounds for skinned meshes: bind-pose bounding box plus a margin measured over the
-  animation.
+  animation (Blitz uses the bare rest-pose box; the posed model leaves it, e.g. y up to 13.6
+  against 9.6 at rest at frame 150).
 
 **Collision performance without changing results.** Blitz tests the player's swept ellipsoid
 against every `hit_map` entity in the world (210 floor copies). A sweep over one tick spans a few
@@ -493,7 +498,7 @@ maps to SoLoud `set3dListenerParameters` + `INVERSE_DISTANCE` attenuation, min d
 | Kind | Format |
 |---|---|
 | Static rooms and props (47 used `.x` files and `endingScene.b3d`: **measured 52,105 vertices, 32,182 triangles, 1.23 MiB** stored, M2 step 4; the earlier ≈ 128k vertices and `map20.x` at 8 972 could not be reproduced: `map20.x` has 2 989) | Own binary (D-129, [ASSETS.md](ASSETS.md#static-meshes-m2-step-4)): nodes, surfaces grouped by brush, per surface positions f32×3, UV0 f32×2, colour RGBA8 only when a vertex is not white (none are), UV1 only for `endingScene` (lightmap). No normals (no lights in the game). u16 indices. Blitz axes, winding, vertex and triangle order kept; the surface order is the file's material order (the original's is heap dependent). |
-| Skinned (`mental.b3d`) | Same plus 4 × u8 bone indices + 4 × u8 weights, bone hierarchy, bind pose, animation keys (Blitz key layout) |
+| Skinned (`mental.b3d`: **measured 3,348 vertices, 5,412 triangles, 36 nodes, 35 bones, 305 frames, 1,905 position, scale and rotation keys each, 230,272 bytes (0.22 MiB)**, M2 step 5) | Same plus 4 × u8 bone numbers + 4 × u8 weights per vertex (sum 255), a skin section with per-object inverse bind transforms and the keys as Blitz holds them after loading (D-130, [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5)). Every vertex has one bone. |
 | Collision | Triangles per mesh in Blitz `MeshCollider` input order (surfaces, then triangles of the same entry, no second copy); the tree is built at load by the ported code (deterministic) |
 
 Vertex and index data **1.2 MiB measured** (was estimated at 3–4 MiB) in CDRAM; collision input for

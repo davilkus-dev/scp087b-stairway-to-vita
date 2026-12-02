@@ -64,23 +64,32 @@ def _convert_sounds(items, report, jobs):
     return {(it.pack, it.path): r for it, r in zip(todo, results)}
 
 
-def _mesh_jobs(item, report, texture_entries):
+def _mesh_jobs(item, report, texture_entries, disk_files):
     """Picklable jobs for ``mesh.convert_file``: one per load command the code uses on the file."""
     found = report['mesh_uses'].get(item.original)
     if not found:
         raise ValueError(f'{item.original}: shipped model, but game.bb never loads it with '
                          'LoadMesh or LoadAnimMesh')
-    return [(str(item.source), item.original, mode, texture_entries)
+    return [(str(item.source), item.original, mode, texture_entries, disk_files)
             for mode in sorted({u.mode for u in found})]
 
 
-def _convert_meshes(items, report, texture_entries, jobs):
+def _media_files(game_dir):
+    """Normalised paths of every media file in the game folder: what a model's texture lookup can
+    find (a texture file that is not here has no frames in Blitz, cachedtexture.cpp:30-41)."""
+    game_dir = Path(game_dir)
+    return sorted(paths.normalise(p.relative_to(game_dir).as_posix())
+                  for p in game_dir.rglob('*') if p.is_file() and
+                  p.relative_to(game_dir).parts[0].upper() in ('GFX', 'SFX'))
+
+
+def _convert_meshes(items, report, texture_entries, jobs, disk_files):
     """Convert all static models. Returns {(pack, path): [result dict]}; output does not depend
     on ``jobs``. ``texture_entries``: every packed texture entry name (a model naming a texture
     that has no entry stops the build)."""
     todo = [it for it in items if plan.pack_type(it.path) == 'mesh']
     names = sorted(texture_entries)
-    work = [_mesh_jobs(it, report, names) for it in todo]
+    work = [_mesh_jobs(it, report, names, disk_files) for it in todo]
     flat = [j for w in work for j in w]
     if jobs > 1 and len(flat) > 1:
         with ProcessPoolExecutor(max_workers=min(jobs, len(flat))) as pool:
@@ -105,7 +114,7 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
     converted = _convert_textures(items, report, jobs)
     sounds = _convert_sounds(items, report, jobs)
     texture_entries = {e['path'] for entries in converted.values() for e in entries}
-    meshes = _convert_meshes(items, report, texture_entries, jobs)
+    meshes = _convert_meshes(items, report, texture_entries, jobs, _media_files(game_dir))
     records = []
     for name in pack.PACK_NAMES:
         packed = []
@@ -154,6 +163,7 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
                         'max_surface_vertices': s['max_surface_vertices'],
                         'vertex_attrs': s['vertex_attrs'], 'textures': s['textures'],
                         'notes': e['notes'],
+                        **({'skin': s['skin']} if 'skin' in s else {}),
                         'uses': sorted(u.where for u in report['mesh_uses'][it.original]
                                        if u.mode == mode)})
                 continue

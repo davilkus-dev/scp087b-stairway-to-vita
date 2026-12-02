@@ -7,5 +7,5 @@ Format documentation: docs/ASSETS.md.
 
 # Bump when the pack/manifest layout or any conversion changes output bytes. It is recorded in
 # the manifest and is part of the build cache key (step 7).
-PIPELINE_VERSION = 4   # 2: texture converter (M2 step 2); 3: audio converter, glimpse4 512x512 (step 3);
-                       # 4: mesh converter (step 4)
+PIPELINE_VERSION = 5   # 2: texture converter (M2 step 2); 3: audio converter, glimpse4 512x512 (step 3);
+                       # 4: mesh converter (step 4); 5: mesh version 2, skinned mesh (step 5)
