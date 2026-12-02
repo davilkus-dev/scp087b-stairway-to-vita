@@ -238,9 +238,22 @@ Games. Third-party material keeps its own licence and is listed with its full te
 `THIRD_PARTY_NOTICES.md` and `licenses/`: Blitz3D (zlib/libpng), vitaGL and vitaShaRK (LGPL-3.0),
 SoLoud (zlib/libpng) with stb_vorbis (public domain), Liberation Mono (SIL OFL 1.1), vita-headers
 and libvita2d (MIT), VitaSDK samples (CC0). The Windows executable and `fmod.dll` of the original
-game are not distributed. Open before a public release with game assets: the original authors'
-licence statement, the Kevin MacLeod credit (CC BY 3.0), the licence of the `Pretext.TTF` font
-(enStep, all rights reserved) and the origin of the remaining textures, models and sounds.
+game are not distributed.
+
+**Owner statements and decisions (2026-12-02):**
+- The original game is under Creative Commons (confirmed by Regalis to the community). The
+  Extended Edition is under Creative Commons as a work made on it, and this port is under
+  CC BY-SA 4.0 as a work made on both. Recorded as the owner's statement; the exact variants and a
+  link to the authors' statements are still to be added to `THIRD_PARTY_NOTICES.md`.
+- Attribution is required for this work (CC BY-SA 4.0): "Davilkus Games". The project is
+  non-commercial. The owner knows Creative Commons advises against its licences for software.
+- Kevin MacLeod ("Gathering Darkness", "Ice Demon", CC BY 3.0) is credited in the e-manual.
+- `Pretext.TTF` (metadata: (c) 1997 enStep, all rights reserved) is used without a separate
+  licence, by the owner's decision: the company is gone and the owner states it is a digitisation
+  of an older public-domain face. This is the owner's acceptance of the risk, not a licence.
+
+Still open: authorship of the remaining textures, models and sounds, and the music tracks tagged
+differently ("Deep Hell", "Elevator").
 
 ### D-115 Verification of Blitz primitives on Vita
 
