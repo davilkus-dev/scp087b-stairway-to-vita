@@ -87,8 +87,9 @@ the GPU clock floating: the Vita idled at 41 MHz GPU at launch. Never implement 
 
 ## Where the next work is
 The plan is `docs/IMPLEMENTATION_PLAN.md` (milestones in section 22). **M2, the asset pipeline**
-is next: converters for textures (DXT with mipmaps), meshes (own binary format, with skinning for
-`mental.b3d`), audio (the original Ogg files, renamed), baked bitmap fonts and a package manifest,
+is under way (steps 1-3 done: packs and manifest, textures, audio; see `docs/ASSETS.md`): converters
+for textures (DXT with mipmaps), meshes (own binary format, with skinning for
+`mental.b3d`), audio (short sounds to PCM, the rest the original Ogg files, renamed), baked bitmap fonts and a package manifest,
 all offline Python under `tools/` with host tests of the converters, and nothing running on a PC
 beyond those tools (D-110). Asset sizes and formats are in plan sections 12 to 14, odd and missing
 assets in section 13 (`python3 tools/asset_inventory.py` cross-checks them). Host tools and the
@@ -99,8 +100,8 @@ critical (live test before merge).
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
 logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and
-logged in `docs/ORIGINAL_BUGS.md`, fixed in one pass at the end (D-127). `glimpse4.png` becomes
-512x512 (D-124); the next pipeline step must include that change.
+logged in `docs/ORIGINAL_BUGS.md`, fixed in one pass at the end (D-127). `glimpse4.png` is
+512x512 (D-124, done in step 3).
 
 ## Licensing status (public repository)
 The repository is public under CC BY-SA 4.0. Third-party notices are in `THIRD_PARTY_NOTICES.md`

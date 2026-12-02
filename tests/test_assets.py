@@ -12,6 +12,7 @@ sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
 from assets import cli, pack, paths, plan, textures  # noqa: E402
 import dxt_decode  # noqa: E402
+from audio_fixtures import ogg_bytes  # noqa: E402
 
 
 def image_bytes(fmt, color, size=(8, 8)):
@@ -27,18 +28,24 @@ BB = (b'Global a = LoadSound("SFX\\Button.ogg")\r\n'
       b'f = LoadFont("GFX\\pretext.ttf")\r\n'
       b'For i = 1 To 2 : s = LoadSound("SFX\\Step"+i+".ogg") : Next\r\n'
       b'l = LoadImage("GFX\\launcher.jpg")\r\n'
-      b'm = LoadMesh("GFX\\room.x")\r\n')
+      b'm = LoadMesh("GFX\\room.x")\r\n'
+      b'c = Load3DSound("SFX\\Long.ogg")\r\n'
+      b'd = LoadSound("SFX\\Both.ogg") : e = Load3DSound("SFX\\Both.ogg")\r\n')
 
 
 def make_game(root, with_overlay=True):
     game = Path(root) / 'game'
     (game / 'source').mkdir(parents=True)
     (game / 'source/game.bb').write_bytes(BB)
-    files = {'SFX/Button.ogg': b'OggS-button', 'GFX/Wall.JPG': image_bytes('JPEG', (16, 16, 16)),
-             'GFX/Pretext.TTF': b'font', 'SFX/Step1.ogg': b'1', 'SFX/Step2.ogg': b'22',
+    # Sounds are real Ogg Vorbis (the pipeline decodes them): Button, Step1 and Step2 are short
+    # (pcm), Long.ogg is 6 s (stays ogg), Both.ogg is stereo, short and loaded both ways.
+    files = {'SFX/Button.ogg': ogg_bytes(4410), 'GFX/Wall.JPG': image_bytes('JPEG', (16, 16, 16)),
+             'GFX/Pretext.TTF': b'font', 'SFX/Step1.ogg': ogg_bytes(2205),
+             'SFX/Step2.ogg': ogg_bytes(2205, channels=2), 'SFX/Long.ogg': ogg_bytes(6 * 44100),
+             'SFX/Both.ogg': ogg_bytes(3000, channels=2),
              'GFX/launcher.jpg': b'launcher', 'GFX/room.x': b'xof room "Floor Tex.png";',
              'GFX/Floor Tex.png': image_bytes('PNG', (255, 0, 0)), 'GFX/unused.jpg': b'u',
-             'SFX/Music/Deep Hell.ogg': b'm'}
+             'SFX/Music/Deep Hell.ogg': ogg_bytes(1000)}
     for rel, data in files.items():
         p = game / rel
         p.parent.mkdir(parents=True, exist_ok=True)
@@ -111,10 +118,16 @@ class TestSyntheticBuild(unittest.TestCase):
                 self.assertEqual((out1 / n).read_bytes(), (out2 / n).read_bytes(), n)
             where = {(e['pack'], e['path']) for e in m['entries']}
             # JPG/PNG become texture entries named <path>.t<flags> (LoadTexture, model brush).
+            # Sounds are named <path>.2d (LoadSound) or .3d (Load3DSound), one entry per use.
             self.assertEqual(where, {
-                ('menu', 'sfx/button.ogg'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
-                ('game', 'gfx/pretext.ttf'), ('game', 'sfx/step1.ogg'), ('game', 'sfx/step2.ogg'),
+                ('menu', 'sfx/button.ogg.2d'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
+                ('game', 'gfx/pretext.ttf'), ('game', 'sfx/step1.ogg.2d'),
+                ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),
+                ('game', 'sfx/both.ogg.2d'), ('game', 'sfx/both.ogg.3d'),
                 ('game', 'gfx/room.x'), ('game', 'gfx/floor_tex.png.t9')})
+            types = {e['path']: e['type'] for e in m['entries']}
+            self.assertEqual((types['sfx/button.ogg.2d'], types['sfx/long.ogg.3d'],
+                              types['sfx/both.ogg.3d']), ('pcm', 'ogg', 'pcm'))
             # Not shipped: unused files, the replaced launcher image, the missing file.
             self.assertNotIn('gfx/launcher.jpg', {e['path'] for e in m['entries']})
             self.assertEqual(m['missing'], ['SFX\\Gone.ogg'])
@@ -130,6 +143,7 @@ class TestSyntheticBuild(unittest.TestCase):
                 level0 = dxt_decode.decode_level(body[:32], 8, 8, 'dxt1')   # four 8-byte blocks
                 self.assertTrue(all(abs(level0[i] - grey) <= 2
                                     for i in range(len(level0)) if i % 4 != 3))
+            self.assertIn('version', m['tools']['ffmpeg'])
             wall = next(e for e in m['entries'] if e['pack'] == 'en')
             self.assertEqual(wall['blitz'], 'GFX\\Wall.JPG')
             self.assertEqual(wall['source_size'], (game / 'GFX/Wall.JPG').stat().st_size)
@@ -137,7 +151,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 2)
+            self.assertEqual(m['tools']['pipeline'], 3)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 
@@ -183,7 +197,7 @@ class TestRealTree(unittest.TestCase):
     def test_missing_and_odd_names(self):
         paths_ = {(i.pack, i.path) for i in self.items}
         self.assertIn(('game', 'gfx/pretext.ttf'), paths_)          # code says pretext.ttf
-        self.assertIn(('game', 'sfx/music/deep_hell.ogg'), paths_)
+        self.assertIn(('game', 'sfx/music/deep_hell.ogg'), paths_)       # plan names (no suffix yet)
         self.assertIn(('menu', 'sfx/button.ogg'), paths_)
         self.assertEqual({p for _, p in paths_} & {'gfx/courier.ttf', 'sfx/monsters/act_radio6.ogg',
                                                     'sfx/events/transision.ogg'}, set())
@@ -191,7 +205,7 @@ class TestRealTree(unittest.TestCase):
         self.assertEqual(self.report['code_spellings']['gfx/pretext.ttf'], ['GFX\\pretext.ttf'])
 
     def test_real_files_roundtrip(self):
-        pick = [i for i in self.items if i.path in ('sfx/button.ogg', 'gfx/npc/173.jpg')]
+        pick = [i for i in self.items if i.path in ('sfx/button.ogg', 'gfx/npc/173.jpg')]   # raw bytes
         self.assertEqual(len(pick), 2)
         with tempfile.TemporaryDirectory() as t:
             f = Path(t) / 'game.pak'

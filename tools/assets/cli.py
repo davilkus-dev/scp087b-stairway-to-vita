@@ -1,4 +1,4 @@
-"""Command line: ``python3 tools/assets build|verify|list``."""
+"""Command line: ``python3 tools/assets build|verify|sounds``."""
 import argparse
 import os
 import sys
@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import manifest as mf, pack, paths, plan, textures
+from . import audio, manifest as mf, pack, paths, plan, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -39,6 +39,31 @@ def _convert_textures(items, report, jobs):
     return {(it.pack, it.path): r for it, r in zip(todo, results)}
 
 
+def _sound_job(item, report):
+    """Picklable job for ``audio.convert_file``: every distinct use of one sound file."""
+    found = report['sound_uses'].get(item.original)
+    if not found:
+        raise ValueError(f'{item.original}: shipped sound, but game.bb never loads it with '
+                         'LoadSound or Load3DSound')
+    return str(item.source), item.path, sorted({u.mode for u in found})
+
+
+def _convert_sounds(items, report, jobs):
+    """Convert all Ogg items. Returns {(pack, path): [entry dict]}; output does not depend on
+    ``jobs``. Needs ffmpeg: no fallback (D-015)."""
+    todo = [it for it in items if plan.pack_type(it.path) == 'ogg']
+    if not todo:
+        return {}
+    audio.ffmpeg_info()                    # stop early, with a clear message, if it is missing
+    work = [_sound_job(it, report) for it in todo]
+    if jobs > 1 and len(work) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(work))) as pool:
+            results = list(pool.map(audio.convert_file, work, chunksize=1))
+    else:
+        results = [audio.convert_file(w) for w in work]
+    return {(it.pack, it.path): r for it, r in zip(todo, results)}
+
+
 def build(game_dir, overlay_dir, out_dir, jobs=1):
     """Write the four packs and manifest.json into out_dir. Returns the manifest dict.
 
@@ -48,6 +73,7 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
     out_dir = Path(out_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
     converted = _convert_textures(items, report, jobs)
+    sounds = _convert_sounds(items, report, jobs)
     records = []
     for name in pack.PACK_NAMES:
         packed = []
@@ -68,7 +94,22 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
                         'flags': e['flags'], 'source_width': e['source_width'],
                         'source_height': e['source_height'], 'uses': wheres})
                 continue
-            typ = pack.TYPE_OGG if plan.pack_type(it.path) == 'ogg' else pack.TYPE_RAW
+            if (name, it.path) in sounds:
+                for e in sounds[(name, it.path)]:
+                    typ = pack.TYPE_PCM if e['type'] == 'pcm' else pack.TYPE_OGG
+                    packed.append((e['path'], typ, e['data'], len(data), e['frames'],
+                                   e['sample_rate']))
+                    wheres = sorted(u.where for u in report['sound_uses'][it.original]
+                                    if u.mode == e['use'])
+                    meta[e['path']] = (it, digest, {
+                        'kind': 'sound', 'use': e['use'], 'group': e['group'],
+                        'channels': e['channels'], 'sample_rate': e['sample_rate'],
+                        'frames': e['frames'], 'duration': round(e['frames'] / e['sample_rate'], 6),
+                        'source_channels': e['source_channels'],
+                        'source_rate': e['source_rate'], 'source_frames': e['source_frames'],
+                        'clipped': e['clipped'], 'uses': wheres})
+                continue
+            typ = pack.TYPE_RAW
             packed.append((it.path, typ, data, len(data)))
             meta[it.path] = (it, digest, {})
         placed = pack.write_pack(out_dir / f'{name}.pak', name, packed)
@@ -109,7 +150,8 @@ def summary(manifest, out_dir):
     rows = {}
     for e in manifest['entries']:
         r = rows.setdefault(e['pack'], {})
-        ext = e['format'] if e['type'] == 'texture' else e['path'].rsplit('.', 1)[-1]
+        ext = (e['format'] if e['type'] == 'texture' else
+               e['type'] if e['type'] in ('pcm', 'ogg') else e['path'].rsplit('.', 1)[-1])
         c = r.setdefault(ext, [0, 0])
         c[0] += 1
         c[1] += e['size']
@@ -120,6 +162,29 @@ def summary(manifest, out_dir):
         total = (Path(out_dir) / f'{name}.pak').stat().st_size
         lines.append(f'{name}.pak  {n:4d} entries  {total / 2**20:8.2f} MiB   ' +
                      ', '.join(f'{k}={v[0]}' for k, v in sorted(r.items())))
+    return '\n'.join(lines)
+
+
+def sound_table(manifest):
+    """Text table of every sound entry of a manifest, plus the sizes per group and pack."""
+    rows = [e for e in manifest['entries'] if e.get('kind') == 'sound']
+    lines = [f"{'pack':4} {'entry':46} {'use':3} {'sec':>7} {'ch':>2} {'rate':>6} {'kind':4} "
+             f"{'MiB':>6}  source"]
+    for e in rows:
+        lines.append(f"{e['pack']:4} {e['path']:46} {e['use']:3} {e['duration']:7.3f} "
+                     f"{e['channels']:2d} {e['sample_rate']:6d} {e['type']:4} "
+                     f"{e['size'] / 2**20:6.3f}  {e['source_channels']}ch {e['source_rate']}")
+    groups = {}
+    for e in rows:
+        g = groups.setdefault((e['pack'], e['group']), [0, 0, 0.0])
+        g[0] += 1
+        g[1] += e['size']
+        g[2] += e['duration']
+    lines.append('')
+    lines.append(f"{'pack':4} {'group':6} {'entries':>7} {'MiB':>8} {'minutes':>8}")
+    for (pk, grp), (n, size, dur) in sorted(groups.items(), key=lambda kv: (
+            paths.PACK_ORDER[kv[0][0]], kv[0][1])):
+        lines.append(f'{pk:4} {grp:6} {n:7d} {size / 2**20:8.3f} {dur / 60:8.2f}')
     return '\n'.join(lines)
 
 
@@ -134,13 +199,23 @@ def main(argv=None):
                    help='converter processes (default: CPU count; output does not depend on it)')
     v = sub.add_parser('verify', help='re-read the packs and check them against manifest.json')
     v.add_argument('--out', type=Path, default=DEFAULT_OUT)
+    s = sub.add_parser('sounds', help='print every sound entry of manifest.json')
+    s.add_argument('--out', type=Path, default=DEFAULT_OUT)
     args = ap.parse_args(argv)
+    if args.cmd == 'sounds':
+        import json
+        print(sound_table(json.loads((args.out / 'manifest.json').read_text(encoding='ascii'))))
+        return 0
     if args.cmd == 'build':
         if not (args.game / 'source').is_dir():
             print(f'[ERROR] {args.game}/source not found', file=sys.stderr)
             return 1
         t0 = time.time()
-        m = build(args.game, args.overlay, args.out, args.jobs)
+        try:
+            m = build(args.game, args.overlay, args.out, args.jobs)
+        except audio.AudioError as exc:      # ffmpeg missing or failing: stop, no fallback (D-015)
+            print(f'[ERROR] audio: {exc}', file=sys.stderr)
+            return 1
         print(summary(m, args.out))
         print(f"missing (stay absent): {', '.join(m['missing']) or '-'}")
         print(f'[OK] {len(m["entries"])} entries -> {args.out} in {time.time() - t0:.1f} s')

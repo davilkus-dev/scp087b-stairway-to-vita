@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import paths, uses
+from . import paths, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -32,7 +32,7 @@ MENU_SET = ('sfx/button.ogg',)   # game.bb:16 ButtonSFX
 
 
 def pack_type(path):
-    """Converter that handles a shipped file: 'ogg', 'texture' (JPG/PNG) or 'raw'."""
+    """Converter that handles a shipped file: 'ogg' (sound), 'texture' (JPG/PNG) or 'raw'."""
     if path.endswith('.ogg'):
         return 'ogg'
     if path.endswith(('.jpg', '.png')):
@@ -93,8 +93,9 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
     ignored = sorted({f"{m['model']} -> {m['texture']}" for m in inv['model_textures']
                       if m['status'] == 'missing'})
     texture_uses, screen_images = uses.collect(game_dir, inv)
+    sound_uses = sounds.collect(inv)
     report = {'unused': sorted(unused), 'excluded': sorted(excluded),
-              'uses': texture_uses, 'screen_images': screen_images,
+              'uses': texture_uses, 'screen_images': screen_images, 'sound_uses': sound_uses,
               'overlay_unused': overlay_unused, 'missing': missing,
               'missing_model_textures': ignored,
               'code_spellings': {k: sorted(v) for k, v in sorted(refs.items())}}

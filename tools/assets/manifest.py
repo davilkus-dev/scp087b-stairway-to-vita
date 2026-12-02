@@ -2,22 +2,23 @@
 import hashlib
 import json
 
-from . import PIPELINE_VERSION, pack, paths
+from . import PIPELINE_VERSION, audio, pack, paths
 
 MANIFEST_VERSION = 1
 
 # Versions of everything that can change output bytes: the pipeline, the pack format, one
 # version per converter (bump it when that converter's output bytes change) and the libraries
-# that decode source files. Later steps add 'ffmpeg'. The build cache (step 7) is keyed on this
-# dict.
+# that decode source files (Pillow for images, ffmpeg for sounds: a different ffmpeg build may
+# decode to different samples). The build cache (step 7) is keyed on this dict.
 def tool_versions():
     import PIL
     from PIL import features
     return {'pipeline': PIPELINE_VERSION, 'pack_format': pack.VERSION,
-            'converters': {'raw': 1, 'texture': 1},
+            'converters': {'raw': 1, 'texture': 2, 'audio': 1},
             'pillow': PIL.__version__,
             'libjpeg_turbo': features.version('libjpeg_turbo') or features.version('jpg'),
-            'zlib': features.version('zlib')}
+            'zlib': features.version('zlib'),
+            'ffmpeg': audio.ffmpeg_info()}
 
 
 def sha256(data):
