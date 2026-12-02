@@ -29,6 +29,7 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
 | `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory) |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
+| `python3 tools/assets build [--out DIR]` | Asset pipeline: packs + manifest into `build/assets` (not yet run by `build.sh`) |
 | `python3 tools/make_art.py` | Regenerate placeholder LiveArea art (needs Pillow) |
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
@@ -69,6 +70,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 ├── tools/
 │   ├── deploy.py           Transactional USB deployer with ownership checks
 │   ├── asset_inventory.py  Cross-checks original source vs. shipped media
+│   ├── assets/             Offline asset pipeline (packs, manifest, converters)
 │   ├── make_art.py         Placeholder LiveArea art generator (bubble, LiveArea, EN/RU logos)
 │   ├── make_manual.py      Renders the e-manual pages from tools/manual/en.txt, ru.txt
 │   └── shader_baker/       Dev-only tool that precompiles shaders (see its TODO.md)
