@@ -206,7 +206,7 @@ The manual's controls page follows this table.
 
 ### D-106 Russian game content
 Decided by the owner on 2026-12-01 (plan §16, P-07): **one build contains English and Russian**.
-The 35 Russian media files (voice, intro, launcher and sign textures) ship in the same package.
+The 35 Russian media files (voice, intro, launcher and sign textures) ship in the same package (the 7 launcher images are dropped, D-122).
 Language follows the system language (Russian or English) and can be changed in Settings.
 In-game text stays English in both, as in the original Russian release.
 
@@ -270,6 +270,64 @@ Decided by the owner on 2026-12-02 for M2:
   build directory with a cache keyed on input file hashes and tool versions; the packs are added
   to the VPK from there. Nothing converted from `reference/` is committed to `assets/`.
 
+### D-122 Pack layout, manifest and pack assignment (M2 step 1)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; format in [ASSETS.md](ASSETS.md#packs-and-manifest).
+- Four uncompressed packs with a sorted table of contents, 4 KiB-aligned entries and a CRC-32
+  per entry. The pack TOC is the runtime lookup; `manifest.json` is the host-side record
+  (Blitz path, sizes, SHA-256 of the source, tool versions) and is not needed at run time.
+- Runtime names are the normalised Blitz path (lowercase, `/`, spaces to `_`); the game applies
+  the same function to the strings it ports, so `"GFX\pretext.ttf"` finds `Pretext.TTF`.
+- Assignment: `menu.pak` = `SFX/Button.ogg` only (the one language-neutral asset the original
+  loads before play; menu art, font and music are new and arrive later). `en.pak`/`ru.pak` hold
+  every shipped path that exists in the Russian overlay (the English file in `en.pak`, the
+  overlay file in `ru.pak`), including `GFX/scp.jpg` (the loading screen), so the language pack
+  must be mounted before Play. `game.pak` holds the rest.
+- The 7 `GFX/launcher*` images are not shipped in either language (owner, 2026-12-02): the main
+  menu replaces the launcher (plan §13). This supersedes the launcher entries in D-106's list of
+  Russian files, so `ru.pak` has 28 entries, not 35.
+- `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
+
+### D-124 Texture and image conversion: where it differs from Blitz3D (M2 step 2)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; rules and evidence in
+[ASSETS.md](ASSETS.md#textures-and-images-m2-step-2). The converter reproduces what the Blitz3D
+source does: every texture is loaded with RGB|MIPMAP added to its flags, the alpha rules
+(`ddutil.cpp:494-509`), the nearest-neighbour stretch to the next power of two, and the mip chain
+(floor of the 2x2 mean on the stored 8-bit values, so averaging is in the encoded colour space,
+not linear light). `LoadImage` ignores the file's alpha, and so do we. The deliberate differences,
+each marked `DEVIATION(D-124)` where it is coded:
+1. **No black colour key on 2D images.** `DrawImage` treats RGB (0,0,0) as transparent
+   (`gxcanvas.cpp:114, :454-460`). Every `DrawImage` of a loaded image in `game.bb` follows a `Cls`
+   (`ClsColor` is only ever set to black, `game.bb:59, 380`): 384-385, 745-747, 768-769, 780-781,
+   4301-4302, 4319-4320. The one other draw is `sign.jpg` (2103-2104), which has no black pixel. So
+   the keyed pixels would show black anyway. The images
+   are stored as opaque DXT1, which keeps the blocks next to black at full quality. The converter can
+   bake the key into DXT1 1-bit alpha for an image (tested), if the port ever draws one over
+   something that is not black.
+2. **Area average for every shrink**: the 567x567 NPC textures to 512x512 (D-118; Blitz stretched
+   them up to 1024) and `intro1-5`, `scplogo` to 960x540 (the original scales them at run time
+   with bilinear filtering to the window size).
+3. Blitz's limits that depend on the PC graphics card (square only, aspect ratio, maximum size in
+   `adjustTexSize`) are not reproduced; power of two, at most 1024.
+4. DXT is lossy where Blitz kept 16 or 32 bit surfaces. PSNR of the DXT step: median 40.7 dB,
+   worst 29.5 dB (`map/door.jpg`). Measured on the host against the pixels that were compressed;
+   nobody has looked at the textures on a Vita yet.
+
+**`npc/glimpse4.png` at 512x512 (owner, 2026-12-02), an extension of D-118:** the 434x529 image
+is stored as 512x512 instead of Blitz's 512x1024 (0.17 MiB instead of 0.67 MiB with mips). Texture
+coordinates are normalised, so the shape on screen does not change; only 17 rows of vertical
+detail are lost. Not yet implemented: the next pipeline step changes it.
+
+### D-125 Texture entry format and names (M2 step 2)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; layout in [ASSETS.md](ASSETS.md#output). One entry type
+`texture` (1) for JPG and PNG. A 16-byte header (format DXT1 / DXT1 with 1-bit alpha / DXT5, mip
+count, effective Blitz flags with `0x8000` for 2D images, source size) is followed by every mip
+level down to 1x1; the TOC carries width and height. Names are the normalised original path plus
+`.t<effective flags>` (3D textures, e.g. `gfx/npc/173.jpg.t9`) or `.img` (2D images); a file used
+with different flag sets (or as texture and as image, like `sign.jpg`) gets one entry per set. The
+engine derives the name from the `LoadTexture` flags with the rule in `uses.effective_flags`.
+Clamp flags are part of the name although they only select a sampler state, so two uses that
+differ only in wrapping would store the pixels twice; no such pair exists today.
+
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)
@@ -325,65 +383,23 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
-### D-122 Pack layout, manifest and pack assignment (M2 step 1)
-Proposed by the M2 worker, 2026-12-02; format in [ASSETS.md](ASSETS.md#packs-and-manifest).
-- Four uncompressed packs with a sorted table of contents, 4 KiB-aligned entries and a CRC-32
-  per entry. The pack TOC is the runtime lookup; `manifest.json` is the host-side record
-  (Blitz path, sizes, SHA-256 of the source, tool versions) and is not needed at run time.
-- Runtime names are the normalised Blitz path (lowercase, `/`, spaces to `_`); the game applies
-  the same function to the strings it ports, so `"GFX\pretext.ttf"` finds `Pretext.TTF`.
-- Assignment: `menu.pak` = `SFX/Button.ogg` only (the one language-neutral asset the original
-  loads before play; menu art, font and music are new and arrive later). `en.pak`/`ru.pak` hold
-  every shipped path that exists in the Russian overlay (the English file in `en.pak`, the
-  overlay file in `ru.pak`), including `GFX/scp.jpg` (the loading screen), so the language pack
-  must be mounted before Play. `game.pak` holds the rest.
-- **Conflict to settle:** D-106 lists "launcher" textures among the 35 Russian files, but plan
-  §13 says the launcher images are replaced by the main menu. The pipeline follows §13: the 7
-  `launcher*` images are not shipped in either language, so `ru.pak` has 28 entries. Say so if
-  they should ship (a future menu may reuse them).
-- `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
-
-### D-124 Texture and image conversion: where it differs from Blitz3D (M2 step 2)
-Proposed by the M2 worker, 2026-12-02; rules and evidence in
-[ASSETS.md](ASSETS.md#textures-and-images-m2-step-2). The converter reproduces what the Blitz3D
-source does: every texture is loaded with RGB|MIPMAP added to its flags, the alpha rules
-(`ddutil.cpp:494-509`), the nearest-neighbour stretch to the next power of two, and the mip chain
-(floor of the 2x2 mean on the stored 8-bit values, so averaging is in the encoded colour space,
-not linear light). `LoadImage` ignores the file's alpha, and so do we. The deliberate differences,
-each marked `DEVIATION(D-124)` where it is coded:
-1. **No black colour key on 2D images.** `DrawImage` treats RGB (0,0,0) as transparent
-   (`gxcanvas.cpp:114, :454-460`). Every `DrawImage` of a loaded image in `game.bb` follows a `Cls`
-   (`ClsColor` is only ever set to black, `game.bb:59, 380`): 384-385, 745-747, 768-769, 780-781,
-   4301-4302, 4319-4320. The one other draw is `sign.jpg` (2103-2104), which has no black pixel. So
-   the keyed pixels would show black anyway. The images
-   are stored as opaque DXT1, which keeps the blocks next to black at full quality. The converter can
-   bake the key into DXT1 1-bit alpha for an image (tested), if the port ever draws one over
-   something that is not black.
-2. **Area average for every shrink**: the 567x567 NPC textures to 512x512 (D-118; Blitz stretched
-   them up to 1024) and `intro1-5`, `scplogo` to 960x540 (the original scales them at run time
-   with bilinear filtering to the window size).
-3. Blitz's limits that depend on the PC graphics card (square only, aspect ratio, maximum size in
-   `adjustTexSize`) are not reproduced; power of two, at most 1024.
-4. DXT is lossy where Blitz kept 16 or 32 bit surfaces. PSNR of the DXT step: median 40.7 dB,
-   worst 29.5 dB (`map/door.jpg`). Measured on the host against the pixels that were compressed;
-   nobody has looked at the textures on a Vita yet.
-
-*Option for the owner, not implemented:* `npc/glimpse4.png` (434x529, no alpha channel, alpha
-from grey level) becomes 512x1024 like in Blitz (0.67 MiB with mips); 512x512 would cost 0.17 MiB
-and change the aspect ratio of what is drawn. Say if you want it as an extension of D-118.
-
-### D-125 Texture entry format and names (M2 step 2)
-Proposed by the M2 worker, 2026-12-02; layout in [ASSETS.md](ASSETS.md#output). One entry type
-`texture` (1) for JPG and PNG. A 16-byte header (format DXT1 / DXT1 with 1-bit alpha / DXT5, mip
-count, effective Blitz flags with `0x8000` for 2D images, source size) is followed by every mip
-level down to 1x1; the TOC carries width and height. Names are the normalised original path plus
-`.t<effective flags>` (3D textures, e.g. `gfx/npc/173.jpg.t9`) or `.img` (2D images); a file used
-with different flag sets (or as texture and as image, like `sign.jpg`) gets one entry per set. The
-engine derives the name from the `LoadTexture` flags with the rule in `uses.effective_flags`.
-Clamp flags are part of the name although they only select a sampler state, so two uses that
-differ only in wrapping would store the pixels twice; no such pair exists today.
-
 ## Open — owner decides
+
+### D-123 "Press SPACEBAR" prompts
+The Vita has no Space key, but the original asks for it in two places:
+- `GFX/scpdone.jpg` (EN and RU overlay, 640×480) has "Press SPACEBAR to continue" baked into the
+  picture. It is shown after loading and waits for `KeyHit(57)` (`game.bb:746-755`). `scp.jpg`
+  shows "Creating stairwell . . ." and needs no change.
+- "Press SPACEBAR to quit" is drawn as text at run time (`game.bb:906-908`, `5502-5504`).
+
+Options for the image (the original files in `reference/` stay untouched in every case):
+- A. The converter covers the prompt line with black (fixed rectangle, both languages) and the
+  game draws a Vita prompt with the baked font, e.g. "Press ✕ to continue" (the enter button per
+  D-105, Circle when the system uses it), in English or Russian.
+- B. The converter covers the line, and no prompt is drawn; any button continues.
+- C. Hand-made replacement images (EN and RU) committed under `assets/` and used instead.
+The run-time text follows the same choice of wording. Until decided, step 2 converts
+`scpdone.jpg` unchanged.
 
 ### D-108 Performance targets
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
