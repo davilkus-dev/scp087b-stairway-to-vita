@@ -118,7 +118,7 @@ original, see ASSETS.md) is replaced by **Liberation Mono** (SIL OFL 1.1, Latin 
 approved by the owner on 2026-12-01 as the closest match to the original's Courier-style text
 (launcher screenshot reviewed). It is baked antialiased, so it looks softer than the original's
 hard GDI glyphs. The source font and its licence are in `tools/font_sources/liberation_mono/`.
-Refined by D-131 (Proposed): the two baked fonts, their sizes (Blitz 128 and 18 are GDI cell heights: em 100 and 15) and the entry format.
+Refined by D-131 (Accepted): the two baked fonts, their sizes (Blitz 128 and 18 are GDI cell heights: em 100 and 15) and the entry format.
 
 ### D-107 Asset formats
 Textures: DXT1 (opaque) / DXT5 (alpha) with mipmaps. Meshes: own binary format (with skinning
@@ -573,15 +573,19 @@ the credits (`game.bb:4336`, `4348`) are drawn with the HUD font, not Pretext.
 
 
 ### D-010 Fixed 60 Hz simulation
+Accepted by the owner on 2026-12-02 (implemented and tested in M1).
 The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
 delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
 frames under load but the simulation does not slow down (unlike the original, which did).
 
 ### D-011 Behaviour fidelity over code fidelity
+Accepted by the owner on 2026-12-02 (refined by D-126).
 Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
 (RNG call order, float rounding, collision response). Restructure the code freely.
 
 ### D-104 Scope
+Accepted by the owner on 2026-12-02. The main menu shows a **Multiplayer** item that is visible but disabled
+for now (multiplayer options: plan §21).
 Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
@@ -825,10 +829,8 @@ and 1x1 DXT tail levels work on hardware).
 stdio is not used. The debug comparison (`src/debug/read_compare.*`) is removed in M3 step 3.3, built
 and tested there.
 
-## Proposed
-
 ### D-135 Blitz scene graph, camera, render states and the renderer frame (M3 step 3.3)
-Proposed by the M3 worker; **not yet accepted**. Nothing of it has run on a Vita: the code is syntax-checked against the
+Proposed by the M3 worker and **accepted by the owner on 2026-12-02** after the hardware pass below. When proposed, nothing of it had run on a Vita: the code is syntax-checked against the
 VitaSDK headers and vitaGL sources, and its maths are checked by a Python port (`tests/b3d_math_port.py`,
 `tests/test_b3d_math.py`) against first-principles values and against numbers printed by the real C++ compiled on the
 build machine by a throwaway harness (not in the repository; D-110). It applies D-015, D-101, D-116, D-117, D-126,
@@ -893,8 +895,6 @@ samples with 4x MSAA: 59.9 fps, 16.68 ms average frame, floor 0 at 11-18 draws a
 The one visible difference the owner noticed, blurry textures at grazing angles, is the original's filtering
 (D3D 7 trilinear, no anisotropic filtering: `gxscene.cpp` stage defaults); kept, listed in plan §21.
 
-## Open — owner decides
-
 ### D-123 "Press SPACEBAR" prompts
 The Vita has no Space key, but the original asks for it in two places:
 - `GFX/scpdone.jpg` (EN and RU overlay, 640×480) has "Press SPACEBAR to continue" baked into the
@@ -911,12 +911,27 @@ Options for the image (the original files in `reference/` stay untouched in ever
 The run-time text follows the same choice of wording. Until decided, step 2 converts
 `scpdone.jpg` unchanged.
 
+**Decided by the owner on 2026-12-02: option A.** The asset converter covers the "Press SPACEBAR to continue"
+line of `GFX/scpdone.jpg` (EN and RU, the original files in `reference/` untouched) with black, and the game
+draws a Vita prompt with the baked font in the active language, naming the system's enter button (Cross, or
+Circle when the system uses it; D-105). The run-time "Press SPACEBAR to quit" texts (`game.bb:906-908`,
+`5502-5504`) get the same wording rule. `DEVIATION(D-123)` where coded. Not implemented yet: the converter
+change and the prompt text come with the 2D layer / UI work (M3 step 3.5 at the earliest, M6 at the latest).
+
 ### D-108 Performance targets
+**Accepted by the owner on 2026-12-02:** the targets are the two clock profiles of the owner's direction
+below. **Performance** (default): ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz, 60 fps, 4x MSAA. **Battery
+saver** (setting): ARM 333 / BUS 222 / GPU 111 / XBAR 111 MHz, 30 fps, no MSAA. The simulation always runs at
+60 ticks a second (D-010); every profile is applied explicitly, read back and re-applied after resume. Tuning
+rule (plan §3): in M7 a mode's clocks may be lowered to the lowest step that still holds its target with at
+least 20 % headroom; clocks are never raised above stock. Render resolution 960x544. Measurements keep being
+recorded here (M3 step 3.3: 59.9 fps at 4x MSAA in the test room, D-135).
+
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
 measurements here.
 
-**Owner direction (2026-12-01), pending formal acceptance:** Battery saver applies ARM 333 /
+**Owner direction (2026-12-01), accepted 2026-12-02 (above):** Battery saver applies ARM 333 /
 BUS 222 / GPU 111 / XBAR 111 MHz, renders without MSAA and is locked to 30 fps; Performance
 applies the stock maximum (ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz) at 60 fps. The owner
 described 111 MHz as the system default and 222 MHz as the stock maximum. The Platform Probe log
@@ -948,3 +963,11 @@ Performance
   Restored readback: ARM=333 BUS=222 GPU=41 GPU XBAR=111 (MHz, negative values are errors)
 S-3 restore: PASS
 ```
+
+## Proposed
+
+None at the moment (2026-12-02).
+
+## Open — owner decides
+
+None at the moment (2026-12-02).
