@@ -32,7 +32,7 @@ tr -d '\r' < reference/original/scp087b-ee-v4.1/source/game.bb \
 | 25 | `Global flooramount = 210` | Size of the floor arrays and of the generated world. |
 | 26–27 | `Dim FloorActions(flooramount)`, `Dim FloorTimer(flooramount)` | The per-floor event table driving the whole game. |
 | 29 | `isFlying` | Read by gravity code in the main loop. |
-| 116–117 | `PlayerMesh` (`GFX\npc\mental.b3d`), `PlayerTex` | `game.bb:622` reuses `PlayerMesh` as `mentalmesh`. |
+| 116–117 | `PlayerMesh` (`GFX\npc\mental.b3d`), `PlayerTex` | `game.bb:622` reuses `PlayerMesh` as `mentalmesh`, used only by the commented-out `CopyMesh` at `game.bb:2018`; the start-up load is never used and not ported. |
 | 500–567 | `Button()`, `RectBox()` | Launcher and pause UI. |
 
 Everything else in `server.bb` (`ConnectToServer`, `LoadMap`, `JoinServer`, `UpdateServer`,

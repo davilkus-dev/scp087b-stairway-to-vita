@@ -439,8 +439,8 @@ Proposed by the M2 worker and accepted by the owner on 2026-12-02 (including the
 1. **Names and kinds.** `<normalised path>.m` is what `LoadMesh` returns (all the nodes merged in
    `collapseMesh` order, world transforms applied); `<path>.h` is what `LoadAnimMesh` returns
    (hierarchy kept, vertices in the node's space, per node position, scale and rotation
-   quaternion as `Entity` holds them). Only `spider.x` is `.h`: it has frames but no
-   `AnimationSet`, so it is static. Which command loads which file is derived from the call
+   quaternion as `Entity` holds them). Only `spider.x` is `.h` among these 48: it has frames but no
+   `AnimationSet`, so it is static (`mental.b3d` is `.h` too, with a skin section: D-130). Which command loads which file is derived from the call
    sites; a model file reached any other way stops the build.
 2. **Entry layout:** header, node table, surface table, strings, then per surface the vertex block
    (f32 position, f32 UV0, optional RGBA8, optional f32 UV1) and the u16 index block, all in Blitz
@@ -472,6 +472,48 @@ Deliberate differences from the original, each marked `DEVIATION(D-129)` where i
 - `.x` type names are matched case-insensitively (`TextureFileName` is the D3DRM
   `TextureFilename`): an assumption, supported only by the game showing textured walls.
 Please confirm the surface-order rule (3) and the hierarchy kept for the spider (1).
+
+### D-130 Skinned mesh conversion and entry format (M2 step 5)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02 (u8 weights summing to 255, unknown `.b3d` chunks stop the build, mesh entry version 2); rules, Blitz3D evidence (file:line) and measurements in
+[ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5). It extends D-129 to `GFX/npc/mental.b3d`, the one
+skinned model, built by porting the bone, key and `ANIM` parts of `loader_b3d.cpp`,
+`MeshLoader::addBone` / `endMesh`, `MeshModel::createBones` and the key storage of
+`animation.cpp`. Choices it adds:
+1. **Entry.** `gfx/npc/mental.b3d.h` (what `LoadAnimMesh` returns), mesh entry **version 2** (all 49
+   entries: the static ones differ from version 1 only in the version field and the now-used
+   last header field). A vertex flag adds `u8 bone[4]` and `u8 weight[4]` per vertex; a **skin
+   section** holds the animator objects (the mesh, then every `BONE` node in file order), each with
+   the inverse bind transform exactly as Blitz computes it at load, and the key tracks.
+2. **Keys are what Blitz holds after loading**: all `KEYS` chunks of a node merged into one sorted
+   map per kind (position, scale, rotation), a later key at the same frame replacing the earlier,
+   rotation keys not normalised, no resampling, reduction or baking. The `ANIM` chunk's flags,
+   frame count (305) and fps are stored; Blitz uses only the frame count. `SEQS` chunks, which
+   Blitz skips, are only noted in the manifest.
+3. **Bones per vertex.** Blitz's rule (at most 4, sorted by weight, an equal weight behind the older
+   one, a smaller fifth one dropped, the rest renormalised to sum 1) is ported exactly. **In
+   `mental.b3d` it never fires: every one of the 3,348 vertices has exactly one bone with
+   weight 1.0**, which Blitz skins without reading the weight.
+4. **Weights are u8, sum 255** (plan 12.3): `floor(w*255)` with the missing units to the largest
+   fractional parts. Error below 1/255 per weight, **0 for this file**. *Owner: confirm, or ask for f32
+   (12 bytes more per vertex, 40 KB here; entry version 3).*
+5. **Texture.** The brush texture `mental.png` does not exist, so as in Blitz the surface has no
+   texture (the `.b3d` brush colour 0.8 is kept, stored as 204). The game then gives every
+   instance one of five textures with `EntityTexture` (`game.bb:2037`): `mental`, `173`,
+   `clothwander`, `eyekiller`, `unknown`, all `.jpg.t9` entries. The engine applies it per
+   instance; the entry names none.
+6. **Stops the build (D-015):** a `BONE` / `KEYS` / `ANIM` on a file loaded with `LoadMesh`, a
+   skinned mesh that is not the root, an `ANIM` without a skinned mesh, `KEYS` on a node that is
+   not a bone, `KEYS` flags other than 1, 2, 4, a chunk the original skips (anything but `SEQS`),
+   a `BONE` that names a vertex that does not exist, a non-finite weight, a vertex whose weights
+   sum to 0 or less, more than 254 bones, a missing `ANIM` frame count, a texture file that
+   exists but has no entry.
+
+Deliberate differences, each marked `DEVIATION(D-130)` where it is coded:
+- Weights as u8 (4 above); normals dropped (D-129); brush colour as RGBA8.
+- **Unused bone slots and weights are read as 255 and 0.0.** The original leaves them uninitialised
+  (`surface.h:19-22`, `loader_b3d.cpp:155`), see ASSETS.md "Findings". Nothing else is possible.
+Not changed and worth a decision when the engine is written: Blitz culls the skinned mesh by the box
+of the rest-pose vertices, which the animation leaves (plan 9).
 
 ## Proposed
 

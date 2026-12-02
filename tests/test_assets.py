@@ -154,7 +154,7 @@ class TestSyntheticBuild(unittest.TestCase):
                               room['triangles'], room['textures'], room['uses']),
                              ('mesh', 'mesh', 'LoadMesh', 3, 1, ['gfx/floor_tex.png.t9'],
                               ['game.bb:7 LoadMesh']))
-            self.assertEqual(m['tools']['converters']['mesh'], 1)
+            self.assertEqual(m['tools']['converters']['mesh'], 2)
             self.assertIn('version', m['tools']['ffmpeg'])
             wall = next(e for e in m['entries'] if e['pack'] == 'en')
             self.assertEqual(wall['blitz'], 'GFX\\Wall.JPG')
@@ -163,7 +163,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 4)
+            self.assertEqual(m['tools']['pipeline'], 5)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 

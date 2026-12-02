@@ -33,12 +33,12 @@ MENU_SET = ('sfx/button.ogg',)   # game.bb:16 ButtonSFX
 
 def pack_type(path):
     """Converter that handles a shipped file: 'ogg' (sound), 'texture' (JPG/PNG), 'mesh' (.x and
-    static .b3d) or 'raw'. The skinned mesh stays raw until step 5."""
+    .b3d, static or skinned) or 'raw'."""
     if path.endswith('.ogg'):
         return 'ogg'
     if path.endswith(('.jpg', '.png')):
         return 'texture'
-    if path.endswith(('.x', '.b3d')) and path not in mesh.DEFERRED:
+    if path.endswith(('.x', '.b3d')):
         return 'mesh'
     return 'raw'
 

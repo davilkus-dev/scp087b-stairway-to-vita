@@ -60,6 +60,22 @@ Not bugs in play; recorded so nobody mistakes them for missing features.
   reproduces the original's result (the entry stores the rotation Blitz holds). Whether the
   mirror (or inside-out faces, from the unchanged winding) was visible or intended in the PC
   game was not checked; the owner can compare the spider on PC. Not a code bug, so no OB number.
+- **Not logged, unverifiable (M2 step 5): uninitialised bone slots in the Blitz3D loader.**
+  `Surface::Vertex::Vertex` sets only `bone_bones[0] = 255` (`blitz3d/surface.h:19-22`);
+  `readVertices` declares one `Surface::Vertex t` and copies it for every vertex
+  (`loader_b3d.cpp:155, 168`), so `bone_bones[1..3]` and the four `bone_weights` hold stack garbage
+  when `MeshLoader::addBone` tests `bone_bones[i] == 255` (`meshloader.cpp:52-55`), when `endMesh`
+  sums them (`:89-100`) and when `Surface::getMesh` picks the one-bone path by `bone_bones[1] == 255`
+  (`surface.cpp:133`). It is a bug of the Blitz3D engine source in `reference/`, not of the game's
+  code, and the version Davilkus linked may differ; `mental.b3d` gives every vertex exactly one
+  bone, so the game looked right only if that stack byte was 255. The converter reads the slots
+  as 255 and 0.0 (`DEVIATION(D-130)`); the rest pose of the converted mesh reproduces the stored
+  vertices. Nothing to fix.
+- **`mental.b3d` is loaded twice, once for nothing (M2 step 5).** `server.bb:116` (included by
+  `game.bb:26`) does `Global PlayerMesh = LoadAnimMesh("GFX\npc\mental.b3d")` at start-up;
+  `game.bb:622` copies the handle into `mentalmesh`, whose only use is the commented-out
+  `;CopyMesh(mentalmesh)` after the `LoadAnimMesh` at `game.bb:2018` (a Blitz comment: `;` outside
+  a string). The start-up entity is never shown or freed. Not ported; harmless.
 - **Model oddities, harmless** (M2 step 4): `GFX/map25.x` is 0 bytes (unused); `map5.x` and others
   define `Material concretefloor` twice (identical); DeleD writes `TextureFileName` where the
   template is `TextureFilename` (see D-129) and `;;,` in coordinate lists; `radio.x`'s material

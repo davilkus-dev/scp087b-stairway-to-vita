@@ -429,7 +429,16 @@ class TestB3DLoader(unittest.TestCase):
         bone = b3d_chunk(b'BONE', b'')
         data = b3d_file(self.TEX, self.BRU, b3d_node('root', (0, 0, 0), b3d_mesh(
             v, [(0, [(0, 1, 2)])], sets=1) + bone))
-        with self.assertRaisesRegex(MeshError, 'step 5'):
+        with self.assertRaisesRegex(MeshError, 'BONE after another chunk'):
+            convert(data, 'GFX/m.b3d')
+        # a chunk the original skips silently is not accepted (D-015)
+        data = b3d_file(self.TEX, self.BRU, b3d_node('root', (0, 0, 0), b3d_chunk(b'XXXX', b'')))
+        with self.assertRaisesRegex(MeshError, 'unknown chunk'):
+            convert(data, 'GFX/m.b3d')
+        # animation on a file without a skinned mesh
+        data = b3d_file(self.TEX, self.BRU, b3d_node('root', (0, 0, 0), b3d_chunk(
+            b'ANIM', struct.pack('<iif', 0, 10, 60.0))))
+        with self.assertRaisesRegex(MeshError, 'ANIM but no skinned mesh'):
             convert(data, 'GFX/m.b3d')
         moved = struct.pack('<ii2f2ff', 1, 2, 0.5, 0, 1, 1, 0)
         tex = b3d_chunk(b'TEXS', b3d_string('a.jpg') + moved)
@@ -508,14 +517,16 @@ class TestShippedModels(unittest.TestCase):
                         for found in cls.report['uses'].values() for u in found
                         if u.kind == 'texture'}
         cls.todo = [i for i in cls.items if plan.pack_type(i.path) == 'mesh']
-        cls.results = cli._convert_meshes(cls.items, cls.report, cls.textures, 1)
+        cls.disk = cli._media_files(plan.GAME_DIR)
+        cls.results = cli._convert_meshes(cls.items, cls.report, cls.textures, 1, cls.disk)
 
     def test_what_is_converted(self):
-        self.assertEqual(len(self.todo), 48)         # 47 .x + endingScene.b3d, not mental.b3d
-        self.assertNotIn('gfx/npc/mental.b3d', {i.path for i in self.todo})
-        self.assertEqual(plan.pack_type('gfx/npc/mental.b3d'), 'raw')
+        self.assertEqual(len(self.todo), 49)         # 47 .x + endingScene.b3d + mental.b3d
+        self.assertIn('gfx/npc/mental.b3d', {i.path for i in self.todo})
+        self.assertEqual(plan.pack_type('gfx/npc/mental.b3d'), 'mesh')
         modes = {k: [u.mode for u in v] for k, v in self.report['mesh_uses'].items()}
         self.assertEqual(modes['GFX/map/spider.x'], ['LoadAnimMesh'])
+        self.assertEqual(modes['GFX/npc/mental.b3d'], ['LoadAnimMesh'])
         self.assertEqual(sum(m == ['LoadMesh'] for m in modes.values()), 47)
 
     def test_every_entry_passes_the_independent_reader(self):
@@ -529,7 +540,7 @@ class TestShippedModels(unittest.TestCase):
             self.assertEqual((len(tris), len(verts)), (m['triangles'], m['vertices']))
             self.assertLessEqual(max((len(s['positions']) for s in m['surfaces']), default=0),
                                  65535, it.path)
-        self.assertEqual((total_v, total_t), (52105, 32182))
+        self.assertEqual((total_v, total_t), (52105 + 3348, 32182 + 5412))   # + mental.b3d
 
     def test_known_shapes(self):
         def get(path):
@@ -617,7 +628,7 @@ class TestShippedModels(unittest.TestCase):
         self.assertLess(worst, 1e-6)       # measured 2.5e-7: float32 rounding of three transforms
 
     def test_same_bytes_for_any_number_of_jobs(self):
-        again = cli._convert_meshes(self.items, self.report, self.textures, 3)
+        again = cli._convert_meshes(self.items, self.report, self.textures, 3, self.disk)
         for key, results in self.results.items():
             self.assertEqual([r['data'] for r in results], [r['data'] for r in again[key]], key)
 
@@ -627,7 +638,8 @@ class TestPackIntegration(unittest.TestCase):
         self.assertEqual(pack.TYPE_NAMES[pack.TYPE_MESH], 'mesh')
         self.assertEqual(pack.TYPE_MESH, 4)
         from assets import PIPELINE_VERSION
-        self.assertEqual(PIPELINE_VERSION, 4)
+        self.assertEqual(PIPELINE_VERSION, 5)
+        self.assertEqual(mesh.MESH_VERSION, 2)
 
 
 if __name__ == '__main__':

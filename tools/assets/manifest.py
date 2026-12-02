@@ -14,7 +14,7 @@ def tool_versions():
     import PIL
     from PIL import features
     return {'pipeline': PIPELINE_VERSION, 'pack_format': pack.VERSION,
-            'converters': {'raw': 1, 'texture': 2, 'audio': 1, 'mesh': 1},
+            'converters': {'raw': 1, 'texture': 2, 'audio': 1, 'mesh': 2},
             'pillow': PIL.__version__,
             'libjpeg_turbo': features.version('libjpeg_turbo') or features.version('jpg'),
             'zlib': features.version('zlib'),

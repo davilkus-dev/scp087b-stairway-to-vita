@@ -38,7 +38,7 @@ textures by file name (Blitz looks for them next to the model).
 | Case mismatch | Code loads `GFX\pretext.ttf`, file is `GFX/Pretext.TTF` | Normalise all names to lowercase |
 | Spaces in names | Five music files (`SFX/Music/Deep Hell.ogg`, …) and `GFX/new scene.dxs` | Replace spaces (`deep_hell.ogg`); VPK packaging rejects spaces |
 | Backslash paths | `"SFX\Player\step"+(i+1)+".ogg"` | Convert to `/` at port time; keep a single mapping table |
-| Embedded texture path | `npc/mental.b3d` names `mental.png` (absolute Windows path); code applies `GFX\npc\mental.jpg` instead (`game.bb:625`) | Ignore the embedded name |
+| Embedded texture path | `npc/mental.b3d` names `mental.png` (absolute Windows path); `CreateEnemy` applies one of five `GFX\npc\*.jpg` textures with `EntityTexture` (`game.bb:2037`, `625-629`) | Ignore the embedded name; the file does not exist, so the brush has no texture ("Skinned mesh") |
 | Unused files | 33 files referenced neither by code nor by a loaded model, e.g. `GFX/test.x`, `GFX/map25.x` (0 bytes), `GFX/maze.x`, `GFX/stairs*.x`, `GFX/npc/player.b3d`, `SFX/PDrumble.ogg` | Do not ship; list with `--list unreferenced` |
 | Two-pass references | Room meshes are referenced through variables (`map24 = LoadMesh("GFX\ending.x")`) | Trust the tool's matched file, not variable names |
 
@@ -62,14 +62,15 @@ input and tool versions give byte-identical output (no timestamps, sorted entrie
 bytes for any `--jobs`); a different ffmpeg build is a different tool version and may decode to
 different samples (see "Audio", Determinism).
 
-**Status (M2 step 4 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
-step 3 (audio) and step 4 (static meshes, below) are done. Every JPG/PNG is a `texture` entry
-(DXT); every Ogg is a `pcm` entry (short sounds) or an `ogg` entry (the original bytes); every
-shipped `.x` and the static `endingScene.b3d` is a `mesh` entry. The skinned `npc/mental.b3d`
-(step 5) and the font (step 6) are still stored *unconverted* (type `raw`); their converters
-change the entry type and size, not the layout. `build.sh` does not run the pipeline yet (step
-7). A full run (47 texture entries, 113 sound uses, 48 meshes) takes about 30 s with 4 cores
-(`--jobs 4`; the default is the CPU count; the meshes are 1.4 s of that in one process), see the
+**Status (M2 step 5 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
+step 3 (audio), step 4 (static meshes) and step 5 (the skinned mesh, "Skinned mesh" below) are
+done. Every JPG/PNG is a `texture` entry (DXT); every Ogg is a `pcm` entry (short sounds) or an
+`ogg` entry (the original bytes); every shipped `.x` and `.b3d` (the static `endingScene.b3d`
+and the skinned `npc/mental.b3d`) is a `mesh` entry. The font (step 6) is still stored
+*unconverted* (type `raw`); its converter changes the entry type and size, not the layout.
+`build.sh` does not run the pipeline yet (step 7). A full run (47 texture entries, 113 sound
+uses, 49 meshes) takes about 22 s with 4 cores (`--jobs 4`, measured 22.3 s; 85.7 s with
+`--jobs 1`; the default is the CPU count; converting `mental.b3d` alone takes 0.07 s), see the
 measurements below; step 7 adds the input-hash cache.
 
 ### What ships
@@ -477,7 +478,8 @@ Vita are untested until the engine plays them.
 
 ### Static meshes (M2 step 4)
 
-Decision: D-129 (**Proposed**; it builds on D-012, D-107, D-125, D-126). Code: `tools/assets/
+Decision: D-129 (Accepted; it builds on D-012, D-107, D-125, D-126). Entry version 2 since step 5
+(the header's last field is the skin offset, 0 here; vertex flag 4; "Skinned mesh"). Code: `tools/assets/
 xfile.py` (the `.x` text reader), `tools/assets/mesh.py` (the loaders, `LoadMesh` collapse, entry
 writer), `cli.py` (jobs, texture links). Tests: `tests/test_mesh.py`, the independent reader
 `tests/mesh_reader.py`, and `python3 tests/mesh_report.py` (re-reads a finished build).
@@ -487,8 +489,8 @@ tool derives them from the call sites, `mesh.collect_uses`): `GFX/map*.x`, `map_
 `mapending*.x`, `mapnothing.x`, `ending.x`, `act_maze.x`, `elevator.x`, `endingScene.b3d`
 (`game.bb:2221-2268`) and `GFX/map/radio.x` (`5174`), which are `LoadMesh`; and
 `GFX/map/spider.x`, which is `LoadAnimMesh` (`4428`). `npc/mental.b3d` (skinned, `LoadAnimMesh` at
-`2018`) stays `raw` until step 5. A model file reached by any other command, or a `.x` with
-animation data, a `.b3d` with bones or keys, stops the build (D-015). `server.bb` is not read
+`2018`) is step 5, below. A model file reached by any other command, a `.x` with animation data,
+or a `.b3d` with bones or keys that is loaded with `LoadMesh` stops the build (D-015). `server.bb` is not read
 (D-104). The 15 unused model files (13 `.x`/`.b3d` in plan 13, `GFX/map/Door.3ds`, `GFX/npc/player.b3d`) are not shipped.
 
 #### How the original loads them (verified in the Blitz3D source)
@@ -544,18 +546,21 @@ block 4-byte aligned, all offsets from the start of the entry:
 
 | Part | Layout |
 |---|---|
-| Header, 48 bytes | `'VMSH'`, u16 version (1), u16 load kind (0 collapsed, 1 hierarchy), u16 node count, u16 surface count, u32 vertex count, u32 triangle count, u32 node table offset (48), u32 surface table offset, u32 string table offset, u32 string table size, u32 data offset, u32 total size (= entry size), u32 reserved (0) |
+| Header, 48 bytes | `'VMSH'`, u16 version (**2**; 1 in step 4, same layout), u16 load kind (0 collapsed, 1 hierarchy), u16 node count, u16 surface count, u32 vertex count, u32 triangle count, u32 node table offset (48), u32 surface table offset, u32 string table offset, u32 string table size, u32 data offset, u32 total size (= entry size), u32 skin section offset (0 = none, see "Skinned mesh") |
 | Node, 52 bytes each | i16 parent (-1 for the root; a parent always has a smaller index), u16 first surface, u16 surface count, u16 name length, u32 name offset (into the strings), f32 position[3], f32 scale[3], f32 rotation w, x, y, z. The values are what Blitz's `Entity` holds after loading (see `parseFrame` above). A collapsed mesh has one node (empty name, identity); a hierarchy has the root `MeshModel`, then every frame depth first in file order. Surfaces belong to nodes in consecutive ranges. |
-| Surface, 56 bytes each | u32 vertex count, u32 triangle count, u32 vertex block offset, u32 index block offset, u8 r g b a (brush colour and alpha, `round(x*255)`), u8 blend (**effective** `Brush::getBlend`: 0 replace, 1 alpha, 2 multiply, 3 add), u8 vertex flags (1 vertex colours stored, 2 UV set 1 stored), u16 fx (the brush fx with the alpha-test bit `0x2000` set by a masked texture 0, as `getBlend` leaves it), u8 texture count (0-2), then two texture records of 12 bytes: u32 name offset, u16 name length, u8 slot, u8 texture blend (`gxScene` blend of the texture, 2 = multiply), u16 texture flags (1 = `TEX_COORDS2`, the second UV set), u16 zero; unused records are zero. |
+| Surface, 56 bytes each | u32 vertex count, u32 triangle count, u32 vertex block offset, u32 index block offset, u8 r g b a (brush colour and alpha, `round(x*255)`), u8 blend (**effective** `Brush::getBlend`: 0 replace, 1 alpha, 2 multiply, 3 add), u8 vertex flags (1 vertex colours stored, 2 UV set 1 stored, 4 skin data stored), u16 fx (the brush fx with the alpha-test bit `0x2000` set by a masked texture 0, as `getBlend` leaves it), u8 texture count (0-2), then two texture records of 12 bytes: u32 name offset, u16 name length, u8 slot, u8 texture blend (`gxScene` blend of the texture, 2 = multiply), u16 texture flags (1 = `TEX_COORDS2`, the second UV set), u16 zero; unused records are zero. |
 | Strings | ASCII, not NUL terminated, padded to 4: node names and **texture entry names** (`gfx/brickwall.jpg.t9`, `gfx/endingscene_lightmap0.jpg.t57`: the packed name with the effective flags of D-125) |
 | Per surface, in order | the vertex block, then the index block (u16 triangles, `3 x u16` each, **in Blitz order**, padded with zeros to 4 bytes) |
-| Vertex | f32 x, y, z, f32 u, v (UV set 0), then u8 r g b a **only if the surface has a vertex that is not white** (flag 1), then f32 u, v (UV set 1) **only if a texture of the surface uses `TEX_COORDS2`** (flag 2). Stride 20, 24, 28 or 32. |
+| Vertex | f32 x, y, z, f32 u, v (UV set 0), then u8 r g b a **only if the surface has a vertex that is not white** (flag 1), then f32 u, v (UV set 1) **only if a texture of the surface uses `TEX_COORDS2`** (flag 2), then 4 x u8 bone numbers and 4 x u8 weights **only in a skinned entry** (flag 4). Stride 20, 24, 28 or 32, plus 8 when skinned. |
 
 Texture links: every texture a surface names must be an existing entry **with the flags Blitz
 uses for a brush texture** (`.x`: 0, so `.t9`; `.b3d`: the `TEXS` flags `& 0xffff`, so `0x10031`
 gives `.t57`; `uses.effective_flags`), looked up in the packs of the texture converter. A missing
-one stops the build. The only exception, `mental.b3d -> mental.png`, is not converted here (step
-5). 17 distinct texture entries are named by the 48 meshes (`manifest.json`, `textures`).
+one stops the build. The only exception is a texture file that does not exist at all (`mental.b3d`
+-> `mental.png`, which the game replaces with `EntityTexture`): Blitz makes a texture without
+frames of it and the brush has no texture in that slot, so the entry stores none (see "Skinned
+mesh", Texture). 17 distinct texture entries are named by the 49 meshes (`manifest.json`,
+`textures`).
 
 **No normals.** The game has no lights: there is no `CreateLight` in `game.bb`, `server.bb`,
 `dreamfilter.bb` or `bumpmapping.bb`; every light is `AmbientLight` (42 uses in `game.bb`), and
@@ -657,6 +662,244 @@ one process; a whole `python3 tools/assets build --jobs 4` 29.5 s, `--jobs 1` 10
 here was run on a Vita: vertex formats, the draw order of surfaces and the load time are
 untested until the engine reads the entries.
 
+### Skinned mesh (M2 step 5)
+
+Decision: D-130 (**Proposed**; it builds on D-012, D-107, D-126, D-129). Code: `tools/assets/
+mesh.py` (`_B3D.bone_chunk` / `keys_chunk` / `anim_chunk` / `seqs_chunk` / `build_skin`,
+`Loader.add_bone` / `fix_weights`, `pack_skin`, `quantise_weights`). Tests: `tests/test_skin.py`
+(a hand-written skinned `.b3d` and the real file), the independent reader `tests/mesh_reader.py`
+(skin section included), `tests/skin_pose.py` (the sampling and skinning rules below, in Python,
+test only) and `python3 tests/skin_report.py` (re-reads a finished build, prints the numbers and
+the bounding box per frame).
+
+**What converts:** `GFX/npc/mental.b3d`, the one skinned model. The game loads it with
+`LoadAnimMesh` for every enemy (`game.bb:2018`), so the entry is `gfx/npc/mental.b3d.h`. The text
+after it on that line, `;CopyMesh(mentalmesh)`, is a Blitz comment (`;` outside a string starts
+one): nothing is copied, and `mentalmesh` (`game.bb:622`) is only the handle of the
+`PlayerMesh` that `server.bb:116` loads from the same file at start-up and nothing ever uses (the
+port does not need it, D-104). Everything the game does to the entity: `ScaleEntity` 0.15
+(`2019`), `EntityTexture enemy\obj, texture` (`2037`), `SetAnimTime` / `AnimTime` through
+`Animate2` (`2186-2190`) and `SetAnimTime(…, 0)` (`4760`, `4796`).
+`Animate`, `ExtractAnimSeq`, `AddAnimSeq`, `LoadAnimSeq`, `AnimLength` and `AnimSeq` are never
+called (grep over the four `.bb` files).
+
+#### How Blitz loads it (verified in the Blitz3D source)
+
+| Fact | Source |
+|---|---|
+| A `NODE` holds its name, position, scale and rotation quaternion `w x y z`, then chunks in file order. The switch handles `MESH`, `BONE`, `KEYS`, `ANIM` and `NODE`; **any other chunk (here `SEQS`) is skipped unread**. The rotation goes through `setLocalRotation`, which normalises it. | `loader_b3d.cpp:248-296`, `entity.cpp:145-148` |
+| `BONE`: the node becomes a `Pivot` appended to the static vector `bones`; the number given to its vertices is `bones.size()` **after** the push, so **bone numbers are 1-based, in the order of the `BONE` chunks in the file** (a parent's `BONE` precedes its children's). Entries are (vertex number, weight) and may name a vertex more than once. | `loader_b3d.cpp:200-224` |
+| **At most 4 bones per vertex** (`MAX_SURFACE_BONES`): `addBone` walks the vertex's slots and stops at the first slot that is empty (255) **or whose weight is strictly smaller than the new weight**, shifts the lower slots down and inserts there. So the slots are sorted by weight, largest first; an equal weight goes **behind** the older one; a fifth bone smaller than or equal to all four is **dropped** (returns without inserting). The same bone can occupy several slots. Which slot is dropped never depends on the order of the BONE chunks except for ties. | `meshloader.cpp:49-62`, `surface.h:7, 16-17` |
+| **Weights are renormalised** in `endMesh`: for every vertex with at least one bone, `t = 1.0f / (sum of the kept weights)` and **all four** weights are multiplied by `t` (float arithmetic, sum in slot order). A vertex whose kept weights sum to 0 would divide by zero; the converter stops there. A vertex with no bone is left alone (slot 0 = 255). | `meshloader.cpp:85-101` |
+| `endMesh` copies a vertex (with its bone data) into the surface the first time a triangle uses it, in triangle order, one copy per surface; **vertices no triangle uses are dropped with their bones**. Nothing is welded. | `meshloader.cpp:102-125` |
+| **Skinning at run time:** no bone in slot 0 uses `bones[0]` (the mesh object itself); **exactly one bone (slot 1 empty) uses that bone's matrix and does not read its weight**; two or more add `matrix * position * weight` over the kept slots (normals: cofactor matrix, unused here). | `surface.cpp:127-148` |
+| `KEYS`: `flags` 1 position, 2 scale, 4 rotation; per key an `int` frame and, per flag set, 3 / 3 / 4 floats (rotation `w x y z`, **not normalised**). Keys go into three `map<int,Quat>` per node, **a later key at the same frame replaces the earlier one**, and a node may have several `KEYS` chunks, which all add to the same maps. | `loader_b3d.cpp:226-246`, `animation.cpp:9, 50-52, 100-113` |
+| `ANIM`: `readInt()` (flags, discarded), `anim_len = readInt()` (frames), `readFloat()` (fps, discarded). **Only the frame count is used.** | `loader_b3d.cpp:277-281` |
+| When a mesh node ends and `bones` is not empty: the mesh is inserted at the **front** of `bones`, `new Animator(bones, anim_len)` makes it the animator, `createBones()` runs, `bones` is cleared. So the animator's objects are **`[mesh, bone 1, bone 2, …]`** and the numbers in the vertices index that list. | `loader_b3d.cpp:304-308`, `animator.cpp:26-30` |
+| `Animator` with one sequence of `anim_len` frames: `addSeq` moves each object's own `Animation` (its key maps) into the animator and leaves the object an empty one. A node with `KEYS` that is **not** a bone is never in the list, so its keys are never played (the converter stops if it finds one). | `animator.cpp:43-52` |
+| **Rest transforms (bind pose):** `createBones` stores `-getWorldTform()` of every object, computed at that moment from the loaded `NODE` transforms (position, scale, rotation; parent chain) - **before** any key is applied. `-Transform` is the matrix inverse by cofactors over the determinant (`1.0f/det` first), then `v = m' * -v`. The mesh is also switched to render in world space. | `meshmodel.cpp:198-209`, `geom.h:296-303, 410-414`, `entity.cpp:75-93` |
+| `LoadAnimMesh` then calls `animate(1, 0, 0, 0)`: mode 1, speed 0, seq 0 -> `_time = 0`, `updateAnim()` (every track is sampled at time 0), and because the speed is 0 the mode is set back to 0. **The animator never advances by itself**: `Animator::update` returns at once while `_mode` is 0, and only `SetAnimTime` changes the pose. | `bbblitz3d.cpp:562-572`, `animator.cpp:156-177, 179-181`, `object.cpp:61-69` |
+| Each frame the bone matrix is `renderTform(object) * inverseBind(object)`; `RenderWorld` with the default tween 1 uses the world transform. | `meshmodel.cpp:239-247`, `object.cpp:87-92`, `bbblitz3d.cpp:1981` |
+| `bbSetAnimTime` -> `Animator::setAnimTime(time, seq)`; `AnimTime` returns `_time`. | `bbblitz3d.cpp:1441-1448, 1495-1499`, `animator.cpp:137-154` |
+
+#### What the converter finds in `mental.b3d`
+
+| | |
+|---|---|
+| Nodes / bones | 36 nodes; 35 `BONE` chunks (every node except the root `Scene_Root`, which carries the `MESH`). 15 of the bones have no vertices; 20 do. |
+| Mesh | 1 surface (brush `Material0`), **3,348 vertices (all used), 5,412 triangles**. Brush colour 0.8, 0.8, 0.8, alpha 1, blend 1, fx 0 (the `.b3d` loader does **not** force the colour to white, unlike `.x`). The file stores normals (flag 1) and one UV set; normals are dropped (D-129). |
+| **Influences** | **Every vertex has exactly one bone**: 3,348 `BONE` entries for 3,348 vertices (the largest, `head`, owns 529). **No vertex has more than 4 influences, none loses one, and the weights are never read** (the one-bone path ignores them). The sorting, dropping and renormalisation above are therefore exercised only by the hand-written test file, not by the game's data. |
+| Weights | Every weight in the file is 1.0, so every stored weight is 255, 0, 0, 0. |
+| Chunks Blitz skips | Two `SEQS` chunks in `Scene_Root`: `Animation` frames 1-300 and `Animation1` frames 301-305 (name, first, last, 0). Recorded in the manifest `notes`, otherwise ignored, as Blitz does. |
+| `ANIM` | flags 0, **305 frames**, fps 1.0 (not used by Blitz). One sequence. |
+| `KEYS` | 69 chunks: `Skeleton` has one, the other 34 bones have two (frames 1-300, then 301-305). They merge into one track per bone and kind: **1,905 position keys, 1,905 scale keys, 1,905 rotation keys** in total (160 distinct key frames, from 1 to 305; no key was replaced by a later chunk). All scales are 1; all rotation keys are unit quaternions (within 1e-4); every node's loaded rotation is the identity and its scale 1. |
+| Rest pose | Frames **301-305 are the bind pose**: the bounding box at frame 304.5 equals the box of the stored vertices. |
+| Stored size | **230,272 bytes**: nodes 1,872, surface 56, strings and header 0.3 KiB, skin section 101,828, vertices 93,744 (28 bytes each), indices 32,472. |
+
+**The frame ranges the game animates all exist.** Key frames inside each range (any track):
+0-14 (`game.bb:1968`): 1-14, 11 key frames; 32-44 (`1971`): 8; 88-94 (`3607`): 7; 205-299 (`1969`):
+20 (205-294); 206-250 (`3397`): 10. The sequence is 305 frames long, so none of the ranges reaches
+its end. **Past the last frame:** `SetAnimTime` reduces every time with `fmod(time, 305)`
+(a negative result gets 305 added), so the animator never holds a time of 305 or more; frame 0 and
+everything below the first key (frame 1) give the first key's value. Whatever `Animate2` does
+(`SetAnimTime ent, curr + speed`, then back to `start` when `AnimTime > quit`, then up to `quit`
+when below `start`), the last pose it leaves is inside its range.
+
+#### How Blitz samples a key track at a fractional time (for the engine)
+
+All arithmetic is 32-bit float (`time` is the float `AnimTime`; frames are `int`).
+
+1. **Time.** `SetAnimTime(entity, time, seq = 0)`: `_time = fmod(time, seq_len)` and, if it is
+   negative, `+ seq_len`; then every animator object is updated (`animator.cpp:137-154`). A
+   sequence number below 0 or above `numSeqs` is ignored (note `>`, not `>=`: an off-by-one that
+   cannot matter, only sequence 0 exists, `animator.cpp:138`).
+2. **Which objects, which kinds.** For every object in animator order (`mesh`, then bones 1..35),
+   for each of position, scale, rotation **that has at least one key**, the object's local value is
+   replaced by the sample; a kind without keys keeps the value the node was loaded with
+   (`animator.cpp:82-99`). The mesh object has no keys. Rotation goes through
+   `setLocalRotation`, i.e. **normalised** (`entity.cpp:145-148`); `getLocalTform` then builds the
+   matrix from the quaternion and multiplies the rows by the scale (`entity.cpp:75-85`,
+   `geom.h:264-271`).
+3. **Position and scale** (`Animation::getLinearValue`, `animation.cpp:22-34`):
+   `next = first key with frame > (int)time` (`upper_bound((int)time)`; `(int)` truncates toward
+   zero).
+   - `next` is the first key (time below the first frame, including everything in `[0, 1)`
+     here): **the first key's value**, no extrapolation.
+   - `next` is past the end (time at or beyond the last key's frame): **the last key's value**.
+   - otherwise `curr` is the key before `next`, `delta = (time - curr.frame) / (next.frame -
+     curr.frame)` (the float time, not the truncated one) and the result is
+     `(next.value - curr.value) * delta + curr.value`, component by component. Exactly on a
+     key frame `delta` is 0 and the result is `curr.value`.
+4. **Rotation** (`Animation::getSlerpValue`, `animation.cpp:36-48`): the same key selection and
+   `delta`, and the result is `curr.slerpTo(next, delta)` (`geom.h:221-232`): `d = dot`,
+   `b = 1 - delta`; if `d < 0` the second quaternion is negated and `d = -d` (shortest way); if
+   `d < 1 - 1e-6` then `om = acosf(d)`, `si = sinf(om)`, `delta = sinf(delta*om) / si`,
+   `b = sinf(b*om) / si`; the result is `curr * b + next' * delta`. It is **not normalised**
+   here; step 2 normalises it.
+5. **World and bone matrices.** `world(object) = world(parent) * local(object)`
+   (`Transform * Transform`: `m = m1*m2`, `v = m1*v2 + v1`, `geom.h:427-430`) over the node tree
+   (`Scene_Root` is the root; **the entity's own position, scale and rotation are above it**: the
+   game scales the entity by 0.15 and moves it). `bone matrix = world(object) * inverseBind(object)`
+   (`meshmodel.cpp:245`); the entry stores `inverseBind` as Blitz computed it.
+6. **A vertex** with no bone: `bone matrix(0) * position`; with one bone: `bone matrix(b) *
+   position`; with 2-4: the sum over the kept slots of `weight * (bone matrix(b) * position)`
+   (`surface.cpp:127-148`; the weights are the renormalised ones).
+7. **Between 300 and 301** the maps interpolate across the boundary of the two `SEQS` ranges as for
+   any two keys. The game never samples there.
+
+`tests/skin_pose.py` is these rules in Python (doubles). Blitz rounds to float after every
+operation, so an engine in float32 will differ from it by about 1e-6 relative.
+
+Culling: Blitz culls the skinned mesh with `getCullBox()` = the box of the **stored (rest pose)
+vertices**, tested in the mesh's own space (`meshmodel.cpp:129-131, 213-217`). Posed vertices leave
+that box (at frame 150 the model is up to y = 13.6 against 9.6 at rest), so the original can cull a
+visible enemy; the engine decides whether to copy that or use a larger box (plan 9).
+
+#### Output
+
+The entry is the static layout of D-129 (version 2) with the same node table, one surface and
+`u16` indices, **plus**:
+
+* **A skin flag (4) in the surface's vertex flags**: every vertex ends with `u8 bone[4]` (the
+  animator object number, 1-based for bones, **255 = empty slot**, empty slots always last) and
+  `u8 weight[4]`. A vertex with at least one bone has weights that **sum to exactly 255**, empty
+  slots 0; a vertex with no bone has four zeros. Blitz holds f32 weights (`surface.h:17`): see
+  "Weights", below.
+* **The skin section**, at the header's skin offset (after the strings, before the vertex data),
+  little endian, 4-byte aligned:
+
+| Part | Layout |
+|---|---|
+| Skin header, 32 bytes | u32 object count (the mesh + the bones, 36), u32 frame count (`ANIM`, 305), u32 `ANIM` flags (0), f32 `ANIM` fps (1.0), u32 position key count, u32 scale key count, u32 rotation key count, u32 zero |
+| Object record, 76 bytes each | u16 node index (into the node table), u16 flags (1 = the mesh, object 0), f32 x 12 **inverse bind transform**: `i`, `j`, `k` (the images of the X, Y, Z axes, Blitz's `Matrix` layout, `geom.h:262-263`) then `v` (the translation): `p' = i*x + j*y + k*z + v`; u32 first key and u32 key count for position, then for scale, then for rotation (indices into that kind's array) |
+| Position keys, 16 bytes each | i32 frame, f32 x, y, z |
+| Scale keys, 16 bytes each | i32 frame, f32 x, y, z |
+| Rotation keys, 20 bytes each | i32 frame, f32 w, x, y, z (as in the file, **not normalised**) |
+
+Object `k` is `bones[k]` of Blitz: object 0 is the mesh (its node is node 0), object `n` is the node
+whose `BONE` chunk was the n-th in the file; the u8 numbers in the vertices are these. Each
+object's keys of one kind are consecutive and **sorted by frame, one key per frame** (the order of
+Blitz's `map`); the merged result of all `KEYS` chunks is what is stored, nothing is resampled,
+reduced or baked. A kind with no keys has a count of 0 (the node keeps its loaded value). The node
+table holds each node's loaded position, scale and rotation (the rest transforms; here every
+rotation is the identity and every scale 1), parents before children, children in file order.
+
+**Weights (a choice D-130 asks the owner to confirm).** Plan 12.3 said `4 x u8`; the entry keeps
+that. Quantisation: `floor(w * 255)` for each kept weight, the missing units given to the largest
+fractional parts (ties to the lower slot), so the sum is exactly 255; error per weight below
+1/255 = 0.0039 (the unit test's two-bone vertex with weights .5 and .5 measures 0.00196). **In `mental.b3d` the
+error is exactly 0**: every vertex has one bone and every weight is 1.0. If a later model needs
+more precision, f32 weights cost 12 bytes more per vertex (this model: 40 KB) and need entry
+version 3; nothing in this file asks for it.
+
+**Texture.** The brush's texture 0 is `TEXS` `C:\Documents and Settings\HP_Administrator\My
+Documents\Joonas\mental.png` (flags 1, blend 2). Blitz looks for `gfx/npc/mental.png` next to the
+model (only the lower-cased base name), then for the full stored path; neither exists on a player's
+PC, so `CachedTexture` has no frames (`cachedtexture.cpp:30-41, 111-128`), `Texture::getCanvas`
+returns 0 (`texture.cpp:149-151`) and `Brush::setTexture` leaves no canvas in the slot
+(`brush.cpp:124-136`; `max_tex` counts only slots with a canvas). **The converter therefore stores
+the surface with 0 textures**, colour 204, 204, 204, 255, effective blend 0 (replace: no
+transparent texture, alpha 1) and fx 0; the `notes` in the manifest say why. The name is looked up,
+not trusted: a model texture that exists on disk but has no texture entry still stops the build.
+
+**How the engine applies the real texture.** `CreateEnemy(x, y, z, texture)` ends with
+`EntityTexture enemy\obj, texture` (`game.bb:2037`) with **one of five textures**, not only
+`mental.jpg` (the call sites: `mental` 29, `tex173` 21, `clothwandertex` 16, `eyekiller` 2,
+`unknownTex` 1): `GFX\npc\mental.jpg`, `173.jpg`, `clothwander.jpg`, `eyekiller.jpg`,
+`unknown.jpg`, loaded by `LoadTexture(…)` with the default flags 1 (`game.bb:625-629`), i.e.
+the entries `gfx/npc/<name>.jpg.t9` (D-125, DXT1 512x512). `EntityTexture` puts the texture in slot 0
+of the **entity's** brush (`bbblitz3d.cpp:1539-1543`, `model.h:57`); when the mesh renders, its
+brush is combined with the surface brush (`brush.cpp:58-84`): colours multiply (0.8 x 1), alphas
+multiply, the requested blend and fx are OR-ed/taken, and slot 0 takes the entity's texture
+because it has a canvas. The texture is opaque (a JPG), so the effective blend is replace
+(`brush.cpp:150-196`): **an opaque, 80 % grey-modulated, textured mesh** with the texture's own
+blend (multiply, the default of `Texture::Rep`, `texture.cpp:58`). The engine does this per
+instance: the entry has no texture, the instance supplies one of the five entries.
+
+#### Deliberate differences (D-126, `DEVIATION(D-130)`)
+
+| Difference | Why the player cannot notice |
+|---|---|
+| Weights are u8, sum 255, instead of f32 (`quantise_weights`). | Error 0 for this file (all weights 1.0, one bone per vertex); below 1/255 in general. |
+| Normals are not stored (D-129; this file has them). | No lights in the game. |
+| Brush colour as RGBA8: 0.8 (stored as the float 0.80000007) becomes 204. | 204/255 = 0.8 exactly; the float differs by 7e-8. |
+| The unused bone slots and weights of a vertex are read as 255 and 0.0 (`Vertex`). | The original leaves them **uninitialised**: see "Findings" below. |
+| Arithmetic in `fix_weights` and the inverse bind transforms is IEEE single, operation by operation, in Python; Blitz's compiled code (x87 or SSE) may differ in the last bit. | Same operations in the same order; the rest pose of the converted mesh reproduces the stored vertices to 4.5e-8. |
+
+#### Findings
+
+* **Every vertex of `mental.b3d` is rigidly attached to one bone.** The four-bone logic of Blitz
+  (and the 4 x weights of plan 8) is never used by the game's data; a shader for this model
+  needs one bone index per vertex and no weights. The format keeps the general case because the
+  engine is meant to be reused (D-012), and the unit tests cover it.
+* **The `.b3d` has two animation ranges in one sequence.** `SEQS` says `Animation` 1-300 and
+  `Animation1` 301-305, but Blitz ignores `SEQS`: there is one sequence of 305 frames and the
+  second range (frames 301-305) is the bind pose.
+* **Frame 0 is not a key frame.** All tracks start at frame 1, so everything below it (the game's
+  range 0-14 starts at 0) shows the frame-1 pose.
+* **The model is used for five different enemies** (textures above); the mesh and animation are
+  the same, only slot 0 differs.
+* **Bone numbers are 1-based and object 0 is the mesh** (`bones.insert(bones.begin(), mesh)`).
+  Slot value 255 means empty, so a model with 255 or more bones cannot be stored (the converter
+  stops).
+* **The original leaves part of each skinned vertex uninitialised.** `Surface::Vertex::Vertex`
+  sets only `bone_bones[0] = 255` (`surface.h:19-22`), and `readVertices` reuses one stack
+  `Vertex` for every vertex of the file (`loader_b3d.cpp:155`), so `bone_bones[1..3]` and the four
+  weights hold whatever the stack held when `addBone` and `endMesh` read them
+  (`meshloader.cpp:52-55, 89-100`; `Surface::getMesh` tests `bone_bones[1] == 255` to pick the
+  one-bone path, `surface.cpp:133`). For this file the outcome depends on one byte of stack
+  garbage being 255 for every vertex. The game ran, so it was 255; the converter reads the
+  slots as initialised (255 and 0.0), which is what the code plainly means. Logged in
+  `ORIGINAL_BUGS.md` as an engine issue, not a game bug.
+* `mental.b3d` is also loaded once at start-up by `server.bb:116` into `PlayerMesh`, never used
+  (`ORIGINAL_BUGS.md`).
+
+#### Determinism and checks
+
+Same input and Python give identical bytes for any `--jobs` (a test converts the real tree with
+one and three processes and compares every mesh entry; a full build with `--jobs 4` (22.3 s) and
+`--jobs 1` (85.7 s) gave byte-identical `menu.pak`, `game.pak`, `en.pak`, `ru.pak` and
+`manifest.json`). The independent reader checks the skin section
+(sizes, offsets, key counts, **bone numbers in range, empty slots last, weights summing to 255,
+keys sorted and unique per frame**, finite values) and `tests/skin_report.py` cross-checks the
+manifest. The `tests/test_skin.py` fixture has three bones (and the mesh object), a vertex with 5 influences (4 kept, one
+dropped, renormalised by 0.95), a tie, an unused vertex with bone data, keys on some frames only,
+overlapping `KEYS` chunks, a missing texture and seventeen cases that stop the build.
+
+#### Bounding box per frame (test-only pose, `tests/skin_pose.py`)
+
+Model units, entity scale 1, doubles. For comparison with an independent implementation; the
+rows are the output of `python3 tests/skin_report.py`.
+
+| Frame | min x, y, z | max x, y, z |
+|---:|---|---|
+| rest (stored vertices) | -1.5019, 0.0130, -0.7179 | 1.5019, 9.5860, 0.8175 |
+| 0 (= frame 1) | -1.4185, 0.0146, -2.3362 | 1.1988, 9.2601, 3.1594 |
+| 7.5 | -1.3800, -0.1137, -2.8603 | 1.4007, 9.2538, 2.2567 |
+| 40 | -1.6121, 0.1370, -1.7638 | 1.7937, 9.0154, 3.4570 |
+| 250 | -1.1693, 0.0119, -2.4633 | 2.8635, 8.7255, 3.6191 |
+| 304.5 (bind pose) | -1.5019, 0.0130, -0.7179 | 1.5019, 9.5860, 0.8175 |
+
 ### Requirements
 
 1. Input: the reference tree (never modified). Output: generated into the build directory by
@@ -669,7 +912,8 @@ untested until the engine reads the entries.
    UVs, vertex colours, brushes, skinning for `mental.b3d`). Preserve Blitz3D's left-handed
    coordinates and winding (port the logic of `reference/blitz3d/blitz3d/loader_x.cpp` and
    `loader_b3d.cpp`). `reference/web-port/tools/` documents format quirks (hints only). Static
-   models are done in step 4 (see "Static meshes"); the skinned `mental.b3d` is step 5.
+   models are done in step 4 (see "Static meshes"), the skinned `mental.b3d` in step 5 ("Skinned
+   mesh").
 6. Textures: DXT1 for opaque, DXT1 with 1-bit alpha for masked, DXT5 when the image has alpha,
    with mipmaps for 3D textures (plan §12.1). Done in step 2, see below.
 7. Audio: sounds of 5 s or less are decoded offline to 16-bit PCM (mono for `Load3DSound`,
