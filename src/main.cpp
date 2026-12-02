@@ -1,6 +1,5 @@
 #include "core/fixed_tick.h"
-#include "debug/read_compare.h"
-#include "debug/resource_screen.h"
+#include "debug/render_test.h"
 #include "engine/render/boot_renderer.h"
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
@@ -22,16 +21,46 @@ namespace {
 enum class Activity { Paused, Active, Failed, Quit };
 constexpr std::uint32_t kIdlePollUs = 10000;
 constexpr std::uint64_t kLogIntervalUs = 5000000;
+// MSAA samples of the scene target (1, 2 or 4). A parameter of the renderer, not tied to a clock profile (D-108 is
+// Open).
+constexpr int kMsaaSamples = 4;
+constexpr float kStickCenter = 128.0f;
+
+float StickAxis(std::uint8_t raw) {
+    return (static_cast<float>(raw) - kStickCenter) / kStickCenter;
+}
+
+std::uint32_t TestButtons(std::uint32_t buttons) {
+    std::uint32_t out = 0;
+    const struct {
+        std::uint32_t vita, test;
+    } map[] = {{SCE_CTRL_CROSS, debug::kButtonCross},
+               {SCE_CTRL_CIRCLE, debug::kButtonCircle},
+               {SCE_CTRL_TRIANGLE, debug::kButtonTriangle},
+               {SCE_CTRL_SQUARE, debug::kButtonSquare},
+               {SCE_CTRL_UP, debug::kButtonUp},
+               {SCE_CTRL_DOWN, debug::kButtonDown},
+               {SCE_CTRL_LEFT, debug::kButtonLeft},
+               {SCE_CTRL_RIGHT, debug::kButtonRight},
+               {SCE_CTRL_SELECT, debug::kButtonSelect}};
+    for (const auto &entry : map) {
+        if ((buttons & entry.vita) != 0) {
+            out |= entry.test;
+        }
+    }
+    return out;
+}
 
 struct Simulation {
     const platform::ClockProfile profile;
     const bool rendererReady;
     platform::Log &log;
     std::atomic<Activity> activity{Activity::Paused};
-    // M3 step 3.2 debug screens: the tick counter drives the slow rotation; `pressed` collects the buttons that
-    // went down since the render thread last looked (rising edges, so a short press is not missed).
-    std::atomic<std::uint64_t> tickCount{0};
-    std::atomic<std::uint32_t> pressed{0};
+    // M3 step 3.3 debug scene (debug/render_test.h): the simulation thread changes the scene and publishes snapshots,
+    // the render thread draws them. `scene` is set once, by the main thread, before `sceneReady` is stored with release
+    // order; the simulation thread uses it only after it has seen the flag (D-116).
+    debug::RenderTest *scene = nullptr;
+    std::atomic<bool> sceneReady{false};
 };
 
 struct TickStats {
@@ -120,13 +149,26 @@ int RunSimulation(SceSize, void *args) {
 
         const auto now = platform::MonotonicMicros();
         const auto batch = timer.Advance(now);
+        const bool sceneReady = simulation.sceneReady.load(std::memory_order_acquire);
         for (unsigned i = 0; i < batch.ticks; ++i) {
-            const std::uint32_t buttons = platform::ReadPad().buttons;
-            simulation.pressed.fetch_or(buttons & ~previousButtons, std::memory_order_relaxed);
-            previousButtons = buttons;
+            const platform::PadState pad = platform::ReadPad();
+            if (sceneReady) {
+                debug::TestInput input;
+                input.pressed = TestButtons(pad.buttons & ~previousButtons);
+                input.moveX = StickAxis(pad.lx);
+                input.moveY = StickAxis(pad.ly);
+                input.lookX = StickAxis(pad.rx);
+                input.lookY = StickAxis(pad.ry);
+                input.lHeld = (pad.buttons & SCE_CTRL_LTRIGGER) != 0;
+                input.rHeld = (pad.buttons & SCE_CTRL_RTRIGGER) != 0;
+                simulation.scene->Tick(input);
+            }
+            previousButtons = pad.buttons;
         }
         if (batch.ticks != 0) {
-            simulation.tickCount.fetch_add(batch.ticks, std::memory_order_relaxed);
+            if (sceneReady) {
+                simulation.scene->Publish();
+            }
             platform::KeepScreenAwake();
         }
         stats.ticks += batch.ticks;
@@ -151,7 +193,7 @@ int RunSimulation(SceSize, void *args) {
     }
 }
 
-// Presents a loading frame between uploads (render/resource_set.h, debug/read_compare.h). While the system has
+// Presents a loading frame between uploads (render/resource_set.h). While the system has
 // the app paused it waits instead of swapping.
 struct LoadingProgress {
     Simulation *simulation;
@@ -209,21 +251,22 @@ int main() {
         }
     }
 
-    // --- M3 step 3.2 debug: read speed comparison, then the whole English game set into GPU memory ---------------
+    // --- M3 step 3.3 debug: load the whole English game set into GPU memory, then build the test scene ---------------
     render::ResourceSet resources;
-    debug::ResourceScreen screen;
-    bool screenReady = false;
+    debug::RenderTest test;
+    bool sceneOk = false;
     if (error == nullptr) {
         LoadingProgress progress{&simulation};
-        debug::RunReadComparison(bootLog, LoadingFrame, &progress);
-        screenReady = shadersOk && painter::Ready() &&
-                      resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
-        if (screenReady) {
-            screen.Init(resources, bootLog);
+        const bool loaded = shadersOk && painter::Ready() &&
+                            resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
+        sceneOk = loaded && test.Init(resources, bootLog, kMsaaSamples);
+        if (sceneOk) {
+            simulation.scene = &test;
+            simulation.sceneReady.store(true, std::memory_order_release);
         } else {
             bootLog.Write(
-                "RESOURCES: the test screens are not shown (shaders ok=%d, painter ready=%d, load ok=%d); the "
-                "game keeps running on a red screen.\n",
+                "RENDER_TEST: the test scene is not shown (shaders ok=%d, painter ready=%d, load ok=%d); the game "
+                "keeps running on a red screen.\n",
                 shadersOk ? 1 : 0, painter::Ready() ? 1 : 0, resources.Loaded() ? 1 : 0);
             bootLog.Flush();
         }
@@ -239,21 +282,13 @@ int main() {
             boot_renderer::PresentFailure();
             break;
         case Activity::Active: {
-            if (!screenReady) {
+            if (!sceneOk) {
                 boot_renderer::PresentFailure();
                 break;
             }
-            const std::uint32_t pressed = simulation.pressed.exchange(0, std::memory_order_relaxed);
-            debug::ScreenInput input;
-            input.cross = (pressed & SCE_CTRL_CROSS) != 0;
-            input.circle = (pressed & SCE_CTRL_CIRCLE) != 0;
-            input.triangle = (pressed & SCE_CTRL_TRIANGLE) != 0;
-            input.square = (pressed & SCE_CTRL_SQUARE) != 0;
-            input.left = (pressed & SCE_CTRL_LTRIGGER) != 0;
-            input.right = (pressed & SCE_CTRL_RTRIGGER) != 0;
-            screen.Frame(input, simulation.tickCount.load(std::memory_order_relaxed));
+            test.Frame();
             if (firstFrame) {
-                bootLog.Write("Resource screen: first frame submitted.\n");
+                bootLog.Write("RENDER_TEST: first frame submitted.\n");
                 bootLog.Flush();
                 firstFrame = false;
             }

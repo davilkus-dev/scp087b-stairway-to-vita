@@ -52,14 +52,14 @@ chat, `UpdateLights`) is MP-only.
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
-| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/camera`, `engine/audio` |
+| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (listener, later) |
 | 479–481 | Includes; `CreateBlurImage()` | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
-| 484–503 | Ambient light, player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
+| 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
 | 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
 | 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
 | 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` |
 | 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
-| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133) |
+| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14) |
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
 | 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | `game/state` |
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
@@ -96,7 +96,7 @@ chat, `UpdateLights`) is MP-only.
 | 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
 | 1843–1848 | "Can't pause on this floor" text | yes | `game/pause` |
 | 1850–1854 | `MouseLook()` or frozen camera | yes | `game/player` |
-| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `engine/render/` |
+| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `engine/render/` (`Scene::PositionEntity/MoveEntity/RotateEntity` and `SceneRenderer::DrawFrame` exist since M3 step 3.3; the start view is in `debug/render_test`) |
 
 ## Functions
 
@@ -107,7 +107,7 @@ chat, `UpdateLights`) is MP-only.
 | 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
 | 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
 | 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
-| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation` |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation` (the placement of floors 0, 1 and 200, lines 2043–2047, is repeated in `debug/render_test`) |
 | 2121–2126 | `CreateObject` | events | yes | `game/events` |
 | 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
 | 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |

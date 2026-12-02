@@ -32,11 +32,13 @@ FONT_H = (SRC / 'engine/assets/font_entry.h').read_text()
 GPU_SIZES_H = (SRC / 'engine/render/gpu_sizes.h').read_text()
 
 NEW_SOURCES = [
-    'src/debug/read_compare.cpp', 'src/debug/resource_screen.cpp',
+    'src/debug/render_test.cpp',
     'src/engine/assets/font_entry.cpp', 'src/engine/assets/mesh_entry.cpp',
     'src/engine/assets/texture_entry.cpp', 'src/engine/render/font.cpp',
     'src/engine/render/gpu_memory.cpp', 'src/engine/render/mesh.cpp', 'src/engine/render/painter.cpp',
-    'src/engine/render/resource_set.cpp', 'src/engine/render/texture.cpp',
+    'src/engine/render/resource_set.cpp', 'src/engine/render/scene_renderer.cpp',
+    'src/engine/render/texture.cpp', 'src/engine/scene/brush.cpp', 'src/engine/scene/camera.cpp',
+    'src/engine/scene/frustum.cpp', 'src/engine/scene/scene.cpp',
     'src/platform/file_reader.cpp', 'src/platform/memory_info.cpp']
 
 
@@ -116,20 +118,31 @@ class TestPortMatchesCpp(unittest.TestCase):
                     self.assertTrue(rel.startswith('engine/render/'), f'{rel}: {inc}')
                 if inc.startswith('soloud'):
                     self.assertTrue(rel.startswith('engine/audio/'), f'{rel}: {inc}')
-                if rel.startswith(('engine/assets/', 'core/', 'debug/read_compare')):
+                if rel.startswith(('engine/assets/', 'core/')):
                     self.assertFalse(inc.startswith(('psp2', 'vita', 'GL', 'EGL', 'soloud')), f'{rel}: {inc}')
             if rel.startswith('debug/'):
                 # The debug module reaches the GPU only through engine/render's own wrappers.
                 self.assertNotIn('vitaGL.h', includes, rel)
             if rel.startswith('engine/assets/'):
                 self.assertNotIn('cstdio', includes, rel)
+            if rel.startswith('engine/scene/'):
+                # The scene graph is plain C++ (M3 step 3.3): no GL, no renderer headers; it only forward declares
+                # render::Mesh and render::Texture and handles them as pointers.
+                for inc in includes:
+                    self.assertFalse(inc.startswith(('engine/render/', 'platform/', 'debug/')), f'{rel}: {inc}')
 
     def test_no_second_backend_or_gl_compile(self):
         for path in sorted(SRC.rglob('*.cpp')):
             text = path.read_text()
             self.assertNotIn('glCompileShader', text, path)
             self.assertNotIn('glBegin', text, path)
-            self.assertNotIn('glTexImage2D', text.replace('glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA', ''), path)
+            # Asset textures go up compressed (texture.cpp) and the font atlas as A8; the scene renderer makes two
+            # textures that are not assets: the 1 x 1 white texture and the empty scene render target (M3 step 3.3).
+            stripped = text.replace('glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA', '')
+            if path.name == 'scene_renderer.cpp':
+                self.assertEqual(stripped.count('glTexImage2D('), 2, path)
+            else:
+                self.assertNotIn('glTexImage2D', stripped, path)
 
 
 class TestSizeRules(unittest.TestCase):

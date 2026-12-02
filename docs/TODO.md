@@ -6,9 +6,9 @@ Planned work that is agreed but not scheduled yet. Decisions behind these items 
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
 **11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
-Left to do: remove the debug read comparison (`src/debug/read_compare.*`, its `GAME_SOURCES` lines, the
-include and the `RunReadComparison` call in `src/main.cpp`) in M3 step 3.3; read on cores 1-2 while
-core 0 draws the loading screen (plan §4) once audio is loaded too; record load times in D-108.
+The debug read comparison is gone (M3 step 3.3): `platform::FileReader` reads in fixed 1 MiB requests, the
+`requestBytes` parameter of `ReadAt` is removed. Left to do: read on cores 1-2 while core 0 draws the
+loading screen (plan §4) once audio is loaded too; record load times in D-108.
 
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.

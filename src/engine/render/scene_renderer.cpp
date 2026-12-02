@@ -1,0 +1,870 @@
+#include "engine/render/scene_renderer.h"
+
+#include "core/mat4.h"
+#include "engine/render/mesh.h"
+#include "engine/render/shader_registry.h"
+#include "engine/render/texture.h"
+#include "engine/scene/brush.h"
+#include "engine/scene/camera.h"
+#include "engine/scene/frustum.h"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <vitaGL.h>
+
+namespace render {
+namespace {
+
+using core::Mat4;
+using core::b3d::Transform;
+using core::b3d::Vec3;
+using scene::BrushData;
+using scene::DrawItem;
+using scene::ItemKind;
+using shader_programs::Id;
+
+// The uniform order of shader_programs.h is the contract with the baked programs; these checks fail the build if the
+// table is reordered without updating the indices below.
+constexpr bool Same(const char *a, const char *b) {
+    while (*a != '\0' && *a == *b) {
+        ++a;
+        ++b;
+    }
+    return *a == *b;
+}
+enum WorldUniform {
+    kWMvp = 0,
+    kWAmbient = 1,
+    kWBrush = 2,
+    kWUvU0 = 3,
+    kWUvV0 = 4,
+    kWTex0 = 5,
+    kWMode0 = 6,
+    kWAlpha0 = 7,
+    kWFogColor = 8,
+    kWFogParams = 9
+};
+enum WorldLmUniform {
+    kLMvp = 0,
+    kLAmbient = 1,
+    kLBrush = 2,
+    kLUvU0 = 3,
+    kLUvV0 = 4,
+    kLUvU1 = 5,
+    kLUvV1 = 6,
+    kLTex0 = 7,
+    kLTex1 = 8,
+    kLMode0 = 9,
+    kLAlpha0 = 10,
+    kLMode1 = 11,
+    kLAlpha1 = 12,
+    kLFogColor = 13,
+    kLFogParams = 14
+};
+enum PostUniform { kPUvMap = 0, kPTex0 = 1, kPInvGamma = 2 };
+#define UNIFORM_IS(id, index, name) static_assert(Same(shader_programs::Info(id).uniforms[index], name), name)
+UNIFORM_IS(Id::WorldFfp, kWMvp, "mvp");
+UNIFORM_IS(Id::WorldFfp, kWAmbient, "ambient");
+UNIFORM_IS(Id::WorldFfp, kWBrush, "brushColor");
+UNIFORM_IS(Id::WorldFfp, kWUvU0, "uvU0");
+UNIFORM_IS(Id::WorldFfp, kWUvV0, "uvV0");
+UNIFORM_IS(Id::WorldFfp, kWTex0, "tex0");
+UNIFORM_IS(Id::WorldFfp, kWMode0, "stage0Mode");
+UNIFORM_IS(Id::WorldFfp, kWAlpha0, "stage0Alpha");
+UNIFORM_IS(Id::WorldFfp, kWFogColor, "fogColor");
+UNIFORM_IS(Id::WorldFfp, kWFogParams, "fogParams");
+UNIFORM_IS(Id::WorldFfpLm, kLMvp, "mvp");
+UNIFORM_IS(Id::WorldFfpLm, kLAmbient, "ambient");
+UNIFORM_IS(Id::WorldFfpLm, kLBrush, "brushColor");
+UNIFORM_IS(Id::WorldFfpLm, kLUvU0, "uvU0");
+UNIFORM_IS(Id::WorldFfpLm, kLUvV0, "uvV0");
+UNIFORM_IS(Id::WorldFfpLm, kLUvU1, "uvU1");
+UNIFORM_IS(Id::WorldFfpLm, kLUvV1, "uvV1");
+UNIFORM_IS(Id::WorldFfpLm, kLTex0, "tex0");
+UNIFORM_IS(Id::WorldFfpLm, kLTex1, "tex1");
+UNIFORM_IS(Id::WorldFfpLm, kLMode0, "stage0Mode");
+UNIFORM_IS(Id::WorldFfpLm, kLAlpha0, "stage0Alpha");
+UNIFORM_IS(Id::WorldFfpLm, kLMode1, "stage1Mode");
+UNIFORM_IS(Id::WorldFfpLm, kLAlpha1, "stage1Alpha");
+UNIFORM_IS(Id::WorldFfpLm, kLFogColor, "fogColor");
+UNIFORM_IS(Id::WorldFfpLm, kLFogParams, "fogParams");
+UNIFORM_IS(Id::PostFinal, kPUvMap, "uvMap");
+UNIFORM_IS(Id::PostFinal, kPTex0, "tex0");
+UNIFORM_IS(Id::PostFinal, kPInvGamma, "invGamma");
+#undef UNIFORM_IS
+
+constexpr int kWidth = scene::kScreenWidth;
+constexpr int kHeight = scene::kScreenHeight;
+constexpr unsigned kMaxSprites = 64;           // sprite quads per frame (D-135)
+constexpr unsigned kMaxPendingUnits = 1024;    // queued transparent surfaces per camera pass (D-135)
+constexpr float kMinFogSpan = 1e-6f;           // see FogParams
+constexpr unsigned short kSpriteUnit = 0xFFFF; // PendingUnit::surface of a sprite
+
+// The scene target was rendered through an FBO. vitaGL flips the viewport of an FBO (misc.c glViewport, no
+// HAVE_UNFLIPPED_FBOS), so its texture is in OpenGL orientation: row 0 is the bottom. fullscreen.vert maps clip y +1
+// (the top of the screen) to v = 1 with this uvMap. Not yet seen on the console: if the result is upside down, this is
+// the one constant to change to (1, -1, 0, 1).
+constexpr float kSceneUvMap[4] = {1.0f, 1.0f, 0.0f, 0.0f};
+
+enum ZMode { kZNormal, kZDisable, kZCmpOnly }; // gxscene.h:53-55
+
+Mat4 ToMat4(const Transform &t) {
+    // Column-major: column 0 is the image of x (matrix column i), then j, k, and the translation.
+    Mat4 r = {};
+    r.m[0] = t.m.i.x;
+    r.m[1] = t.m.i.y;
+    r.m[2] = t.m.i.z;
+    r.m[4] = t.m.j.x;
+    r.m[5] = t.m.j.y;
+    r.m[6] = t.m.j.z;
+    r.m[8] = t.m.k.x;
+    r.m[9] = t.m.k.y;
+    r.m[10] = t.m.k.z;
+    r.m[12] = t.v.x;
+    r.m[13] = t.v.y;
+    r.m[14] = t.v.z;
+    r.m[15] = 1.0f;
+    return r;
+}
+
+// One-hot of the texture blend (world_ffp.frag: x alpha 1, y add 3, z multiply 2, w multiply x2 5).
+bool BlendMode(unsigned blend, float (&mode)[4]) {
+    mode[0] = mode[1] = mode[2] = mode[3] = 0.0f;
+    switch (blend) {
+    case scene::kBlendAlpha:
+        mode[0] = 1.0f;
+        return true;
+    case scene::kBlendAdd:
+        mode[1] = 1.0f;
+        return true;
+    case scene::kBlendMultiply:
+        mode[2] = 1.0f;
+        return true;
+    case scene::kBlendMultiply2:
+        mode[3] = 1.0f;
+        return true;
+    default:
+        return false;
+    }
+}
+
+// The brush of a stored mesh surface (brush.cpp Brush as MeshModel gets it from the file). `blend` is the stored
+// effective blend, used as the explicit blend (D-135, equivalent for the shipped data).
+BrushData SurfaceBrush(const MeshSurface &s) {
+    BrushData b;
+    b.color[0] = s.color[0] / 255.0f;
+    b.color[1] = s.color[1] / 255.0f;
+    b.color[2] = s.color[2] / 255.0f;
+    b.alpha = s.color[3] / 255.0f;
+    b.blend = s.blend;
+    b.fx = s.fx;
+    for (unsigned t = 0; t < s.textureCount; ++t) {
+        const unsigned slot = s.textures[t].slot;
+        const Texture *gpu = s.resolved[t];
+        if (slot >= scene::kBrushTextures || gpu == nullptr) {
+            continue;
+        }
+        scene::TexState &ts = b.tex[slot];
+        ts.gpu = gpu;
+        ts.blend = s.textures[t].blend;
+        ts.alpha = (gpu->flags & (assets::kTexFlagAlpha | assets::kTexFlagMask)) != 0;
+        ts.mask = (gpu->flags & assets::kTexFlagMask) != 0;
+        ts.transparent = ts.alpha && !ts.mask;
+        ts.uv1 = (s.textures[t].flags & assets::kMeshTexUv1) != 0;
+    }
+    return b;
+}
+
+// The gpu texture and flags of an entity texture are set by the scene (it knows the texture flags); a TexState from the
+// scene already carries them.
+
+struct SpriteQuad {
+    float v[6][5]; // two triangles, x y z u v
+};
+
+struct PendingUnit {
+    unsigned short item;
+    unsigned short surface; // kSpriteUnit for a sprite
+};
+
+struct PendingModel {
+    unsigned short item;
+    unsigned short first;
+    unsigned short count;
+    unsigned short sprite; // index into spriteQuads when the unit is a sprite
+    float distance;
+    std::uint32_t sequence;
+};
+
+} // namespace
+
+struct SceneRenderer::Impl {
+    // --- GL objects ---
+    GLuint sceneTexture = 0;
+    GLuint sceneFramebuffer = 0;
+    GLuint whiteTexture = 0;
+    GLuint quadBuffer = 0;
+    platform::Log *log = nullptr;
+
+    // --- per frame, preallocated ---
+    SpriteQuad spriteQuads[kMaxSprites];
+    unsigned spriteCount = 0;
+    PendingUnit units[kMaxPendingUnits];
+    unsigned unitCount = 0;
+    PendingModel pending[scene::kMaxItems];
+    unsigned pendingCount = 0;
+    unsigned short orderedPositive[scene::kMaxItems];
+    unsigned short orderedNegative[scene::kMaxItems];
+    unsigned short unordered[scene::kMaxItems];
+    unsigned positiveCount = 0, negativeCount = 0, unorderedCount = 0;
+    unsigned fxLogged = 0; // fx bits already reported as not implemented
+    bool maskLogged = false;
+
+    // --- per camera ---
+    const scene::Snapshot *snap = nullptr;
+    FrameStats *stats = nullptr;
+    scene::CameraItem camera;
+    Mat4 projectionView;
+    scene::Frustum worldFrustum;
+    float ambientRgb[3] = {};
+    bool fogOn = false;
+    float fogRgb[3] = {};
+    float fogParams[2] = {1.0f, 0.0f};
+
+    // --- GL state cache (reset at the start of a frame) ---
+    int zmode = -1;
+    int blend = -1;
+    int cull = -1;
+    GLuint program = 0;
+
+    void ResetState();
+    void SetZMode(int mode);
+    void SetBlend(int mode);
+    void SetCull(bool doubleSided);
+    void UseProgram(GLuint p);
+
+    void DrawCamera(const scene::CameraItem &cam);
+    void RenderItem(unsigned itemIndex);
+    void FlushTransparent();
+    bool DrawUnit(const DrawItem &item, const BrushData &brush, int blend, const MeshSurface *surface,
+                  const SpriteQuad *quad);
+    bool BuildSprite(const DrawItem &item, SpriteQuad &quad) const;
+    void LogFx(int fx);
+};
+
+SceneRenderer::SceneRenderer() = default;
+
+SceneRenderer::~SceneRenderer() {
+    if (impl_ != nullptr) {
+        if (impl_->sceneFramebuffer != 0) {
+            glDeleteFramebuffers(1, &impl_->sceneFramebuffer);
+        }
+        if (impl_->sceneTexture != 0) {
+            glDeleteTextures(1, &impl_->sceneTexture);
+        }
+        if (impl_->whiteTexture != 0) {
+            glDeleteTextures(1, &impl_->whiteTexture);
+        }
+        if (impl_->quadBuffer != 0) {
+            glDeleteBuffers(1, &impl_->quadBuffer);
+        }
+        delete impl_;
+    }
+}
+
+bool SceneRenderer::Init(int msaaSamples, platform::Log &log) {
+    ready_ = false;
+    if (impl_ == nullptr) {
+        impl_ = new Impl();
+    }
+    Impl &d = *impl_;
+    d.log = &log;
+    samples_ = msaaSamples >= 4 ? 4 : (msaaSamples >= 2 ? 2 : 1);
+
+    if (shader_registry::Get(Id::WorldFfp).handle == 0 || shader_registry::Get(Id::WorldFfpLm).handle == 0 ||
+        shader_registry::Get(Id::PostFinal).handle == 0) {
+        log.Write("SCENE: FAIL a world or post_final program is missing.\n");
+        log.Flush();
+        return false;
+    }
+
+    // A white 1 x 1 texture: the neutral element of a MODULATE stage. A surface without a texture is drawn with it
+    // and stage mode "multiply", which gives the lit vertex colour, as the disabled D3D stage did (D-135).
+    const unsigned char white[4] = {255, 255, 255, 255};
+    glGenTextures(1, &d.whiteTexture);
+    glBindTexture(GL_TEXTURE_2D, d.whiteTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
+
+    // The scene target, as tools/graphics_probe (S-1) made it.
+    glGenTextures(1, &d.sceneTexture);
+    glBindTexture(GL_TEXTURE_2D, d.sceneTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &d.sceneFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, d.sceneFramebuffer);
+    if (samples_ > 1) {
+        glFramebufferTexture2DMultisample(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, d.sceneTexture, 0,
+                                          samples_);
+    } else {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, d.sceneTexture, 0);
+    }
+    const bool complete = d.sceneTexture != 0 && d.sceneFramebuffer != 0 &&
+                          glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (!complete) {
+        log.Write("SCENE: FAIL scene target (%dx MSAA) incomplete.\n", samples_);
+        log.Flush();
+        return false;
+    }
+
+    static const float kQuad[8] = {-1.0f, -1.0f, 1.0f, -1.0f, -1.0f, 1.0f, 1.0f, 1.0f};
+    glGenBuffers(1, &d.quadBuffer);
+    glBindBuffer(GL_ARRAY_BUFFER, d.quadBuffer);
+    glBufferData(GL_ARRAY_BUFFER, sizeof(kQuad), kQuad, GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    log.Write("SCENE: ok target=%dx%d msaa=%dx items<=%u sprites<=%u transparent_units<=%u\n", kWidth, kHeight,
+              samples_, scene::kMaxItems, kMaxSprites, kMaxPendingUnits);
+    log.Flush();
+    ready_ = true;
+    return true;
+}
+
+// --- GL state ----------------------------------------------------------------------------------------------------
+
+void SceneRenderer::Impl::ResetState() {
+    zmode = blend = cull = -1;
+    program = 0;
+    glFrontFace(GL_CW); // Blitz triangles are clockwise from the front; D3DCULL_CCW culls the others
+    glCullFace(GL_BACK);
+}
+
+// gxscene.cpp:215-230: NORMAL tests and writes, DISABLE does neither, CMPONLY tests only.
+void SceneRenderer::Impl::SetZMode(int mode) {
+    if (mode == zmode) {
+        return;
+    }
+    zmode = mode;
+    if (mode == kZDisable) {
+        glDisable(GL_DEPTH_TEST);
+        glDepthMask(GL_FALSE);
+    } else {
+        glEnable(GL_DEPTH_TEST);
+        glDepthFunc(GL_LEQUAL);
+        glDepthMask(mode == kZNormal ? GL_TRUE : GL_FALSE);
+    }
+}
+
+// gxscene.cpp:426-448
+void SceneRenderer::Impl::SetBlend(int mode) {
+    if (mode == blend) {
+        return;
+    }
+    blend = mode;
+    switch (mode) {
+    case scene::kBlendAlpha:
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE_MINUS_SRC_ALPHA);
+        break;
+    case scene::kBlendMultiply:
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_DST_COLOR, GL_ZERO);
+        break;
+    case scene::kBlendAdd:
+        glEnable(GL_BLEND);
+        glBlendFunc(GL_SRC_ALPHA, GL_ONE);
+        break;
+    default:
+        glDisable(GL_BLEND);
+        break;
+    }
+}
+
+// gxscene.cpp:259-267. Only a Mirror flips the culling there (setFlippedTris); a negative scale does NOT (D-135).
+void SceneRenderer::Impl::SetCull(bool doubleSided) {
+    const int want = doubleSided ? 0 : 1;
+    if (want == cull) {
+        return;
+    }
+    cull = want;
+    if (doubleSided) {
+        glDisable(GL_CULL_FACE);
+    } else {
+        glEnable(GL_CULL_FACE);
+    }
+}
+
+void SceneRenderer::Impl::UseProgram(GLuint p) {
+    if (p != program) {
+        program = p;
+        glUseProgram(p);
+    }
+}
+
+void SceneRenderer::Impl::LogFx(int fx) {
+    const int unsupported = fx & (scene::kFxVertexColor | scene::kFxFlatShaded | scene::kFxVertexAlpha |
+                                  scene::kFxCondLight | scene::kFxEmissive);
+    const unsigned fresh = static_cast<unsigned>(unsupported) & ~fxLogged;
+    if (fresh != 0) {
+        fxLogged |= fresh;
+        log->Write("SCENE: fx bits 0x%x are not implemented by the baked programs (D-133); ignored.\n", fresh);
+        log->Flush();
+    }
+}
+
+// --- one draw
+// ---------------------------------------------------------------------------------------------------------
+
+bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush, int blendMode,
+                                   const MeshSurface *surface, const SpriteQuad *quad) {
+    LogFx(brush.fx);
+
+    // The texture stages: a slot with a texture and a non-zero blend (gxscene.cpp:491).
+    int stage[scene::kBrushTextures];
+    int stages = 0;
+    for (int k = 0; k < scene::kBrushTextures; ++k) {
+        if (brush.tex[k].gpu != nullptr && brush.tex[k].blend != 0) {
+            stage[stages++] = k;
+        }
+    }
+    if (stages > 0 && (brush.tex[stage[0]].mask || (stages > 1 && brush.tex[stage[1]].mask)) && !maskLogged) {
+        maskLogged = true;
+        log->Write("SCENE: a masked texture (alpha test) is not implemented by the baked programs (D-133).\n");
+        log->Flush();
+    }
+
+    const bool lightmap = stages == 2;
+    if (stages == 2) {
+        // world_ffp_lm: stage 0 on UV set 0, stage 1 on UV set 1 of the surface.
+        if (surface == nullptr || surface->uv1Offset == 0 || brush.tex[stage[0]].uv1 || !brush.tex[stage[1]].uv1) {
+            return false;
+        }
+    } else if (stages == 1 && brush.tex[stage[0]].uv1) {
+        return false; // a single stage on UV set 1: no baked program reads it
+    }
+
+    float mode0[4] = {0.0f, 0.0f, 1.0f, 0.0f}; // no texture: MODULATE with white
+    float mode1[4] = {};
+    float alpha0 = 0.0f, alpha1 = 0.0f;
+    const scene::TexState *tex0 = stages > 0 ? &brush.tex[stage[0]] : nullptr;
+    const scene::TexState *tex1 = stages > 1 ? &brush.tex[stage[1]] : nullptr;
+    if (tex0 != nullptr) {
+        if (!BlendMode(tex0->blend, mode0)) {
+            return false;
+        }
+        alpha0 = tex0->alpha ? 1.0f : 0.0f;
+    }
+    if (tex1 != nullptr) {
+        if (!BlendMode(tex1->blend, mode1)) {
+            return false;
+        }
+        alpha1 = tex1->alpha ? 1.0f : 0.0f;
+    }
+    static const float kIdentityU[3] = {1.0f, 0.0f, 0.0f};
+    static const float kIdentityV[3] = {0.0f, 1.0f, 0.0f};
+    const float *u0 = tex0 != nullptr && tex0->hasMatrix ? tex0->uvU : kIdentityU;
+    const float *v0 = tex0 != nullptr && tex0->hasMatrix ? tex0->uvV : kIdentityV;
+    const float *u1 = tex1 != nullptr && tex1->hasMatrix ? tex1->uvU : kIdentityU;
+    const float *v1 = tex1 != nullptr && tex1->hasMatrix ? tex1->uvV : kIdentityV;
+
+    // World matrix: models in local space (RENDER_SPACE_LOCAL), sprites already in world space (model.h:16-19).
+    const Mat4 mvp = quad != nullptr ? projectionView : core::Multiply(projectionView, ToMat4(item.tform));
+
+    // gxscene.cpp:249-252: FX_FULLBRIGHT sets the ambient to white; fog is off for FX_NOFOG (254-257).
+    const bool fullbright = (brush.fx & scene::kFxFullbright) != 0;
+    const float ambient[3] = {fullbright ? 1.0f : ambientRgb[0], fullbright ? 1.0f : ambientRgb[1],
+                              fullbright ? 1.0f : ambientRgb[2]};
+    const bool fog = fogOn && (brush.fx & scene::kFxNoFog) == 0;
+    const float fogP[2] = {fog ? fogParams[0] : 1.0f, fog ? fogParams[1] : 0.0f};
+
+    const Id id = lightmap ? Id::WorldFfpLm : Id::WorldFfp;
+    const shader_registry::Program &prog = shader_registry::Get(id);
+    UseProgram(prog.handle);
+    if (!lightmap) {
+        glUniformMatrix4fv(prog.uniform[kWMvp], 1, GL_FALSE, mvp.m);
+        glUniform3f(prog.uniform[kWAmbient], ambient[0], ambient[1], ambient[2]);
+        glUniform4f(prog.uniform[kWBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform3f(prog.uniform[kWUvU0], u0[0], u0[1], u0[2]);
+        glUniform3f(prog.uniform[kWUvV0], v0[0], v0[1], v0[2]);
+        glUniform1i(prog.uniform[kWTex0], 0);
+        glUniform4f(prog.uniform[kWMode0], mode0[0], mode0[1], mode0[2], mode0[3]);
+        glUniform1f(prog.uniform[kWAlpha0], alpha0);
+        glUniform3f(prog.uniform[kWFogColor], fogRgb[0], fogRgb[1], fogRgb[2]);
+        glUniform2f(prog.uniform[kWFogParams], fogP[0], fogP[1]);
+    } else {
+        glUniformMatrix4fv(prog.uniform[kLMvp], 1, GL_FALSE, mvp.m);
+        glUniform3f(prog.uniform[kLAmbient], ambient[0], ambient[1], ambient[2]);
+        glUniform4f(prog.uniform[kLBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform3f(prog.uniform[kLUvU0], u0[0], u0[1], u0[2]);
+        glUniform3f(prog.uniform[kLUvV0], v0[0], v0[1], v0[2]);
+        glUniform3f(prog.uniform[kLUvU1], u1[0], u1[1], u1[2]);
+        glUniform3f(prog.uniform[kLUvV1], v1[0], v1[1], v1[2]);
+        glUniform1i(prog.uniform[kLTex0], 0);
+        glUniform1i(prog.uniform[kLTex1], 1);
+        glUniform4f(prog.uniform[kLMode0], mode0[0], mode0[1], mode0[2], mode0[3]);
+        glUniform1f(prog.uniform[kLAlpha0], alpha0);
+        glUniform4f(prog.uniform[kLMode1], mode1[0], mode1[1], mode1[2], mode1[3]);
+        glUniform1f(prog.uniform[kLAlpha1], alpha1);
+        glUniform3f(prog.uniform[kLFogColor], fogRgb[0], fogRgb[1], fogRgb[2]);
+        glUniform2f(prog.uniform[kLFogParams], fogP[0], fogP[1]);
+    }
+
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, tex0 != nullptr ? tex0->gpu->id : whiteTexture);
+    if (lightmap) {
+        glActiveTexture(GL_TEXTURE1);
+        glBindTexture(GL_TEXTURE_2D, tex1->gpu->id);
+    }
+    SetBlend(blendMode);
+    SetCull((brush.fx & scene::kFxDoubleSided) != 0);
+
+    if (quad != nullptr) {
+        glBindBuffer(GL_ARRAY_BUFFER, 0);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+        glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 5 * sizeof(float), &quad->v[0][0]);
+        glEnableVertexAttribArray(0);
+        glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, 5 * sizeof(float), &quad->v[0][3]);
+        glEnableVertexAttribArray(1);
+        glDisableVertexAttribArray(2);
+        glDrawArrays(GL_TRIANGLES, 0, 6);
+        stats->triangles += 2;
+    } else {
+        BindSurface(*surface, lightmap);
+        DrawSurface(*surface);
+        stats->triangles += surface->triangleCount;
+    }
+    ++stats->drawCalls;
+    return true;
+}
+
+// sprite.cpp:100-121 with the camera transform of this pass (world.cpp:606 cam_tform).
+bool SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQuad &quad) const {
+    using core::b3d::Matrix;
+    Transform t = item.tform;
+    const Matrix &cam = camera.tform.m;
+    switch (item.sprite.viewMode) {
+    case 1: // VIEW_MODE_FREE
+        t.m = cam;
+        break;
+    case 3: // VIEW_MODE_UPRIGHT
+        t.m.k = cam.k;
+        t.m.orthogonalize();
+        break;
+    case 4: // VIEW_MODE_UPRIGHT2
+        t.m = core::b3d::yawMatrix(core::b3d::matrixYaw(cam)) * t.m;
+        break;
+    default: // VIEW_MODE_FIXED
+        break;
+    }
+    t.m = t.m * core::b3d::rollMatrix(item.sprite.rot) *
+          core::b3d::scaleMatrix(item.sprite.xscale, item.sprite.yscale, 1);
+
+    const float xh = item.sprite.xhandle, yh = item.sprite.yhandle;
+    Vec3 verts[4];
+    verts[0] = t * Vec3(-1 - xh, 1 - yh, 0);
+    verts[1] = t * Vec3(1 - xh, 1 - yh, 0);
+    verts[2] = t * Vec3(1 - xh, -1 - yh, 0);
+    verts[3] = t * Vec3(-1 - xh, -1 - yh, 0);
+    if (!worldFrustum.cull(verts, 4)) {
+        return false;
+    }
+    static const float kUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}}; // sprite.cpp:9-12
+    static const int kTriangles[6] = {0, 1, 2, 0, 2, 3};             // sprite.cpp:132-133 (not reflected)
+    for (int k = 0; k < 6; ++k) {
+        const int v = kTriangles[k];
+        quad.v[k][0] = verts[v].x;
+        quad.v[k][1] = verts[v].y;
+        quad.v[k][2] = verts[v].z;
+        quad.v[k][3] = kUv[v][0];
+        quad.v[k][4] = kUv[v][1];
+    }
+    return true;
+}
+
+// --- one model (World::render( Model*, rc ), world.cpp:644-660) ------------------------------------------------------
+
+void SceneRenderer::Impl::RenderItem(unsigned itemIndex) {
+    const DrawItem &item = snap->items[itemIndex];
+    if (item.kind == ItemKind::Sprite) {
+        if (spriteCount >= kMaxSprites) {
+            ++stats->surfacesSkipped;
+            return;
+        }
+        SpriteQuad &quad = spriteQuads[spriteCount];
+        if (!BuildSprite(item, quad)) {
+            ++stats->itemsCulled;
+            return;
+        }
+        ++stats->itemsDrawn;
+        const int blendMode = scene::EffectiveBlend(item.brush);
+        if (blendMode == scene::kBlendReplace) {
+            // The spriteQuads slot is only needed until drawn; keep the counter for pending ones.
+            if (!DrawUnit(item, item.brush, blendMode, nullptr, &quad)) {
+                ++stats->surfacesSkipped;
+            }
+            return;
+        }
+        if (pendingCount >= scene::kMaxItems || unitCount >= kMaxPendingUnits) {
+            ++stats->surfacesSkipped;
+            return;
+        }
+        PendingModel &pm = pending[pendingCount++];
+        pm.item = static_cast<unsigned short>(itemIndex);
+        pm.first = static_cast<unsigned short>(unitCount);
+        pm.count = 1;
+        pm.sprite = static_cast<unsigned short>(spriteCount++);
+        pm.distance = camera.tform.v.distance(item.tform.v);
+        pm.sequence = item.sequence;
+        units[unitCount++] = {static_cast<unsigned short>(itemIndex), kSpriteUnit};
+        ++stats->transparentQueued;
+        return;
+    }
+
+    // Mesh model: culling with the mesh box in model space (meshmodel.cpp:213-218).
+    if (item.mesh == nullptr || !item.mesh->Valid()) {
+        return;
+    }
+    const Mesh &mesh = *item.mesh;
+    scene::Box box;
+    box.a = Vec3(mesh.boundsMin[0], mesh.boundsMin[1], mesh.boundsMin[2]);
+    box.b = Vec3(mesh.boundsMax[0], mesh.boundsMax[1], mesh.boundsMax[2]);
+    if (box.empty()) {
+        return;
+    }
+    const scene::Frustum modelFrustum(worldFrustum, item.tform.inverse());
+    if (!modelFrustum.cull(box)) {
+        ++stats->itemsCulled;
+        return;
+    }
+    ++stats->itemsDrawn;
+
+    // The queues: surfaces in order are enqueued; a queue is drawn from its back (model.cpp:122-129).
+    const unsigned surfaceCount = static_cast<unsigned>(mesh.surfaces.size());
+    const unsigned firstUnit = unitCount;
+    for (unsigned s = 0; s < surfaceCount; ++s) {
+        const BrushData combined = scene::CombineBrushes(SurfaceBrush(mesh.surfaces[s]), item.brush);
+        if (scene::EffectiveBlend(combined) != scene::kBlendReplace) {
+            if (unitCount >= kMaxPendingUnits) {
+                ++stats->surfacesSkipped;
+                continue;
+            }
+            units[unitCount++] = {static_cast<unsigned short>(itemIndex), static_cast<unsigned short>(s)};
+            ++stats->transparentQueued;
+        }
+    }
+    for (unsigned s = surfaceCount; s-- > 0;) {
+        const MeshSurface &surface = mesh.surfaces[s];
+        if (surface.vertexBuffer == 0) {
+            continue;
+        }
+        const BrushData combined = scene::CombineBrushes(SurfaceBrush(surface), item.brush);
+        const int blendMode = scene::EffectiveBlend(combined);
+        if (blendMode == scene::kBlendReplace && !DrawUnit(item, combined, blendMode, &surface, nullptr)) {
+            ++stats->surfacesSkipped;
+        }
+    }
+    if (unitCount > firstUnit && pendingCount < scene::kMaxItems) {
+        PendingModel &pm = pending[pendingCount++];
+        pm.item = static_cast<unsigned short>(itemIndex);
+        pm.first = static_cast<unsigned short>(firstUnit);
+        pm.count = static_cast<unsigned short>(unitCount - firstUnit);
+        pm.sprite = 0;
+        pm.distance = camera.tform.v.distance(item.tform.v);
+        pm.sequence = item.sequence;
+    } else {
+        unitCount = firstUnit; // no room to remember the model: its transparent surfaces are lost
+    }
+}
+
+// World::flushTransparent (world.cpp:662-677): models far to near by the distance of their origin to the camera
+// (TransComp, world.cpp:514-519), each model's transparent surfaces from the last to the first.
+void SceneRenderer::Impl::FlushTransparent() {
+    if (pendingCount == 0) {
+        return;
+    }
+    std::sort(pending, pending + pendingCount, [](const PendingModel &a, const PendingModel &b) {
+        if (a.distance != b.distance) {
+            return a.distance > b.distance;
+        }
+        return a.sequence < b.sequence; // ties are unspecified in Blitz (priority_queue); D-135
+    });
+    for (unsigned i = 0; i < pendingCount; ++i) {
+        const PendingModel &pm = pending[i];
+        const DrawItem &item = snap->items[pm.item];
+        for (unsigned u = pm.count; u-- > 0;) {
+            const PendingUnit &unit = units[pm.first + u];
+            if (unit.surface == kSpriteUnit) {
+                if (!DrawUnit(item, item.brush, scene::EffectiveBlend(item.brush), nullptr, &spriteQuads[pm.sprite])) {
+                    ++stats->surfacesSkipped;
+                }
+            } else {
+                const MeshSurface &surface = item.mesh->surfaces[unit.surface];
+                const BrushData combined = scene::CombineBrushes(SurfaceBrush(surface), item.brush);
+                if (!DrawUnit(item, combined, scene::EffectiveBlend(combined), &surface, nullptr)) {
+                    ++stats->surfacesSkipped;
+                }
+            }
+        }
+    }
+    pendingCount = 0;
+    unitCount = 0;
+    spriteCount = 0;
+}
+
+// --- one camera (World::render( Camera*, Mirror* ), world.cpp:599-642)
+// ----------------------------------------------------
+
+void SceneRenderer::Impl::DrawCamera(const scene::CameraItem &cam) {
+    const scene::CameraSettings &cs = cam.settings;
+    if (cs.projMode == 0) { // camera.cpp:90
+        return;
+    }
+    camera = cam;
+    glViewport(0, 0, kWidth, kHeight);
+
+    // Camera::beginRenderFrame (camera.cpp:89-103): clear with the colour packed like gxScene::clear
+    // (gxscene.cpp:550-555).
+    float clear[3];
+    scene::UnpackRgb(scene::PackRgb(cs.clsColor[0], cs.clsColor[1], cs.clsColor[2]), clear);
+    glClearColor(clear[0], clear[1], clear[2], 1.0f);
+    GLbitfield flags = 0;
+    if (cs.clsColorBuffer) {
+        flags |= GL_COLOR_BUFFER_BIT;
+    }
+    if (cs.clsDepthBuffer) {
+        flags |= GL_DEPTH_BUFFER_BIT;
+        glDepthMask(GL_TRUE);
+        zmode = -1;
+    }
+    if (flags != 0) {
+        glClear(flags);
+    }
+
+    const scene::FrustumSize size = scene::RenderFrustumSize(cs);
+    const Mat4 projection = scene::PerspectiveProjection(cs.nearRange, cs.farRange, size.w, size.h);
+    projectionView = core::Multiply(projection, ToMat4(cam.tform.inverse())); // world.cpp:611 view = -cam_tform
+    worldFrustum = scene::Frustum(scene::RenderFrustum(cs), cam.tform);       // RenderContext, rendercontext.h:11
+
+    scene::UnpackRgb(snap->ambient, ambientRgb);
+    fogOn = cs.fogMode == scene::FogMode::Linear;
+    scene::UnpackRgb(scene::PackRgb(cs.fogColor[0], cs.fogColor[1], cs.fogColor[2]), fogRgb);
+    // D3D linear table fog: f = (end - d) / (end - start) (docs/ARCHITECTURE.md). start == end divides by zero there;
+    // here the span is limited to 1e-6, a step at `end` (D-135, the behaviour of a real driver is not known).
+    float span = cs.fogFar - cs.fogNear;
+    if (std::fabs(span) < kMinFogSpan) {
+        span = span < 0 ? -kMinFogSpan : kMinFogSpan;
+    }
+    fogParams[0] = cs.fogFar / span;
+    fogParams[1] = 1.0f / span;
+
+    // Split the models (world.cpp:555-567): order 0 in traversal order, the others by order.
+    positiveCount = negativeCount = unorderedCount = 0;
+    pendingCount = unitCount = spriteCount = 0;
+    for (unsigned i = 0; i < snap->itemCount; ++i) {
+        const int order = snap->items[i].order;
+        if (order == 0) {
+            unordered[unorderedCount++] = static_cast<unsigned short>(i);
+        } else if (order > 0) {
+            orderedPositive[positiveCount++] = static_cast<unsigned short>(i);
+        } else {
+            orderedNegative[negativeCount++] = static_cast<unsigned short>(i);
+        }
+    }
+    // ord_que is a max-heap on the order (world.cpp:508-512, 569): highest first; ties by traversal order (D-135).
+    const auto byOrder = [this](unsigned short a, unsigned short b) {
+        const int oa = snap->items[a].order, ob = snap->items[b].order;
+        return oa != ob ? oa > ob : snap->items[a].sequence < snap->items[b].sequence;
+    };
+    std::sort(orderedPositive, orderedPositive + positiveCount, byOrder);
+    std::sort(orderedNegative, orderedNegative + negativeCount, byOrder);
+
+    SetZMode(kZDisable); // world.cpp:618
+    for (unsigned i = 0; i < positiveCount; ++i) {
+        RenderItem(orderedPositive[i]);
+        FlushTransparent();
+    }
+    SetZMode(kZNormal); // world.cpp:626
+    for (unsigned i = 0; i < unorderedCount; ++i) {
+        RenderItem(unordered[i]);
+    }
+    SetZMode(kZCmpOnly); // world.cpp:632
+    FlushTransparent();
+    SetZMode(kZDisable); // world.cpp:635
+    for (unsigned i = 0; i < negativeCount; ++i) {
+        RenderItem(orderedNegative[i]);
+        FlushTransparent();
+    }
+}
+
+// --- the frame
+// ------------------------------------------------------------------------------------------------------------
+
+void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks &hooks) {
+    stats_ = FrameStats{};
+    if (!ready_) {
+        return;
+    }
+    Impl &d = *impl_;
+    stats_.itemsDropped = snapshot.itemsDropped;
+    d.snap = &snapshot;
+    d.stats = &stats_;
+    d.ResetState();
+
+    glBindFramebuffer(GL_FRAMEBUFFER, d.sceneFramebuffer);
+    glViewport(0, 0, kWidth, kHeight); // after the bind: vitaGL's viewport depends on the target (misc.c)
+    if (snapshot.cameraCount == 0) {
+        glDepthMask(GL_TRUE);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
+    }
+    // world.cpp:575-587: the camera with the highest order first (cam_que, OrderComp).
+    unsigned cameraOrder[scene::kMaxCameras];
+    for (unsigned i = 0; i < snapshot.cameraCount; ++i) {
+        cameraOrder[i] = i;
+    }
+    std::sort(cameraOrder, cameraOrder + snapshot.cameraCount, [&snapshot](unsigned a, unsigned b) {
+        const scene::CameraItem &ca = snapshot.cameras[a], &cb = snapshot.cameras[b];
+        return ca.order != cb.order ? ca.order > cb.order : ca.sequence < cb.sequence;
+    });
+    for (unsigned i = 0; i < snapshot.cameraCount; ++i) {
+        d.DrawCamera(snapshot.cameras[cameraOrder[i]]);
+    }
+    if (hooks.afterWorld != nullptr) {
+        hooks.afterWorld(hooks.user);
+    }
+
+    // post_final: the scene texture to the display, display gamma 1.0 (plan 8, item 8).
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, kWidth, kHeight);
+    glDisable(GL_DEPTH_TEST);
+    glDepthMask(GL_TRUE);
+    glDisable(GL_BLEND);
+    glDisable(GL_CULL_FACE);
+    const shader_registry::Program &post = shader_registry::Get(Id::PostFinal);
+    glUseProgram(post.handle);
+    glUniform4f(post.uniform[kPUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2], kSceneUvMap[3]);
+    glUniform1i(post.uniform[kPTex0], 0);
+    glUniform1f(post.uniform[kPInvGamma], 1.0f); // gamma 1.0 is the identity
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, d.sceneTexture);
+    glBindBuffer(GL_ARRAY_BUFFER, d.quadBuffer);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+    glEnableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+
+    if (hooks.overlay != nullptr) {
+        hooks.overlay(hooks.user);
+    }
+    vglSwapBuffers(GL_FALSE);
+}
+
+} // namespace render

@@ -873,7 +873,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 |---|---|
 | 3.1 | Shader set and baker: production Shader Baker (sources in `src/engine/render/shaders/`, `.bin` + manifest with source hashes, stale-binary build check); the game loads every program at boot and logs it; first versions of all §8 shaders except `world_skinned` (M4) |
 | 3.2 | GPU resources from the packs: DXT textures with mips and Blitz sampler state, mesh buffers, font atlases; large direct reads measured against `fread` (TODO "Asset loading speed"); test screen |
-| 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room |
+| 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room. **Status:** implemented and syntax-checked, not yet run on a Vita; proposal D-135 |
 | 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence |
 | 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma |
 | 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog |

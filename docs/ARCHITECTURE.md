@@ -29,8 +29,8 @@ src/
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
-  debug/        Temporary M3 step 3.2 screens and the read-speed comparison; deleted with the
-                renderer test scene of step 3.3 (the comparison as soon as D-134 is decided).
+  debug/        Temporary: the M3 step 3.3 renderer test scene (`render_test`, `log_queue`). The step 3.2
+                screens and the read-speed comparison are gone.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
@@ -91,11 +91,10 @@ with no desktop build (D-110).
 ## File reads and memory queries (M3 step 3.2)
 
 - `platform/file_reader.{h,cpp}`: `platform::FileReader::Open / ReadAt / Close`, `sceIoOpen` and
-  `sceIoRead` in requests of at most 1 MiB (a multiple of 4 KiB, as the pack's entry alignment), one
+  `sceIoRead` in requests of 1 MiB (a fixed multiple of 4 KiB, as the pack's entry alignment), one
   seek only when a read does not continue where the last ended. `assets::Pack` reads its header, table and
   entries through it, so the engine never includes `<psp2/...>`. It is the single product read path
-  proposed in D-134; the stdio path it replaced is kept only in `debug/read_compare` until the owner's
-  numbers decide (D-015).
+  accepted in D-134; the stdio path and the comparison module (`debug/read_compare`) are deleted (M3 step 3.3).
 - `platform/memory_info.{h,cpp}`: `sceKernelGetFreeMemorySize` (user RAM, CDRAM, physically contiguous
   RAM). `engine/render/gpu_memory.{h,cpp}` puts it next to `vglMemFree` of vitaGL's own pools for the log.
 
@@ -136,6 +135,130 @@ with no desktop build (D-110).
   `SHADERS: OK` or `SHADERS: FAIL <program>: <reason>`, and never stops the boot. `Get(Id)` returns the GL handle and
   the uniform locations (in the order of the table) for the renderer that M3 steps 3.2 to 3.6 build. No
   `glCompileShader` exists in the game, and none of vitaGL's fixed-function paths is used.
+
+## Scene graph, camera and renderer (M3 step 3.3, D-135 Proposed)
+
+Everything below is ported from `reference/blitz3d/` (file:line comments in the code) and has been **syntax-checked
+only** against the Vita headers; nothing of it ran on a Vita. D-126 applies: 32-bit floats, the original operation
+order, `-ffp-contract=off`.
+
+**Modules.**
+- `core/b3d_geom.h`: Blitz `Vector`, `Quat`, `Matrix`, `Transform`, `Plane` (geom.h, geom.cpp). `engine/scene/` is plain
+  C++ with no GL: `frustum`, `camera` (settings, the two frusta, the projection), `brush` (brush rules, packing),
+  `scene` (the entity pool), `snapshot` and `snapshot_exchange.h` (what the renderer draws and how it gets it).
+- `engine/render/scene_renderer.{h,cpp}`: the only new vitaGL user. `render/mesh.cpp` gained the bounds of a mesh and
+  `CreateCubeMesh` (Blitz `CreateCube`, the one procedural mesh the game uses for doors and signs).
+- `debug/render_test.{h,cpp}` is the test scene (below); `debug/log_queue.h` carries log lines across threads.
+
+**Commands ported** (live `game.bb` uses counted with comments removed; M4 commands are not part of this step):
+CreateCamera 1, CreatePivot 4, CreateSprite 2, CreateCube 4, CopyMesh 1, LoadMesh 47 / LoadAnimMesh 2 (both are
+`CreateModel` of an already loaded GPU mesh), FreeEntity 128, EntityParent 1, PositionEntity 96, MoveEntity 45,
+TranslateEntity 7, TurnEntity 16, RotateEntity 43, ScaleEntity 37, PointEntity 1, EntityX/Y/Z 117/97/112,
+EntityYaw 13, EntityRoll 3, EntityAlpha 1, EntityFX 17 (values 1 and 8 only), EntityBlend 1 (2), EntityOrder 1,
+EntityTexture 36, ScaleSprite 2, ScaleTexture 3, AmbientLight 41, CameraZoom 3, CameraRange 3, CameraFogMode 1,
+CameraFogRange 26, CameraFogColor 7. Ported although game.bb does not use them: CopyEntity, HideEntity, ShowEntity,
+EntityColor, EntityPitch, CameraClsColor, CameraClsMode, PositionTexture, RotateTexture, RotateSprite, HandleSprite,
+SpriteViewMode. **Not ported here:** `CreateMesh` / `CreateSurface` (game.bb:2193-2216, an invisible proxy: alpha 0),
+LoadTexture and the texture loader (textures come from the packs), `EntityInView`, `EntityVisible`, picking and
+collision (M4), animation (M4), `CameraViewport` (unused), orthographic cameras, lights (none are used).
+
+**Scene graph.** A fixed pool of 1024 entities (`scene::Scene`), addressed by an id, a free slot is reused. Parent and
+child lists, lazy local and world transforms and the invalidation rules are those of `entity.cpp:57-197`;
+`EntityParent` keeps the world transform by default (`global` true) and is a no-op for a cycle. A mesh is shared, never
+copied: `CopyMesh` and `CopyEntity` point at the same GPU buffers. `Publish()` walks the tree in the order of
+`World::enumVisible` (entity.cpp:119-125), skips hidden subtrees and models with alpha <= 0 (model.cpp:81) and copies
+what drawing needs.
+
+**Threads (D-116).** The scene graph is changed by one thread only: the simulation thread on core 1
+(`RenderTest::Tick`, `Publish`). The render thread on core 0 never reads it; it draws the newest completed
+`Snapshot` taken from a lock-free triple buffer (`TripleBuffer<T>`: one atomic word holds the middle buffer and a dirty
+bit, each side owns one more buffer; nobody waits, nothing is allocated after construction; a 512-item, 2-camera
+snapshot is a few hundred KiB, three of them live in one heap object). The main thread builds the scene before the
+simulation thread may touch it: it stores a ready flag with release order and the simulation thread loads it with
+acquire order. Log lines of the simulation thread go through a 64-slot single-producer ring (`LogQueue`) that the
+render thread writes to `boot.log`; a full ring drops the line and counts it. No change to the split of the plan: sim on
+core 1, render on core 0, one frame of latency.
+
+**The two frusta (D-117).** Both are built from the same position, rotation and zoom. Blitz fixes the horizontal field
+of view: the near plane is `nr * 2 / zoom` wide, the height follows from the viewport (camera.cpp:60-62).
+- *Logic frustum*: the original 800 x 600 (options.ini), `h = w * 600 / 800`. Built and exposed
+  (`scene::LogicFrustum`) for `EntityInView` in M4 (OB-012: the original's view test uses the 4:3 frustum).
+- *Render frustum*: the same `h`, `w = h * 960 / 544`. So the vertical angle is the original's and the horizontal
+  angle widens (Hor+). Culling the world uses this one.
+The projection is `gxscene.cpp:338-351` in OpenGL clip space (`m[0] = 2nr/w`, `m[5] = 2nr/h`, `m[10] = (f+n)/(f-n)`,
+`m[11] = 1`, `m[14] = -2fn/(f-n)`): clip `w` is the eye depth, which the fog needs.
+
+**Frame structure (plan 7.1, D-101).** `SceneRenderer::DrawFrame`: the scene is drawn into a 960 x 544 RGBA8
+texture through an FBO with MSAA (`Init(msaaSamples)`: 1, 2 or 4; the test scene passes a constant 4, not tied to a
+clock profile, D-108 stays Open), then `post_final` (gamma 1.0) draws it to the display, then the overlay hook (2D),
+then the swap. `FrameHooks::afterWorld` is called with the scene target still bound: M3 step 3.5 puts the history
+blur and the fades there. Only the 8 baked programs are used for the world: `world_ffp` for a surface with one
+texture, `world_ffp_lm` for two, and `post_final`.
+
+**Render order (world.cpp:599-677).** Cameras: highest `EntityOrder` first. Per camera: clear (its `CameraClsColor`,
+packed like the ambient), then (1) models with order > 0, highest first, depth test and writes off, each followed by
+the flush of the transparent queue; (2) the unordered models in tree order with depth on: an opaque surface is drawn
+at once, a blended one is queued; (3) the transparent queue, far to near by the distance of the model's origin
+from the camera, ties broken by traversal order (D-135), depth compared but not written (CMPONLY); (4) models with
+order < 0 (the vignette, -1000), lowest last, depth off, so they land on top. Queues are drawn from the back as in
+Blitz. Frustum culling uses the model-space bounds of the mesh (meshmodel.cpp:213) and, for sprites, the quad corners.
+
+**Brush and blend (brush.cpp:58-188, texture.cpp:47-52).** Surface brush and entity brush combine as
+`Brush(a, b)`: colours multiply, alpha multiplies, the blend of `b` wins when it is set, fx are ORed. A texture's own
+blend defaults to multiply. The effective blend (`getBlend`) is: replace/alpha/multiply/add by the first texture's
+rule. Stage modes in the shaders are one-hot (alpha, add, multiply, multiply x2). Entity blend 1 uses
+`SRC_ALPHA, ONE_MINUS_SRC_ALPHA`, 2 `DST_COLOR, ZERO`, 3 `SRC_ALPHA, ONE`. A surface with no texture draws with a 1 x 1
+white texture (the original draws it flat with its brush colour). A texture matrix (ScaleTexture etc.) reaches the
+shader as two rows (`uvU`, `uvV`).
+
+**EntityFX.** Bits implemented by the baked programs: 1 full-bright (the ambient is white for that model,
+gxscene.cpp:249-252), 8 no fog (254-257), 16 double-sided (culling off). The other bits (2 vertex colour, 4 flat
+shaded, 32 vertex alpha, 0x2000 alpha test, 0x4000 conditional light, 0x8000 emissive) and mask textures are not in the
+baked programs; a model that sets one is drawn without it and the renderer logs `SCENE: fx bits 0x.. are not
+implemented ...` once per bit (a mask texture logs once too). The game uses 1 and 8 only; no mask texture ships in the packs.
+
+**Back-face culling.** The meshes are Blitz order (clockwise from the front): `glFrontFace(GL_CW)`, back faces
+culled, off for fx 16. The task text expected a mirrored scale to flip the winding. Blitz's own source does not:
+`gxScene` only flips the cull mode for `Mirror` (a different command that the game does not use), and
+`ScaleEntity` with a negative component keeps the normal cull mode, so a model scaled by (-1, 1, 1) shows its
+inside. This port follows the source (D-135); the debug row has a mirrored cube so that the owner can see it.
+
+**Ambient packing.** `AmbientLight(r, g, b)` (bbblitz3d.cpp:257-261) multiplies each argument by `1/255` and
+`gxScene::setAmbient` (gxscene.cpp:307-310) stores `(int(r*255) << 16) | (int(g*255) << 8) | int(b*255)` with C
+truncation and **no clamp**. `scene::PackRgb` does the same bit for bit, with the shifts on unsigned values, and the
+renderer reads the packed word back through its three low bytes (Direct3D reads `D3DRENDERSTATE_AMBIENT` as
+0xAARRGGBB). In range (0..255) every integer comes back unchanged (checked for all 256 values in
+`tests/test_b3d_math.py`). Out of range:
+a component of 256 or more sets bits of the next-higher component (they are ORed, not added), and the bits above bit 23
+land in the alpha byte, which ambient ignores: `AmbientLight 300,300,300` gives `0x012D2D2C`, i.e. red `0x2D`, green
+`0x2D`, blue `0x2C` (about 0.18), not a brighter white. A negative value sets every higher bit: `-20` gives
+`0xFFFFFFEC`, i.e. red and green `0xFF`, blue `0xEC`. The renderer therefore shows exactly what the packed word says;
+it never clamps first. The game stays in range (Brightness is clamped to 10..150, `game.bb:46`; the highest ambient
+used is `Brightness + 34`, and the fade factors `light#` of game.bb:2940 and 2994 are 0..1), so this only
+matters for the debug preset "300 out of range". Fog and clear colours use the same packing with the same rule.
+
+**Fog.** Linear, per pixel, on the eye depth: `f = clamp((end - d) / (end - start))`, colour `lerp(fog, lit, f)`
+(world_ffp.frag). That is the Direct3D linear table fog that Blitz sets up (gxscene.cpp:63-65, 254-257, 353-364).
+`start == end` (game.bb:881, `CameraFogRange camera, 0.1, 0.1` with ambient 0) divides by zero in the formula. The
+port limits the span to 1e-6, so fog is a step at `end`: lit up to `end`, fog colour beyond. What a Direct3D7 driver
+does for equal start and end is not documented in the Blitz source or its help; **this is not known** and the step is
+my choice (D-135). In the game the case only occurs together with ambient 0 and black fog, where both readings are
+black. The debug scene has a preset for it.
+
+**Test scene (`debug/render_test`).** Replaces the 3.2 screens. Loads as before (progress frames, then the scene).
+Floor 0 (map0 at 0,0,0) and floor 1 (map1, turned 180 degrees at 8,-2,-7) placed as `CreateFloor` does
+(game.bb:2043-2046), the door and label cubes (2271-2285), the vignette (663-668), endingScene as floor 200 with its
+lightmaps (2742), and a row of nine test objects. Presets carry their `game.bb` line in the name. Controls: left
+stick move, right stick look, L down, R up, Cross next fog preset, Circle next ambient preset, Triangle start view,
+Square floor 0 / endingScene, Up vignette on/off, Down CameraZoom 1 / 1.5 / 2, Left/Right CameraRange far 10 / 20 / 5,
+Select overlay on/off. One log line per change; once per second `RENDER_TEST: stats ...` (fps, frame ms, draws,
+triangles, drawn / culled items, skipped surfaces, transparent queue, msaa).
+
+**Not known until the owner runs it:** that the scene target is the right way up (the one constant
+`kSceneUvMap` in `scene_renderer.cpp` flips it), that MSAA with `glFramebufferTexture2DMultisample` resolves into the
+texture on this vitaGL, the frame rate with 4 samples, and that no transcendental result differs from the PC by more
+than an ulp (the Vita's `sinf`/`cosf` are not x87's; the effect is below visible, and the logic of the game does not
+take its decisions from these results except through comparisons that M4 will test).
 
 ## Mapping from the original
 

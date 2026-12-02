@@ -291,10 +291,13 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
     }
 
     // --- Every texture link of every mesh must name a texture of the set --------------------------------
-    for (const NamedMesh &mesh : meshes_) {
-        for (const MeshSurface &surface : mesh.value.surfaces) {
+    // The links are also resolved to pointers here, so that drawing never looks a name up (M3 step 3.3). The
+    // textures_ vector is final after the sort above, so the pointers stay valid until Unload.
+    for (NamedMesh &mesh : meshes_) {
+        for (MeshSurface &surface : mesh.value.surfaces) {
             for (unsigned t = 0; t < surface.textureCount; ++t) {
-                if (FindTexture(surface.textures[t].name.c_str()) == nullptr) {
+                surface.resolved[t] = FindTexture(surface.textures[t].name.c_str());
+                if (surface.resolved[t] == nullptr) {
                     char what[160];
                     std::snprintf(what, sizeof(what), "texture link %s is not in the packs",
                                   surface.textures[t].name.c_str());

@@ -22,6 +22,25 @@ void FreeSurfaceBuffers(MeshSurface &surface) {
     }
 }
 
+// Box of all vertex positions (the CPU copy). An empty mesh gets a zero box.
+void ComputeBounds(Mesh &mesh) {
+    bool any = false;
+    for (const MeshSurface &s : mesh.surfaces) {
+        for (std::size_t i = 0; i + 2 < s.positions.size(); i += 3) {
+            for (unsigned c = 0; c < 3; ++c) {
+                const float v = s.positions[i + c];
+                if (!any || v < mesh.boundsMin[c]) {
+                    mesh.boundsMin[c] = v;
+                }
+                if (!any || v > mesh.boundsMax[c]) {
+                    mesh.boundsMax[c] = v;
+                }
+            }
+            any = true;
+        }
+    }
+}
+
 } // namespace
 
 bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error) {
@@ -117,6 +136,7 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
     }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    ComputeBounds(mesh);
 
     if (view.skin.offset != 0) {
         mesh.skin.assign(data + view.skin.offset, data + view.skin.offset + view.skin.size);
@@ -153,6 +173,70 @@ void BindSurface(const MeshSurface &s, bool withUv1) {
 
 void DrawSurface(const MeshSurface &s) {
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(s.triangleCount * 3), GL_UNSIGNED_SHORT, nullptr);
+}
+
+} // namespace render
+
+namespace render {
+
+bool CreateCubeMesh(Mesh &out, const char *&error) {
+    DestroyMesh(out);
+    error = nullptr;
+    // meshutil.cpp:6-20: face normals are not needed (no lights); texture coordinates and vertex order are.
+    static const float kUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
+    static const int kCorners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+    MeshSurface s;
+    s.vertexCount = 24;
+    s.triangleCount = 12;
+    s.stride = 20; // position (3 x f32) and uv0 (2 x f32)
+    s.color[0] = s.color[1] = s.color[2] = s.color[3] = 255;
+    std::vector<float> vertices(24 * 5);
+    for (int k = 0; k < 24; ++k) {
+        const int corner = kCorners[k]; // Box::corner (geom.h:361-363): bit 0 x, bit 1 y, bit 2 z
+        vertices[k * 5 + 0] = (corner & 1) ? 1.0f : -1.0f;
+        vertices[k * 5 + 1] = (corner & 2) ? 1.0f : -1.0f;
+        vertices[k * 5 + 2] = (corner & 4) ? 1.0f : -1.0f;
+        vertices[k * 5 + 3] = kUv[k % 4][0];
+        vertices[k * 5 + 4] = kUv[k % 4][1];
+    }
+    std::vector<std::uint16_t> indices;
+    for (int k = 0; k < 24; k += 4) { // meshutil.cpp:28-29
+        const std::uint16_t b = static_cast<std::uint16_t>(k);
+        indices.insert(indices.end(), {b, static_cast<std::uint16_t>(b + 1), static_cast<std::uint16_t>(b + 2), b,
+                                       static_cast<std::uint16_t>(b + 2), static_cast<std::uint16_t>(b + 3)});
+    }
+    s.positions.resize(24 * 3);
+    for (int k = 0; k < 24; ++k) {
+        for (int c = 0; c < 3; ++c) {
+            s.positions[k * 3 + c] = vertices[k * 5 + c];
+        }
+    }
+    s.indices = indices;
+    glGenBuffers(1, &s.vertexBuffer);
+    glGenBuffers(1, &s.indexBuffer);
+    if (s.vertexBuffer == 0 || s.indexBuffer == 0) {
+        FreeSurfaceBuffers(s);
+        error = "glGenBuffers failed";
+        return false;
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(float)), vertices.data(),
+                 GL_STATIC_DRAW);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
+    glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indices.size() * sizeof(std::uint16_t)),
+                 indices.data(), GL_STATIC_DRAW);
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+
+    Mesh mesh;
+    mesh.vertexCount = 24;
+    mesh.triangleCount = 12;
+    mesh.gpuBytes = static_cast<std::uint32_t>(vertices.size() * sizeof(float) + indices.size() * 2);
+    mesh.cpuBytes = static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + indices.size() * 2);
+    mesh.surfaces.push_back(static_cast<MeshSurface &&>(s));
+    ComputeBounds(mesh);
+    out = static_cast<Mesh &&>(mesh);
+    return true;
 }
 
 } // namespace render
