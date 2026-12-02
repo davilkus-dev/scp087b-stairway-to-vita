@@ -713,6 +713,13 @@ D3D's result is undefined, the engine decides what `fogParams` it passes (3.3); 
 pass `255-KillTimer` and `150-KillTimer`) (3.3); the `uvMap` orientation (3.5); the A8 upload format (3.2).
 *Owner: confirm the two world variants and the "no alpha test, no vertex colour" choice, or ask for them.*
 
+**Hardware result (2026-12-02, Vita Slim, owner):** Shader Baker baked all ten programs (`PASS: wrote
+every program and manifest.json`, vitaGL `a226645`); its `probe.bin` came out byte-identical to the
+committed one. With that bake committed, the game logged `SHADER: <name> ok` for all eight programs
+and `SHADERS: OK`, then drew the triangle. The owner reports the run was made with
+`ur0:data/libshacccg.suprx` renamed and that pause/resume worked (the copied `platform.log` shows no
+pause event for that run). Sizes in `boot.log` are 12 bytes below the baked files: the staged envelope
+header. D-133 stays Proposed until the owner accepts it.
 
 ## Open — owner decides
 
