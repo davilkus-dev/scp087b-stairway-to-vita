@@ -3,12 +3,58 @@
 Policy: D-127. Obvious, unintended bugs of SCP-087-B EE v4.1 found while porting. Each one is
 ported **as it is** and marked `// ORIGINAL-BUG(OB-xxx)` in our code. At the end of the port they
 are fixed in one pass, and the owner tests every fix for faithfulness. Deliberate quirks are not
-listed here.
+bugs: they are listed at the end so nobody "fixes" them.
 
-Line numbers are in `reference/original/scp087b-ee-v4.1/source/game.bb` (after stripping `\r`).
+Line numbers are in `reference/original/scp087b-ee-v4.1/source/*.bb` after decoding cp1252 and
+stripping `\r`. Every entry below was checked against that source and, where it matters, the
+Blitz3D runtime in `reference/blitz3d/`, on 2026-12-02. Sources: the owner, the maintainer's own
+reading, and reports from three earlier sessions (claims that did not hold are noted).
 
-| ID | Where | What is wrong | Proposed fix | Status |
-|---|---|---|---|---|
-| OB-001 | `game.bb:44` | `GetINIInt("options.ini","opt)ons","fullscreen")`: the section name has a typo, so the setting is never read and `fullscreen` comes only from `Not Windowed3D()`. Line 363 reads it correctly later. | None needed: the Vita has no window mode and `options.ini` is replaced (D-014). | Not applicable to the Vita |
-| OB-002 | `bumpmapping.bb` (included at `game.bb:480`) | A bump-mapping and light renderer (`InitBump`, `LoadLightBox`, `RenderLight`) is included but never called; `GFX/bump.jpg` and `GFX/brickwallbump.jpg` ship unused. The owner reports the feature was meant to be on and the calls were disabled. | Restore at the end of the port as a baked shader effect (D-101), then ship the two textures. Needs a design and the owner's test. | Open, restore at the end |
-| OB-003 | Camera field of view | Reported by the owner: the FOV logic is broken because a variable name is one character off. Not located yet; the `CameraZoom` calls are at `game.bb:1205`, `4223` and `4368`. | Find and record the exact line when the camera is ported (M3/M5). | Open, location to confirm |
+## Bugs in code the port uses
+
+| ID | Where | What is wrong | Effect | Proposed fix at the end | Status |
+|---|---|---|---|---|---|
+| OB-001 | `game.bb:44` | `GetINIInt("options.ini","opt)ons","fullscreen")`: typo in the section name, so this read always misses. Line 363 reads it correctly later. | The PC launcher shows the wrong window mode at start. | None: the Vita has no window mode and `options.ini` is replaced (D-014). | Not applicable to the Vita |
+| OB-002 | `bumpmapping.bb` (included at `game.bb:480`) | A bump-mapping and light renderer (`InitBump`, which calls `LoadLightBox` and `RenderLight`) is included but `InitBump` is never called, not even in a comment. `GFX/bump.jpg` and `GFX/brickwallbump.jpg` ship unused. The file starts with `; This is an test.` | No bump mapping in the game. | The owner reports the feature was meant to be on: restore it at the end as a baked shader effect (D-101), then ship the two textures. Which surfaces and lights it was meant for is unknown; needs a design and the owner's test. (Earlier sessions advised keeping it off as unfinished; the owner decides.) | Open, restore at the end |
+| OB-003 | `game.bb:664` | `ScaleSprite(Vignette, Max(GraphicWidth / 1240.0, 1.0), Max(GraphicHeight / 960.0 * 0.8, 0.8))`: `GraphicWidth` / `GraphicHeight` are undeclared (one character off `GraphicsWidth()`; line 738 spells it right), so they are 0. | The vignette is always 1.0 x 0.8 and never grows with the resolution. This is most likely the "one character off" camera bug the owner remembers: no field-of-view typo exists in the `CameraZoom` code (`game.bb:1205`, `4223`, `4368`). | `GraphicsWidth()` / `GraphicsHeight()`. At the Vita's 960x544 both `Max` calls still give 1.0 and 0.8, so the fix changes nothing on screen; the widescreen vignette widening (plan §7.5) is a separate presentation change. | Port as is; fix is a no-op at 960x544 |
+| OB-004 | `game.bb:730` | `If introskip = False ...`: `introskip` is undeclared; the option is `skipintro` (line 49, used at 761). | Intro sounds and images are loaded even when the intro is skipped. The intro itself is skipped correctly (line 761). | `skipintro`. The port preloads the game set anyway (plan §14), so nothing visible changes. | Port as is; trivial fix |
+| OB-005 | `game.bb:4369` | `TurnEntity(camera,Rand(-0.3,0.3),Rand(-0.3,0.3),Rand(-0.3,0.3))`: `Rand` takes integers (`bbmath.cpp:39-42`), so both bounds become 0. | The ending camera shake turns by 0 on every axis; the three calls still advance the RNG. | `Rnd(-0.3,0.3)`: still one RNG draw per call, so the random sequence and everything seeded after it stay the same. Owner checks the look. | Port as is; fix at the end |
+| OB-006 | `game.bb:4312`, `dreamfilter.bb:35-36` | `UpdateBlur(camera)` passes the camera **handle** where `UpdateBlur(power#)` expects the blur opacity; it goes straight into `EntityAlpha`. Every other call passes 0.4-1.0. | During the ending (floor timer below 5620) the blur overlay gets an alpha of 1 or more (`brush.cpp:104-108`), so the feedback trail is fully opaque. What that looked like on PC is unverified. | Use a deliberate strength (probably the surrounding `0.7+(BlurTimer/1000.0)` or similar); compare with the original on PC before choosing. | Port as is; owner compares at the end |
+| OB-007 | `game.bb:1271` | `If FrameLimit > 0 Or FrameLimit < 255` is true for every value. | None: `WaitTimer` runs every loop, which is what the game needs; 30/45/60 are handled at 986-995. | None, or remove the misleading condition. | No action |
+
+## Bugs only in code the port does not use
+
+Multiplayer (`server.bb`) is not ported (D-104); listed so the record is complete.
+
+| ID | Where | What is wrong |
+|---|---|---|
+| OB-008 | `server.bb:1075-1077` | `While vYawa<-180.0` increments `vYaw` instead of `vYawa`: an endless loop if the angle is ever below -180. |
+| OB-009 | `server.bb:1097`, `1853`, `1879`, `1917` | `While vYaw>=180.0` tests the undeclared `vYaw` (0) while the body changes `vYawb` / `vYawa`: angles of 180 or more are never wrapped, so the 45-degree checks can fail. |
+| OB-010 | `server.bb:1750-1751` | `Paused = True` and `KeyHit1 = True` set undeclared variables (the game's pause flag is `PauseBool`, `game.bb:693`). |
+
+## Harmless leftovers (no fix planned)
+
+Not bugs in play; recorded so nobody mistakes them for missing features.
+- `CheckHit()` (`game.bb:2871-2882`) tests the undeclared `playerweapon`; the function is never called.
+- `FreeEntity testmap` (`game.bb:2785`): `testmap` is never created, and Blitz ignores a null entity.
+- Never called: `CurveValue#` (1882), `GetMentalRoomMesh` (2192; only a commented-out call at `server.bb:260`), `DrawFloorMarkers` (2799), `CheckHit` (2871), `WordWrap%` (5601). Unused constant `ACT_KALLE` (507).
+- Loaded but never used (from one earlier session's scan, not all re-checked): sounds `BellSFX`, `DamageSFX`, `SoundSFX`, `SoundSFXReverb`, `ActRadioSFX`, `TransisionSFX` (the last two point at missing files); `whitetexture`; several variables and type fields.
+- Missing files (`GFX/Courier.ttf`, `SFX/Monsters/act_radio6.ogg`, `SFX/Events/transision.ogg`) and the `pretext.ttf` / `Pretext.TTF` case mismatch: handled by D-103 and the asset pipeline (D-122).
+
+## Deliberate quirks: keep them
+
+These look odd but are behaviour. Port them exactly (D-011, D-126).
+- **Monster collision response is 3.** `game.bb:644` registers `hit_monster,hit_map, 2,3`; the
+  duplicate at 651 (`2,2`) is ignored because Blitz keeps the first rule per type pair
+  (`world.cpp:70-80`).
+- **Frame limit skips `UpdateWorld` too.** At 30/45 fps the original runs `UpdateWorld :
+  RenderWorld` only on some ticks (`game.bb:986-995`, `1283`), so collisions resolve less often.
+  Battery saver reproduces this.
+- **Floor signs and RNG.** `game.bb:2091-2094` evaluates both `Rand` calls (no short-circuit) and
+  the `For` bound once. Keep the exact RNG consumption.
+- **Event assignment order.** `game.bb:2478-2537` assigns fixed floor events (50, 92, 126, 127,
+  163) and random ones in an order where later assignments may overwrite earlier ones. Keep the
+  order and every `Rand` call.
+- **Movement.** Forward, backward and strafing move separately with their own speeds
+  (`game.bb:1124-1210`); diagonal speed is not normalised.
+- **Camera zoom pulse** at `game.bb:1203-1205` and the ending zoom at 4223 and 4368 are intended.

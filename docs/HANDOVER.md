@@ -114,6 +114,11 @@ and `licenses/`. Still open, and the owner knows:
   them back. The removed vitaGL samples and `gxmfun` are still in old commits.
 
 ## Pitfalls learned the hard way
+- `src/core/blitz_primitives.cpp` differs from the Blitz runtime in three untested corners
+  (found 2026-12-02): `StringToFloat` uses `strtod` (accepts "inf", "nan", hex) where Blitz used
+  MSVC `atof`; `StringToInt` clamps on overflow via `strtol` where `atoi` did not; offset errors
+  throw C++ exceptions where Blitz raised runtime errors. Harmless while no game code parses such
+  strings; record a decision before any gameplay path depends on them.
 - Your environment has **no VitaSDK**: you cannot build the game. Syntax-check with clang against
   the Vita headers using stub headers if you must, say so, and let the owner build.
 - Editing under `reference/` is blocked by the project's settings and by the permission checker,
