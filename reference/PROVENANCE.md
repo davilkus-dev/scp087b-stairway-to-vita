@@ -48,13 +48,8 @@ not shipped; five music files and `GFX/new scene.dxs` contain spaces.
 | `vitaGL/` | https://github.com/Rinnegatamante/vitaGL | `a226645aa83088ec6824b3e2c695c9bdf5b51217` (2026-11-30) | Built sample binaries removed; `samples/video_playback/video.mp4` (6 MB) removed. **Contains the owner's local sample edits** (see below). |
 | `vitaShaRK/` | https://github.com/Rinnegatamante/vitaShaRK | `df24065e65098b2d1ac533760109ad4367573f28` (2026-08-22) | Unmodified. |
 | `libvita2d/` | https://github.com/xerpi/libvita2d | `a8f15ab09d5233f0a4e4ad0e8f6ade0da888cbed` (2021-11-26) | File-mode differences only. |
-| `gxmfun/` | https://github.com/xerpi/gxmfun | `2b80f7c37abe433732eb267ca8be9624606582fa` (2025-03-19) | Unmodified. |
 
-Owner's local edits in `vita/vitaGL/samples/` (not upstream):
-`occlusion_queries/main.c`, `rotating_cube/main.c`, `vbo_rotating_cube/main.c` add `#include <string.h>`
-so they build with GCC 15; `ssao_deferred_rendering/` was changed to run at 480x272 with
-ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz clocks and links `ScePower_stub`. That SSAO
-experiment is a performance probe, not a recommended configuration for this port.
+`gxmfun/` and `vitaGL/samples/` were removed on 2026-12-02: the port does not use them.
 
 ## Supplied archive checksums (SHA-256, first 16 hex digits)
 
