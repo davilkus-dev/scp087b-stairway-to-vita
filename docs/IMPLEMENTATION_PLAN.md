@@ -474,7 +474,7 @@ web port used for browser reasons). No re-encoding of original Ogg streams (no g
 | Group | Rule | Storage at runtime | Size |
 |---|---|---|---:|
 | **Short SFX** (≤ 5 s; steps, clicks, stings) | Decoded **offline** to 16-bit PCM in our own small container; sounds used with `Load3DSound` downmixed to mono (3D sounds are mono in Blitz's FMOD 3); 48 kHz files resampled to 44.1 kHz | Custom SoLoud `AudioSource` holding **int16** (SoLoud's `Wav` stores float32, twice the size) | ≈ 11.7 MiB RAM (≈ 12 MiB in the package) |
-| **Medium SFX** (> 5 s, not music; 61 files: ambients, voices, radio) | Original Ogg bytes | Compressed in RAM, decoded while playing (`WavStream` from memory) on core 2 | ≈ 20.5 MiB |
+| **Medium SFX** (> 5 s, up to 20 s, not music: ambients, voices, radio) | Original Ogg bytes | Compressed in RAM, decoded while playing (`WavStream` from memory) on core 2 | 5.5 MiB measured (46 entries, English set; M2 step 3). The earlier ≈ 20.5 MiB was wrong: all used English `.ogg` files total 22.1 MiB, music 15.1 |
 | **Music** (17 streamed/long tracks, 19.3 min) | Original Ogg bytes | Compressed in RAM (`WavStream` from memory) | ≈ 15.1 MiB |
 | **Main-menu music** (new, owner provides) | Ogg Vorbis q5, 44.1 kHz stereo, with a loop point | Compressed in RAM while in the menu, seamless loop | ≈ 3–4 MiB for 3 min |
 | Russian overlay (voiced lines, two ambients, two event sounds) | Same rules per file | Replaces the English entries when Russian is active | measured by the tool |

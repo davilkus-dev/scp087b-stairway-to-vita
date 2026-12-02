@@ -21,6 +21,7 @@ reading, and reports from three earlier sessions (claims that did not hold are n
 | OB-005 | `game.bb:4369` | `TurnEntity(camera,Rand(-0.3,0.3),Rand(-0.3,0.3),Rand(-0.3,0.3))`: `Rand` takes integers (`bbmath.cpp:39-42`), so both bounds become 0. | The ending camera shake turns by 0 on every axis; the three calls still advance the RNG. | `Rnd(-0.3,0.3)`: still one RNG draw per call, so the random sequence and everything seeded after it stay the same. Owner checks the look. | Port as is; fix at the end |
 | OB-006 | `game.bb:4312`, `dreamfilter.bb:35-36` | `UpdateBlur(camera)` passes the camera **handle** where `UpdateBlur(power#)` expects the blur opacity; it goes straight into `EntityAlpha`. Every other call passes 0.4-1.0. | During the ending (floor timer below 5620) the blur overlay gets an alpha of 1 or more (`brush.cpp:104-108`), so the feedback trail is fully opaque. What that looked like on PC is unverified. | Use a deliberate strength (probably the surrounding `0.7+(BlurTimer/1000.0)` or similar); compare with the original on PC before choosing. | Port as is; owner compares at the end |
 | OB-007 | `game.bb:1271` | `If FrameLimit > 0 Or FrameLimit < 255` is true for every value. | None: `WaitTimer` runs every loop, which is what the game needs; 30/45/60 are handled at 986-995. | None, or remove the misleading condition. | No action |
+| OB-011 | `game.bb:557-558`, `585-586`, `3371-3372`, `3417-3418` | `dontlook.ogg` and `dontlook_reverb.ogg` are loaded twice: 2D (`DontlookSFX`, `DontlookSFXReverb`) and 3D (`SoundSFX`, `SoundSFXReverb`, declared together with `SoundChannel` / `SoundChannelReverb`). The `EmitSound` calls use the 2D copies, so the 3D ones are never played. | The red-mist voice is not positioned in 3D; the game only fades it by distance (`3373-3376`, `3419-3422`). | Emit `SoundSFX` / `SoundSFXReverb` at 3371-3372 and 3417-3418 (the names and their channel globals point there); check the distance fades still sound right. Owner tests. The 3D entries already ship (D-128). | Port as is; fix at the end |
 
 ## Bugs only in code the port does not use
 
@@ -42,7 +43,7 @@ Not bugs in play; recorded so nobody mistakes them for missing features.
 - Sounds loaded with `LoadSound` (2D) but played with `EmitSound` (3D): `StoneSFX`, `NoSFX`,
   `BreathSFX`, `RoarSFX`, `columnmoveSFX`, `eyekillerSFX`, `DontlookSFX`, `DontlookSFXReverb`
   (e.g. `game.bb:2147, 3371-3372, 3477, 3959, 4560, 4834, 5170`); the 3D-loaded copies of the
-  two `dontlook` files (`SoundSFX`, `SoundSFXReverb`, `game.bb:585-586`) are never used. In the
+  two `dontlook` files (`SoundSFX`, `SoundSFXReverb`, `game.bb:585-586`) are never used (OB-011). In the
   Blitz source `EmitSound` sets 3D attributes on a channel of a sample loaded with `FSOUND_2D`
   (`gxaudio.cpp:200-206, 217`); whether FMOD 3 then positions it is not shown by the repository
   (no FMOD in `reference/`), and next to two of these calls the game sets the volume by distance

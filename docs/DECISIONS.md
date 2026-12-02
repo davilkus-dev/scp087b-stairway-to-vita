@@ -333,7 +333,7 @@ Clamp flags are part of the name although they only select a sampler state, so t
 differ only in wrapping would store the pixels twice; no such pair exists today.
 
 ### D-128 Audio conversion and entry format (M2 step 3)
-Proposed by the M2 worker, not yet accepted by the owner; rules, measurements and the Blitz/FMOD
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; rules, measurements and the Blitz/FMOD
 evidence in [ASSETS.md](ASSETS.md#audio-m2-step-3). It applies D-121 (5 s split, ffmpeg decode, own
 downmix and resampler, Ogg bytes unchanged above 5 s) and D-107. Choices it adds:
 1. **Names.** Every sound entry is `<normalised path>.2d` (`LoadSound`) or `.3d` (`Load3DSound`),
@@ -361,11 +361,14 @@ Deliberate differences from the original, each marked `DEVIATION(D-128)` where i
 - 3D-loaded copies the game never plays (`dontlook*.ogg.3d`) ship because the inventory marks the
   files as used (0.16 MiB English, 0.30 MiB Russian). The owner may drop them.
 
-Options for the owner, if the 13 stereo 3D Ogg entries are a problem for the engine: (a) the engine
-down-mixes at play time (no change here); (b) raise the 5 s limit for 3D sounds so they become mono
-`pcm`: the 10 stereo ambients (96 s in the English set) would take 8.1 MiB as mono int16 instead of
-1.4 MiB of Ogg (calculated, not built), and `radiomusic.ogg` (250 s, 22.05 kHz stereo, 3D) would be
-21 MiB, so it stays Ogg either way. Evidence only; nothing was built on (b).
+**Owner decisions (2026-12-02):**
+- The 13 stereo 3D Ogg entries stay Ogg; the engine audio module mixes them to mono while playing
+  (option (a); option (b), mono `pcm` for the ambients, would cost about 6.7 MiB more RAM).
+- Sounds loaded with `LoadSound` but played with `EmitSound` are ported as the original behaves:
+  the load command decides, so they play without 3D positioning (FMOD 3 leaves `FSOUND_2D`
+  samples out of 3D processing; from FMOD's documentation, not tested).
+- The never-played 3D copies of `dontlook*.ogg` keep shipping: they are logged as OB-011, a bug
+  of the original to be fixed at the end by playing them where they were most likely intended.
 
 ### D-126 Fidelity: logic exact, assets optimised for the Vita
 Decided by the owner on 2026-12-02. The port must be faithful, but optimised for the Vita:
