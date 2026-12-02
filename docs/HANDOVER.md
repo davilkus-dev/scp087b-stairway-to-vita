@@ -86,8 +86,8 @@ option (D-119), Blitz primitive verification option A (D-115), project licence C
 the GPU clock floating: the Vita idled at 41 MHz GPU at launch. Never implement an Open decision.
 
 ## Where the next work is
-The plan is `docs/IMPLEMENTATION_PLAN.md` (milestones in section 22). **M2, the asset pipeline**
-is under way (steps 1-6 done: packs and manifest, textures, audio, static meshes, the skinned mesh, baked fonts; step 7, build integration with the cache, the C++ pack reader and the boot check, is written and waits for the owner's console test; see `docs/ASSETS.md`): converters
+The plan is `docs/IMPLEMENTATION_PLAN.md` (milestones in section 22). **M2, the asset pipeline**,
+is **done** (steps 1-7: packs and manifest, textures, audio, static meshes, the skinned mesh, baked fonts, build integration with the cache, the C++ pack reader and the boot check, which passed on the Vita on 2026-12-02; see `docs/ASSETS.md`): converters
 for textures (DXT with mipmaps), meshes (own binary format, with the skin section for
 `mental.b3d`), audio (short sounds to PCM, the rest the original Ogg files, renamed), baked bitmap fonts and a package manifest,
 all offline Python under `tools/` with host tests of the converters, and nothing running on a PC
@@ -97,6 +97,10 @@ output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pi
 2026-12-02. The M2 worker prompt (seven steps, one worker session and one pull request per step)
 was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
 critical (live test before merge).
+
+**Next: M3, engine rendering** (plan §7-10 and §22): no worker task given yet; ask the owner, then
+write the prompts (one session and one pull request per step, as in M2). Loading from SD2Vita is
+slow (TODO "Asset loading speed").
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
 logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and
