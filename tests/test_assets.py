@@ -1,12 +1,25 @@
+import io
 import json
 import sys
 import tempfile
 import unittest
 from pathlib import Path
 
+from PIL import Image
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
-from assets import cli, pack, paths, plan  # noqa: E402
+sys.path.insert(0, str(ROOT / 'tests'))
+from assets import cli, pack, paths, plan, textures  # noqa: E402
+import dxt_decode  # noqa: E402
+
+
+def image_bytes(fmt, color, size=(8, 8)):
+    """A tiny solid-colour JPEG or PNG file."""
+    out = io.BytesIO()
+    Image.new('RGB', size, color).save(out, fmt)
+    return out.getvalue()
+
 
 BB = (b'Global a = LoadSound("SFX\\Button.ogg")\r\n'
       b'tex = LoadTexture("GFX\\Wall.JPG")\r\n'
@@ -21,18 +34,19 @@ def make_game(root, with_overlay=True):
     game = Path(root) / 'game'
     (game / 'source').mkdir(parents=True)
     (game / 'source/game.bb').write_bytes(BB)
-    files = {'SFX/Button.ogg': b'OggS-button', 'GFX/Wall.JPG': b'wall-en',
+    files = {'SFX/Button.ogg': b'OggS-button', 'GFX/Wall.JPG': image_bytes('JPEG', (16, 16, 16)),
              'GFX/Pretext.TTF': b'font', 'SFX/Step1.ogg': b'1', 'SFX/Step2.ogg': b'22',
              'GFX/launcher.jpg': b'launcher', 'GFX/room.x': b'xof room "Floor Tex.png";',
-             'GFX/Floor Tex.png': b'png', 'GFX/unused.jpg': b'u', 'SFX/Music/Deep Hell.ogg': b'm'}
+             'GFX/Floor Tex.png': image_bytes('PNG', (255, 0, 0)), 'GFX/unused.jpg': b'u',
+             'SFX/Music/Deep Hell.ogg': b'm'}
     for rel, data in files.items():
         p = game / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         p.write_bytes(data)
     overlay = Path(root) / 'overlay'
     if with_overlay:
-        for rel, data in {'GFX/wall.jpg': b'wall-ru', 'GFX/launcher.jpg': b'l-ru',
-                          'GFX/nothere.jpg': b'x'}.items():
+        for rel, data in {'GFX/wall.jpg': image_bytes('JPEG', (248, 248, 248)),
+                          'GFX/launcher.jpg': b'l-ru', 'GFX/nothere.jpg': b'x'}.items():
             p = overlay / rel
             p.parent.mkdir(parents=True, exist_ok=True)
             p.write_bytes(data)
@@ -96,25 +110,35 @@ class TestSyntheticBuild(unittest.TestCase):
             for n in ('menu.pak', 'game.pak', 'en.pak', 'ru.pak', 'manifest.json'):
                 self.assertEqual((out1 / n).read_bytes(), (out2 / n).read_bytes(), n)
             where = {(e['pack'], e['path']) for e in m['entries']}
+            # JPG/PNG become texture entries named <path>.t<flags> (LoadTexture, model brush).
             self.assertEqual(where, {
-                ('menu', 'sfx/button.ogg'), ('en', 'gfx/wall.jpg'), ('ru', 'gfx/wall.jpg'),
+                ('menu', 'sfx/button.ogg'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
                 ('game', 'gfx/pretext.ttf'), ('game', 'sfx/step1.ogg'), ('game', 'sfx/step2.ogg'),
-                ('game', 'gfx/room.x'), ('game', 'gfx/floor_tex.png')})
+                ('game', 'gfx/room.x'), ('game', 'gfx/floor_tex.png.t9')})
             # Not shipped: unused files, the replaced launcher image, the missing file.
             self.assertNotIn('gfx/launcher.jpg', {e['path'] for e in m['entries']})
             self.assertEqual(m['missing'], ['SFX\\Gone.ogg'])
             self.assertEqual(m['not_shipped']['overlay_without_english_file'],
                              ['GFX/launcher.jpg', 'GFX/nothere.jpg'])
             self.assertEqual(cli.verify(out1), [])
-            _, ru = pack.read_pack(out1 / 'ru.pak')
-            self.assertEqual(ru[0]['data'], b'wall-ru')
-            _, en = pack.read_pack(out1 / 'en.pak')
-            self.assertEqual(en[0]['data'], b'wall-en')
+            for pack_name, grey in (('ru', 248), ('en', 16)):
+                _, entries = pack.read_pack(out1 / f'{pack_name}.pak')
+                self.assertEqual(entries[0]['type'], pack.TYPE_TEXTURE)
+                self.assertEqual((entries[0]['meta0'], entries[0]['meta1']), (8, 8))
+                head, body = textures.parse_entry(entries[0]['data'])
+                self.assertEqual((head['format'], head['mips'], head['flags']), (0, 4, 9))
+                level0 = dxt_decode.decode_level(body[:32], 8, 8, 'dxt1')   # four 8-byte blocks
+                self.assertTrue(all(abs(level0[i] - grey) <= 2
+                                    for i in range(len(level0)) if i % 4 != 3))
             wall = next(e for e in m['entries'] if e['pack'] == 'en')
             self.assertEqual(wall['blitz'], 'GFX\\Wall.JPG')
-            self.assertEqual(wall['source_size'], 7)
+            self.assertEqual(wall['source_size'], (game / 'GFX/Wall.JPG').stat().st_size)
             self.assertEqual(len(wall['source_sha256']), 64)
-            self.assertEqual(m['tools']['pipeline'], 1)
+            self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
+                              wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
+            self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
+            self.assertEqual(m['tools']['pipeline'], 2)
+            self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 
     def test_verify_detects_damage(self):

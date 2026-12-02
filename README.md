@@ -27,9 +27,10 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `./build.sh --release` / `--debug` | `build/vita-release/` / `build/vita-debug/` |
 | `./build.sh --clean` | Delete the preset's build folder first |
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
-| `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory) |
+| `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline, texture converter) |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
-| `python3 tools/assets build [--out DIR]` | Asset pipeline: packs + manifest into `build/assets` (not yet run by `build.sh`) |
+| `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets`, JPG/PNG converted to DXT (not yet run by `build.sh`) |
+| `python3 tests/psnr_report.py` | DXT quality (PSNR) of every converted texture |
 | `python3 tools/make_art.py` | Regenerate placeholder LiveArea art (needs Pillow) |
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |

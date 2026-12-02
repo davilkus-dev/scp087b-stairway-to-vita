@@ -6,11 +6,18 @@ from . import PIPELINE_VERSION, pack, paths
 
 MANIFEST_VERSION = 1
 
-# Versions of everything that can change output bytes. Later steps add 'pillow' and 'ffmpeg'
-# and a per-converter version; the build cache (step 7) is keyed on this dict.
+# Versions of everything that can change output bytes: the pipeline, the pack format, one
+# version per converter (bump it when that converter's output bytes change) and the libraries
+# that decode source files. Later steps add 'ffmpeg'. The build cache (step 7) is keyed on this
+# dict.
 def tool_versions():
+    import PIL
+    from PIL import features
     return {'pipeline': PIPELINE_VERSION, 'pack_format': pack.VERSION,
-            'converters': {'raw': 1}}
+            'converters': {'raw': 1, 'texture': 1},
+            'pillow': PIL.__version__,
+            'libjpeg_turbo': features.version('libjpeg_turbo') or features.version('jpg'),
+            'zlib': features.version('zlib')}
 
 
 def sha256(data):
@@ -19,7 +26,8 @@ def sha256(data):
 
 def build_manifest(records, report):
     """records: list of dicts with pack, path, original, overlay, type, size, source_size,
-    source_sha256, crc32, offset. Output is deterministic (no timestamps, sorted)."""
+    source_sha256, crc32, offset and optionally ``extra`` (converter fields such as width, height
+    and format of a texture). Output is deterministic (no timestamps, sorted)."""
     spell = report['code_spellings']
     entries = []
     for r in sorted(records, key=lambda r: (paths.PACK_ORDER[r['pack']], r['path'])):
@@ -27,6 +35,7 @@ def build_manifest(records, report):
              'type': pack.TYPE_NAMES[r['type']], 'size': r['size'],
              'source_size': r['source_size'], 'source_sha256': r['source_sha256'],
              'crc32': r['crc32']}
+        e.update(r.get('extra', {}))
         if r['overlay']:
             e['overlay'] = True
         if r['path'] in spell:
