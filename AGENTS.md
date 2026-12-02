@@ -89,7 +89,7 @@ unzip -l build/vita/game.vpk                 # package contents
 | Original media | `reference/original/scp087b-ee-v4.1/GFX`, `SFX`; RU overlay next to it |
 | Web port hints | `reference/web-port/src/game/`, `reference/web-port/docs/` |
 | Vita API signature / example | `reference/vita/vita-headers/include/psp2/`, `reference/vita/samples/<topic>/` |
-| vitaGL / SoLoud usage | `reference/vita/vitaGL/` (README, `samples/*/Makefile`), `reference/vita/samples/soloud/` |
+| vitaGL / SoLoud usage | `reference/vita/vitaGL/` (README) and the upstream samples in `third_party/vitaGL/samples/*/Makefile`, `reference/vita/samples/soloud/` |
 
 Tips: `.bb` files are Windows-1252 with CRLF: read with `iconv -f cp1252 -t utf-8` and strip `\r`.
 Some comments are Finnish (`parillinen` = even, `pariton` = odd). Skip binary media and

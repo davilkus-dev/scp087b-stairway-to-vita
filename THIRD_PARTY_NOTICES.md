@@ -55,12 +55,11 @@ relicense them. Their provenance is in [reference/PROVENANCE.md](reference/PROVE
 | `reference/vita/vita-headers/` | https://github.com/vitasdk/vita-headers | MIT, Copyright 2017 vitasdk | [licenses/MIT-vita-headers.txt](licenses/MIT-vita-headers.txt) |
 | `reference/vita/libvita2d/` | https://github.com/xerpi/libvita2d | MIT, (c) 2015 Sergi Granell (xerpi) | [licenses/MIT-libvita2d.txt](licenses/MIT-libvita2d.txt) |
 | `reference/vita/samples/` | https://github.com/vitasdk/samples | CC0 1.0 Universal | [licenses/CC0-1.0.txt](licenses/CC0-1.0.txt) |
-| `reference/vita/gxmfun/` | https://github.com/xerpi/gxmfun | No licence file in the snapshot. Check upstream before relying on it. | n/a |
 | `reference/web-port/` | The project owner's own TypeScript port | See its own sources. It vendors `rg_etc1` (zlib) and `stb_dxt` (public domain). | `reference/web-port/tools/vendor/THIRD_PARTY.md` |
 | `reference/original/` | The original game, SCP-087-B Extended Edition v4.1 | Owned by its authors. See below. | n/a |
 
-Some sample media inside `reference/vita/vitaGL/samples/` (models, textures, images) have no licence
-information in the snapshot.
+The vitaGL samples (models, textures, images) and the `gxmfun` sample are not part of this repository.
+The upstream vitaGL samples come with the `third_party/vitaGL` submodule and have their own terms.
 
 ## The original game and the SCP Foundation
 
