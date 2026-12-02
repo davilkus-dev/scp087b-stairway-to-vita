@@ -1,8 +1,9 @@
 # Architecture
 
-**Status:** the boot scene uses the renderer, Vita platform services and a fixed-step simulation;
-the game VPK also carries the four asset packs, which a boot check reads and logs (M2 step 7), and the
-baked shader set that the registry loads and checks at boot (M3 step 3.1, D-133, pending the first bake).
+**Status:** the game VPK carries the four asset packs and the baked shader set (M3 step 3.1, D-133);
+at start the game loads the English texture, mesh and font entries into GPU memory and shows two debug
+screens over them (M3 step 3.2, proposed as D-134, not yet run on a Vita), on the platform layer and the
+fixed-step simulation of M1.
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
 The engine is meant to be reused for the SCP – Containment Breach port later.
@@ -16,16 +17,20 @@ same generation, events, timings, sounds and endings, adapted to 960×544 and Vi
 
 ```
 src/
-  main.cpp      Boot scene, Vita thread setup and render loop.
-  platform/     Raw controls, app lifecycle, Vita time, clock profiles and logging.
+  main.cpp      Boot sequence, Vita thread setup and render loop.
+  platform/     Raw controls, app lifecycle, Vita time, clock profiles, logging, file reads
+                (sceIoRead) and free-memory queries.
   core/         Plain C++ fixed 60 Hz scheduler. Future Blitz maths, RNG and strings.
-  engine/assets Pack reader: opens and validates the four .pak files, looks entries up, reads
-                them, CRC-32. Plain C++17 over std::FILE (no Vita, vitaGL or SoLoud headers).
+  engine/assets Pack reader (opens and validates the four .pak files, looks entries up, reads
+                them, CRC-32) and the decoders of texture, mesh and font entries. Plain C++17 over
+                platform::FileReader (no Vita, vitaGL or SoLoud headers).
   engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
                 camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
+  debug/        Temporary M3 step 3.2 screens and the read-speed comparison; deleted with the
+                renderer test scene of step 3.3 (the comparison as soon as D-134 is decided).
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
@@ -44,8 +49,9 @@ with no desktop build (D-110).
 
 ## Boot scene runtime
 
-- Core 0 owns vitaGL and presents the baked triangle. Core 1 polls the app and pad and
-  advances the simulation. The threads share one atomic horizontal position for this scene.
+- Core 0 owns vitaGL and presents the frames. Core 1 polls the app and pad and advances the
+  simulation. The threads share two atomics for the debug screens: the tick counter (the rotation
+  runs on it) and the buttons that went down since the render thread last looked.
 - `core/fixed_tick` counts elapsed monotonic microseconds at exactly 60 ticks per second.
   Each batch executes up to four ticks and discards any remaining whole ticks. A tick
   counts as late if its successor was already due at the start of its batch.
@@ -79,9 +85,43 @@ with no desktop build (D-110).
   allocation (the decoded table and the path strings, about 32 bytes per entry); reads allocate
   nothing. Decoding an entry (texture, mesh, font, sound) is the job of the loader that owns that
   type, and only the renderer and the audio module may turn the bytes into GPU or SoLoud objects.
-- `main.cpp` runs a boot check on the four packs (a fixed sample of entries, CRC-32 against the
-  table of contents) and logs `ASSETS: OK` or `ASSETS: FAIL <reason>` to `boot.log`. It never
-  stops the boot. It goes away when the real loaders exist.
+- The M2 boot check of `main.cpp` is gone (M3 step 3.2): loading every texture, mesh and font entry
+  and the read comparison replace it.
+
+## File reads and memory queries (M3 step 3.2)
+
+- `platform/file_reader.{h,cpp}`: `platform::FileReader::Open / ReadAt / Close`, `sceIoOpen` and
+  `sceIoRead` in requests of at most 1 MiB (a multiple of 4 KiB, as the pack's entry alignment), one
+  seek only when a read does not continue where the last ended. `assets::Pack` reads its header, table and
+  entries through it, so the engine never includes `<psp2/...>`. It is the single product read path
+  proposed in D-134; the stdio path it replaced is kept only in `debug/read_compare` until the owner's
+  numbers decide (D-015).
+- `platform/memory_info.{h,cpp}`: `sceKernelGetFreeMemorySize` (user RAM, CDRAM, physically contiguous
+  RAM). `engine/render/gpu_memory.{h,cpp}` puts it next to `vglMemFree` of vitaGL's own pools for the log.
+
+## GPU resources (M3 step 3.2)
+
+- `engine/assets/{texture,mesh,font}_entry.{h,cpp}`: plain C++ decoders. Each checks an entry's bytes against the
+  format of [ASSETS.md](ASSETS.md) and returns the layout (mip levels with offsets, node, surface and texture-link
+  records, glyph table) or a `ParseStatus` with a fixed text. The Python twin is `tests/loader_port.py`.
+- `engine/render/{texture,mesh,font}.{h,cpp}`: the only code that turns those layouts into vitaGL objects
+  (DXT levels with `glCompressedTexImage2D`, one vertex and one index buffer per mesh surface, an A8 atlas).
+  `gpu_sizes.h` holds the size rules (vitaGL lays compressed levels out on power-of-two boxes); the loader logs
+  its estimate next to the measured change of `vglMemFree`.
+- `engine/render/resource_set.{h,cpp}`: `ResourceSet::Load(language, log, hook, user)` opens `game.pak` plus
+  `en.pak` or `ru.pak`, reads every entry of the three types with one reusable buffer (sized from the largest
+  entry), uploads, sorts by name and checks that every mesh texture link names a loaded texture. `FindTexture /
+  FindMesh / FindFont(name)` look up by pack path. Any failure stops loading with one `RESOURCES: FAIL <pack>
+  <entry>: <reason>` line and frees everything (D-015, no placeholder). `Unload` deletes every GL object.
+- Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
+  skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
+  English set (`tests/test_loader_port.py` prints the exact numbers).
+- Suspend and resume: vitaGL keeps no shadow copy of texture or buffer memory and has no code for a suspend
+  (checked in `third_party/vitaGL/source`); textures and buffers live in CDRAM and user RAM that the system keeps
+  while the app is suspended in the background. Nothing is re-uploaded on resume; the owner's PS-button test
+  (D-134) is the proof for these screens.
+- `engine/render/painter.{h,cpp}` is a debug-grade immediate-mode painter over the 8 baked programs (2D images and
+  text, one static mesh). It is not the renderer of M3 step 3.3.
 
 ## Shaders and the registry (M3 step 3.1)
 

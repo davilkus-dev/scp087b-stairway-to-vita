@@ -3,13 +3,15 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Asset loading speed (measured 2026-12-02, not blocking)
+## Asset loading speed (measured 2026-12-02, not blocking; M3 step 3.2 tooling in place)
 The M2 boot check read 5.2 MB from `app0:` in 2019 ms on the owner's Vita Slim with SD2Vita
 (about 2.6 MB/s, plain `fread`; D-132). At that rate the full game set (about 60 MB) would take
 about 23 s at Play, against the plan's < 5 s (plan §14). The owner accepts long loading as long
-as the game runs. When the real loaders are written (M3 onwards): measure large direct reads
-(`sceIoRead` into big aligned buffers, or bigger stdio buffers) against `fread`, read on cores
-1-2 while core 0 draws the loading screen (plan §4), and record the numbers in D-108.
+as the game runs. M3 step 3.2 added `sceIoRead` in large requests (`platform/file_reader`) and a debug
+comparison (`debug/read_compare`: stdio, stdio with a 1 MiB buffer, sceIo at 64 KiB, 256 KiB, 1 MiB and 4 MiB,
+stdio again, all CRC-checked) that logs MB/s to `boot.log`. **Open until the owner's numbers are in:** pick the
+one read path (D-134 item 5 lists the lines that go for each outcome), then record the numbers in D-108. Still
+to do after that: read on cores 1-2 while core 0 draws the loading screen (plan §4).
 
 ## Boot sequence (production-grade)
 

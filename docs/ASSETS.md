@@ -1227,6 +1227,58 @@ ASSETS: OK
 Any problem writes `ASSETS: FAIL <reason> (<n> failure(s))` as the last ASSETS line, after the
 per-item lines (`header+toc=<reason>`, `MISMATCH`, `read failed: <reason>`, `not found`).
 
+### Runtime loading (M3 step 3.2)
+
+Proposed as D-134; nothing below has run on a Vita. Code: `src/engine/assets/{texture,mesh,font}_entry.cpp`
+(decoders), `src/engine/render/{texture,mesh,font,resource_set}.cpp` (GPU objects), the Python twin
+`tests/loader_port.py`. The decoders check every rule of the entry formats above and refuse an entry that breaks
+one; the loader stops at the first refusal (D-015).
+
+| Entry | GPU object | Sampler and layout |
+|---|---|---|
+| texture (3D, flag `0x8000` clear) | one `glCompressedTexImage2D` per stored level, `GL_COMPRESSED_RGB_S3TC_DXT1_EXT`, `..RGBA_S3TC_DXT1_EXT` or `..RGBA_S3TC_DXT5_EXT` | minification `LINEAR_MIPMAP_LINEAR` with a chain (`LINEAR` for one level), magnification `LINEAR`; wrap `REPEAT`, `CLAMP_TO_EDGE` on S for flag 16 and on T for flag 32 |
+| texture (2D image, `0x8000`) | one level | `NEAREST` both ways, `CLAMP_TO_EDGE` (Blitz `DrawImage` is an unfiltered copy; S-2 on the Vita showed nearest) |
+| mesh | per surface one `GL_ARRAY_BUFFER` (the stored interleaved block as it is) and one `GL_ELEMENT_ARRAY_BUFFER` (u16) | attribute 0 position (3 floats at 0), 1 UV set 0 (2 floats at 12), 2 UV set 1 (2 floats at its offset, `world_ffp_lm`); front faces clockwise |
+| font | A8 `GL_ALPHA` atlas, level 0 uploaded, `glGenerateMipmap` when the entry stores a chain | magnification `NEAREST`, minification `LINEAR_MIPMAP_LINEAR` (`LINEAR` for one level), clamp |
+
+Findings from reading vitaGL (`third_party/vitaGL/source`, pinned commit):
+
+* **Compressed levels are laid out on power-of-two boxes.** `gpu_alloc_compressed_texture` sizes a texture
+  from `nearest_po2(width)` x `nearest_po2(height)`. A 960 x 540 image therefore takes the memory of
+  1024 x 1024 (524,288 bytes DXT1, stored 259,216), a 640 x 480 image that of 1024 x 512. The six full-screen
+  images and the two `scp` images cost 3.2 MiB instead of 1.8 MiB: the plan's "about 3.5 MiB" (section 12.1)
+  was the right size for the GPU, even though the converter does not pad any more. The earlier note "the
+  GPU-resident set is the stored size" holds for the mip-mapped textures only. `gpu_sizes.h` states the rule.
+* **A8 mip levels are generated, not uploaded.** vitaGL builds the chain of an A8 texture itself
+  (`glGenerateMipmap`), so only level 0 of the font atlas is sent; the stored font chain is the reference for
+  what the generator should produce.
+* **Tail levels of a DXT chain.** For 2 x 2 and 1 x 1 levels the swizzling copy
+  (`sceGxmTransferCopy(w / 4, ...)`) is handed a width of 0. The loader uploads every stored level as the task
+  requires, and the mip strip (page a/6 of the debug screen) shows a wrong tail as noise or a dark square. If it
+  does, the fix is to stop uploading at the 4 x 4 level (one line in `render/texture.cpp`); D-134 asks the owner.
+* **Temporary upload memory** vitaGL allocates during an upload is freed when a frame is swapped, so the
+  loader calls a progress hook (one frame every 2 MiB of stored bytes, three frames at the end).
+
+Expected load numbers (computed by `tests/test_loader_port.py` from the real packs, English set = `game.pak` +
+`en.pak`; the Russian set is the same size). "GPU est." follows `gpu_sizes.h`; the console log also shows what
+`vglMemFree` measured.
+
+| Type | Entries | On disk | GPU est. | RAM kept |
+|---|---:|---:|---:|---:|
+| texture | 39 | 14,337,168 | 16,144,160 | 0 |
+| mesh | 49 | 1,518,688 | 1,398,712 | 992,828 (891,000 collision copies, 101,828 skin section) |
+| font | 2 | 1,417,557 | 1,414,520 | 3,072 (glyph tables) |
+| total | 90 | 17,273,413 | 18,957,392 | 995,900 |
+
+That is about 18.1 MiB on the GPU and 1.0 MiB in RAM against the plan's budget of about 60 MiB (section 11),
+before audio. Largest entry 1,399,605 bytes (`gfx/pretext.ttf.f128`): the loader's one read buffer is
+1,400,832 bytes.
+
+Log lines the loader writes to `boot.log` (the Vita fills in the numbers):
+`RESOURCES: pack ...`, `MEM before loading: ...`, one `RESOURCES: textures|meshes|fonts count= disk= gpu_est=
+gpu_measured= cpu= read_ms= upload_ms= total_ms= read_MBps=` per type, `RESOURCES: total ...`,
+`MEM after loading: ...`, `RESOURCES: OK` or `RESOURCES: FAIL <pack> <entry>: <reason>`.
+
 ### Requirements
 
 1. Input: the reference tree (never modified). Output: generated into the build directory by

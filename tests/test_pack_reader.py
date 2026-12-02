@@ -3,7 +3,8 @@
 tests/pack_reader_port.py repeats src/engine/assets/pack.cpp rule for rule (the reader itself is
 never run on a host: no PC build, D-110). Here the port opens the real packs the pipeline writes,
 and damaged copies of a small pack, one broken rule at a time; other tests keep the port and the C++
-text in step, and check the boot check's sample list (src/main.cpp) against the real packs.
+text in step. (M3 step 3.2 removed the M2 boot check from src/main.cpp: the resource loaders and the
+read comparison, tests/test_loader_port.py, read every texture, mesh and font entry now.)
 """
 import json
 import os
@@ -24,7 +25,6 @@ from pack_reader_port import NOT_FOUND, Status  # noqa: E402
 
 PACK_H = (ROOT / 'src/engine/assets/pack.h').read_text()
 PACK_CPP = (ROOT / 'src/engine/assets/pack.cpp').read_text()
-MAIN_CPP = (ROOT / 'src/main.cpp').read_text()
 
 # Field offsets (docs/ASSETS.md, "Packs and manifest").
 H_MAGIC, H_VERSION, H_SIZE, H_ID, H_COUNT, H_TOC, H_STRINGS, H_STRINGS_SIZE, H_DATA, H_FILE = (
@@ -296,11 +296,13 @@ class TestPortMatchesCpp(unittest.TestCase):
         self.assertIn("c >= '0' && c <= '9'", m.group(1))
 
     def test_reader_layering(self):
-        """Layering rule 8: the reader is plain C++17 with <cstdio>; no platform or library headers."""
+        """Layering rule 8: the reader is plain C++17; its only file access is platform::FileReader
+        (platform/file_reader.h, plain C++ too), so no psp2, vitaGL or SoLoud header and no <cstdio>."""
+        allowed_local = ('pack.h', 'platform/file_reader.h')
         for text in (PACK_H, PACK_CPP):
             for inc in re.findall(r'#include\s+[<"]([^>"]+)[>"]', text):
-                self.assertFalse(inc.startswith(('psp2', 'vita', 'soloud', 'GL', 'EGL')) or
-                                 inc.endswith('.h') and inc not in ('pack.h',), inc)
+                self.assertFalse(inc.startswith(('psp2', 'vita', 'soloud', 'GL', 'EGL')) or inc == 'cstdio', inc)
+                self.assertFalse(inc.endswith('.h') and inc not in allowed_local, inc)
 
     def test_listed_in_game_sources_once(self):
         cmake = (ROOT / 'CMakeLists.txt').read_text()
@@ -346,72 +348,6 @@ class TestRealPacks(unittest.TestCase):
                 self.assertEqual(p.find(b'GFX/PRETEXT.TTF.F128'), NOT_FOUND)   # names are normalised
                 other = (pack_id + 1) % 4
                 self.assertEqual(opened(blob, other)[1], Status.BadPackId)
-
-    def test_sample_list_of_the_boot_check(self):
-        """src/main.cpp samples the first and last entry of every pack plus three named entries,
-        reads them into one static buffer: it must hold the largest and be sized from it."""
-        buffer_bytes = int(re.search(r'kSampleBufferBytes = (\d+);', MAIN_CPP).group(1))
-        named = [(int(p), n) for p, n in re.findall(r'\{(\d), "([^"]+)"\}', MAIN_CPP)]
-        files = re.findall(r'\{"(\w+\.pak)", (\d)\}', MAIN_CPP)
-        self.assertEqual([(f, int(i)) for f, i in files],
-                         [(f'{n}.pak', i) for i, n in enumerate(pack.PACK_NAMES)])
-        self.assertEqual({n for _, n in named}, {'sfx/button.ogg.2d', 'gfx/pretext.ttf.f128',
-                                                 'gfx/npc/mental.b3d.h'})
-        sizes = []
-        for pack_id, name in enumerate(pack.PACK_NAMES):
-            p, status = opened((self.out / f'{name}.pak').read_bytes(), pack_id)
-            self.assertEqual(status, Status.Ok)
-            sizes.append(p.entries[0]['data_size'])
-            sizes.append(p.entries[-1]['data_size'])
-            for pk, path in named:
-                if pk == pack_id:
-                    index = p.find(path.encode())
-                    self.assertNotEqual(index, NOT_FOUND, path)
-                    sizes.append(p.entries[index]['data_size'])
-        largest = max(sizes)
-        self.assertGreaterEqual(buffer_bytes, largest)
-        self.assertEqual(buffer_bytes, (largest + 4095) // 4096 * 4096)   # "sized from the largest"
-        self.assertEqual(len(sizes), 2 * 4 + 3)
-
-    def test_boot_check_log_text(self):
-        """Write the expected boot.log lines to the console when run with -v (for the PR text)."""
-        lines = expected_boot_log(self.out)
-        self.assertEqual(lines[-1], 'ASSETS: OK')
-        if os.environ.get('SHOW_BOOT_LOG'):
-            print('\n'.join(lines))
-
-
-def expected_boot_log(out):
-    """The lines src/main.cpp writes on a good run (the time line has the elapsed milliseconds
-    in place of ``<ms>``), computed through the port from the packs in ``out``."""
-    names = [(f'{n}.pak', i) for i, n in enumerate(pack.PACK_NAMES)]
-    named = [(int(p), n) for p, n in re.findall(r'\{(\d), "([^"]+)"\}', MAIN_CPP)]
-    buffer_bytes = int(re.search(r'kSampleBufferBytes = (\d+);', MAIN_CPP).group(1))
-    lines = [f'ASSETS: checking app0:assets/*.pak, sample buffer {buffer_bytes} bytes']
-    packs = []
-    for file, pack_id in names:
-        p, status = opened((Path(out) / file).read_bytes(), pack_id)
-        assert status == Status.Ok, (file, status)
-        packs.append(p)
-        lines.append(f'ASSETS: pack {file} entries={p.entry_count} size={p.file_size} header+toc=ok')
-
-    def sample(i, how, index):
-        e, p = packs[i].at(index), packs[i]
-        status, data = p.read(index, buffer_bytes)
-        assert status == Status.Ok
-        crc = port.crc32(data) if len(data) < 300000 else zlib.crc32(data)
-        lines.append(f'ASSETS: sample {names[i][0]} [{how}] {p.name(index).decode()} type={e["type"]} '
-                     f'size={e["data_size"]} crc=0x{crc:08x} toc=0x{e["crc32"]:08x} ok')
-    for i, p in enumerate(packs):
-        sample(i, 'first', 0)
-        if p.entry_count > 1:
-            sample(i, 'last', p.entry_count - 1)
-    for pk, path in named:
-        sample(pk, 'name', packs[pk].find(path.encode()))
-    count = sum(1 for ln in lines if ln.startswith('ASSETS: sample '))
-    lines.append(f'ASSETS: {count} samples read and checked in <ms> ms')
-    lines.append('ASSETS: OK')
-    return lines
 
 
 if __name__ == '__main__':

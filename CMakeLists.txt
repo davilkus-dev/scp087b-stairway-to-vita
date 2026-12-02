@@ -59,11 +59,24 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 set(GAME_SOURCES
   src/main.cpp
   src/core/fixed_tick.cpp
+  src/debug/read_compare.cpp
+  src/debug/resource_screen.cpp
+  src/engine/assets/font_entry.cpp
+  src/engine/assets/mesh_entry.cpp
   src/engine/assets/pack.cpp
+  src/engine/assets/texture_entry.cpp
   src/engine/render/boot_renderer.cpp
+  src/engine/render/font.cpp
+  src/engine/render/gpu_memory.cpp
+  src/engine/render/mesh.cpp
+  src/engine/render/painter.cpp
+  src/engine/render/resource_set.cpp
   src/engine/render/shader_registry.cpp
+  src/engine/render/texture.cpp
   src/platform/clock_profile.cpp
+  src/platform/file_reader.cpp
   src/platform/log.cpp
+  src/platform/memory_info.cpp
   src/platform/runtime.cpp
 )
 
@@ -73,8 +86,10 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
+# SceIofilemgr_stub: platform/file_reader.cpp (sceIoOpen / sceIoRead); SceSysmem_stub: platform/memory_info.cpp
+# (sceKernelGetFreeMemorySize). Both are VitaSDK stubs, as the other Sce*_stub libraries.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl pthread SceKernelThreadMgr_stub
-  ScePower_stub SceProcessmgr_stub)
+  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)

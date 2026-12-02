@@ -99,7 +99,8 @@ was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and
 critical (live test before merge).
 
 **Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02). Step 3.1 (shader set,
-baker, stale check) passed on the Vita and is merged; 3.2 is next. One session and one pull request per step; all critical. Loading from SD2Vita is
+baker, stale check) passed on the Vita and is merged; 3.2 (GPU resources from the packs, D-134 Proposed) is in a draft pull request
+and waits for the owner's run on the Vita (read-speed table, memory, both screens). One session and one pull request per step; all critical. Loading from SD2Vita is
 slow (TODO "Asset loading speed").
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,

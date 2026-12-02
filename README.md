@@ -4,10 +4,12 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** the game VPK contains a platform test. A fixed 60 Hz simulation
-moves the baked cyan triangle horizontally with the left stick. Square centres it. The VPK also
-carries the converted asset packs (`app0:assets/*.pak`); at start the game reads a sample of them
-and writes `ASSETS: OK` or `ASSETS: FAIL <reason>` to `ux0:data/DAVG00087/boot.log`.
+**Current stage:** the game VPK contains the M3 step 3.2 resource test (a proposal, not yet run on a
+Vita). At start it compares two ways of reading the packs, loads every English texture, mesh and font
+from `app0:assets/*.pak` into GPU memory and writes the timings and memory use to
+`ux0:data/DAVG00087/boot.log`. Two screens follow: Cross switches between a page of loaded images and
+text and a slowly turning room mesh (L and R change the page). The fixed 60 Hz simulation, pause and
+resume and the clock profiles are unchanged. The boot triangle and the M2 boot check are gone.
 
 PS Vita port by **Davilkus Games**.
 
@@ -57,7 +59,7 @@ The platform log records clock readbacks, lifecycle events and tick counts.
 
 Add `clock_profile = battery_saver` to `ux0:data/DAVG00087/options.ini` before launching
 to select Battery saver clocks. Missing settings and `clock_profile = performance`
-select Performance. Both use the same triangle renderer in this milestone.
+select Performance. Both use the same renderer in this milestone.
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).
@@ -66,7 +68,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 
 ```
 .
-├── src/                    Boot triangle, Vita platform services and fixed tick scheduling
+├── src/                    Vita platform services, fixed tick, asset packs, GPU resources, debug screens
 ├── assets/                 Game resources packed as app0:/assets/...
 ├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
