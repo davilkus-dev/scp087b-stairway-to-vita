@@ -328,6 +328,27 @@ engine derives the name from the `LoadTexture` flags with the rule in `uses.effe
 Clamp flags are part of the name although they only select a sampler state, so two uses that
 differ only in wrapping would store the pixels twice; no such pair exists today.
 
+### D-126 Fidelity: logic exact, assets optimised for the Vita
+Decided by the owner on 2026-12-02. The port must be faithful, but optimised for the Vita:
+- **Logic is critical** and stays the same as the original: tick order, `Rand` call order,
+  timers, collision response, rounding, every value that changes gameplay (refines D-011).
+- **Assets and presentation are not critical.** A change the player would not notice is allowed
+  and kept: storing images opaque when they need no alpha, area-average shrinking, ignoring PC
+  graphics card texture limits, lossy DXT compression, smaller textures as in D-118. Each one is
+  still recorded in a decision and marked `DEVIATION(D-xxx)` in the code.
+- **Logic optimisation comes last.** Rewrites of logic for speed on the Vita that leave the result
+  mathematically the same (SIMD, restructured loops) are done in a pass at the end (M7), after the
+  port behaves like the original, not while porting.
+
+### D-127 Bugs of the original game
+Decided by the owner on 2026-12-02. The goal is the game the developer intended, not the broken
+original. When porting reveals an obvious bug that was clearly not intended (a variable name one
+character off, a feature whose code was commented out or never called), the block is ported
+**as it is** for now, marked `// ORIGINAL-BUG(OB-xxx)`, and logged in
+[ORIGINAL_BUGS.md](ORIGINAL_BUGS.md) with the evidence and the proposed fix. At the end of the
+port the bugs are fixed in one pass and the owner tests each fix for faithfulness. Deliberate
+quirks of the original (D-011) are not bugs and are not logged.
+
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)

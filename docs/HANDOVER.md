@@ -97,6 +97,11 @@ output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pi
 was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
 critical (live test before merge).
 
+**Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
+logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and
+logged in `docs/ORIGINAL_BUGS.md`, fixed in one pass at the end (D-127). `glimpse4.png` becomes
+512x512 (D-124); the next pipeline step must include that change.
+
 ## Licensing status (public repository)
 The repository is public under CC BY-SA 4.0. Third-party notices are in `THIRD_PARTY_NOTICES.md`
 and `licenses/`. Still open, and the owner knows:

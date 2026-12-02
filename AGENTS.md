@@ -73,6 +73,15 @@ unzip -l build/vita/game.vpk                 # package contents
 - Mark origin on ported blocks (`// game.bb:1042-1106 sprint/stamina`). Deliberate differences get
   a decision entry and `// DEVIATION(D-xxx): reason`. Keep original identifiers where practical.
 - When you port a block, update its "Port target" in `docs/SOURCE_MAP.md`.
+- **Logic exact, assets free (D-126).** Game logic (tick order, RNG, timers, collisions, every
+  number that changes gameplay) must match the original. Assets and presentation may be changed
+  for the Vita when the player would not notice (compression, resizing, dropping unused alpha,
+  texture limits): record it in a decision and mark `DEVIATION`. Speed-ups of logic that keep the
+  result mathematically the same (SIMD and similar) wait for the optimisation pass at the end.
+- **Bugs of the original (D-127).** An obvious bug the developer clearly did not intend (a typo'd
+  variable, code commented out by mistake) is ported as it is for now, marked
+  `// ORIGINAL-BUG(OB-xxx)` and logged in `docs/ORIGINAL_BUGS.md`. Fixes come in one pass at the
+  end, each tested by the owner. Do not fix one silently, and do not log deliberate quirks.
 
 ## Code conventions
 - C++17, formatted with the repo `.clang-format`. C only for third-party code.
@@ -89,6 +98,7 @@ unzip -l build/vita/game.vpk                 # package contents
 | Original game logic | `reference/original/scp087b-ee-v4.1/source/game.bb` (+ `server.bb`, `dreamfilter.bb`) |
 | What a Blitz command does | `reference/blitz3d/_release/help/commands/`, then `reference/blitz3d/bbruntime/bbblitz3d.cpp` |
 | Original media | `reference/original/scp087b-ee-v4.1/GFX`, `SFX`; RU overlay next to it |
+| Known bugs of the original (D-127) | `docs/ORIGINAL_BUGS.md` |
 | Web port hints | `reference/web-port/src/game/`, `reference/web-port/docs/` |
 | Vita API signature / example | `reference/vita/vita-headers/include/psp2/`, `reference/vita/samples/<topic>/` |
 | vitaGL / SoLoud usage | `reference/vita/vitaGL/` (README) and the upstream samples in `third_party/vitaGL/samples/*/Makefile`, `reference/vita/samples/soloud/` |
