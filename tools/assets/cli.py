@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, manifest as mf, mesh, pack, paths, plan, textures
+from . import audio, fonts, manifest as mf, mesh, pack, paths, plan, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -74,6 +74,30 @@ def _mesh_jobs(item, report, texture_entries, disk_files):
             for mode in sorted({u.mode for u in found})]
 
 
+def _font_job(item, report):
+    """Picklable job for ``fonts.convert_file``: every LoadFont height the game uses on one font
+    file, with the characters to bake (derived from game.bb)."""
+    found = report['font_uses'].get(item.path)
+    if not found:
+        raise ValueError(f'{item.original}: shipped font, but game.bb never loads it with '
+                         'LoadFont (at a size that is baked)')
+    chars = ''.join(fonts.char_set(item.path, report['font_chars']))
+    return str(item.source), item.path, [(s, chars) for s in sorted({u.size for u in found})]
+
+
+def _convert_fonts(items, report, jobs):
+    """Convert all fonts. Returns {(pack, path): [result dict per size]}; output does not
+    depend on ``jobs``."""
+    todo = [it for it in items if plan.pack_type(it.path) == 'font']
+    work = [_font_job(it, report) for it in todo]
+    if jobs > 1 and len(work) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(work))) as pool:
+            results = list(pool.map(fonts.convert_file, work, chunksize=1))
+    else:
+        results = [fonts.convert_file(w) for w in work]
+    return {(it.pack, it.path): r for it, r in zip(todo, results)}
+
+
 def _media_files(game_dir):
     """Normalised paths of every media file in the game folder: what a model's texture lookup can
     find (a texture file that is not here has no frames in Blitz, cachedtexture.cpp:30-41)."""
@@ -113,6 +137,7 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
     out_dir.mkdir(parents=True, exist_ok=True)
     converted = _convert_textures(items, report, jobs)
     sounds = _convert_sounds(items, report, jobs)
+    fonts_done = _convert_fonts(items, report, jobs)
     texture_entries = {e['path'] for entries in converted.values() for e in entries}
     meshes = _convert_meshes(items, report, texture_entries, jobs, _media_files(game_dir))
     records = []
@@ -149,6 +174,19 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
                         'source_channels': e['source_channels'],
                         'source_rate': e['source_rate'], 'source_frames': e['source_frames'],
                         'clipped': e['clipped'], 'uses': wheres})
+                continue
+            if (name, it.path) in fonts_done:
+                for e in fonts_done[(name, it.path)]:
+                    packed.append((e['path'], pack.TYPE_FONT, e['data'], len(data),
+                                   e['width'], e['height']))
+                    meta[e['path']] = (it, digest, {
+                        'kind': 'font', **e['stats'],
+                        'uses': sorted(u.where for u in report['font_uses'][it.path]
+                                       if u.size == e['size']),
+                        **({'substitute': report['substituted'][paths.blitz_path(it.original)]}
+                           if paths.blitz_path(it.original) in report['substituted'] else {}),
+                        **({'code_spellings': report['code_spellings'][it.path]}
+                           if it.path in report['code_spellings'] else {})})
                 continue
             if (name, it.path) in meshes:
                 modes = sorted({u.mode for u in report['mesh_uses'][it.original]})
@@ -209,7 +247,7 @@ def summary(manifest, out_dir):
     for e in manifest['entries']:
         r = rows.setdefault(e['pack'], {})
         ext = (e['format'] if e['type'] == 'texture' else
-               e['type'] if e['type'] in ('pcm', 'ogg', 'mesh') else e['path'].rsplit('.', 1)[-1])
+               e['type'] if e['type'] in ('pcm', 'ogg', 'mesh', 'font') else e['path'].rsplit('.', 1)[-1])
         c = r.setdefault(ext, [0, 0])
         c[0] += 1
         c[1] += e['size']
@@ -276,6 +314,7 @@ def main(argv=None):
             return 1
         print(summary(m, args.out))
         print(f"missing (stay absent): {', '.join(m['missing']) or '-'}")
+        print('substituted: ' + (', '.join(f'{k} -> {v}' for k, v in m['substituted'].items()) or '-'))
         print(f'[OK] {len(m["entries"])} entries -> {args.out} in {time.time() - t0:.1f} s')
         return 0
     problems = verify(args.out)

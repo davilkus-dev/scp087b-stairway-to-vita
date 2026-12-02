@@ -8,16 +8,18 @@ MANIFEST_VERSION = 1
 
 # Versions of everything that can change output bytes: the pipeline, the pack format, one
 # version per converter (bump it when that converter's output bytes change) and the libraries
-# that decode source files (Pillow for images, ffmpeg for sounds: a different ffmpeg build may
+# that decode source files (Pillow for images, Pillow with its FreeType for the font glyph bitmaps, ffmpeg for sounds: a
+# different FreeType may hint a glyph differently and a different ffmpeg build may
 # decode to different samples). The build cache (step 7) is keyed on this dict.
 def tool_versions():
     import PIL
     from PIL import features
     return {'pipeline': PIPELINE_VERSION, 'pack_format': pack.VERSION,
-            'converters': {'raw': 1, 'texture': 2, 'audio': 1, 'mesh': 2},
+            'converters': {'raw': 1, 'texture': 2, 'audio': 1, 'mesh': 2, 'font': 1},
             'pillow': PIL.__version__,
             'libjpeg_turbo': features.version('libjpeg_turbo') or features.version('jpg'),
             'zlib': features.version('zlib'),
+            'freetype': features.version('freetype2'),
             'ffmpeg': audio.ffmpeg_info()}
 
 
@@ -45,6 +47,7 @@ def build_manifest(records, report):
     return {'manifest_version': MANIFEST_VERSION, 'tools': tool_versions(),
             'entries': entries,
             'missing': report['missing'],
+            'substituted': report['substituted'],
             'missing_model_textures': report['missing_model_textures'],
             'not_shipped': {'unused': report['unused'], 'replaced': report['excluded'],
                             'overlay_without_english_file': report['overlay_unused']}}

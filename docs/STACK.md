@@ -142,7 +142,7 @@ standard library, Pillow (image decoding, glyph rasterising) and `ffmpeg` (decod
 |---|---|
 | `.x`, `.b3d`, `.3ds` | Own binary mesh (+ skin/animation for `mental.b3d`), axes and winding as Blitz3D loads them |
 | `.jpg`, `.png` | DXT1 / DXT5 texture files with mipmaps |
-| `.ttf` (`Pretext.TTF`, substitute for missing `Courier.ttf`) | Bitmap font atlas + metrics at the sizes the game uses |
+| `.ttf` (`Pretext.TTF`, substitute for missing `Courier.ttf`) | `font` entries: A8 bitmap atlas + Blitz/GDI metrics at the sizes the game uses (D-131) |
 | `.ogg` ≤ 5 s | Decoded to 16-bit PCM in our own container (`pcm` entry); mono for 3D sounds, 44.1 kHz (D-121, D-128) |
 | `.ogg` > 5 s, music | Copied as is (lowercase, space-free names, `.2d` / `.3d` suffix per load command) |
 

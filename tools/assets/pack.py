@@ -18,7 +18,8 @@ All integers are little-endian. Layout::
            u32 data_offset (multiple of 4096)   u32 data_size   u32 crc32 (of stored bytes)
            u32 source_size                  u32 meta0, u32 meta1 (0 unless the converter
            sets them: textures store width and height of level 0, sounds the frame count and
-           the sample rate, meshes the vertex count and the triangle count)
+           the sample rate, meshes the vertex count and the triangle count, fonts the atlas
+           width and height)
     strings, zero padding up to data_start, then every entry's bytes at its data_offset,
     zero padding up to the next 4096 boundary after each entry.
 
@@ -39,15 +40,17 @@ PACK_NAMES = ('menu', 'game', 'en', 'ru')
 
 # Entry types. RAW is an unconverted file, OGG Ogg Vorbis bytes (the original file), TEXTURE a
 # converted JPG/PNG (header + DXT levels, see textures.py), PCM a short sound decoded offline
-# (header + int16 samples, see audio.py), MESH a static mesh (surfaces, see mesh.py). The
+# (header + int16 samples, see audio.py), MESH a model (surfaces, see mesh.py), FONT a baked
+# bitmap font (header, glyph table, A8 atlas with mips, see fonts.py). The
 # converters of later steps add their own types here (values are never reused).
 TYPE_RAW = 0
 TYPE_TEXTURE = 1
 TYPE_PCM = 2
 TYPE_OGG = 3
 TYPE_MESH = 4
+TYPE_FONT = 5
 TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_TEXTURE: 'texture', TYPE_PCM: 'pcm', TYPE_OGG: 'ogg',
-              TYPE_MESH: 'mesh'}
+              TYPE_MESH: 'mesh', TYPE_FONT: 'font'}
 
 _HEADER = struct.Struct('<4sHHIIIIIII')   # 40 bytes, padded to HEADER_SIZE
 _ENTRY = struct.Struct('<IHBBIIIIII')

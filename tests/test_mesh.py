@@ -638,7 +638,7 @@ class TestPackIntegration(unittest.TestCase):
         self.assertEqual(pack.TYPE_NAMES[pack.TYPE_MESH], 'mesh')
         self.assertEqual(pack.TYPE_MESH, 4)
         from assets import PIPELINE_VERSION
-        self.assertEqual(PIPELINE_VERSION, 5)
+        self.assertEqual(PIPELINE_VERSION, 6)
         self.assertEqual(mesh.MESH_VERSION, 2)
 
 

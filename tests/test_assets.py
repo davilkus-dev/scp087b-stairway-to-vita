@@ -22,10 +22,13 @@ def image_bytes(fmt, color, size=(8, 8)):
     return out.getvalue()
 
 
+# A real TrueType file stands in for Pretext.TTF (the pipeline reads its tables and rasterises it).
+FONT_FILE = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'
+
 BB = (b'Global a = LoadSound("SFX\\Button.ogg")\r\n'
       b'tex = LoadTexture("GFX\\Wall.JPG")\r\n'
       b'b = LoadSound("SFX\\Gone.ogg")\r\n'
-      b'f = LoadFont("GFX\\pretext.ttf")\r\n'
+      b'f = LoadFont("GFX\\pretext.ttf", 18)\r\n'
       b'For i = 1 To 2 : s = LoadSound("SFX\\Step"+i+".ogg") : Next\r\n'
       b'l = LoadImage("GFX\\launcher.jpg")\r\n'
       b'm = LoadMesh("GFX\\room.x")\r\n'
@@ -46,7 +49,7 @@ def make_game(root, with_overlay=True):
     # Sounds are real Ogg Vorbis (the pipeline decodes them): Button, Step1 and Step2 are short
     # (pcm), Long.ogg is 6 s (stays ogg), Both.ogg is stereo, short and loaded both ways.
     files = {'SFX/Button.ogg': ogg_bytes(4410), 'GFX/Wall.JPG': image_bytes('JPEG', (16, 16, 16)),
-             'GFX/Pretext.TTF': b'font', 'SFX/Step1.ogg': ogg_bytes(2205),
+             'GFX/Pretext.TTF': FONT_FILE.read_bytes(), 'SFX/Step1.ogg': ogg_bytes(2205),
              'SFX/Step2.ogg': ogg_bytes(2205, channels=2), 'SFX/Long.ogg': ogg_bytes(6 * 44100),
              'SFX/Both.ogg': ogg_bytes(3000, channels=2),
              'GFX/launcher.jpg': b'launcher', 'GFX/room.x': ROOM_X,
@@ -127,7 +130,7 @@ class TestSyntheticBuild(unittest.TestCase):
             # Sounds are named <path>.2d (LoadSound) or .3d (Load3DSound), one entry per use.
             self.assertEqual(where, {
                 ('menu', 'sfx/button.ogg.2d'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
-                ('game', 'gfx/pretext.ttf'), ('game', 'sfx/step1.ogg.2d'),
+                ('game', 'gfx/pretext.ttf.f18'), ('game', 'sfx/step1.ogg.2d'),
                 ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),
                 ('game', 'sfx/both.ogg.2d'), ('game', 'sfx/both.ogg.3d'),
                 ('game', 'gfx/room.x.m'), ('game', 'gfx/floor_tex.png.t9')})
@@ -155,6 +158,14 @@ class TestSyntheticBuild(unittest.TestCase):
                              ('mesh', 'mesh', 'LoadMesh', 3, 1, ['gfx/floor_tex.png.t9'],
                               ['game.bb:7 LoadMesh']))
             self.assertEqual(m['tools']['converters']['mesh'], 2)
+            self.assertEqual(m['tools']['converters']['font'], 1)
+            self.assertIn('freetype', m['tools'])
+            font = next(e for e in m['entries'] if e['type'] == 'font')
+            self.assertEqual((font['kind'], font['load_height'], font['blitz'], font['uses'],
+                              font['code_spellings']),
+                             ('font', 18, 'GFX\\Pretext.TTF', ['game.bb:4 LoadFont'],
+                              ['GFX\\pretext.ttf']))
+            self.assertEqual(m['substituted'], {})
             self.assertIn('version', m['tools']['ffmpeg'])
             wall = next(e for e in m['entries'] if e['pack'] == 'en')
             self.assertEqual(wall['blitz'], 'GFX\\Wall.JPG')
@@ -163,7 +174,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 5)
+            self.assertEqual(m['tools']['pipeline'], 6)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 
@@ -199,8 +210,9 @@ class TestRealTree(unittest.TestCase):
         for it in self.items:
             by.setdefault(it.pack, []).append(it)
         # 239 files - 33 unused - 8 replaced (7 launcher images, player.jpg) = 198 distinct
-        # paths; 28 of them also exist in the Russian overlay (35 minus 7 launcher images).
-        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 198)
+        # paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 199 items; 28 of
+        # them also exist in the Russian overlay (35 minus 7 launcher images).
+        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 199)
         self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (1, 28, 28))
         self.assertEqual(len(self.report['unused']), 33)
         self.assertEqual(len(self.report['excluded']), 8)
@@ -209,11 +221,14 @@ class TestRealTree(unittest.TestCase):
     def test_missing_and_odd_names(self):
         paths_ = {(i.pack, i.path) for i in self.items}
         self.assertIn(('game', 'gfx/pretext.ttf'), paths_)          # code says pretext.ttf
+        self.assertIn(('game', 'gfx/courier.ttf'), paths_)          # missing file: Liberation Mono (D-103)
         self.assertIn(('game', 'sfx/music/deep_hell.ogg'), paths_)       # plan names (no suffix yet)
         self.assertIn(('menu', 'sfx/button.ogg'), paths_)
-        self.assertEqual({p for _, p in paths_} & {'gfx/courier.ttf', 'sfx/monsters/act_radio6.ogg',
+        self.assertEqual({p for _, p in paths_} & {'sfx/monsters/act_radio6.ogg',
                                                     'sfx/events/transision.ogg'}, set())
-        self.assertEqual(len(self.report['missing']), 3)
+        self.assertEqual(self.report['missing'], ['SFX\\Events\\transision.ogg',
+                                                  'SFX\\Monsters\\act_radio6.ogg'])
+        self.assertEqual(list(self.report['substituted']), ['GFX\\Courier.ttf'])
         self.assertEqual(self.report['code_spellings']['gfx/pretext.ttf'], ['GFX\\pretext.ttf'])
 
     def test_real_files_roundtrip(self):
