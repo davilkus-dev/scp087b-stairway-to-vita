@@ -17,7 +17,7 @@ Blitz primitives); asset pipeline next.
    only after the owner confirms the game is closed and VitaShell USB mode is on. Never bypass the
    ownership check. Write only inside the app folder or `ux0:data/<TITLEID>*`.
 4. **Never change `VITA_TITLEID` or `GAME_OWNER`** in `cmake/Game.cmake`.
-5. **Do not implement an Open decision** (currently D-108 performance targets). Proposed decisions
+5. **Do not implement an Open decision** (currently D-108 performance targets, D-123 SPACEBAR prompts). Proposed decisions
    (D-010, D-011, D-104) may be followed, but confirm before building anything large on them. You may
    add options or evidence to `docs/DECISIONS.md`. Only the owner moves a decision to Accepted.
 6. **One implementation per subsystem, no fallbacks (D-015).** Use only the libraries in
