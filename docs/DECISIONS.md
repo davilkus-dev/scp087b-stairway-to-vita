@@ -123,6 +123,7 @@ hard GDI glyphs. The source font and its licence are in `tools/font_sources/libe
 Textures: DXT1 (opaque) / DXT5 (alpha) with mipmaps. Meshes: own binary format (with skinning
 and animation for `mental.b3d`), keeping Blitz3D axes and winding. Audio: original Ogg Vorbis
 files, renamed to lowercase space-free paths; re-encode only if measurements require it.
+Refined by D-121: sounds of 5 s or less are decoded offline to 16-bit PCM (not re-encoded).
 
 ### D-109 System services: direct Vita APIs
 Controls, power/clock, time, file paths and logging use `<psp2/...>` APIs inside
@@ -254,6 +255,20 @@ game are not distributed.
 
 Still open: authorship of the remaining textures, models and sounds, and the music tracks tagged
 differently ("Deep Hell", "Elevator").
+
+### D-121 Asset pipeline: host tools, audio split and output location
+Decided by the owner on 2026-12-02 for M2:
+- **Pillow** may be used by the texture and font converters, only to decode JPG/PNG and to
+  rasterise TTF glyphs. Resizing to power of two, mipmaps and DXT1/DXT5 compression are our own
+  Python code, so the output is deterministic and does not depend on the Pillow version.
+- **Short sound effects are decoded offline** to 16-bit PCM in our own container (plan §12.2),
+  which refines D-107: sounds of 5 s or less are decoded with the host `ffmpeg` command
+  (installed in WSL with `apt`); downmixing (mono for sounds loaded with `Load3DSound`) and
+  resampling (48 kHz and 22.05 kHz to 44.1 kHz) are our own Python code. Longer sounds and music
+  stay the original Ogg bytes, renamed only. Vorbis is never re-encoded.
+- **Converted assets are generated, not committed.** `build.sh` runs the converters into the
+  build directory with a cache keyed on input file hashes and tool versions; the packs are added
+  to the VPK from there. Nothing converted from `reference/` is committed to `assets/`.
 
 ### D-115 Verification of Blitz primitives on Vita
 

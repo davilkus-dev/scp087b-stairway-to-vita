@@ -8,8 +8,15 @@ section is your job description.
 ## Who is who
 - **Owner** ("Davilkus Games"): decides, tests on the real PS Vita (a Vita Slim) and merges nothing
   without saying so. Works on Windows 11 with WSL2 Ubuntu; the repository lives in WSL.
-- **Worker**: a separate Codex agent that writes code on `codex/*` branches and opens draft pull
-  requests. It cannot run the Vita and has no VitaSDK in its environment, so it syntax-checks only.
+- **Worker**: a separate **online** agent session (Claude Code on the web, currently Claude Sonnet;
+  earlier Codex) that writes code on its own branch and opens draft pull requests. Like you, it
+  has **only access to this repository**: no access to the owner's PC, WSL, SD card or Vita, and
+  no VitaSDK, so it syntax-checks only. A Claude Code web session can push only to the branch it
+  is given, so give it **one step per session**.
+- **Everything on the desktop and on the Vita is done by the owner by hand**: builds with VitaSDK,
+  deploys, installing host packages in WSL, reading logs from the card. Prompts for you or the
+  worker must never assume access to the owner's files; ask the owner to run commands and paste
+  the output.
 - **You**: review the worker's pull requests, tell the owner exactly how to test them on the Vita,
   merge when the owner says so, keep the docs and decisions honest, and write the prompts the owner
   pastes to the worker. You do not write large features yourself unless asked.
