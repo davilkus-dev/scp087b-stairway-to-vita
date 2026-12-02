@@ -332,6 +332,11 @@ DX7 equations. All shaders are written once, compiled offline by `tools/shader_b
 | 8 | `post_final` | Final pass to the display | **Display gamma** `rgb^(1/γ)`, γ from Settings (default 1.0 = identity); new console setting, separate from the original Brightness |
 | — | vitaGL built-ins | Clear, blit | Already precompiled in vitaGL |
 
+**M3 step 3.1 (D-133, proposed):** the table above is implemented as eight programs. `world_ffp` is baked in two
+variants only, one texture and two textures with the second on UV set 1 (`world_ffp_lm`), because that is all the
+converted data uses (`tools/shader_variants.py`); alpha test, vertex colours and zero textures are not baked. `sign_text`
+lights its text colour like the sign texture, and `fx_blur` has no fog (the blur sprite's camera has none).
+
 Brightness vs gamma: **Brightness** (original, 10–150) changes `AmbientLight`, exactly as the
 original. **Display gamma** (new) is post-processing only, so the game logic is untouched. The
 first-launch calibration screen ([TODO.md](TODO.md#brightness-setup-on-first-launch)) sets gamma.

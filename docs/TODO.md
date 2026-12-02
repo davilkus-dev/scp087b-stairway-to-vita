@@ -52,8 +52,14 @@ Targets to measure on hardware and record in D-108: time to first image, time to
   vitaGL build with `NO_DEBUG=1 NO_SPLASHSCREEN=1` (D-101).
 - The game boot test uses the baker's triangle program packaged in the game VPK. The owner verified it
   on a Vita Slim with the shader compiler unavailable.
-- Add the production shader set and source manifest to `tools/shader_baker/` before packaging the
-  final boot artwork.
+- **M3 step 3.1 (proposed, D-133; not yet baked or run on a Vita):** eight programs in
+  `src/engine/render/shaders/`, the production Shader Baker (`tools/shader_baker/README.md`), the stale-binary
+  check `tools/check_shaders.py` and the boot-time `shader_registry` (`SHADERS: OK` in `boot.log`). Next steps:
+  3.2 GPU resources from the packs, 3.3 Blitz camera, entities and render states, 3.4 stacked floors and culling,
+  3.5 the 2D layer and effects, 3.6 floor signs. The owner bakes on the Vita; the maintainer commits the baked files;
+  until then the game package build stops at the shader check by design.
+- Open details for those steps are listed at the end of D-133 (fog with start = end, 8-bit packing of ambient and fog
+  colour, render-target orientation, A8 atlas upload).
 
 ## Brightness setup on first launch
 

@@ -1,6 +1,7 @@
 #include "core/fixed_tick.h"
 #include "engine/assets/pack.h"
 #include "engine/render/boot_renderer.h"
+#include "engine/render/shader_registry.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
@@ -317,6 +318,10 @@ int main() {
         bootLog.Write("%s\n", error);
         bootLog.Flush();
     }
+
+    // M3 step 3.1: load and check the baked game shaders. The result is only logged: a failure never stops the
+    // boot, so the triangle scene still appears and the owner can read the log.
+    shader_registry::Load(bootLog);
 
     Simulation simulation{profile, error == nullptr, platformLog};
     Simulation *arg = &simulation;

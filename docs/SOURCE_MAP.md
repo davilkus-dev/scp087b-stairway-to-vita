@@ -53,13 +53,13 @@ chat, `UpdateLights`) is MP-only.
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
 | 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/camera`, `engine/audio` |
-| 479–481 | Includes; `CreateBlurImage()` | yes | `engine/fx_blur` |
+| 479–481 | Includes; `CreateBlurImage()` | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
 | 484–503 | Ambient light, player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
 | 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
 | 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
 | 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` |
 | 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
-| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` |
+| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133) |
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
 | 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | `game/state` |
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
@@ -91,7 +91,7 @@ chat, `UpdateLights`) is MP-only.
 | 1269 | `Kill()` while `KillTimer > 0` | yes | `game/death` |
 | 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | `core/fixed_tick`, called by the simulation thread |
 | 1283 | `UpdateWorld : RenderWorld` | yes | `engine/` |
-| 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` |
+| 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
 | 1304–1347 | Chat, client timeout | MP | — |
 | 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
 | 1843–1848 | "Can't pause on this floor" text | yes | `game/pause` |

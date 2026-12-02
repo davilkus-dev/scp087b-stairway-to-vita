@@ -20,9 +20,10 @@ launching. For probes installed before ownership markers were added, follow the 
 
 ## Run on hardware
 
-1. Install both updated VPKs. With the shader compiler available, run **Shader Baker** again.
-   A green screen confirms it wrote both `probe.bin` and `texture.bin` under
-   `ux0:data/DAVG00087-shaders/`. Fully close the baker.
+1. Install both updated VPKs. With the shader compiler available, run **Shader Baker** again
+   ([its README](../shader_baker/README.md): since M3 step 3.1 it bakes the game's shader set too).
+   The list shows a green mark per program and the line `PASS: WROTE ALL PROGRAMS AND MANIFEST.JSON`; it
+   wrote `probe.bin` and `texture.bin` under `ux0:data/DAVG00087-shaders/`. Press Cross to leave the baker.
 2. Run **Graphics Probe** with `libshacccg.suprx` unavailable, as described in D-101. A moving
    cyan triangle on a dark background passes **S-5**. Re-bake when the shader source or vitaGL
    build changes.
@@ -55,8 +56,8 @@ If either app shows a solid red screen or a result differs from the description,
 firmware and failing step. A photo of the screen helps distinguish panel corruption from a
 missing texture.
 
-Shader Baker publishes the two programs as a pair after both have compiled and both temporary
-files have been written. If an interrupted bake leaves `E:\data\DAVG00087-shaders\bake-pending`,
-keep the directory and run Shader Baker again with the compiler available before copying or
-using the exports. A green screen confirms that both new files are ready. If recovery fails,
-keep the files in the pending directory and check `baker.log`.
+Shader Baker publishes all its files (the two probe programs, the game's programs and `manifest.json`) together
+after every program has compiled and every temporary file has been written. If an interrupted bake leaves
+`E:\data\DAVG00087-shaders\bake-pending`, keep the directory and run Shader Baker again with the compiler
+available before copying or using the exports. The final `PASS` line confirms that the new files are ready. If
+recovery fails, keep the files in the pending directory and check `baker.log`.
