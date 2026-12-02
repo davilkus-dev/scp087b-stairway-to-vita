@@ -79,7 +79,8 @@ unzip -l build/vita/game.vpk                 # package contents
 - List every source file explicitly in `CMakeLists.txt` (`GAME_SOURCES`); no globbing.
 - No per-frame heap allocation in gameplay code; load assets before gameplay.
 - Assets in `assets/`, lowercase, no spaces, `;` or `=` in paths. `assets/**/README.md` is not packaged.
-- Python tools: standard library only (Pillow only for `make_art.py` and `make_manual.py`); they
+- Python tools: standard library only, except Pillow (art, manual, texture and font converters) and
+  the `ffmpeg` command for decoding short sound effects (D-121); they
   must not modify `reference/`. Layout and dependency direction: `docs/ARCHITECTURE.md`.
 
 ## Where things are

@@ -54,8 +54,8 @@ decision D-106.
 Formats are decided (D-107, [STACK.md](STACK.md#content-pipeline-offline-in-wsl)); the
 converters are not written yet. Requirements:
 
-1. Input: the reference tree (never modified). Output: a generated tree that is either
-   committed under `assets/` or produced into the build directory — decide once.
+1. Input: the reference tree (never modified). Output: generated into the build directory by
+   `build.sh`, cached on input hashes, never committed (D-121).
 2. Deterministic: same input → byte-identical output; record tool versions.
 3. Only ship files the inventory marks as used, plus the RU overlay if D-106 says so.
 4. Lowercase, `/`-separated, space-free output paths; keep a manifest mapping original Blitz
@@ -68,8 +68,9 @@ converters are not written yet. Requirements:
    folder) document format quirks (DeleD `;;,` typo, material names with spaces).
 6. Textures: DXT1 for opaque, DXT5 when the image has alpha, with mipmaps; check how vitaGL
    handles non-power-of-two sizes before deciding whether to resize.
-7. Audio: the original Ogg Vorbis files, renamed only. SoLoud streams music (`WavStream`) and
-   decodes short effects once (`Wav`).
+7. Audio: sounds of 5 s or less are decoded offline to 16-bit PCM (mono for `Load3DSound`,
+   44.1 kHz) with `ffmpeg` plus our own downmix/resample code; longer sounds and music stay the
+   original Ogg bytes, renamed only, streamed with `WavStream` (D-121, plan §12.2).
 8. Fonts: TTF → bitmap atlas + metrics at the sizes the game uses (D-103).
 
 Large originals stay out of `assets/` until the pipeline decides their final form.

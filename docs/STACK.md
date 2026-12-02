@@ -134,15 +134,17 @@ time, file paths (`app0:` read-only, `ux0:data/DAVG00087/` writable), logging. N
 
 ## Content pipeline (offline, in WSL)
 
-Python tools under `tools/`, reading `reference/original/` and writing converted files that end
-up in `assets/` (exact location decided with the first converter):
+Python tools under `tools/`, reading `reference/original/` and writing converted files into the
+build directory, run by `build.sh` with an input-hash cache (D-121). Host dependencies: Python
+standard library, Pillow (image decoding, glyph rasterising) and `ffmpeg` (decoding short sounds).
 
 | Input | Output |
 |---|---|
 | `.x`, `.b3d`, `.3ds` | Own binary mesh (+ skin/animation for `mental.b3d`), axes and winding as Blitz3D loads them |
 | `.jpg`, `.png` | DXT1 / DXT5 texture files with mipmaps |
 | `.ttf` (`Pretext.TTF`, substitute for missing `Courier.ttf`) | Bitmap font atlas + metrics at the sizes the game uses |
-| `.ogg` | Copied as is (lowercase, space-free names) |
+| `.ogg` ≤ 5 s | Decoded to 16-bit PCM in our own container; mono for 3D sounds, 44.1 kHz (D-121) |
+| `.ogg` > 5 s, music | Copied as is (lowercase, space-free names) |
 
 Paths are normalised (lowercase, `/`, no spaces); a manifest maps original Blitz paths to
 packaged ones. See [ASSETS.md](ASSETS.md).

@@ -8,8 +8,15 @@ section is your job description.
 ## Who is who
 - **Owner** ("Davilkus Games"): decides, tests on the real PS Vita (a Vita Slim) and merges nothing
   without saying so. Works on Windows 11 with WSL2 Ubuntu; the repository lives in WSL.
-- **Worker**: a separate Codex agent that writes code on `codex/*` branches and opens draft pull
-  requests. It cannot run the Vita and has no VitaSDK in its environment, so it syntax-checks only.
+- **Worker**: a separate **online** agent session (Claude Code on the web, currently Claude Sonnet;
+  earlier Codex) that writes code on its own branch and opens draft pull requests. Like you, it
+  has **only access to this repository**: no access to the owner's PC, WSL, SD card or Vita, and
+  no VitaSDK, so it syntax-checks only. A Claude Code web session can push only to the branch it
+  is given, so give it **one step per session**.
+- **Everything on the desktop and on the Vita is done by the owner by hand**: builds with VitaSDK,
+  deploys, installing host packages in WSL, reading logs from the card. Prompts for you or the
+  worker must never assume access to the owner's files; ask the owner to run commands and paste
+  the output.
 - **You**: review the worker's pull requests, tell the owner exactly how to test them on the Vita,
   merge when the owner says so, keep the docs and decisions honest, and write the prompts the owner
   pastes to the worker. You do not write large features yourself unless asked.
@@ -84,8 +91,11 @@ is next: converters for textures (DXT with mipmaps), meshes (own binary format, 
 `mental.b3d`), audio (the original Ogg files, renamed), baked bitmap fonts and a package manifest,
 all offline Python under `tools/` with host tests of the converters, and nothing running on a PC
 beyond those tools (D-110). Asset sizes and formats are in plan sections 12 to 14, odd and missing
-assets in section 13 (`python3 tools/asset_inventory.py` cross-checks them). No task has been given
-to the worker for it yet: ask the owner, then write the worker's prompt.
+assets in section 13 (`python3 tools/asset_inventory.py` cross-checks them). Host tools and the
+output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pil` in WSL on
+2026-12-02. The M2 worker prompt (seven steps, one worker session and one pull request per step)
+was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
+critical (live test before merge).
 
 ## Licensing status (public repository)
 The repository is public under CC BY-SA 4.0. Third-party notices are in `THIRD_PARTY_NOTICES.md`
