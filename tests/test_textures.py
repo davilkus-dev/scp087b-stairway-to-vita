@@ -211,7 +211,7 @@ class TestResize(unittest.TestCase):
                          [1, 2, 4, 128, 1024, 1024, 2048])
         self.assertEqual(textures.texture_size(567, 567), (512, 512))        # D-118
         self.assertEqual(textures.texture_size(74, 202), (128, 256))         # Blitz: next POT
-        self.assertEqual(textures.texture_size(434, 529), (512, 1024))
+        self.assertEqual(textures.texture_size(434, 529), (512, 512))        # D-124 glimpse4
         self.assertEqual(textures.texture_size(1024, 1024), (1024, 1024))
         self.assertEqual(textures.texture_size(2500, 640), (1024, 1024))     # cap at 1024
 
@@ -266,9 +266,45 @@ class TestResize(unittest.TestCase):
                          [(1024, 1024), (512, 512), (256, 256), (2, 2), (1, 1)])
         self.assertEqual(len(chain(512, 1024)), 11)
         self.assertEqual(chain(512, 1024)[-3:], [(2, 4), (1, 2), (1, 1)])
+        self.assertEqual(len(chain(512, 512)), 10)
         self.assertEqual(len(chain(128, 256)), 9)
         self.assertEqual(chain(4, 1), [(4, 1), (2, 1), (1, 1)])
         self.assertEqual(chain(1, 1), [(1, 1)])
+
+    def test_glimpse4_mixed_resize_order(self):
+        # D-124: width stretched (nearest) first, then the height area average, one axis.
+        w, h = 434, 529
+        src = bytes((x * 7 + y * 13 + c * 29) & 255 for y in range(h) for x in range(w)
+                    for c in range(4))
+        out = textures.fit(src, w, h, 512, 512)
+        wide = resize.stretch_nearest(src, w, h, 512, h)
+        self.assertEqual(out, resize.resample_area(wide, 512, h, 512, 512))
+        self.assertEqual(len(out), 512 * 512 * 4)
+        # a constant column pattern survives the height average unchanged
+        flat = bytes([10, 20, 30, 40]) * (w * h)
+        self.assertEqual(textures.fit(flat, w, h, 512, 512), bytes([10, 20, 30, 40]) * (512 * 512))
+        with self.assertRaises(textures.ConversionError):      # width shrinking, height growing
+            textures.fit(bytes(8 * 4 * 4), 8, 4, 4, 8)
+
+    def test_glimpse4_entry_size_and_mips(self):
+        # grey alpha is computed on the source pixels, before any resize (D-124)
+        w, h = 434, 529
+        img = Image.new('RGB', (w, h))
+        px = img.load()
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = ((x * 3) & 255, (y * 5) & 255, (x + y) & 255)
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / 'glimpse4.png'
+            img.save(path)
+            res = textures.convert_texture(path, 11)
+        self.assertEqual((res['width'], res['height'], res['mips']), (512, 512, 10))
+        self.assertEqual((res['source_width'], res['source_height']), (434, 529))
+        self.assertEqual(res['format'], dxt.FORMAT_DXT5)
+        head, body = textures.parse_entry(res['data'])
+        self.assertEqual(head['mips'], 10)
+        self.assertEqual(len(body), sum(
+            dxt.level_size(max(1, 512 >> i), max(1, 512 >> i), dxt.FORMAT_DXT5) for i in range(10)))
 
     def test_mip_is_floor_of_the_mean_like_blitz(self):
         # ddutil.cpp:155-235: floor((p1+p2+p3+p4)/4) per channel, alpha included
@@ -504,7 +540,7 @@ class TestConversion(unittest.TestCase):
         with self.assertRaises(textures.ConversionError):
             textures.decode(self.dir / 'deep.png')
         with self.assertRaises(textures.ConversionError):
-            textures.fit(bytes(4 * 8 * 8), 8, 8, 16, 4)
+            textures.fit(bytes(4 * 8 * 8), 8, 8, 4, 16)    # width shrinks, height grows
 
     def test_pack_roundtrip_of_texture_entries(self):
         src = gradient_png(self.dir / 'p.png', 16, 16)
@@ -582,7 +618,8 @@ class TestRealTreeConversion(unittest.TestCase):
         for n in ('173', 'clothwander', 'eyekiller', 'mental', 'unknown'):
             r = by_path[('game', f'gfx/npc/{n}.jpg.t9')]
             self.assertEqual((r['width'], r['height']), (512, 512))
-        self.assertEqual(by_path[('game', 'gfx/npc/glimpse4.png.t11')]['height'], 1024)
+        g4 = by_path[('game', 'gfx/npc/glimpse4.png.t11')]
+        self.assertEqual((g4['width'], g4['height']), (512, 512))                  # D-124
         for pk in ('en', 'ru'):
             for i in range(1, 6):
                 r = by_path[(pk, f'gfx/intro{i}.jpg.img')]

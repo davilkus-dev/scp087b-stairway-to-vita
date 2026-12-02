@@ -313,9 +313,13 @@ each marked `DEVIATION(D-124)` where it is coded:
    nobody has looked at the textures on a Vita yet.
 
 **`npc/glimpse4.png` at 512x512 (owner, 2026-12-02), an extension of D-118:** the 434x529 image
-is stored as 512x512 instead of Blitz's 512x1024 (0.17 MiB instead of 0.67 MiB with mips). Texture
-coordinates are normalised, so the shape on screen does not change; only 17 rows of vertical
-detail are lost. Not yet implemented: the next pipeline step changes it.
+is stored as 512x512 instead of Blitz's 512x1024. Texture coordinates are normalised, so the shape
+on screen does not change; only 17 rows of vertical detail are merged. **Implemented in M2 step 3**
+(grey alpha on the source pixels, nearest stretch of the width 434 to 512, exact area average of the
+height 529 to 512, then the 10-level mip chain and DXT5; `textures.fit`, marked `DEVIATION(D-124)`):
+`gfx/npc/glimpse4.png.t11` is 349,568 bytes (0.33 MiB, not the 0.17 MiB first written here: that
+was a DXT1 figure; the 512x1024 entry was 0.67 MiB). RGB PSNR of the DXT step 30.83 dB (was 33.22 dB
+at 512x1024), alpha 43.70 dB (was 46.29 dB).
 
 ### D-125 Texture entry format and names (M2 step 2)
 Proposed by the M2 worker and accepted by the owner on 2026-12-02; layout in [ASSETS.md](ASSETS.md#output). One entry type
@@ -327,6 +331,41 @@ with different flag sets (or as texture and as image, like `sign.jpg`) gets one 
 engine derives the name from the `LoadTexture` flags with the rule in `uses.effective_flags`.
 Clamp flags are part of the name although they only select a sampler state, so two uses that
 differ only in wrapping would store the pixels twice; no such pair exists today.
+
+### D-128 Audio conversion and entry format (M2 step 3)
+Proposed by the M2 worker, not yet accepted by the owner; rules, measurements and the Blitz/FMOD
+evidence in [ASSETS.md](ASSETS.md#audio-m2-step-3). It applies D-121 (5 s split, ffmpeg decode, own
+downmix and resampler, Ogg bytes unchanged above 5 s) and D-107. Choices it adds:
+1. **Names.** Every sound entry is `<normalised path>.2d` (`LoadSound`) or `.3d` (`Load3DSound`),
+   one entry per distinct use of a file, `pcm` and `ogg` alike. The load command decides, as in
+   `gxaudio.cpp:217`; the play command (`PlaySound` or `EmitSound`) does not. The suffix is not
+   cosmetic: the same path is `pcm` in one language and `ogg` in the other for `radio2.ogg` and
+   `goright.ogg`, so a plain name would force the engine to try two.
+2. **Entry type 2 `pcm`**: 16-byte header (rate, frames, channels, sample format, source channels,
+   source rate) and interleaved little-endian int16. TOC `meta0` frame count, `meta1` rate.
+3. **Short means 5.0 s or less of frames decoded by ffmpeg** (`frames <= 5 x rate`). For all 130 shipped
+   files this equals the granule position written in the Ogg stream (tested), so the line is
+   the encoder's own length.
+4. **Resampler**: Kaiser-windowed sinc (beta 9, 128 taps, stop band starting at the lower Nyquist
+   frequency, exact unity DC per phase, taps on a 2^-32 grid, `math.fsum`). Stereo to mono is the
+   plain (L+R)/2; int16 is `round(x x 32768)` half to even with clipping, no dither.
+5. **Report groups** `short` / `medium` / `music` (music: longer than 20 s, which reproduces the
+   plan's "17 tracks, 19.3 min"). The groups label the report only; they change no byte.
+
+Deliberate differences from the original, each marked `DEVIATION(D-128)` where it is coded:
+- Blitz loads every sound through FMOD 3 and resamples to the mixer's 44.1 kHz at play time; we
+  decode and resample offline (D-121). The samples are not bit-identical to FMOD's own decode.
+- A 3D sound is mixed to mono at load by FMOD (`FSOUND_FORCEMONO`); that FMOD takes the plain
+  average is **not verified** (no FMOD in `reference/`). 3D sounds that stay Ogg (26 entries, 13 of
+  them stereo) are not down-mixed by the converter: the engine must play them as mono.
+- 3D-loaded copies the game never plays (`dontlook*.ogg.3d`) ship because the inventory marks the
+  files as used (0.16 MiB English, 0.30 MiB Russian). The owner may drop them.
+
+Options for the owner, if the 13 stereo 3D Ogg entries are a problem for the engine: (a) the engine
+down-mixes at play time (no change here); (b) raise the 5 s limit for 3D sounds so they become mono
+`pcm`: the 10 stereo ambients (96 s in the English set) would take 8.1 MiB as mono int16 instead of
+1.4 MiB of Ogg (calculated, not built), and `radiomusic.ogg` (250 s, 22.05 kHz stereo, 3D) would be
+21 MiB, so it stays Ogg either way. Evidence only; nothing was built on (b).
 
 ### D-126 Fidelity: logic exact, assets optimised for the Vita
 Decided by the owner on 2026-12-02. The port must be faithful, but optimised for the Vita:

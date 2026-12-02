@@ -27,7 +27,9 @@ FORMAT_NAMES = dxt.FORMAT_NAMES
 MAX_TEXTURE = 1024          # plan 12.1: power of two, maximum 1024
 # D-118: the 567x567 NPC textures are stored 512x512 (Blitz would stretch them to 1024).
 # DEVIATION(D-124): shrunk by an area average (Blitz only ever stretches up).
-SIZE_OVERRIDES = {(567, 567): (512, 512)}
+# DEVIATION(D-124): npc/glimpse4.png (434x529) is stored 512x512, not Blitz's 512x1024
+# (owner, 2026-12-02): width stretched up like Blitz, height shrunk by an area average.
+SIZE_OVERRIDES = {(567, 567): (512, 512), (434, 529): (512, 512)}
 
 
 class ConversionError(ValueError):
@@ -87,14 +89,21 @@ def texture_size(w, h):
 def fit(rgba, w, h, dw, dh):
     """Resize to (dw, dh): Blitz-style nearest stretch when growing (ddutil.cpp:518-520), area
     average when shrinking (DEVIATION(D-124): Blitz never shrinks a texture; the screen-size
-    images are scaled by it at run time, with bilinear filtering). One axis growing while the
-    other shrinks is not needed and not supported."""
+    images are scaled by it at run time, with bilinear filtering).
+
+    Width growing while the height shrinks (glimpse4.png 434x529 -> 512x512, D-124) is done in
+    that order: nearest stretch of the width first, then the exact area average of the height
+    (one axis, ``resize.resample_area`` with an unchanged width). The opposite mix (width
+    shrinking, height growing) is not needed and not supported."""
     if (dw, dh) == (w, h):
         return rgba
     if dw >= w and dh >= h:
         return resize.stretch_nearest(rgba, w, h, dw, dh)
     if dw <= w and dh <= h:
         return resize.resample_area(rgba, w, h, dw, dh)
+    if dw > w and dh < h:
+        wide = resize.stretch_nearest(rgba, w, h, dw, h)
+        return resize.resample_area(wide, dw, h, dw, dh)
     raise ConversionError(f'cannot resize {w}x{h} to {dw}x{dh}')
 
 

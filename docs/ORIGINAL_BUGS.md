@@ -39,6 +39,18 @@ Not bugs in play; recorded so nobody mistakes them for missing features.
 - `FreeEntity testmap` (`game.bb:2785`): `testmap` is never created, and Blitz ignores a null entity.
 - Never called: `CurveValue#` (1882), `GetMentalRoomMesh` (2192; only a commented-out call at `server.bb:260`), `DrawFloorMarkers` (2799), `CheckHit` (2871), `WordWrap%` (5601). Unused constant `ACT_KALLE` (507).
 - Loaded but never used (from one earlier session's scan, not all re-checked): sounds `BellSFX`, `DamageSFX`, `SoundSFX`, `SoundSFXReverb`, `ActRadioSFX`, `TransisionSFX` (the last two point at missing files); `whitetexture`; several variables and type fields.
+- Sounds loaded with `LoadSound` (2D) but played with `EmitSound` (3D): `StoneSFX`, `NoSFX`,
+  `BreathSFX`, `RoarSFX`, `columnmoveSFX`, `eyekillerSFX`, `DontlookSFX`, `DontlookSFXReverb`
+  (e.g. `game.bb:2147, 3371-3372, 3477, 3959, 4560, 4834, 5170`); the 3D-loaded copies of the
+  two `dontlook` files (`SoundSFX`, `SoundSFXReverb`, `game.bb:585-586`) are never used. In the
+  Blitz source `EmitSound` sets 3D attributes on a channel of a sample loaded with `FSOUND_2D`
+  (`gxaudio.cpp:200-206, 217`); whether FMOD 3 then positions it is not shown by the repository
+  (no FMOD in `reference/`), and next to two of these calls the game sets the volume by distance
+  itself (`game.bb:3373-3376, 3419-3422`). Not logged as a bug (nothing proves the intent). The
+  port follows the load command (D-128); the owner can say how those sounds should behave when the
+  engine plays them.
+- `TransisionSFX` (`game.bb:593`, file `transision.ogg`, missing) is a misspelt twin of
+  `TransitionSFX` (564); only the correct one is played (`game.bb:3630`).
 - Missing files (`GFX/Courier.ttf`, `SFX/Monsters/act_radio6.ogg`, `SFX/Events/transision.ogg`) and the `pretext.ttf` / `Pretext.TTF` case mismatch: handled by D-103 and the asset pipeline (D-122).
 
 ## Deliberate quirks: keep them

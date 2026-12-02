@@ -17,7 +17,8 @@ All integers are little-endian. Layout::
            u32 path_offset (into strings)   u16 path_len   u8 type   u8 flags (0)
            u32 data_offset (multiple of 4096)   u32 data_size   u32 crc32 (of stored bytes)
            u32 source_size                  u32 meta0, u32 meta1 (0 unless the converter
-           sets them: textures store width and height of level 0)
+           sets them: textures store width and height of level 0, sounds the frame count and
+           the sample rate)
     strings, zero padding up to data_start, then every entry's bytes at its data_offset,
     zero padding up to the next 4096 boundary after each entry.
 
@@ -36,13 +37,15 @@ ALIGN = 4096
 PACK_IDS = {'menu': 0, 'game': 1, 'en': 2, 'ru': 3}
 PACK_NAMES = ('menu', 'game', 'en', 'ru')
 
-# Entry types. RAW is an unconverted file, OGG Ogg Vorbis bytes, TEXTURE a converted JPG/PNG
-# (header + DXT levels, see textures.py). The converters of later steps add their own types
+# Entry types. RAW is an unconverted file, OGG Ogg Vorbis bytes (the original file), TEXTURE a
+# converted JPG/PNG (header + DXT levels, see textures.py), PCM a short sound decoded offline
+# (header + int16 samples, see audio.py). The converters of later steps add their own types
 # here (values are never reused).
 TYPE_RAW = 0
 TYPE_TEXTURE = 1
+TYPE_PCM = 2
 TYPE_OGG = 3
-TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_TEXTURE: 'texture', TYPE_OGG: 'ogg'}
+TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_TEXTURE: 'texture', TYPE_PCM: 'pcm', TYPE_OGG: 'ogg'}
 
 _HEADER = struct.Struct('<4sHHIIIIIII')   # 40 bytes, padded to HEADER_SIZE
 _ENTRY = struct.Struct('<IHBBIIIIII')
