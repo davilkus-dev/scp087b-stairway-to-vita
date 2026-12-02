@@ -630,10 +630,8 @@ clocks verified at start and after both resumes (LiveArea: `pause reason=system-
 `resume`; sleep: `resume` only, because the process is frozen before it can poll, as in M1), no
 late or dropped ticks.
 
-## Proposed
-
 ### D-133 Shader set, Shader Baker and the stale-binary check (M3 step 3.1)
-Proposed by the M3 worker. Implements plan §8 and D-101; nothing here has run on a Vita yet (the shaders
+Proposed by the M3 worker and accepted by the owner on 2026-12-02 after the hardware pass below. Implements plan §8 and D-101; nothing here has run on a Vita yet (the shaders
 were read against the probe sources and vitaGL's own Cg in `third_party/vitaGL/source/shaders/`, not
 compiled). Where the plan leaves a choice, the choice is below.
 
@@ -719,7 +717,9 @@ committed one. With that bake committed, the game logged `SHADER: <name> ok` for
 and `SHADERS: OK`, then drew the triangle. The owner reports the run was made with
 `ur0:data/libshacccg.suprx` renamed and that pause/resume worked (the copied `platform.log` shows no
 pause event for that run). Sizes in `boot.log` are 12 bytes below the baked files: the staged envelope
-header. D-133 stays Proposed until the owner accepts it.
+header.
+
+## Proposed
 
 ## Open — owner decides
 

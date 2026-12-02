@@ -69,7 +69,19 @@ def sha256_of(path):
     return hashlib.sha256(Path(path).read_bytes()).hexdigest()
 
 
+class SubmoduleNotInitialised(ValueError):
+    """third_party/vitaGL is an empty folder: its commit cannot be read."""
+
+
 def pinned_vitagl_commit(directory=VITAGL_DIR):
+    # An uninitialised submodule is an empty folder inside the main repository, and `git -C <folder> rev-parse
+    # HEAD` would then quietly return the main repository's commit. Read the commit only when the folder is the
+    # top of its own checkout.
+    top = subprocess.run(['git', '-C', str(directory), 'rev-parse', '--show-toplevel'],
+                         capture_output=True, text=True)
+    if top.returncode != 0 or Path(top.stdout.strip()).resolve() != Path(directory).resolve():
+        raise SubmoduleNotInitialised(f'{directory} is not initialised: run '
+                                      f'git submodule update --init third_party/vitaGL')
     result = subprocess.run(['git', '-C', str(directory), 'rev-parse', 'HEAD'],
                             capture_output=True, text=True)
     if result.returncode != 0:
