@@ -231,6 +231,17 @@ Sections the player has not reached are locked, and Settings has an **Unlock all
 option. The owner supplies the main-menu music and background image at the end of development
 (TODO.md).
 
+### D-120 Project licence and third-party notices
+Decided by the owner on 2026-12-02: the port's own code, tools, tests and documents are licensed
+under **Creative Commons Attribution-ShareAlike 4.0 International** (`LICENSE`), (c) Davilkus
+Games. Third-party material keeps its own licence and is listed with its full texts in
+`THIRD_PARTY_NOTICES.md` and `licenses/`: Blitz3D (zlib/libpng), vitaGL and vitaShaRK (LGPL-3.0),
+SoLoud (zlib/libpng) with stb_vorbis (public domain), Liberation Mono (SIL OFL 1.1), vita-headers
+and libvita2d (MIT), VitaSDK samples (CC0). The Windows executable and `fmod.dll` of the original
+game are not distributed. Open before a public release with game assets: the original authors'
+licence statement, the Kevin MacLeod credit (CC BY 3.0), the licence of the `Pretext.TTF` font
+(enStep, all rights reserved) and the origin of the remaining textures, models and sounds.
+
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)
