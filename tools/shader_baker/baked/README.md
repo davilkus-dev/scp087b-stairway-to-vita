@@ -17,3 +17,12 @@ replacement on hardware with the compiler unavailable. The package step verifies
 binary envelope and checksum. For the checked-in binary it also compares the actual
 submodule HEAD and binary SHA-256 to [probe.json](probe.json). The rendering flags are
 reviewed alongside each pin or flag change.
+
+## Game programs (M3 step 3.1)
+
+`<program>.bin` for every program of `src/engine/render/shader_programs.h` and `manifest.json` are written by the
+production Shader Baker and committed here together by the maintainer; `tools/check_shaders.py` (run by the game
+build) compares them with the sources and the vitaGL pin and stops the build if anything is stale or missing.
+Format and procedure: [../README.md](../README.md), design: D-133. They are not covered by `probe.json`: the manifest
+records the vitaGL commit and the SHA-256 of every file. A vitaGL pin or build-flag change needs a full re-bake of
+this set as well as of `probe.bin`.

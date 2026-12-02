@@ -61,6 +61,7 @@ set(GAME_SOURCES
   src/core/fixed_tick.cpp
   src/engine/assets/pack.cpp
   src/engine/render/boot_renderer.cpp
+  src/engine/render/shader_registry.cpp
   src/platform/clock_profile.cpp
   src/platform/log.cpp
   src/platform/runtime.cpp
@@ -129,6 +130,55 @@ add_custom_command(
   VERBATIM
 )
 list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
+
+# --- Baked game shaders (M3 step 3.1, D-133) --------------------------------------------------
+# tools/check_shaders.py compares tools/shader_baker/baked/manifest.json with the shader sources, the
+# program table (src/engine/render/shader_programs.h) and the pinned vitaGL commit, validates every
+# binary and stages them as app0:assets/shaders/<program>.bin. A stale or missing bake stops the game
+# package build with a message that names the program (D-015: no fallback, never ship a stale binary).
+# The probe VPKs do not depend on this step. The program list comes from the table, so it exists
+# before anything is baked; baked inputs that exist are build dependencies, the others are reported
+# by the tool when the step runs.
+set(_check_shaders "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_shaders.py")
+execute_process(
+  COMMAND "${BUILD_PYTHON}" "${_check_shaders}" --list
+  OUTPUT_VARIABLE _shader_programs
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+  RESULT_VARIABLE _shader_list_result
+)
+execute_process(
+  COMMAND "${BUILD_PYTHON}" "${_check_shaders}" --list-files
+  OUTPUT_VARIABLE _shader_sources
+  OUTPUT_STRIP_TRAILING_WHITESPACE
+  RESULT_VARIABLE _shader_files_result
+)
+if(NOT _shader_list_result EQUAL 0 OR NOT _shader_files_result EQUAL 0 OR _shader_programs STREQUAL "")
+  message(FATAL_ERROR "tools/check_shaders.py could not read src/engine/render/shader_programs.h")
+endif()
+string(REPLACE "\n" ";" _shader_programs "${_shader_programs}")
+string(REPLACE "\n" ";" _shader_sources "${_shader_sources}")
+set(_baked_shader_dir "${CMAKE_CURRENT_SOURCE_DIR}/tools/shader_baker/baked")
+set(GAME_SHADER_DIR "${CMAKE_CURRENT_BINARY_DIR}/shaders")
+set(_staged_shaders)
+set(_baked_shader_inputs)
+foreach(program IN LISTS _shader_programs)
+  list(APPEND _staged_shaders "${GAME_SHADER_DIR}/${program}.bin")
+  list(APPEND GAME_RESOURCES "${GAME_SHADER_DIR}/${program}.bin" "assets/shaders/${program}.bin")
+  if(EXISTS "${_baked_shader_dir}/${program}.bin")
+    list(APPEND _baked_shader_inputs "${_baked_shader_dir}/${program}.bin")
+  endif()
+endforeach()
+if(EXISTS "${_baked_shader_dir}/manifest.json")
+  list(APPEND _baked_shader_inputs "${_baked_shader_dir}/manifest.json")
+endif()
+add_custom_command(
+  OUTPUT ${_staged_shaders}
+  COMMAND "${BUILD_PYTHON}" "${_check_shaders}" --stage "${GAME_SHADER_DIR}" --vitagl-commit "${vitagl_commit}"
+  DEPENDS "${_check_shaders}" "${_stage_shader}" "${CMAKE_CURRENT_SOURCE_DIR}/src/engine/render/shader_programs.h"
+    ${_shader_sources} ${_baked_shader_inputs} "${vitagl_git_dir}/HEAD"
+  COMMENT "Checking the baked shaders against their sources and the vitaGL pin"
+  VERBATIM
+)
 
 # --- Converted assets (D-121, M2 step 7) ------------------------------------------------------
 # tools/assets converts reference/original into four packs inside the build tree and the VPK

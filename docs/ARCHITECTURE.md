@@ -1,7 +1,8 @@
 # Architecture
 
 **Status:** the boot scene uses the renderer, Vita platform services and a fixed-step simulation;
-the game VPK also carries the four asset packs, which a boot check reads and logs (M2 step 7).
+the game VPK also carries the four asset packs, which a boot check reads and logs (M2 step 7), and the
+baked shader set that the registry loads and checks at boot (M3 step 3.1, D-133, pending the first bake).
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
 The engine is meant to be reused for the SCP – Containment Breach port later.
@@ -81,6 +82,20 @@ with no desktop build (D-110).
 - `main.cpp` runs a boot check on the four packs (a fixed sample of entries, CRC-32 against the
   table of contents) and logs `ASSETS: OK` or `ASSETS: FAIL <reason>` to `boot.log`. It never
   stops the boot. It goes away when the real loaders exist.
+
+## Shaders and the registry (M3 step 3.1)
+
+- Eight shader programs (`src/engine/render/shaders/*.vert|*.frag`, Cg dialect of the graphics probe) are compiled
+  only by the developer's Shader Baker (`tools/shader_baker/README.md`) into `tools/shader_baker/baked/` (D-101,
+  D-133). The one list of programs, with the attribute locations and uniform names the renderer relies on, is
+  `engine/render/shader_programs.h` (plain C++, shared with the baker).
+- `tools/check_shaders.py` runs in the game build: sources, table, manifest and the pinned vitaGL commit must agree,
+  or the build stops naming the program; it stages `app0:assets/shaders/<program>.bin`.
+- `engine/render/shader_registry.{h,cpp}` (the only new vitaGL user) reads each program at boot with
+  `glProgramBinary`, checks link status, attribute locations and uniforms, logs one `SHADER:` line per program and
+  `SHADERS: OK` or `SHADERS: FAIL <program>: <reason>`, and never stops the boot. `Get(Id)` returns the GL handle and
+  the uniform locations (in the order of the table) for the renderer that M3 steps 3.2 to 3.6 build. No
+  `glCompileShader` exists in the game, and none of vitaGL's fixed-function paths is used.
 
 ## Mapping from the original
 

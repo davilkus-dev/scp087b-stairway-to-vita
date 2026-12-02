@@ -1,0 +1,23 @@
+{
+  "format": 1,
+  "baker": "DAVG00088",
+  "vitagl_commit": "a226645aa83088ec6824b3e2c695c9bdf5b51217",
+  "programs": [
+    {"name": "world_ffp", "binary": "world_ffp.bin", "size": 1298, "sha256": "a1a575497ccfac567b678996ff3147a7b0da1dd5b64bfee252578af35e11b3f2",
+     "sources": {"world_ffp.vert": "5d81aa6bee58687badd0edf317862ad75ed6bb43d058661dc3c43763dfe1b124", "world_ffp.frag": "c20c66d203a28b3100a0a27eef3264a49eb7c4d76e52c2cf73d96a6de500f4a0"}},
+    {"name": "world_ffp_lm", "binary": "world_ffp_lm.bin", "size": 1570, "sha256": "9bda167ad270f910b9be35c081e83166e7678b6a2205db663b6d23cc10e3157f",
+     "sources": {"world_ffp_lm.vert": "71e408292248b46cd87c53ef5c7fe3f1b6d4bdef3cf19d68be4bd43a9c1757e6", "world_ffp_lm.frag": "931da5f9cee9e563e8746c682ad3cfe9e3afa945da663593c68b14c65020ad50"}},
+    {"name": "sign_text", "binary": "sign_text.bin", "size": 1078, "sha256": "df50c5dd6621d5e8c91a014b6049208ebf2fd2748aa99ff6d6ff4dc96ddf3bdf",
+     "sources": {"sign_text.vert": "5d822d713778eb4e399080b10eb14d3f6c1ba1c3d99bcd5169ff65426465b167", "sign_text.frag": "687821c894df5d3c30f2c30ef00f1540a8424c5fc4992487780839178cd081c6"}},
+    {"name": "ui_2d", "binary": "ui_2d.bin", "size": 798, "sha256": "f5d6556bf8df2d30ed41b1a495df0079c5fc41e716dad857f32373cef9a5f58e",
+     "sources": {"ui_2d.vert": "496f68f78009309eda99820e30673793c3b8ae515ec9c434348faed4471544cd", "ui_2d.frag": "89b9db2f8b07300da900c3ed5a456eac8b929e038c92a549c7b93f8860eed111"}},
+    {"name": "ui_text", "binary": "ui_text.bin", "size": 926, "sha256": "86ef69c7792304892a3302516b1fad7fe4cd033537340e9202eb880314d70c62",
+     "sources": {"ui_2d.vert": "496f68f78009309eda99820e30673793c3b8ae515ec9c434348faed4471544cd", "ui_text.frag": "022e9a1edc84033d804a001dfcc1999434549b5a7cef4ad746b7bb09d9e1c49a"}},
+    {"name": "fx_blur", "binary": "fx_blur.bin", "size": 762, "sha256": "61e831a3aba9da8a1d531177de4349036c177735faa4b6598f952efca3568532",
+     "sources": {"fullscreen.vert": "ec4af5ca1025cf12a17ac82d23787863b984c5fd8b11a1a22ae55eb95c4a9a92", "fx_blur.frag": "9ecfd342bcbf775a31ea1ca976b9bc6ad36b85dbfb2da3174c0113c0eeed4ad1"}},
+    {"name": "fx_fade", "binary": "fx_fade.bin", "size": 682, "sha256": "02cd62061dd8f0e2efdbd11e24744e189b4514db5b40a119ce389a3ed075f2f2",
+     "sources": {"fx_fade.vert": "17f155ded05ad450de57e0cceec1b6d32db0a8ba7a14f270798abd2d026a656d", "fx_fade.frag": "d187a59faa2f31c6c7bb7ffa62e6a71b6f8f5245c1e030a7158986a8d33d5355"}},
+    {"name": "post_final", "binary": "post_final.bin", "size": 830, "sha256": "3076cab1ac66797d3069170fd04110e5f1db19ee983fa8c2ebc4baf445b514b2",
+     "sources": {"fullscreen.vert": "ec4af5ca1025cf12a17ac82d23787863b984c5fd8b11a1a22ae55eb95c4a9a92", "post_final.frag": "ac35bada7de3df449f932897595b5bc7559f3d24d988db0ced36e1aa8b349611"}}
+  ]
+}

@@ -632,6 +632,95 @@ late or dropped ticks.
 
 ## Proposed
 
+### D-133 Shader set, Shader Baker and the stale-binary check (M3 step 3.1)
+Proposed by the M3 worker. Implements plan §8 and D-101; nothing here has run on a Vita yet (the shaders
+were read against the probe sources and vitaGL's own Cg in `third_party/vitaGL/source/shaders/`, not
+compiled). Where the plan leaves a choice, the choice is below.
+
+**1. Programs (8).** `world_ffp`, `world_ffp_lm`, `sign_text`, `ui_2d`, `ui_text`, `fx_blur`, `fx_fade`,
+`post_final`; `world_skinned` is M4. Sources in `src/engine/render/shaders/` (`<program>.vert/.frag`; `ui_text` uses
+`ui_2d.vert`, `fx_blur` and `post_final` use `fullscreen.vert`). The table in
+`src/engine/render/shader_programs.h` is the one list the baker, the game registry and `tools/check_shaders.py`
+share (the checker reads its `{"name", "vert", "frag",` lines).
+
+**2. World variants: two, from the data.** `tools/shader_variants.py` sorts every surface of the 49 mesh
+entries (run on the real pipeline output by `tests/test_shaders.py`): **115 surfaces** have one texture on UV set 0
+(`world_ffp`), **17** (all of `endingScene.b3d`) have two textures, the second on UV set 1 with the lightmap
+(`world_ffp_lm`), 1 is the skinned `mental.b3d` (no texture in the file, `EntityTexture` per instance,
+`game.bb:2037`: `world_skinned`, M4). Sprites, cubes, enemies and the vignette are one-texture surfaces drawn by
+`world_ffp` (`bbCreateSprite` is full-bright, `bbblitz3d.cpp:1108-1113`). A variant is a separate program only where a
+uniform would change what the GPU compiles: the texture count (a second fetch is real cost), and the UV set of
+stage 1 (an attribute). Everything else is a uniform: texture blend (a one-hot `stageNMode`: alpha 1, multiply 2,
+add 3, multiply x2 5, branch-free), the texture's alpha flag (`stageNAlpha`), `ScaleTexture` and the other
+texture-matrix commands (two `float3` rows per stage), ambient (white for `EntityFX 1`), brush colour and alpha,
+fog on or off (`EntityFX 8` is `fogParams = (1, 0)`).
+
+**Not baked, because no data needs it** (each is a test failure in `test_shaders.py` the day the data changes, and a
+new variant costs one bake): zero textures; **alpha test** (no texture has the mask flag 4, `brush.cpp:158` is the only
+way `FX_ALPHATEST` is set, and a `discard` would turn off early depth rejection for every pixel of the program);
+vertex colours and `EntityFX 2` (`COLORVERTEX`; no stored surface has vertex colours, `EntityFX` is only called with 1
+and 8); flat shading (`EntityFX 4`); sphere and cube mapping; specular (no lights, D-129). Entity blend, culling,
+depth and double-sided drawing (`EntityFX 16`) are GL state, not shader code.
+
+**3. Interface.** Attribute locations are baked: `position` 0 (3 floats in `world_ffp`, `world_ffp_lm`, `sign_text`; 2
+in the 2D and full-screen programs), `uv0` 1, `uv1` 2. Uniform names and the program each belongs to are in the table;
+all are used (the compiler drops unused ones, which the baker reports). `mvp` is projection x view x world, uploaded
+with `glUniformMatrix4fv(..., GL_FALSE, column-major GL array)` (the convention of vitaGL's `skybox_env_map` sample) and its
+clip `w` must be the eye-space depth, which any perspective projection gives. Samplers are `tex0 : TEXUNIT0`,
+`tex1 : TEXUNIT1`. `ambient` and `fogColor` are the 0..1 values of Blitz's 8-bit `int(x*255)` packing
+(`gxscene.cpp:249-252, 308-315, 353-357`), computed by the engine. 2D positions are pixels, origin top left;
+`screen = (2/w, -2/h, -1, 1)`. Font atlases are read from the `.a` channel (the engine uploads them as `GL_ALPHA`).
+`ui_text`'s `textEdge = (1, 128/255)` for the 1-bit Pretext and `(0, x)` for the antialiased HUD font; a tint whose
+rgb is exactly 0 becomes (0, 0, 16/255) (`gxfont.cpp:34-36`, D-131 item 7). `fullscreen.vert`'s `uvMap` is (1, 1, 0, 0)
+for an OpenGL-oriented render target and (1, -1, 0, 1) for an image; M3 step 3.5 chooses after the render-to-texture
+check.
+
+**4. Equations (file:line in the shader comments).** Ambient-only lighting: colour = clamp(ambient x brush colour),
+alpha = brush alpha (`gxscene.cpp:36-41, 249-252, 405-417, 455-457`); texture stages BLENDTEXTUREALPHA / MODULATE / ADD /
+MODULATE2X with ARG1 = texture and ARG2 = current, alpha op MODULATE or SELECTARG2 by the texture's alpha flag
+(`gxscene.cpp:80-83, 186-204`); texture matrix `u' = u c sx + v s sx + tx`, `v' = -u s sy + v c sy + ty`
+(`texture.cpp:169-180`, `gxscene.cpp:175-181`); linear W-fog per pixel `f = clamp((end - z)/(end - start))`, rgb =
+mix(fog, rgb, f) (`gxscene.cpp:63-65, 254-257, 353-364`), passed as `fogParams = (end/(end-start), 1/(end-start))`.
+`sign_text` colours the glyph with the **lit** (0, 0, 16) because the original text is a texel of the sign texture
+(plan §10 left the lighting out). `fx_blur` has **no fog**: the blur sprite belongs to a second camera whose fog mode
+is the default `FOG_NONE` (`dreamfilter.bb:8-28`, `camera.cpp:16`).
+
+**5. Deliberate differences** (`DEVIATION(D-133)` in the sources): the texture stages compute in float and round
+once, D3D 7 hardware used 8 bits per stage; `ui_text` makes the alpha test a blend factor of 0 or 1 instead of a
+`discard`.
+
+**6. Files.** Baked programs and the manifest live in `tools/shader_baker/baked/` next to `probe.bin`
+(`<program>.bin`, `manifest.json`); the game package gets `app0:assets/shaders/<program>.bin`. The baker writes to
+`ux0:data/DAVG00087-shaders/` (`baker.log` too). It still exports the graphics probe's `probe.bin` and `texture.bin`
+in the same all-or-nothing transaction; they are not in the manifest and the boot triangle keeps its own
+`probe.json` record. The manifest format is in `tools/shader_baker/README.md`.
+
+**7. Stale check.** `tools/check_shaders.py`, run by the game's build before packaging (CMake custom command with
+every source, the table, the manifest and the binaries as dependencies), stops with a message naming the program when
+a table program is not in the manifest or has no binary (and the reverse), a source's SHA-256 differs from the
+manifest, a source is missing or unused, the manifest's vitaGL commit differs from `third_party/vitaGL`'s HEAD, a
+binary's size or SHA-256 differs from the manifest or its envelope is invalid. No fallback, no override (D-015).
+**Consequence: the game package cannot be built until the first bake is committed**; the probe VPKs are not affected.
+
+**8. Game side.** `engine/render/shader_registry` loads the programs of the **table** (it does not parse the manifest
+in the game; the build check guarantees the packaged files are the manifest's), checks link status, attribute
+locations and every uniform, logs one line per program and `SHADERS: OK` or `SHADERS: FAIL <program>: <reason>`, and
+never stops the boot. A uniform missing from a baked program is a failure; an extra parameter the compiler added is not.
+
+**Open points handed to later steps:** fog with `start == end` (`game.bb:881` calls `CameraFogRange camera, 0.1, 0.1`):
+D3D's result is undefined, the engine decides what `fogParams` it passes (3.3); the engine must reproduce Blitz's
+8-bit packing of ambient and fog colour, which does not clamp (`gxscene.cpp:308-310, 353-354`; `game.bb:5434` and `5445`
+pass `255-KillTimer` and `150-KillTimer`) (3.3); the `uvMap` orientation (3.5); the A8 upload format (3.2).
+*Owner: confirm the two world variants and the "no alpha test, no vertex colour" choice, or ask for them.*
+
+**Hardware result (2026-12-02, Vita Slim, owner):** Shader Baker baked all ten programs (`PASS: wrote
+every program and manifest.json`, vitaGL `a226645`); its `probe.bin` came out byte-identical to the
+committed one. With that bake committed, the game logged `SHADER: <name> ok` for all eight programs
+and `SHADERS: OK`, then drew the triangle. The owner reports the run was made with
+`ur0:data/libshacccg.suprx` renamed and that pause/resume worked (the copied `platform.log` shows no
+pause event for that run). Sizes in `boot.log` are 12 bytes below the baked files: the staged envelope
+header. D-133 stays Proposed until the owner accepts it.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts
