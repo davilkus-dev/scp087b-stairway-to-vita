@@ -827,6 +827,12 @@ Compared with the original PC game:
 
 ## 21. Future improvements (not in scope now)
 
+**Anisotropic filtering (owner, 2026-12-02).** The original samples every texture trilinear without
+anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors and walls seen at
+grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
+original: enable anisotropic filtering for 3D textures if vitaGL/the GPU support it, measure the cost
+(D-108), and let the owner compare. Presentation only (D-126), never part of the faithful port.
+
 **Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
 protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported
 now. Options for later, in order of effort:

@@ -83,6 +83,17 @@ matters. Plan: a production-style calibration screen on first launch ("adjust un
 barely visible"), reachable again from the options menu, stored with the settings (D-014). Not
 implemented yet.
 
+## Launch error C1-2755-9 after reinstall (2026-12-02, dev only so far)
+The M3 step 3.3 build failed right after the start splash with "An error has occurred (C1-2755-9)", before
+`main()` ran (no `ux0:data/DAVG00087`, no crash dump, the menu music kept playing), also after deleting the data
+folder and a fresh reinstall from VitaShell. After a console restart the same build started and passed every
+test. So the build was fine; the system was in a bad state, most likely from the many USB deploys and
+reinstalls of an app that was still suspended in the background during development. Players install once
+from a VPK, so this is not expected in production, but it is not proven either. Developer rule: close the
+game fully (LiveArea, hold and drag the page off) before deploying; if C1-2755-9 appears with no data folder,
+restart the Vita first. If it ever happens after a restart, collect the build log, `arm-vita-eabi-nm -u` of
+`game.elf` and a Vita3K log before changing code.
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and

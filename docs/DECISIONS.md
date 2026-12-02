@@ -883,6 +883,16 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md#scene-graph-camera-and-renderer-m3-st
 18. **Removed** with this step: `debug/read_compare.*` (D-134 item 5, 1 MiB reads stay; measured 11.8 MB/s),
     `debug/resource_screen.*` and the 3D parts of `engine/render/painter` (BeginFrame/Present too).
 
+**Hardware result (2026-12-02, Vita Slim, owner):** after a console restart (see TODO "Launch error C1-2755-9
+after reinstall") the build ran: `SHADERS: OK`, `RESOURCES: OK` (1605 ms, 11.8 MB/s), `SCENE: ok target=960x544
+msaa=4x`. The owner reports the start view 1:1 with the PC original, all fog and brightness presets, all nine test
+objects, `endingScene` with its lightmaps, movement, culling and pause/resume correct. Measured over 387 one-second
+samples with 4x MSAA: 59.9 fps, 16.68 ms average frame, floor 0 at 11-18 draws and about 650-750 triangles,
+`endingScene` at 18 draws and 2,815 triangles; worst second 54.9 fps (114 ms max frame) apart from one sample of
+6 fps (2.7 s frame), most likely the suspend in the run. No dropped snapshot items. Evidence for D-108, not a target.
+The one visible difference the owner noticed, blurry textures at grazing angles, is the original's filtering
+(D3D 7 trilinear, no anisotropic filtering: `gxscene.cpp` stage defaults); kept, listed in plan §21.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts
