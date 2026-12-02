@@ -100,7 +100,7 @@ critical (live test before merge).
 
 **Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02). Steps 3.1 (shaders) and 3.2 (GPU
 resources, D-134) passed on the Vita and are merged; 3.3 is next and must also remove the debug read
-comparison and check the DXT mip tail (TODO). One session and one pull request per step; all critical.
+comparison (TODO "Asset loading speed"). One session and one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
 logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and
