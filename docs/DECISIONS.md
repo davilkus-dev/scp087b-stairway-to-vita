@@ -473,24 +473,8 @@ Deliberate differences from the original, each marked `DEVIATION(D-129)` where i
   `TextureFilename`): an assumption, supported only by the game showing textured walls.
 Please confirm the surface-order rule (3) and the hierarchy kept for the spider (1).
 
-## Proposed
-
-### D-010 Fixed 60 Hz simulation
-The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
-delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
-frames under load but the simulation does not slow down (unlike the original, which did).
-
-### D-011 Behaviour fidelity over code fidelity
-Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
-(RNG call order, float rounding, collision response). Restructure the code freely.
-
-### D-104 Scope
-Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
-and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
-start menu.
-
 ### D-130 Skinned mesh conversion and entry format (M2 step 5)
-Proposed by the M2 worker; rules, Blitz3D evidence (file:line) and measurements in
+Proposed by the M2 worker and accepted by the owner on 2026-12-02 (u8 weights summing to 255, unknown `.b3d` chunks stop the build, mesh entry version 2); rules, Blitz3D evidence (file:line) and measurements in
 [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5). It extends D-129 to `GFX/npc/mental.b3d`, the one
 skinned model, built by porting the bone, key and `ANIM` parts of `loader_b3d.cpp`,
 `MeshLoader::addBone` / `endMesh`, `MeshModel::createBones` and the key storage of
@@ -530,6 +514,22 @@ Deliberate differences, each marked `DEVIATION(D-130)` where it is coded:
   (`surface.h:19-22`, `loader_b3d.cpp:155`), see ASSETS.md "Findings". Nothing else is possible.
 Not changed and worth a decision when the engine is written: Blitz culls the skinned mesh by the box
 of the rest-pose vertices, which the animation leaves (plan 9).
+
+## Proposed
+
+### D-010 Fixed 60 Hz simulation
+The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
+delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
+frames under load but the simulation does not slow down (unlike the original, which did).
+
+### D-011 Behaviour fidelity over code fidelity
+Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
+(RNG call order, float rounding, collision response). Restructure the code freely.
+
+### D-104 Scope
+Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
+and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
+start menu.
 
 ## Open — owner decides
 
