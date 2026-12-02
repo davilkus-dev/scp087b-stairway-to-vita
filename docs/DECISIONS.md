@@ -96,7 +96,7 @@ The right history pane froze and resumed as expected, and the 4× MSAA triangle 
 smoother than the 1× control at native pixel scale (S-1). For both DXT1 and DXT5, the 960×540
 panels matched the 1024×512 controls, including the DXT5 alpha stripe (S-2). These visual
 checks cover base-level nearest sampling. Frame cost, linear filtering and mipmaps were not measured.
-The owner also confirmed that the game VPK from PR #5 drew its stationary cyan triangle
+The owner also confirmed that the game VPK from commit [`edcfdc7`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/edcfdc748f42ad32e41cedbfc3e5e289ad4b22f0) drew its stationary cyan triangle
 with the shader compiler unavailable.
 
 ### D-102 Audio: SoLoud
@@ -321,7 +321,7 @@ measurements here.
 BUS 222 / GPU 111 / XBAR 111 MHz, renders without MSAA and is locked to 30 fps; Performance
 applies the stock maximum (ARM 444 / BUS 222 / GPU 222 / XBAR 166 MHz) at 60 fps. The owner
 described 111 MHz as the system default and 222 MHz as the stock maximum. The Platform Probe log
-shows a 41 MHz GPU clock at launch (log excerpt in the S-3 result below, from PR #6). The owner's
+shows a 41 MHz GPU clock at launch (log excerpt in the S-3 result below, from commit [`e173d6a`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/e173d6a6fc33f831d18bc2dde666fd0ba04d63fe)). The owner's
 reading is that the system lowers the GPU clock while load is very low (a single triangle), so
 the game must not leave the GPU clock to the system: it applies exactly the Battery saver
 (111 MHz) or Performance (222 MHz) profile, reads it back and logs it, and re-applies it after

@@ -48,7 +48,7 @@ long-term target. SCP-087-B is the first game on it.
   `NO_DEBUG=1` only. So vitaGL is added as a git submodule pinned to one commit and built by our
   CMake into `build/` with `NO_DEBUG=1 NO_SPLASHSCREEN=1`; the package is not linked. The game's
   own boot image (docs/TODO.md) replaces the splash. Set up when vitaGL is first linked.
-- Link libraries (from the official vitaGL samples, `reference/vita/vitaGL/samples/camera/Makefile`):
+- Link libraries (from the official vitaGL samples, `third_party/vitaGL/samples/camera/Makefile` in the pinned submodule):
   `vitaGL stdc++ SceLibKernel_stub SceAppMgr_stub SceAppUtil_stub mathneon c
   SceCommonDialog_stub m SceGxm_stub SceDisplay_stub SceSysmodule_stub vitashark
   SceShaccCg_stub SceKernelDmacMgr_stub SceCtrl_stub toloader SceShaccCgExt taihen_stub`.

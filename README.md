@@ -16,7 +16,7 @@ and VitaShell on the console. Target toolchain: VitaSDK 2026.08 (GCC 15.2).
 
 ```bash
 sudo apt install cmake ninja-build unzip python3   # CMake >= 3.21
-cd ~/dev/vita/projects/scp-087b-vita              # keep the repo inside WSL, path without spaces
+cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, path without spaces
 ./build.sh                                         # -> build/vita/game.vpk
 ./deploy.sh                                        # Vita in VitaShell USB mode, game closed
 ```

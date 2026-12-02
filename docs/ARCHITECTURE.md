@@ -33,7 +33,7 @@ assets/         Files packed into the VPK as app0:/assets/... (converted media).
 Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
 Vita and library headers (plain C++), so it stays easy to reason about and to reuse for CB.
 Verification of the pure logic in `src/core/` is planned for the console under the
-[Blitz-primitive verification proposal (D-115, PR #11)](https://github.com/davilkus-dev/scp-087b-vita/pull/11),
+[Blitz-primitive verification proposal (D-115, commit `78dcce5`)](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/78dcce59af361e7862279b343b9dcaaf3e0219c7),
 with no desktop build (D-110).
 
 ## Boot scene runtime
