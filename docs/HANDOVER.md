@@ -81,9 +81,10 @@ L or L3 (L3 only on PS TV), interact on R or Cross (D-105), one build with Engli
 (D-106), core layout render 0 / simulation 1 / audio and jobs 2 (D-116), widescreen FOV (D-117),
 NPC textures stored as 512x512 offline (D-118), no Quit item and locked sections with an unlock
 option (D-119), Blitz primitive verification option A (D-115), project licence CC BY-SA 4.0 (D-120).
-**Open: D-108 performance targets.** The two clock profiles are Performance
-(444/222/222/166 MHz, 60 fps) and Battery saver (333/222/111/111 MHz, 30 fps, no MSAA). Never leave
-the GPU clock floating: the Vita idled at 41 MHz GPU at launch. Never implement an Open decision.
+**D-108 performance targets (accepted 2026-12-02):** Performance (444/222/222/166 MHz, 60 fps, 4x MSAA)
+and Battery saver (333/222/111/111 MHz, 30 fps, no MSAA); clocks tuned only in M7. Never leave the GPU
+clock floating: the Vita idled at 41 MHz GPU at launch. Also accepted 2026-12-02: D-010, D-011, D-104
+(disabled Multiplayer item in the menu), D-123 option A, D-135. No decision is Open; never implement one.
 
 ## Where the next work is
 The plan is `docs/IMPLEMENTATION_PLAN.md` (milestones in section 22). **M2, the asset pipeline**,

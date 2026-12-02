@@ -107,7 +107,7 @@ with the matching `Get` functions and log the result.
 Owner direction (2026-12-01): Battery saver uses the 111 MHz GPU set, Performance the 222 MHz
 stock maximum. Battery saver also renders without MSAA and is locked to 30 fps. The owner called
 111 MHz the system default, but the S-3 log shows 41 MHz at launch (probably low-load scaling),
-so the GPU clock is never left floating: every profile is applied explicitly and read back. The clock policy stays Open in D-108 until measured.
+so the GPU clock is never left floating: every profile is applied explicitly and read back. The clock policy is accepted in D-108 (2026-12-02); final clock values are tuned in M7.
 
 **Assumption for the cut-off sentence** ("If during testing we discover than…"): if testing shows
 a mode holds its target with clear headroom at lower clocks, we lower that mode's clocks to the
@@ -604,7 +604,7 @@ Boot (TODO.md) → splash → [first launch: language auto, brightness/gamma cal
   game logo; menu items on top.
 - **Looping music** (owner downloads later): Ogg Vorbis, seamless loop point, fades in when the
   menu appears and out on Play.
-- Items: **Play**, **Settings**, **Credits**, **Manual** (opens the system e-manual). No Quit item:
+- Items: **Play**, **Multiplayer** (shown but disabled for now, D-104), **Settings**, **Credits**, **Manual** (opens the system e-manual). No Quit item:
   on the Vita the PS button closes apps (console convention). (P-05, approved 2026-12-01, D-119)
 - Navigation with D-pad/left stick, confirm/cancel per the system's enter-button setting
   (Cross or Circle); touch optional in the menu only (D-113).
@@ -919,5 +919,5 @@ All approved by the owner on 2026-12-01.
 | P-06 | Lock unreached sections, with "Unlock all sections" in Settings | D-119 |
 | P-07 | One build with English and Russian | D-106 |
 | P-08 | Controls: sprint on L (and L3 on PS TV), interact on R and Cross | D-105 |
-| — | Stock clock values (§3) | Owner direction 2026-12-01: GPU 111 / 222 MHz profiles; launch GPU clock measured at 41 MHz (D-108, still Open) |
+| — | Stock clock values (§3) | Owner direction 2026-12-01: GPU 111 / 222 MHz profiles; launch GPU clock measured at 41 MHz (D-108, accepted 2026-12-02) |
 | — | Main-menu music file and background image | The owner provides them at the end of development (TODO.md) |
