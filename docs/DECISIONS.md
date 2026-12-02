@@ -719,10 +719,8 @@ and `SHADERS: OK`, then drew the triangle. The owner reports the run was made wi
 pause event for that run). Sizes in `boot.log` are 12 bytes below the baked files: the staged envelope
 header.
 
-## Proposed
-
 ### D-134 GPU resources from the packs, the read path and the debug screens (M3 step 3.2)
-Proposed by the M3 worker. Nothing here has run on a Vita: the code was only syntax-checked against the VitaSDK
+Proposed by the M3 worker and accepted by the owner on 2026-12-02 after the hardware pass below. When proposed, nothing had run on a Vita: the code was only syntax-checked against the VitaSDK
 headers and vitaGL sources, and its rules were proven in Python (`tests/loader_port.py`). It applies D-015, D-101,
 D-122, D-125, D-129 to D-131, D-133 and layering rule 8; where the docs left a choice, the choice is below.
 Details: [ASSETS.md](ASSETS.md#runtime-loading-m3-step-32), [ARCHITECTURE.md](ARCHITECTURE.md#gpu-resources-m3-step-32).
@@ -819,12 +817,15 @@ English set (39 textures, 49 meshes, 2 fonts; 16.5 MiB on disk) took **1631 ms**
 (textures 1279 ms, meshes 185 ms, fonts 136 ms). GPU memory: estimated 18,957,392 bytes, measured
 18,960,784 (vitaGL VRAM free 85,896 -> 67,380 KiB); RAM copies 995,900 bytes. `RESOURCES: OK`. The
 owner reports all textures, models and the `endingScene` lightmaps correct and sharp, and
-pause/resume working (LiveArea and sleep, both in `platform.log`). Not visited in that run
-according to `boot.log` (`SCREEN:` lines): pages a/4-a/6 (Pretext atlas, HUD text, mip strip), so
-the 2x2 and 1x1 DXT tail levels are not yet seen on hardware.
+pause/resume working (LiveArea and sleep, both in `platform.log`). The logged run did not open pages
+a/4-a/6; the owner checked every page in an earlier run of the same build and confirmed them: the
+Pretext atlas, the HUD text and the mip strip, **clean at every mip level down to 1x1** (so the 2x2
+and 1x1 DXT tail levels work on hardware).
 **Read path:** sceIo in 1 MiB requests stays (it is already the product path under `assets::Pack`);
 stdio is not used. The debug comparison (`src/debug/read_compare.*`) is removed in M3 step 3.3, built
 and tested there.
+
+## Proposed
 
 ## Open — owner decides
 

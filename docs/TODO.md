@@ -10,11 +10,6 @@ Left to do: remove the debug read comparison (`src/debug/read_compare.*`, its `G
 include and the `RunReadComparison` call in `src/main.cpp`) in M3 step 3.3; read on cores 1-2 while
 core 0 draws the loading screen (plan §4) once audio is loaded too; record load times in D-108.
 
-## Check the DXT mip tail on hardware (M3 step 3.3)
-The 2x2 and 1x1 levels of DXT textures go through vitaGL with a block width of 0 (`w / 4`). Page a/6 of the
-3.2 debug screen (mip strip) was not opened in the owner's run. Step 3.3 must show far, small surfaces or
-the mip strip and confirm no noise; if bad, stop uploading below 4x4 (one line in `render/texture.cpp`).
-
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
 When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
