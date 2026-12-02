@@ -287,6 +287,47 @@ Proposed by the M2 worker and accepted by the owner on 2026-12-02; format in [AS
   Russian files, so `ru.pak` has 28 entries, not 35.
 - `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
 
+### D-124 Texture and image conversion: where it differs from Blitz3D (M2 step 2)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; rules and evidence in
+[ASSETS.md](ASSETS.md#textures-and-images-m2-step-2). The converter reproduces what the Blitz3D
+source does: every texture is loaded with RGB|MIPMAP added to its flags, the alpha rules
+(`ddutil.cpp:494-509`), the nearest-neighbour stretch to the next power of two, and the mip chain
+(floor of the 2x2 mean on the stored 8-bit values, so averaging is in the encoded colour space,
+not linear light). `LoadImage` ignores the file's alpha, and so do we. The deliberate differences,
+each marked `DEVIATION(D-124)` where it is coded:
+1. **No black colour key on 2D images.** `DrawImage` treats RGB (0,0,0) as transparent
+   (`gxcanvas.cpp:114, :454-460`). Every `DrawImage` of a loaded image in `game.bb` follows a `Cls`
+   (`ClsColor` is only ever set to black, `game.bb:59, 380`): 384-385, 745-747, 768-769, 780-781,
+   4301-4302, 4319-4320. The one other draw is `sign.jpg` (2103-2104), which has no black pixel. So
+   the keyed pixels would show black anyway. The images
+   are stored as opaque DXT1, which keeps the blocks next to black at full quality. The converter can
+   bake the key into DXT1 1-bit alpha for an image (tested), if the port ever draws one over
+   something that is not black.
+2. **Area average for every shrink**: the 567x567 NPC textures to 512x512 (D-118; Blitz stretched
+   them up to 1024) and `intro1-5`, `scplogo` to 960x540 (the original scales them at run time
+   with bilinear filtering to the window size).
+3. Blitz's limits that depend on the PC graphics card (square only, aspect ratio, maximum size in
+   `adjustTexSize`) are not reproduced; power of two, at most 1024.
+4. DXT is lossy where Blitz kept 16 or 32 bit surfaces. PSNR of the DXT step: median 40.7 dB,
+   worst 29.5 dB (`map/door.jpg`). Measured on the host against the pixels that were compressed;
+   nobody has looked at the textures on a Vita yet.
+
+**`npc/glimpse4.png` at 512x512 (owner, 2026-12-02), an extension of D-118:** the 434x529 image
+is stored as 512x512 instead of Blitz's 512x1024 (0.17 MiB instead of 0.67 MiB with mips). Texture
+coordinates are normalised, so the shape on screen does not change; only 17 rows of vertical
+detail are lost. Not yet implemented: the next pipeline step changes it.
+
+### D-125 Texture entry format and names (M2 step 2)
+Proposed by the M2 worker and accepted by the owner on 2026-12-02; layout in [ASSETS.md](ASSETS.md#output). One entry type
+`texture` (1) for JPG and PNG. A 16-byte header (format DXT1 / DXT1 with 1-bit alpha / DXT5, mip
+count, effective Blitz flags with `0x8000` for 2D images, source size) is followed by every mip
+level down to 1x1; the TOC carries width and height. Names are the normalised original path plus
+`.t<effective flags>` (3D textures, e.g. `gfx/npc/173.jpg.t9`) or `.img` (2D images); a file used
+with different flag sets (or as texture and as image, like `sign.jpg`) gets one entry per set. The
+engine derives the name from the `LoadTexture` flags with the rule in `uses.effective_flags`.
+Clamp flags are part of the name although they only select a sampler state, so two uses that
+differ only in wrapping would store the pixels twice; no such pair exists today.
+
 ### D-115 Verification of Blitz primitives on Vita
 
 [M1](IMPLEMENTATION_PLAN.md#22-milestones) and [§23](IMPLEMENTATION_PLAN.md#23-verification)

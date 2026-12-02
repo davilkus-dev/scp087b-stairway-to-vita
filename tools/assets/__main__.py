@@ -10,4 +10,6 @@ if not __package__:
 
 from assets.cli import main  # noqa: E402
 
-sys.exit(main())
+# The guard matters: converter worker processes may import this module again.
+if __name__ == '__main__':
+    sys.exit(main())

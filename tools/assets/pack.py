@@ -16,8 +16,8 @@ All integers are little-endian. Layout::
     TOC    entry_count * 32 bytes:
            u32 path_offset (into strings)   u16 path_len   u8 type   u8 flags (0)
            u32 data_offset (multiple of 4096)   u32 data_size   u32 crc32 (of stored bytes)
-           u32 source_size                  u32 meta0, u32 meta1 (0 in step 1; later
-           converters store e.g. texture width/height)
+           u32 source_size                  u32 meta0, u32 meta1 (0 unless the converter
+           sets them: textures store width and height of level 0)
     strings, zero padding up to data_start, then every entry's bytes at its data_offset,
     zero padding up to the next 4096 boundary after each entry.
 
@@ -36,11 +36,13 @@ ALIGN = 4096
 PACK_IDS = {'menu': 0, 'game': 1, 'en': 2, 'ru': 3}
 PACK_NAMES = ('menu', 'game', 'en', 'ru')
 
-# Entry types. Step 1 stores every file unconverted: RAW, or OGG for Ogg Vorbis bytes.
-# The converters of later steps add their own types here (values are never reused).
+# Entry types. RAW is an unconverted file, OGG Ogg Vorbis bytes, TEXTURE a converted JPG/PNG
+# (header + DXT levels, see textures.py). The converters of later steps add their own types
+# here (values are never reused).
 TYPE_RAW = 0
+TYPE_TEXTURE = 1
 TYPE_OGG = 3
-TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_OGG: 'ogg'}
+TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_TEXTURE: 'texture', TYPE_OGG: 'ogg'}
 
 _HEADER = struct.Struct('<4sHHIIIIIII')   # 40 bytes, padded to HEADER_SIZE
 _ENTRY = struct.Struct('<IHBBIIIIII')
@@ -55,12 +57,15 @@ def crc32(data):
 
 
 def write_pack(path, pack_name, items):
-    """Write ``items`` = iterable of (packed_path, type, data_bytes, source_size).
+    """Write ``items`` = iterable of (packed_path, type, data_bytes, source_size[, meta0,
+    meta1]); the metas default to 0.
 
     Entries are sorted by the UTF-8 bytes of their path, so output depends only on content.
-    Returns a list of dicts (path, type, offset, size, crc32, source_size) in TOC order.
+    Returns a list of dicts (path, type, offset, size, crc32, source_size, meta0, meta1) in TOC
+    order.
     """
-    items = sorted(items, key=lambda it: it[0].encode('ascii'))
+    items = sorted((it if len(it) == 6 else tuple(it) + (0, 0) for it in items),
+                   key=lambda it: it[0].encode('ascii'))
     paths = [it[0] for it in items]
     if len(set(paths)) != len(paths):
         raise ValueError(f'duplicate path in pack {pack_name}')
@@ -73,11 +78,12 @@ def write_pack(path, pack_name, items):
     strings_offset = toc_offset + ENTRY_SIZE * len(items)
     data_start = align(strings_offset + len(strings))
     placed, cursor = [], data_start
-    for (p, typ, data, src_size), so in zip(items, str_off):
+    for (p, typ, data, src_size, m0, m1), so in zip(items, str_off):
         if len(data) >= 1 << 32 or cursor >= 1 << 32:
             raise ValueError('pack exceeds 4 GiB')
         placed.append({'path': p, 'type': typ, 'offset': cursor, 'size': len(data),
-                       'crc32': crc32(data), 'source_size': src_size, 'path_offset': so})
+                       'crc32': crc32(data), 'source_size': src_size, 'path_offset': so,
+                       'meta0': m0, 'meta1': m1})
         cursor = align(cursor + len(data))
     file_size = max(cursor, data_start)
     out = bytearray()
@@ -86,12 +92,12 @@ def write_pack(path, pack_name, items):
     out += b'\0' * (HEADER_SIZE - len(out))
     for e in placed:
         out += _ENTRY.pack(e['path_offset'], len(e['path']), e['type'], 0, e['offset'],
-                           e['size'], e['crc32'], e['source_size'], 0, 0)
+                           e['size'], e['crc32'], e['source_size'], e['meta0'], e['meta1'])
     out += strings
     out += b'\0' * (data_start - len(out))
     with open(path, 'wb') as f:
         f.write(out)
-        for (p, typ, data, src_size), e in zip(items, placed):
+        for (p, typ, data, src_size, m0, m1), e in zip(items, placed):
             assert f.tell() == e['offset']
             f.write(data)
             f.write(b'\0' * (align(f.tell()) - f.tell()))
@@ -105,7 +111,8 @@ class PackError(ValueError):
 
 def read_pack(path):
     """Parse and validate a pack. Returns (pack_name, entries); entries is a list of dicts with
-    path, type, offset, size, crc32, source_size and ``data`` (bytes, CRC-checked)."""
+    path, type, offset, size, crc32, source_size, meta0, meta1 and ``data`` (bytes,
+    CRC-checked)."""
     with open(path, 'rb') as f:
         blob = f.read()
     if len(blob) < HEADER_SIZE:
@@ -134,5 +141,5 @@ def read_pack(path):
         if crc32(data) != crc:
             raise PackError(f'crc mismatch: {name}')
         entries.append({'path': name, 'type': typ, 'offset': off, 'size': size, 'crc32': crc,
-                        'source_size': src, 'data': data})
+                        'source_size': src, 'meta0': m0, 'meta1': m1, 'data': data})
     return PACK_NAMES[pack_id], entries
