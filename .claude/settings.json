@@ -19,13 +19,8 @@
       "Bash(*deploy.cmd*)",
       "Bash(*tools/deploy.py*)",
       "Bash(*build.sh --deploy*)",
-      "Bash(git commit *)",
-      "Bash(git push *)",
-      "Bash(git tag *)",
       "Bash(git reset --hard *)",
-      "Bash(git clean *)",
-      "Bash(gh api *merge*)",
-      "Bash(gh pr merge *)"
+      "Bash(git clean *)"
     ]
   }
 }

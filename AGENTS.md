@@ -40,8 +40,10 @@ Blitz primitives); asset pipeline next.
     hardware). Never claim runtime or hardware behaviour the owner has not observed. Mark
     performance numbers as measured or estimated.
 
-Some of these are enforced for Claude Code by `.claude/settings.json` (rules 1, 2, 3, 4). The rest
-depend on you following them. A passing build does not mean the rules were followed: check them.
+Claude Code enforces some of these through `.claude/settings.json`: edits to `reference/` are denied
+(1), force pushes and remote branch deletion are denied (2), deploys and `Game.cmake` edits ask the
+owner first (3, 4). Everything else, including "no commit or merge unless asked", depends on you
+following it. A passing build does not mean the rules were followed: check them.
 
 ## Read first
 1. `README.md` (commands, map). 2. `docs/STACK.md` and `docs/DECISIONS.md` (Accepted, Proposed,
