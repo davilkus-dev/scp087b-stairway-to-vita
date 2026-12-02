@@ -118,6 +118,7 @@ original, see ASSETS.md) is replaced by **Liberation Mono** (SIL OFL 1.1, Latin 
 approved by the owner on 2026-12-01 as the closest match to the original's Courier-style text
 (launcher screenshot reviewed). It is baked antialiased, so it looks softer than the original's
 hard GDI glyphs. The source font and its licence are in `tools/font_sources/liberation_mono/`.
+Refined by D-131 (Proposed): the two baked fonts, their sizes (Blitz 128 and 18 are GDI cell heights: em 100 and 15) and the entry format.
 
 ### D-107 Asset formats
 Textures: DXT1 (opaque) / DXT5 (alpha) with mipmaps. Meshes: own binary format (with skinning
@@ -516,6 +517,62 @@ Not changed and worth a decision when the engine is written: Blitz culls the ski
 of the rest-pose vertices, which the animation leaves (plan 9).
 
 ## Proposed
+
+### D-131 Font conversion and entry format (M2 step 6)
+Proposed by the M2 worker; rules, Blitz3D evidence (file:line) and measurements in
+[ASSETS.md](ASSETS.md#fonts-m2-step-6). It applies D-103 (baked bitmap fonts, Liberation Mono for
+the missing `Courier.ttf`), D-121 (Pillow rasterises glyphs only) and D-126 (logic exact, assets
+free). Choices:
+1. **Two fonts only:** `GFX\pretext.ttf` at Blitz size 128 and `GFX\Courier.ttf` at 18 (Liberation
+   Mono), entries `gfx/pretext.ttf.f128` and `gfx/courier.ttf.f18` (`<normalised path>.f<size>`).
+   The launcher fonts (`game.bb:38-39`) and the future menu font are not baked.
+2. **The Blitz size is a GDI cell height** (`CreateFont` with a positive height,
+   `gxgraphics.cpp:255-259`), so the em size is found from the font tables: Pretext **em 100**
+   (cell 128 = ascent 104 + descent 24, from its VDMX table), Liberation Mono **em 15** (cell
+   18 = 13 + 5). `FontHeight()`, `StringWidth` and `Text`'s centring use these numbers, with
+   Blitz's widening of cells for negative bearings (80 of 91 Pretext characters), taken from the
+   tables, never from Pillow's layout.
+3. **Assumptions to confirm (no Windows in the repository):** (a) ascent and descent without a
+   VDMX table are the ceilings of `usWinAscent` / `usWinDescent` (Pretext's VDMX agrees in all 248
+   rows); (b) an advance that is exactly half a pixel rounds up (every Pretext digit is 85.5 px
+   and becomes 86; Pillow's FreeType agrees); (c) GDI's ABC widths are the floor and ceiling of
+   the glyph box. If one is wrong, a width is off by a pixel (b, c) or Liberation Mono's em size
+   changes (a). *Owner, optional, needs Blitz3D on a Windows PC: with `Pretext.TTF` in a `GFX`
+   folder next to the program, this prints the numbers to compare; the expected output is
+   `128 412 258`. If a number differs, tell me which one.*
+
+   ```blitzbasic
+   Graphics 640,480
+   f = LoadFont("GFX\Pretext.ttf",128)
+   SetFont f
+   Print FontHeight() + " " + StringWidth("PAUSED") + " " + StringWidth("152")
+   WaitKey
+   ```
+4. **Pretext is baked aliased** (1-bit coverage as 0 / 255, matching font smoothing off,
+   `gxgraphics.cpp:250-253`) into a 1024 x 1024 A8 atlas with the full mip chain (11 levels, 1.335
+   MiB), one atlas texel per sign texel. Every glyph has an 8 px margin on an 8 px grid, so mips 0-3
+   do not bleed (the format records this; M = 4 does not fit 1024 x 1024). **Liberation Mono is
+   antialiased** (D-103), 128 x 128, no mips, 17,952 bytes.
+5. **Entry type 5 `font`:** 48-byte header (atlas size, mip count, bleed-free levels, em size,
+   cell height, ascent, descent, internal and external leading, default character, glyph count),
+   16-byte glyph records (code, atlas rectangle, drawing offset from the pen and the line top,
+   advance), then the A8 levels. Packed in `game.pak`; TOC `meta0` / `meta1` are the atlas width
+   and height. `GFX\Courier.ttf` moves from `missing` to a new manifest list `substituted`.
+6. **Characters** come from `game.bb`: Pretext 32-122 (91, the random sign characters
+   `Chr(Rand(33,122))`, the sign literals, `PAUSED`, `YOU DIED`), Liberation Mono 32-126 (95). A text
+   that needs another character stops the build. A character that is not in an entry draws as the
+   default character (32), as Blitz does for a character outside the font.
+7. **Colour for the engine:** Blitz draws black text as RGB (0, 0, 16) (`gxfont.cpp:34-36`), the
+   floor signs included. The `sign_text` and `ui_text` shaders have to use it.
+8. **HUD font shader:** because Liberation Mono is baked antialiased, `ui_text` is alpha-blended for
+   it (plan 8 said alpha-tested for every original text); only Pretext is alpha-tested.
+
+Deliberate differences, each marked `DEVIATION(D-131)` where it is coded: FreeType glyph bitmaps
+instead of GDI's (shapes may differ by a pixel); ink is not clipped to the Blitz cell (9 Pretext
+glyphs keep one pixel column); only the used characters are baked; Liberation Mono instead of the
+unknown substitute font Windows used; bleed-free mips to level 3 only. Not a bug of the original:
+the credits (`game.bb:4336`, `4348`) are drawn with the HUD font, not Pretext.
+
 
 ### D-010 Fixed 60 Hz simulation
 The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no

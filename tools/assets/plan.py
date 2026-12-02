@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import mesh, paths, sounds, uses
+from . import fonts, mesh, paths, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -33,13 +33,15 @@ MENU_SET = ('sfx/button.ogg',)   # game.bb:16 ButtonSFX
 
 def pack_type(path):
     """Converter that handles a shipped file: 'ogg' (sound), 'texture' (JPG/PNG), 'mesh' (.x and
-    .b3d, static or skinned) or 'raw'."""
+    .b3d, static or skinned), 'font' (TTF) or 'raw'."""
     if path.endswith('.ogg'):
         return 'ogg'
     if path.endswith(('.jpg', '.png')):
         return 'texture'
     if path.endswith(('.x', '.b3d')):
         return 'mesh'
+    if path.endswith('.ttf'):
+        return 'font'
     return 'raw'
 
 
@@ -83,6 +85,19 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
             items.append(Item('menu', key, src, rel, False))
         else:
             items.append(Item('game', key, src, rel, False))
+    # Fonts the game loads (LoadFont) whose file does not exist are replaced by the registered
+    # substitute (D-103: GFX\Courier.ttf -> Liberation Mono); no other font may be missing.
+    font_uses = fonts.collect(inv)
+    substituted = {}
+    for key, found in sorted(font_uses.items()):
+        if key in seen:
+            continue
+        if key not in fonts.SUBSTITUTES:
+            raise ValueError(f'{found[0].where}: font {found[0].file} does not exist and has no '
+                             'registered substitute')
+        source, what = fonts.SUBSTITUTES[key]
+        items.append(Item('game', key, source, found[0].file, False))
+        substituted[paths.blitz_path(found[0].file)] = what
     # Overlay files whose English counterpart is not shipped are not shipped either.
     overlay_unused = sorted(r for r, _ in overlay_files.values())
     items.sort(key=lambda it: (paths.PACK_ORDER[it.pack], it.path))
@@ -92,7 +107,7 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
             if r['path'] != m and '*' not in r['path']:
                 refs.setdefault(paths.normalise(m), set()).add(r['path'].replace('/', '\\'))
     missing = sorted({r['path'].replace('/', '\\') for r in inv['references']
-                      if r['status'] == 'missing'})
+                      if r['status'] == 'missing'} - set(substituted))
     ignored = sorted({f"{m['model']} -> {m['texture']}" for m in inv['model_textures']
                       if m['status'] == 'missing'})
     texture_uses, screen_images = uses.collect(game_dir, inv)
@@ -100,7 +115,8 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
     mesh_uses = mesh.collect_uses(inv)
     report = {'unused': sorted(unused), 'excluded': sorted(excluded),
               'uses': texture_uses, 'screen_images': screen_images, 'sound_uses': sound_uses, 'mesh_uses': mesh_uses,
-              'overlay_unused': overlay_unused, 'missing': missing,
+              'font_uses': font_uses, 'font_chars': fonts.derive(game_dir),
+              'overlay_unused': overlay_unused, 'missing': missing, 'substituted': substituted,
               'missing_model_textures': ignored,
               'code_spellings': {k: sorted(v) for k, v in sorted(refs.items())}}
     return items, report

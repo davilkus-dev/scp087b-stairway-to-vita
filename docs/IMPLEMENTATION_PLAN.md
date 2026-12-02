@@ -326,7 +326,7 @@ DX7 equations. All shaders are written once, compiled offline by `tools/shader_b
 | 2 | `world_skinned` | `mental.b3d` instances | `world_ffp` with a 35-bone palette and 4 weights in the vertex stage |
 | 3 | `sign_text` | Floor-number glyphs (§10) | Alpha-blended black glyph coverage with the same fog equation |
 | 4 | `ui_2d` | `DrawImage`, menus, loading screen | Textured quad × colour; image mask colour black → transparent as Blitz `LoadImage` |
-| 5 | `ui_text` | Bitmap fonts (menus, HUD texts) | Alpha-tested (Blitz turns font smoothing off: `gxgraphics.cpp:250`) for original texts; alpha-blended for the new menu font |
+| 5 | `ui_text` | Bitmap fonts (menus, HUD texts) | Pretext (`PAUSED`, `YOU DIED`) is 1-bit coverage and alpha-tested (Blitz turns font smoothing off: `gxgraphics.cpp:250`); the HUD font (Liberation Mono, D-103) and the new menu font are antialiased and alpha-blended (D-131) |
 | 6 | `fx_blur` | `dreamfilter.bb` feedback blur | Fullscreen quad of the history texture blended over the frame with alpha = power (0.4–0.97 by state, lines 891, 1115, 1286–1300), result copied to history |
 | 7 | `fx_fade` | Fades and flashes (white flash events, menu dim, transitions) | Solid colour × alpha |
 | 8 | `post_final` | Final pass to the display | **Display gamma** `rgb^(1/γ)`, γ from Settings (default 1.0 = identity); new console setting, separate from the original Brightness |
@@ -381,19 +381,27 @@ once for the length and `Rand(33,122)` per character. Otherwise the text is `flo
 
 **Proposal: one shared sign texture + glyph decals.**
 
-1. **Offline:** bake `Pretext.TTF` (ASCII 33–122 present; verified) at exactly the size Blitz
-   asks GDI for (`CreateFont` height 128 = cell height), with **aliased** (1-bit) rendering to
-   match smoothing-off GDI output. Export a glyph atlas (1024×1024 A8 with mipmaps,
-   ≈ 1.3 MiB) and metrics (advances, ascent, cell height) so `StringWidth` and `FontHeight`
-   match. One atlas texel = one texel of the original 512×512 sign texture, so mip selection
-   matches the original's mipmapped sign.
+1. **Offline (done, M2 step 6, D-131, [ASSETS.md](ASSETS.md#fonts-m2-step-6)):** `Pretext.TTF` is
+   baked **aliased** (1-bit coverage as 0 / 255, matching smoothing-off GDI) for `LoadFont(…,128)`.
+   128 is a GDI **cell height**, not an em size: the font's own VDMX table gives **em 100**,
+   `FontHeight()` 128 = ascent 104 + descent 24. Export `gfx/pretext.ttf.f128`: a 1024×1024 A8
+   atlas of the 91 characters 32–122 with the full mip chain (11 levels, **1.335 MiB**) and
+   metrics (Blitz's per-character widths, which widen the cell of the 80 characters that hang over
+   it, ascent, cell height) so `StringWidth` and `FontHeight` match: `StringWidth("152")` is 258.
+   One atlas texel = one texel of the original 512×512 sign texture. Every glyph has an 8 px
+   margin on an 8 px grid, so mips 0–3 do not bleed; levels 4 and up (a sign below 1/16 of its
+   size) mix neighbouring glyphs, and the engine may cap the level.
 2. **At map generation:** run the original text logic (same RNG calls), then lay out the string
-   exactly as `Text(256,256,number,True,True)` does (x − width/2, y − height/2 in sign pixels).
-   Store per floor: a short glyph list (≤ 11 characters).
+   exactly as `Text(256,256,number,True,True)` does: `x = 256 − StringWidth/2`,
+   `y = 256 − FontHeight/2` with integer division (`bbgraphics.cpp:596-601`), the top-left of the
+   cell row; glyph *i* is drawn at pen + `xoff`, row top + `yoff`, pen += `advance`. For `152`
+   the row starts at (127, 192) and the baked ink spans x 147–371, y 215–298. Store per floor: a
+   short glyph list (≤ 11 characters).
 3. **Rendering:** the sign cube uses the shared `sign.jpg` (DXT1 with mips). For each visible
    face, glyph quads are drawn coplanar with depth bias, mapped with that face's Blitz
    `CreateCube` UVs (all six faces show the texture, some mirrored, as in the original).
-   Shader `sign_text`: colour = black with fog applied, alpha = glyph coverage. With alpha
+   Shader `sign_text`: colour = (0, 0, 16) with fog applied (Blitz draws black text as RGB (0, 0, 16),
+   `gxfont.cpp:34-36`), alpha = glyph coverage. With alpha
    blending this gives `f·sign·(1−c) + (1−f)·fogColour`, the same as fogging the original
    baked texture, for black **and** white fog.
 4. Cost: 1 shared texture + 1 atlas instead of 208 textures; ~60 quads per visible sign; only
@@ -403,10 +411,13 @@ Rejected alternatives: per-floor render-to-texture at Play (13–52 MiB of CDRAM
 resolution, and slower load); signed-distance-field text (softer edges than the hard GDI
 glyphs, and a second look).
 
-Other fonts: `GFX\Courier.ttf` (18 px, HUD texts; 16 px, launcher) is **missing** from the
+Other fonts: `GFX\Courier.ttf` (size 18, HUD texts and credits; 16, launcher) is **missing** from the
 original, so Windows substitutes a system font (GDI maps the face name "Courier"). Approved
 (P-03, 2026-12-01, D-103): bake **Liberation Mono** (SIL OFL, metric-compatible with Courier New,
-has Cyrillic; source in `tools/font_sources/liberation_mono/`) at 18 px for those texts. The
+has Cyrillic; source in `tools/font_sources/liberation_mono/`) for the size-18 texts. Size 18 is a
+cell height again: em **15** px (cell 18 = ascent 13 + descent 5), antialiased, 95 glyphs, a
+128×128 atlas without mips, 17,952 bytes (`gfx/courier.ttf.f18`, M2 step 6). The 16 px launcher
+use is not baked. The
 owner's launcher screenshot is the style reference: the same Courier-like look, but baked
 antialiased, so less pixelated than the original.
 Pretext has no Cyrillic; in-game texts stay English in both languages (as in the original
@@ -464,7 +475,7 @@ the converter will print exact figures.
 | 2D full-screen images (`intro1–5` 1920×1080, `scplogo.png` 1280×720) | DXT1 / DXT5 at **screen size** (960×540) | Downscaled offline; padded to POT if NPOT compressed textures prove unsupported (S-2), padding cost included | ≈ 3.5 MiB |
 | Loading/ending images (`scp.jpg`, `scpdone.jpg` 640×480) | DXT1, native size | `scp.jpg` is the original's loading screen; kept as ours | ≈ 0.5 MiB |
 | Main-menu background (new, pre-rendered later by owner) | DXT1, 960×544 | Static image, one per language only if it contains text | ≈ 0.5 MiB |
-| Fonts | A8 atlases + metrics | Pretext 128 (signs, "PAUSED", "YOU DIED"), Liberation Mono 18 (HUD), menu font with Cyrillic (2 sizes) | ≈ 2.5 MiB |
+| Fonts | A8 atlases + metrics (entry type `font`, D-131) | Pretext 128 (signs, "PAUSED", "YOU DIED"): **1.335 MiB measured**, 1024×1024 with 11 mips; Liberation Mono 18 (HUD): **0.017 MiB measured**; menu font with Cyrillic (2 sizes): not chosen yet | 1.35 MiB measured + the menu font |
 | LiveArea, manual | PNG (system formats) | Already in `sce_sys/` | — |
 
 For comparison, the same 30 textures uploaded as RGBA8 at Blitz's POT sizes would need about

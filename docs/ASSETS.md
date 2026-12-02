@@ -33,7 +33,7 @@ textures by file name (Blitz looks for them next to the model).
 
 | Issue | Detail | Handling (proposal) |
 |---|---|---|
-| Missing file | `GFX\Courier.ttf` (`game.bb:39`, 392) — Blitz falls back to its default font | Bake a substitute font (D-103) |
+| Missing file | `GFX\Courier.ttf` (`game.bb:39`, 392) — Windows falls back to a system font | Liberation Mono is baked as `gfx/courier.ttf.f18` (D-103, step 6, "Fonts" below); the 16 px launcher use is not baked |
 | Missing file | `SFX\Monsters\act_radio6.ogg` (`game.bb:556`) and `SFX\Events\transision.ogg` (593) — load fails silently, sound never plays | Keep silent; do not invent audio |
 | Case mismatch | Code loads `GFX\pretext.ttf`, file is `GFX/Pretext.TTF` | Normalise all names to lowercase |
 | Spaces in names | Five music files (`SFX/Music/Deep Hell.ogg`, …) and `GFX/new scene.dxs` | Replace spaces (`deep_hell.ogg`); VPK packaging rejects spaces |
@@ -55,22 +55,22 @@ Entry point: `python3 tools/assets build [--out build/assets] [--jobs N]` (`veri
 the packs and checks them against `manifest.json`). Code: `tools/assets/` (`paths.py`
 normalisation, `plan.py` what ships where, `pack.py` format, `manifest.py`, `cli.py`, and for
 textures `uses.py`, `textures.py`, `resize.py`, `dxt.py`; for sounds `sounds.py`, `audio.py`; for
-meshes `xfile.py`, `mesh.py`).
-Standard library plus Pillow (it only decodes JPG/PNG, D-121) and the `ffmpeg` / `ffprobe`
+meshes `xfile.py`, `mesh.py`; for fonts `ttf.py`, `fonts.py`).
+Standard library plus Pillow (it only decodes JPG/PNG and rasterises glyphs, D-121) and the `ffmpeg` / `ffprobe`
 commands (they only decode Ogg Vorbis, D-121; if they are missing the build stops, D-015). Same
 input and tool versions give byte-identical output (no timestamps, sorted entries, the same
 bytes for any `--jobs`); a different ffmpeg build is a different tool version and may decode to
 different samples (see "Audio", Determinism).
 
-**Status (M2 step 5 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
-step 3 (audio), step 4 (static meshes) and step 5 (the skinned mesh, "Skinned mesh" below) are
-done. Every JPG/PNG is a `texture` entry (DXT); every Ogg is a `pcm` entry (short sounds) or an
-`ogg` entry (the original bytes); every shipped `.x` and `.b3d` (the static `endingScene.b3d`
-and the skinned `npc/mental.b3d`) is a `mesh` entry. The font (step 6) is still stored
-*unconverted* (type `raw`); its converter changes the entry type and size, not the layout.
-`build.sh` does not run the pipeline yet (step 7). A full run (47 texture entries, 113 sound
-uses, 49 meshes) takes about 22 s with 4 cores (`--jobs 4`, measured 22.3 s; 85.7 s with
-`--jobs 1`; the default is the CPU count; converting `mental.b3d` alone takes 0.07 s), see the
+**Status (M2 step 6 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
+step 3 (audio), step 4 (static meshes), step 5 (the skinned mesh, "Skinned mesh" below) and step 6
+(baked bitmap fonts, "Fonts" below) are done. Every JPG/PNG is a `texture` entry (DXT); every Ogg
+is a `pcm` entry (short sounds) or an `ogg` entry (the original bytes); every shipped `.x` and
+`.b3d` (the static `endingScene.b3d` and the skinned `npc/mental.b3d`) is a `mesh` entry; the two
+fonts are `font` entries. Nothing is stored unconverted any more (type `raw` is unused).
+`build.sh` does not run the pipeline yet (step 7). A full run (47 texture entries, 113 sound uses,
+49 meshes, 2 fonts; 232 entries) takes 19.0 s with 4 cores (`--jobs 4`, measured 2026-12-02;
+70.2 s with `--jobs 1`; the default is the CPU count; the two fonts together take 0.07 s), see the
 measurements below; step 7 adds the input-hash cache.
 
 ### What ships
@@ -78,19 +78,21 @@ measurements below; step 7 adds the input-hash cache.
 `tools/asset_inventory.py` decides: files the code loads (dynamic names included) plus the
 textures named by the loaded models. Unused files (33, plan §13) are not shipped. Two groups
 the code does use are dropped as replaced (plan §13): the seven `GFX/launcher*` images and
-`GFX/npc/player.jpg`. Files the code asks for that do not exist (`GFX/Courier.ttf`,
-`SFX/Monsters/act_radio6.ogg`, `SFX/Events/transision.ogg`) stay absent: no entry, no
-placeholder. `manifest.json` lists them under `missing` for the build report only. A Russian
+`GFX/npc/player.jpg`. Files the code asks for that do not exist (`SFX/Monsters/act_radio6.ogg`,
+`SFX/Events/transision.ogg`) stay absent: no entry, no placeholder. `manifest.json` lists them under
+`missing` for the build report only. The third, `GFX/Courier.ttf`, is replaced by Liberation Mono
+(D-103): it gets a `font` entry named `gfx/courier.ttf.f18` and is listed under `substituted`
+(blitz path -> description) instead of `missing`. A Russian
 overlay file is shipped only if its English counterpart ships. See D-122 for the assignment.
 
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
 | `menu.pak` | `sfx/button.ogg.2d` | 1 |
-| `game.pak` | language-neutral gameplay set | 170 (since step 4 its file is 40.55 MiB, the raw models were 4.7 MiB more) |
+| `game.pak` | language-neutral gameplay set | 171 (since step 6 its file is 41.79 MiB: the fonts add 1.34 MiB; before step 4 the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |
 
-(Step 1 had 1, 169, 28 and 28 entries: one file, one entry. Since step 2 a file loaded both ways
+(Step 1 had 1, 169, 28 and 28 entries: one file, one entry; step 6 replaced the raw `gfx/pretext.ttf` by `gfx/pretext.ttf.f128` and added `gfx/courier.ttf.f18`. Since step 2 a file loaded both ways
 has one entry per use: `sign.jpg` in `game.pak`, and `dontlook.ogg` and `dontlook_reverb.ogg`
 in `en.pak` and `ru.pak`.)
 
@@ -111,16 +113,17 @@ Pack file (little-endian, uncompressed, version 1):
 | Data | Each entry starts at a multiple of 4096 and is padded with zeros to the next 4096 boundary; the file size is a multiple of 4096. `data start` is aligned too. |
 
 Entry types: 0 `raw`, 1 `texture` (JPG/PNG, see below), 2 `pcm` (short sound decoded offline,
-see "Audio"), 3 `ogg` (original Ogg Vorbis bytes), 4 `mesh` (static model, see "Static meshes").
+see "Audio"), 3 `ogg` (original Ogg Vorbis bytes), 4 `mesh` (model, see "Static meshes" and "Skinned mesh"), 5 `font` (baked bitmap font, see "Fonts").
 Further values are assigned by the converters (never reused). `meta0`/`meta1` are 0 except for
-textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate)
-and meshes (vertex count and triangle count, summed over all surfaces).
+textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate),
+meshes (vertex count and triangle count, summed over all surfaces) and fonts (atlas width and
+height).
 `menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
 screen `gfx/scp.jpg` lives in the language pack, so that pack is mounted before the game set.
 
 `manifest.json` (host side; the pack TOC is what the engine uses): `manifest_version`,
-`tools` (pipeline version, pack format version, per-converter versions, Pillow, libjpeg-turbo
-and zlib versions, and `ffmpeg`: program version plus libavcodec, libavformat and libavutil), `entries` sorted by pack then path, `missing`, `missing_model_textures`
+`tools` (pipeline version, pack format version, per-converter versions, Pillow, libjpeg-turbo,
+zlib and FreeType (Pillow's) versions, and `ffmpeg`: program version plus libavcodec, libavformat and libavutil), `entries` sorted by pack then path, `missing`, `substituted`, `missing_model_textures`
 (`mental.b3d` -> `mental.png`, ignored) and `not_shipped` (unused, replaced, overlay files
 without an English file). Each entry has `blitz` (original on-disk path in Blitz spelling, e.g.
 `GFX\npc\173.jpg`), `path`, `pack`, `type`, `size` (stored), `source_size`, `source_sha256`,
@@ -132,7 +135,12 @@ Sound entries add `kind` (`sound`), `use` (`2d`/`3d`), `group` (`short`/`medium`
 `source_frames`, `clipped` (samples that hit full scale in the int16 stage) and `uses`.
 Mesh entries add `kind` (`mesh`), `load` (`LoadMesh` or `LoadAnimMesh`), `nodes`, `surfaces`,
 `vertices`, `triangles`, `max_surface_vertices`, `vertex_attrs`, `textures` (the packed texture
-entries the surfaces name), `notes` (loader messages, empty today) and `uses`.
+entries the surfaces name), `notes` (loader messages, empty today) and `uses`. Font entries add
+`kind` (`font`), `load_height` (the `LoadFont` size), `ppem`, `cell_height`, `ascent`, `descent`,
+`internal_leading`, `external_leading`, `vertical_metrics_from` (`VDMX` or `win metrics`),
+`glyphs`, `chars` (the baked codes as ranges), `atlas_width`, `atlas_height`, `mips`,
+`bleed_free_mips`, `antialiased`, `max_advance`, `ink_beyond_blitz_cell`,
+`widened_by_negative_bearing`, `uses` and, for the substitute, `substitute` (what the source is).
 
 ### Textures and images (M2 step 2)
 
@@ -900,6 +908,214 @@ rows are the output of `python3 tests/skin_report.py`.
 | 250 | -1.1693, 0.0119, -2.4633 | 2.8635, 8.7255, 3.6191 |
 | 304.5 (bind pose) | -1.5019, 0.0130, -0.7179 | 1.5019, 9.5860, 0.8175 |
 
+### Fonts (M2 step 6)
+
+Decision: D-131 (**Proposed**; it builds on D-103, D-121, D-126). Code: `tools/assets/ttf.py`
+(TrueType table reader and the GDI metric rules), `tools/assets/fonts.py` (character sets,
+rasterising, atlas, mips, entry). Tests: `tests/test_fonts.py`, the independent reader and text
+renderer `tests/font_reader.py`, and `python3 tests/font_report.py` (re-reads a finished build,
+prints the numbers below and draws test PNGs into `<build>/font_test/`).
+
+**What is baked** (two fonts, nothing else; `LoadFont` call sites in `game.bb`):
+
+| Entry | `LoadFont` | Source font | Used for |
+|---|---|---|---|
+| `gfx/pretext.ttf.f128` | `GFX\pretext.ttf`, 128 (`game.bb:393`, `font`) | `Pretext.TTF` (D-120) | floor signs, "PAUSED", "YOU DIED" |
+| `gfx/courier.ttf.f18` | `GFX\Courier.ttf`, 18 (`game.bb:392`, `font1`) | Liberation Mono Regular (D-103, SIL OFL 1.1) | the HUD texts, the credits |
+
+Not baked: `MenuFont1` (`LoadFont("verdana",16)`, `game.bb:38`, a system font without a file) and
+`MenuFont2` (`GFX\Courier.ttf`, 16, `game.bb:39`): both are used only by the launcher, which is not
+ported (D-104). The new menu font is not chosen yet.
+
+#### How Blitz makes and measures a font (verified in the Blitz3D source)
+
+Blitz3D never draws TrueType text at run time. `gxGraphics::loadFont` asks GDI to draw every
+character of the font once into a strip and keeps the cell widths; `Text` later copies cells.
+
+| Fact | Source |
+|---|---|
+| `LoadFont(name, height=12, bold=0, italic=0, underline=0)`; the default height is 12. | `bbgraphics.cpp:611-619`, `:1292` |
+| A name with a `.` is a file: it is added with `AddFontResource` and the face asked for is the file name without its extension (`"Pretext"`, `"Courier"`). | `gxgraphics.cpp:241-248` |
+| `CreateFont(height, 0, 0, 0, FW_REGULAR (FW_BOLD only with the bold flag), italic, underline, 0, ANSI_CHARSET, OUT_DEFAULT_PRECIS, CLIP_DEFAULT_PRECIS, DEFAULT_QUALITY, DEFAULT_PITCH \| FF_DONTCARE, face)`. **`height` goes in as it is, positive: GDI reads a positive `lfHeight` as the *cell height* (ascent + descent, the internal leading included), not the em height.** So Blitz sizes 128 and 18 are cell heights. | `gxgraphics.cpp:255-259` |
+| Font smoothing is turned off with the system parameter around the load (`SPI_SETFONTSMOOTHING`), not with the quality argument; it is restored on every exit. | `gxgraphics.cpp:250-253`, `:263`, `:275`, `:344`, `:357` |
+| `GetTextMetrics`: **`height = tm.tmHeight`** (the font height Blitz uses everywhere), first and last character. | `gxgraphics.cpp:270-281` |
+| Width of a character: `GetTextExtentPoint32` of the one character; then `GetCharABCWidths`: **if A < 0 the cell is widened by `ceil(-A)` and the glyph is drawn that far to the right; if C < 0 the cell is widened by `ceil(-C)`**. The widened width is the advance Blitz stores. | `gxgraphics.cpp:288-311` |
+| The strip: white text on black, every cell drawn once with `ExtTextOut` at `x + shift`, clipped to the cell `{x, y, x + width, y + height}`. | `gxgraphics.cpp:317-332` |
+| The font object keeps `tmMaxCharWidth`, the height, first and last+1 character, `tmDefaultChar`, the cell positions and the widths. Characters outside first..last use the default character's cell. | `gxgraphics.cpp:340`, `gxfont.cpp:22-25`, `:41-43`, `:61-63` |
+| `FontHeight()` and `StringHeight(s)` are `height`; `StringWidth(s)` is the sum of the widths (no kerning); `FontWidth()` is `tmMaxCharWidth` (the game never calls it). | `bbgraphics.cpp:627-643`, `gxfont.cpp:51-67` |
+| **`Text(x, y, s, centre_x, centre_y)`:** `if centre_x: x -= StringWidth(s) / 2`; `if centre_y: y -= FontHeight() / 2`; then draw with (x, y) as the **top-left of the cell row**. `/` is C++ `int` division: the widths are never negative, so it is a floor (width 258 gives 129, width 27 gives 13). Nothing else is added: no baseline, no leading. | `bbgraphics.cpp:596-601`, `gxcanvas.cpp:464-483` |
+| Drawing: the pen starts at x and advances by each character's width; each cell is copied from the strip. | `gxfont.cpp:38-48` |
+| **Black text is not black.** If the text colour's RGB is exactly 0, the cell is drawn in `0x10`, i.e. RGB (0, 0, 16), because black is the colour key that makes the background transparent. Every `Color 0,0,0` text, **the floor-number signs included**, is (0, 0, 16). | `gxfont.cpp:34-36`, `gxcanvas.cpp:261-265` |
+
+#### What GDI reports and what the converter uses
+
+GDI is not in the repository and there is no Windows here, so the metrics are computed from the
+font's tables by `ttf.py` with the rules below. The first four are the model; rules 2 and 4 are an
+**ASSUMPTION** (not checked on a real Windows). Where evidence exists it is given.
+
+1. **Em size for a cell height.** The em size (ppem) is the largest one whose cell height does not
+   exceed the requested height; the converter requires it to be exactly equal (both game fonts
+   are, and a font that cannot reach its height stops the build: D-015).
+2. **Ascent and descent at a ppem** (ASSUMPTION for fonts without VDMX): from the `VDMX` table when
+   it has the ppem, else `ceil(usWinAscent * ppem / unitsPerEm)` and `ceil(usWinDescent * ppem /
+   unitsPerEm)`. Evidence for "ceil": **all 248 rows of Pretext's own VDMX table (ppem 8-255) equal the ceilings
+   of its win metrics** (e.g. ppem 99: 103 / 24 = ceil(102.37) / ceil(23.07); rounding to nearest
+   matches only 62 rows), a table made to say what the Windows rasteriser does. The alternative, rounding to nearest, would
+   make Liberation Mono at size 18 an em of 16 (13 + 5 = 18) with 10 px advances instead of 15 and
+   9 px.
+3. `tmHeight = ascent + descent` (= `FontHeight()`), `tmInternalLeading = tmHeight - ppem`,
+   `tmExternalLeading = hhea.lineGap` (0 for both; Blitz never reads it).
+4. **Advance** (ASSUMPTION for the rounding of exact halves): the `hdmx` table when it has the
+   ppem (Pretext's covers 9-24, Liberation Mono has none, so neither is used at 100 or 15); else
+   `hmtx` scaled linearly, rounded to nearest with halves up. Pretext's `LTSH` table says its
+   glyphs scale linearly from ppem 25 up. Pillow's FreeType (hinted advances) gives exactly the same
+   advance for every one of the 91 + 95 baked characters, as a cross-check. **17 Pretext characters,
+   all ten digits among them, are exact halves** (a digit is 855 units = 85.5 px): rounding down
+   would make a digit 85 px and "152" 255 px wide instead of 258.
+5. **ABC:** A = `floor(xMin * ppem / unitsPerEm)`, B = `ceil(xMax * ppem / unitsPerEm) - A`,
+   C = advance - A - B, from the glyph's header in `glyf` (the unhinted box). A hinted outline can
+   move an edge by a pixel, so a Blitz width can be one off for a glyph whose edge sits on a pixel
+   boundary; not checkable here.
+
+Pillow's own layout (`getlength`, `getbbox`) is not used for any number that decides where text
+lands. Pillow only draws the glyph bitmaps.
+
+#### Measured (2026-12-02; Python 3.13, Pillow 13.0.0, FreeType 2.14.3)
+
+| | `gfx/pretext.ttf.f128` | `gfx/courier.ttf.f18` |
+|---|---|---|
+| Em size (ppem) for the Blitz size | **100** (VDMX: ppem 99 gives cell 127, 100 gives 128, 101 gives 129) | **15** (cell 14: 17, 15: 18, 16: 19) |
+| `FontHeight()` = ascent + descent | **128** = 104 + 24 | **18** = 13 + 5 |
+| Internal leading / external leading | 28 / 0 | 3 / 0 |
+| Vertical metrics from | `VDMX` | `usWinAscent` / `usWinDescent` |
+| Rasterising | aliased (1-bit coverage stored as 0 / 255) | antialiased (0-255) |
+| Glyphs (characters) | 91 (32-122: the space has an advance only) | 95 (32-126) |
+| Characters that Blitz widens (A < 0 or C < 0) | 80 of 91 (A < 0: 77, C < 0: 62) | 2 (`%`, `_`) |
+| Widest character | 89 (`0`) | 11 (`_`) |
+| Atlas, mips | 1024 x 1024 A8, 11 levels (1x1 at the end) | 128 x 128 A8, 1 level |
+| Bleed-free mip levels | 0-3 | - |
+| Entry size | 1,399,605 bytes (1.335 MiB) | 17,952 bytes (0.017 MiB) |
+| Ink beyond the Blitz cell | 9 glyphs by 1 px on the right (`)`, `A`, `O`, `Q`, `U`, `\`, `i`, `o`, `y`) | 0 |
+
+String widths (sum of the widths Blitz stores): Pretext `PAUSED` **412** (the plain advances add up
+to 379), `YOU DIED` **516** (483), `123` and `152` **258**, `Created by JackFastGame` 1,551;
+Liberation Mono `Press ESC to continue` 189, `123` 27.
+
+**`Text(256, 256, "152", True, True)` on the 512 x 512 sign:** `StringWidth` 258, `FontHeight` 128,
+so the cell row starts at (256 - 129, 256 - 64) = **(127, 192)**; the pens are at x = 127, 213, 299.
+The inked pixels of the baked glyphs (the test render of `tests/font_report.py`) are
+**x 147..371, y 215..298** (225 x 84 px, centre (259.5, 257.0)): 3.5 px right of and 1 px below the
+sign's centre, because the cell is centred and not the ink. The plan's "x - width / 2, y - height /
+2" is right, with Blitz's widths and integer division.
+
+#### Which characters
+
+Derived from `game.bb` by `fonts.derive` (the build stops if a text needs a character the baked
+range does not hold):
+
+* **Pretext, 91 characters (32-122).** Sign text (`Text(256,256,number,True,True)`, `game.bb:2107`):
+  `Chr(Rand(33,122))` (`2094`) gives 33-122; the floor numbers and `Rand(1200,2400)` are digits;
+  the literals `"!"`, `"662"`, `"LEFT"`, `"D AT "`, `"stop"`, `"CA T ON"`, `"pro l m"`,
+  `"b hin  y  "`, `" "`, `"ifrfk"` (`2063-2083`) are inside that range and give the space (32).
+  `"PAUSED"` (`game.bb:895`, `897`) and `"YOU DIED"` (`5491`, `5493`) too. The set is the range
+  32-122: nothing in the game needs more, and nothing outside it can be drawn (the random
+  characters stop at `z`). `DrawFloorMarkers` (`game.bb:2799`) has the same sign code with other
+  literals but **no caller**; it is scanned too and adds nothing.
+* **Liberation Mono, 95 characters (32-126).** The literals under `font1`: `"Press ESC to
+  continue"`, `"Press SPACEBAR to quit"`, `"Press +/- to change mouse sensitivity"`, `"Sensitivity: "
+  + number`, `"Can't pause on this floor"`, `"Press ESC to restart"` and the credits `"Created by
+  JackFastGame"`, `"Thank you for playing"` (`game.bb:4336`, `4348`; see "Findings"), plus the
+  multiplayer texts that are not ported. They need 63 characters; the whole printable ASCII range
+  is baked because it is cheap (17,952 bytes) and the new menus or player input may use more.
+  In-game text is English in both languages, so there is no Cyrillic.
+* A character that is not in an entry draws as `default_char` (32, the space): Blitz's own rule for
+  a character outside the font's range (`gxfont.cpp:41-43`). The value is the converter's choice,
+  nothing in the game reaches it.
+
+#### Output: entry type `font` (5)
+
+Names: `<normalised font path>.f<LoadFont height>`: `gfx/pretext.ttf.f128`,
+`gfx/courier.ttf.f18` (the name the game asks for; the manifest `substitute` field says the source is
+Liberation Mono). One entry per (font file, height) the game loads and the converter bakes. Pack:
+`game.pak` (language-neutral, D-122). TOC `meta0` / `meta1` = atlas width and height. Entry body,
+little endian:
+
+| Offset | Field |
+|---|---|
+| 0 | `u8` version (1); `u8` flags (bit 0: antialiased, else 1-bit coverage stored as 0 / 255); `u8` mip count (1 or the full chain); `u8` bleed-free levels M (mip levels 0..M can be sampled without a neighbour's ink; 0 without mips) |
+| 4 | `u16` atlas width, `u16` atlas height (powers of two, at most 1024), `u16` glyph count, `u16` ppem |
+| 12 | `i16` cell height (`FontHeight()`), `i16` ascent, `i16` descent, `i16` internal leading, `i16` external leading |
+| 22 | `u16` default character, `u16` first and `u16` last code in the table, `u16` glyph record size (16), `u16` zero |
+| 32 | `u32` glyph table offset (48), `u32` atlas offset (16-aligned), `u32` atlas size (all levels), `u32` zero |
+| 48 | glyph table, sorted by code, 16 bytes each: `u16` code, `u16` x, `u16` y, `u16` w, `u16` h (the ink rectangle in the atlas, level 0; `w = h = 0` and x = y = 0 for the space), `i16` xoff, `i16` yoff (the ink's top-left from the pen position and the line's top), `u16` advance (Blitz's width, widening included) |
+| atlas offset | A8 level 0 (row-major, top row first), then level 1 ... 1x1: sizes `max(1, w >> k) * max(1, h >> k)`, no padding |
+
+**Drawing a string (what the engine does, and `tests/font_reader.py` does in Python):** start with
+`Text`'s rule above to get the top-left (x, y) of the line; for each character take its record (the
+default one if there is none), draw the glyph's atlas rectangle with its top-left at
+`(pen + xoff, y + yoff)`, then `pen += advance`. `xoff` already holds Blitz's shift for a
+negative left bearing; `yoff = ascent + (top of the ink above the baseline)`. All ink lies inside
+`0 <= yoff` and `yoff + h <= FontHeight` (the reader checks it). Text colour: RGB (0, 0, 16) for
+black text (above); coverage is the glyph's alpha. Pretext is 1-bit at level 0, so the engine
+draws it alpha-tested at level 0 (plan 8, `ui_text`); the sign glyph quads sample the mip chain.
+
+**Atlas rules.** Each glyph's ink bitmap is cropped to its bounding box. Pretext: every glyph sits in
+a cell whose position and size are multiples of 2^M with the ink at a margin of 2^M on every side,
+M = 3: **8 pixels of padding** and an 8 px grid. At mip level L <= 3 a texel is inside one cell,
+and the one-texel ring that a bilinear sample can touch around a glyph is empty or its own, so no
+neighbour bleeds into mips 0-3 (tested: `bleed_violations` finds none at 0-3 and finds some at
+level 6). M = 4 would need 999,680 px of cells (the 90 inked glyphs; M = 3 needs 635,776) and the
+shelf packer cannot fit them into 1024 x 1024. Mips 4-10 do mix neighbours (a sign seen at 1/16 of
+its 512 x 512 size or smaller; the engine may cap the level). Liberation Mono: 1 px padding for
+bilinear sampling, no mips, power-of-two atlas. Packing (`pack_cells`): shelf packing, cells sorted by
+(height, width, code); the narrowest power-of-two width with the smallest power-of-two area wins.
+Mips are the floor of the mean of the 2x2 stored values, the same rule as the textures
+(`resize.py`; Blitz `buildMipMaps`).
+
+#### Deliberate differences (D-126, `DEVIATION(D-131)`)
+
+| Difference | Why the player cannot notice, or why it is accepted |
+|---|---|
+| Glyph bitmaps come from FreeType (hinted, 1-bit for Pretext), not GDI. | Shapes may differ by a pixel (the metrics do not). Pretext's glyphs are strange by design: the `D` looks like `)` and the `5` has a gap in the test render; both are in the outline (the antialiased render shows the same shapes), not an artefact of the 1-bit hinting. |
+| The ink is not clipped to the Blitz cell. | GDI's `ExtTextOut` clips (`gxgraphics.cpp:330-331`); our glyphs keep the one pixel column that 9 Pretext glyphs have beyond the cell. |
+| Only the used characters are baked (91 and 95), not `tmFirstChar..tmLastChar`. | No text of the game needs more; `fonts.derive` checks it. |
+| Courier: Liberation Mono, antialiased, em 15 (D-103). | The original asked for a file it never shipped; what GDI really used on a player's PC is not known (see "Findings"). |
+| Mips of the Pretext atlas are bleed-free only to level 3. | A sign this small is a few pixels of ink; the engine can cap the level. |
+| The black text colour is (0, 0, 16). | Not a difference: this is what the original does (above); the engine's `sign_text` / `ui_text` must use it. |
+
+#### Findings
+
+* **Pretext carries GDI's own device tables.** It has `VDMX` (ascent and descent per ppem), `hdmx`
+  (advances for ppem 9-24) and `LTSH` (linear scaling from ppem 25), plus `fpgm`/`prep` hinting.
+  GDI uses them, so Blitz size 128 is not a plain `128 * 1000 / 1267 = 101` em: it is **ppem 100**,
+  the one VDMX row with a cell of exactly 128.
+* **Blitz's widths are not the font's advances.** 80 of the 91 Pretext characters hang over their
+  cell on the left or the right, and Blitz widens the cell for them: `StringWidth("PAUSED")` is
+  412, the advance sum 379. The widths in the entry are Blitz's.
+* **Black text is (0, 0, 16).** Blitz avoids the colour key by drawing black text in `0x10`.
+* **The credits are drawn with `font1`, not Pretext.** `game.bb:4336` and `4348` run inside
+  `UpdateFloors`, which the main loop calls at `game.bb:1265` and which starts every pass with
+  `font1` (the pass ends with `SetFont font1`, `game.bb:1303`). The `SetFont font` at `game.bb:4011`
+  is in a one-shot block (floor timer 3800) and is reset at the end of that pass. In Pretext at
+  128 the credits would be 1,551 and 1,387 px wide, wider than the Vita screen.
+* **`Courier.ttf` is missing.** Blitz asks GDI for the face `"Courier"`; on Windows that name maps
+  to a raster font with fixed sizes, not Courier New, so the original's HUD text metrics are
+  unknown. The port bakes Liberation Mono (D-103) with its own metrics at a cell height of 18; the
+  hand-placed offsets in `game.bb` (`GraphicsWidth () / 2 - 114`, ...) were made for the other font,
+  so those texts will sit a few pixels differently.
+* `GFX/Pretext.TTF` has glyphs for all of 33-122; no random sign character falls back to a missing
+  glyph. `DrawFloorMarkers` and `WordWrap` (`game.bb:5601`) are never called.
+
+#### Determinism and checks
+
+Same input, Python, Pillow and FreeType give identical bytes for any `--jobs` (a test converts the
+fonts with one and two processes; a full build with `--jobs 4` and `--jobs 1` gave byte-identical
+`menu.pak`, `game.pak`, `en.pak`, `ru.pak` and `manifest.json`). The glyph bitmaps depend on
+FreeType's hinter, so the FreeType version is recorded in the manifest; a different FreeType can
+change pixels (never metrics). The independent reader checks header, sizes, alignment, power-of-two
+atlas, mip count, ascending codes, rectangles inside the atlas, ink inside the line, the vertical
+metrics' consistency and the entry size; `tests/test_fonts.py` has a damaged-entry case for each.
+
 ### Requirements
 
 1. Input: the reference tree (never modified). Output: generated into the build directory by
@@ -919,4 +1135,5 @@ rows are the output of `python3 tests/skin_report.py`.
 7. Audio: sounds of 5 s or less are decoded offline to 16-bit PCM (mono for `Load3DSound`,
    44.1 kHz) with `ffmpeg` plus our own downmix/resample code; longer sounds and music stay the
    original Ogg bytes, renamed only (D-121, plan §12.2). Done in step 3, see "Audio".
-8. Fonts: TTF to bitmap atlas plus metrics at the sizes the game uses (D-103).
+8. Fonts: TTF to bitmap atlas plus metrics at the sizes the game uses (D-103). Done in step 6, see
+   "Fonts".

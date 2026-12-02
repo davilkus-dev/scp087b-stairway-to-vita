@@ -121,8 +121,12 @@ int   Rand(int from, int to = 1)     { if (to < from) std::swap(from, to);
   configurable (default 800×600) in game; some art is scaled from 1280×720 or 1920×1080.
   Vita is 960×544 (16:9-ish): scale by height and centre, decide per screen.
 - Fonts: `GFX\pretext.ttf` (shipped as `Pretext.TTF`) and `GFX\Courier.ttf` (**not shipped**:
-  Blitz silently falls back to a default font). On Vita all text uses bitmap fonts baked
-  offline at the sizes the game asks for (D-103); `Courier.ttf` gets a substitute.
+  Windows falls back to a system font). On Vita all text uses bitmap fonts baked offline at the
+  sizes the game asks for (D-103, D-131): entries `gfx/pretext.ttf.f128` and `gfx/courier.ttf.f18`
+  (Liberation Mono). The size is a GDI **cell height** (em 100 and 15 px); `FontHeight()` is the
+  cell height, `StringWidth` the sum of the stored advances, and `Text(x, y, s, True, True)` starts the
+  line at `x - StringWidth/2`, `y - FontHeight/2` (C++ integer division). Black text is drawn as
+  RGB (0, 0, 16). Details: [ASSETS.md](ASSETS.md#fonts-m2-step-6).
 
 ## 8. Input mapping (approved, D-105)
 

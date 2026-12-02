@@ -38,6 +38,10 @@ Multiplayer (`server.bb`) is not ported (D-104); listed so the record is complet
 Not bugs in play; recorded so nobody mistakes them for missing features.
 - `CheckHit()` (`game.bb:2871-2882`) tests the undeclared `playerweapon`; the function is never called.
 - `FreeEntity testmap` (`game.bb:2785`): `testmap` is never created, and Blitz ignores a null entity.
+- `DrawFloorMarkers()` (`game.bb:2799-2868`) is an older copy of the floor-sign code in `CreateFloor`
+  (other literals: `"665"`, `"DED"`, `"pr  l m"`, other conditions) and is never called; the signs
+  come from `CreateFloor` (`game.bb:2042-2119`). `WordWrap()` (`game.bb:5601`) is never called
+  either. The font converter scans the first for characters (it adds none) and ignores the second.
 - Never called: `CurveValue#` (1882), `GetMentalRoomMesh` (2192; only a commented-out call at `server.bb:260`), `DrawFloorMarkers` (2799), `CheckHit` (2871), `WordWrap%` (5601). Unused constant `ACT_KALLE` (507).
 - Loaded but never used (from one earlier session's scan, not all re-checked): sounds `BellSFX`, `DamageSFX`, `SoundSFX`, `SoundSFXReverb`, `ActRadioSFX`, `TransisionSFX` (the last two point at missing files); `whitetexture`; several variables and type fields.
 - Sounds loaded with `LoadSound` (2D) but played with `EmitSound` (3D): `StoneSFX`, `NoSFX`,
