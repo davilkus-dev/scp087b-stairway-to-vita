@@ -98,8 +98,8 @@ output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pi
 was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
 critical (live test before merge).
 
-**Next: M3, engine rendering** (plan §7-10 and §22): no worker task given yet; ask the owner, then
-write the prompts (one session and one pull request per step, as in M2). Loading from SD2Vita is
+**Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02; the 3.1 prompt
+was given the same day). One session and one pull request per step; all critical. Loading from SD2Vita is
 slow (TODO "Asset loading speed").
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
