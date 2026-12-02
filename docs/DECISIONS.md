@@ -430,24 +430,8 @@ build. The host can prepare expected results, and the Vita can exercise the comp
 self-test app. Option B is not used. Implementation follows in three separate pull requests (vector
 generator with host tests, the primitives in `src/core/`, and the self-test probe).
 
-## Proposed
-
-### D-010 Fixed 60 Hz simulation
-The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
-delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
-frames under load but the simulation does not slow down (unlike the original, which did).
-
-### D-011 Behaviour fidelity over code fidelity
-Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
-(RNG call order, float rounding, collision response). Restructure the code freely.
-
-### D-104 Scope
-Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
-and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
-start menu.
-
 ### D-129 Static mesh conversion and entry format (M2 step 4)
-Proposed by the M2 worker; rules, Blitz3D evidence and measurements in
+Proposed by the M2 worker and accepted by the owner on 2026-12-02 (including the fixed surface order and the case-insensitive `.x` template names); rules, Blitz3D evidence and measurements in
 [ASSETS.md](ASSETS.md#static-meshes-m2-step-4). Every shipped `.x` and the static
 `endingScene.b3d` (48 files; `mental.b3d` is step 5) becomes one entry of type `mesh` (4) in
 `game.pak`, built by porting `loader_x.cpp`, `loader_b3d.cpp`, `meshloader.cpp`, `collapseMesh` and
@@ -488,6 +472,22 @@ Deliberate differences from the original, each marked `DEVIATION(D-129)` where i
 - `.x` type names are matched case-insensitively (`TextureFileName` is the D3DRM
   `TextureFilename`): an assumption, supported only by the game showing textured walls.
 Please confirm the surface-order rule (3) and the hierarchy kept for the spider (1).
+
+## Proposed
+
+### D-010 Fixed 60 Hz simulation
+The original advances all game state once per loop at 60 loops/s (`CreateTimer(60)`), with no
+delta time. Proposal: fixed 60 Hz tick; never scale per-tick constants. Rendering may skip
+frames under load but the simulation does not slow down (unlike the original, which did).
+
+### D-011 Behaviour fidelity over code fidelity
+Reproduce what the player sees and hears, including gameplay-relevant quirks of the original
+(RNG call order, float rounding, collision response). Restructure the code freely.
+
+### D-104 Scope
+Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
+and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
+start menu.
 
 ## Open — owner decides
 
