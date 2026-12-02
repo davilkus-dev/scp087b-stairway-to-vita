@@ -516,10 +516,8 @@ Deliberate differences, each marked `DEVIATION(D-130)` where it is coded:
 Not changed and worth a decision when the engine is written: Blitz culls the skinned mesh by the box
 of the rest-pose vertices, which the animation leaves (plan 9).
 
-## Proposed
-
 ### D-131 Font conversion and entry format (M2 step 6)
-Proposed by the M2 worker; rules, Blitz3D evidence (file:line) and measurements in
+Proposed by the M2 worker and accepted by the owner on 2026-12-02 (the `font` entry and its format). The three GDI rules marked ASSUMPTION stay unconfirmed by the owner's choice: the optional Windows check program is not run; revisit only if text placement looks wrong in game. Rules, Blitz3D evidence (file:line) and measurements in
 [ASSETS.md](ASSETS.md#fonts-m2-step-6). It applies D-103 (baked bitmap fonts, Liberation Mono for
 the missing `Courier.ttf`), D-121 (Pillow rasterises glyphs only) and D-126 (logic exact, assets
 free). Choices:
@@ -587,6 +585,8 @@ Reproduce what the player sees and hears, including gameplay-relevant quirks of 
 Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, the auto-updater
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
+
+## Proposed
 
 ## Open — owner decides
 
