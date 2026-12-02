@@ -446,6 +446,49 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
+### D-129 Static mesh conversion and entry format (M2 step 4)
+Proposed by the M2 worker; rules, Blitz3D evidence and measurements in
+[ASSETS.md](ASSETS.md#static-meshes-m2-step-4). Every shipped `.x` and the static
+`endingScene.b3d` (48 files; `mental.b3d` is step 5) becomes one entry of type `mesh` (4) in
+`game.pak`, built by porting `loader_x.cpp`, `loader_b3d.cpp`, `meshloader.cpp`, `collapseMesh` and
+`MeshModel::add` / `transform` with IEEE single precision after every operation. Choices it adds:
+1. **Names and kinds.** `<normalised path>.m` is what `LoadMesh` returns (all the nodes merged in
+   `collapseMesh` order, world transforms applied); `<path>.h` is what `LoadAnimMesh` returns
+   (hierarchy kept, vertices in the node's space, per node position, scale and rotation
+   quaternion as `Entity` holds them). Only `spider.x` is `.h`: it has frames but no
+   `AnimationSet`, so it is static. Which command loads which file is derived from the call
+   sites; a model file reached any other way stops the build.
+2. **Entry layout:** header, node table, surface table, strings, then per surface the vertex block
+   (f32 position, f32 UV0, optional RGBA8, optional f32 UV1) and the u16 index block, all in Blitz
+   order and count (nothing welded, reordered or dropped). The brush holds RGBA8 colour, the
+   effective blend and fx and up to two texture references by packed entry name with the flags of
+   D-125 plus the texture's blend and `TEX_COORDS2`. TOC `meta0` / `meta1` = vertex and triangle
+   count. The collision triangles are built by the engine from the same surfaces in
+   `getCollider` order (surfaces, then triangles); no second copy.
+3. **Surface order.** The original orders the surfaces of a loaded mesh by `memcmp` of the brush,
+   which contains the heap address of the texture canvas, so for the shipped files (all brushes
+   white, differing only in texture) it is not a function of the files. The converter uses the
+   order of the materials in the file (the canvas pointer is replaced by its creation rank;
+   everything else compared as the original does). It changes draw order and tie-breaking in
+   collision queries at most.
+4. **Stops the build (D-015):** a texture entry that does not exist (a model brush needs the
+   `.t9` entry), a surface above 65,535 vertices, shininess on a brush, a texture matrix, bones,
+   animation keys, a `.x` `AnimationSet`, a reference to a missing or ambiguous material, a
+   triangle index out of range, a model file reached by a command other than `LoadMesh` or
+   `LoadAnimMesh`.
+
+Deliberate differences from the original, each marked `DEVIATION(D-129)` where it is coded:
+- Surface order as in 3 (the original's is unspecified).
+- No normals are stored: the game has no lights (no `CreateLight` anywhere in the source, only
+  `AmbientLight`), no specular, no sphere or cube mapping.
+- Brush colour and alpha as RGBA8 (all shipped values are 1.0); vertex colours and UV set 1 only
+  where used (none, and `endingScene.b3d`).
+- Decimal text of a `.x` is rounded double then single; DXFile's own conversion is not in
+  `reference/`.
+- `.x` type names are matched case-insensitively (`TextureFileName` is the D3DRM
+  `TextureFilename`): an assumption, supported only by the game showing textured walls.
+Please confirm the surface-order rule (3) and the hierarchy kept for the spider (1).
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts

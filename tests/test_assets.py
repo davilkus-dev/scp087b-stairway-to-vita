@@ -33,6 +33,12 @@ BB = (b'Global a = LoadSound("SFX\\Button.ogg")\r\n'
       b'd = LoadSound("SFX\\Both.ogg") : e = Load3DSound("SFX\\Both.ogg")\r\n')
 
 
+ROOM_X = (b'xof 0302txt 0032\r\n'
+          b'Material Floor { 1;1;1;1;;0.0;0;0;0;;0;0;0;;\r\n TextureFileName { "Floor Tex.png"; }\r\n}\r\n'
+          b'Mesh Room {\r\n 3;\r\n 0;0;0;,\r\n 1;0;0;,\r\n 0;0;1;;\r\n 1;\r\n 3;0,1,2;;\r\n'
+          b' MeshMaterialList {\r\n  1;\r\n  1;\r\n  0;\r\n  { Floor }\r\n }\r\n}\r\n')
+
+
 def make_game(root, with_overlay=True):
     game = Path(root) / 'game'
     (game / 'source').mkdir(parents=True)
@@ -43,7 +49,7 @@ def make_game(root, with_overlay=True):
              'GFX/Pretext.TTF': b'font', 'SFX/Step1.ogg': ogg_bytes(2205),
              'SFX/Step2.ogg': ogg_bytes(2205, channels=2), 'SFX/Long.ogg': ogg_bytes(6 * 44100),
              'SFX/Both.ogg': ogg_bytes(3000, channels=2),
-             'GFX/launcher.jpg': b'launcher', 'GFX/room.x': b'xof room "Floor Tex.png";',
+             'GFX/launcher.jpg': b'launcher', 'GFX/room.x': ROOM_X,
              'GFX/Floor Tex.png': image_bytes('PNG', (255, 0, 0)), 'GFX/unused.jpg': b'u',
              'SFX/Music/Deep Hell.ogg': ogg_bytes(1000)}
     for rel, data in files.items():
@@ -124,7 +130,7 @@ class TestSyntheticBuild(unittest.TestCase):
                 ('game', 'gfx/pretext.ttf'), ('game', 'sfx/step1.ogg.2d'),
                 ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),
                 ('game', 'sfx/both.ogg.2d'), ('game', 'sfx/both.ogg.3d'),
-                ('game', 'gfx/room.x'), ('game', 'gfx/floor_tex.png.t9')})
+                ('game', 'gfx/room.x.m'), ('game', 'gfx/floor_tex.png.t9')})
             types = {e['path']: e['type'] for e in m['entries']}
             self.assertEqual((types['sfx/button.ogg.2d'], types['sfx/long.ogg.3d'],
                               types['sfx/both.ogg.3d']), ('pcm', 'ogg', 'pcm'))
@@ -143,6 +149,12 @@ class TestSyntheticBuild(unittest.TestCase):
                 level0 = dxt_decode.decode_level(body[:32], 8, 8, 'dxt1')   # four 8-byte blocks
                 self.assertTrue(all(abs(level0[i] - grey) <= 2
                                     for i in range(len(level0)) if i % 4 != 3))
+            room = next(e for e in m['entries'] if e['path'] == 'gfx/room.x.m')
+            self.assertEqual((room['type'], room['kind'], room['load'], room['vertices'],
+                              room['triangles'], room['textures'], room['uses']),
+                             ('mesh', 'mesh', 'LoadMesh', 3, 1, ['gfx/floor_tex.png.t9'],
+                              ['game.bb:7 LoadMesh']))
+            self.assertEqual(m['tools']['converters']['mesh'], 1)
             self.assertIn('version', m['tools']['ffmpeg'])
             wall = next(e for e in m['entries'] if e['pack'] == 'en')
             self.assertEqual(wall['blitz'], 'GFX\\Wall.JPG')
@@ -151,7 +163,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 3)
+            self.assertEqual(m['tools']['pipeline'], 4)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 

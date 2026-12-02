@@ -54,20 +54,23 @@ decision D-106.
 Entry point: `python3 tools/assets build [--out build/assets] [--jobs N]` (`verify` re-reads
 the packs and checks them against `manifest.json`). Code: `tools/assets/` (`paths.py`
 normalisation, `plan.py` what ships where, `pack.py` format, `manifest.py`, `cli.py`, and for
-textures `uses.py`, `textures.py`, `resize.py`, `dxt.py`; for sounds `sounds.py`, `audio.py`).
+textures `uses.py`, `textures.py`, `resize.py`, `dxt.py`; for sounds `sounds.py`, `audio.py`; for
+meshes `xfile.py`, `mesh.py`).
 Standard library plus Pillow (it only decodes JPG/PNG, D-121) and the `ffmpeg` / `ffprobe`
 commands (they only decode Ogg Vorbis, D-121; if they are missing the build stops, D-015). Same
 input and tool versions give byte-identical output (no timestamps, sorted entries, the same
 bytes for any `--jobs`); a different ffmpeg build is a different tool version and may decode to
 different samples (see "Audio", Determinism).
 
-**Status (M2 step 3 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images) and
-step 3 (audio, below) are done. Every JPG/PNG is a `texture` entry (DXT); every Ogg is a `pcm`
-entry (short sounds) or an `ogg` entry (the original bytes). Meshes and fonts are still stored
-*unconverted* (type `raw`); their converters in the next steps change the entry type and size,
-not the layout. `build.sh` does not run the pipeline yet (step 7). A full run (47 texture
-entries, 113 sound uses) takes about 30 s with 4 cores (`--jobs 4`; the default is the CPU
-count), see the measurements below; step 7 adds the input-hash cache.
+**Status (M2 step 4 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
+step 3 (audio) and step 4 (static meshes, below) are done. Every JPG/PNG is a `texture` entry
+(DXT); every Ogg is a `pcm` entry (short sounds) or an `ogg` entry (the original bytes); every
+shipped `.x` and the static `endingScene.b3d` is a `mesh` entry. The skinned `npc/mental.b3d`
+(step 5) and the font (step 6) are still stored *unconverted* (type `raw`); their converters
+change the entry type and size, not the layout. `build.sh` does not run the pipeline yet (step
+7). A full run (47 texture entries, 113 sound uses, 48 meshes) takes about 30 s with 4 cores
+(`--jobs 4`; the default is the CPU count; the meshes are 1.4 s of that in one process), see the
+measurements below; step 7 adds the input-hash cache.
 
 ### What ships
 
@@ -82,7 +85,7 @@ overlay file is shipped only if its English counterpart ships. See D-122 for the
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
 | `menu.pak` | `sfx/button.ogg.2d` | 1 |
-| `game.pak` | language-neutral gameplay set | 170 |
+| `game.pak` | language-neutral gameplay set | 170 (since step 4 its file is 40.55 MiB, the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |
 
@@ -107,9 +110,10 @@ Pack file (little-endian, uncompressed, version 1):
 | Data | Each entry starts at a multiple of 4096 and is padded with zeros to the next 4096 boundary; the file size is a multiple of 4096. `data start` is aligned too. |
 
 Entry types: 0 `raw`, 1 `texture` (JPG/PNG, see below), 2 `pcm` (short sound decoded offline,
-see "Audio"), 3 `ogg` (original Ogg Vorbis bytes). Further values are assigned by the converters
-(never reused). `meta0`/`meta1` are 0 except for textures (width and height of level 0) and
-sounds (`pcm` and `ogg`: frame count and sample rate).
+see "Audio"), 3 `ogg` (original Ogg Vorbis bytes), 4 `mesh` (static model, see "Static meshes").
+Further values are assigned by the converters (never reused). `meta0`/`meta1` are 0 except for
+textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate)
+and meshes (vertex count and triangle count, summed over all surfaces).
 `menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
 screen `gfx/scp.jpg` lives in the language pack, so that pack is mounted before the game set.
 
@@ -125,6 +129,9 @@ differs, e.g. `GFX\pretext.ttf`). Texture entries add `kind`, `width`, `height`,
 Sound entries add `kind` (`sound`), `use` (`2d`/`3d`), `group` (`short`/`medium`/`music`),
 `channels`, `sample_rate`, `frames`, `duration` (seconds), `source_channels`, `source_rate`,
 `source_frames`, `clipped` (samples that hit full scale in the int16 stage) and `uses`.
+Mesh entries add `kind` (`mesh`), `load` (`LoadMesh` or `LoadAnimMesh`), `nodes`, `surfaces`,
+`vertices`, `triangles`, `max_surface_vertices`, `vertex_attrs`, `textures` (the packed texture
+entries the surfaces name), `notes` (loader messages, empty today) and `uses`.
 
 ### Textures and images (M2 step 2)
 
@@ -468,6 +475,187 @@ halves up, swresample's rounds differently).
 None of this was heard: how the sounds sound, the mix levels and the cost of the mixer on the
 Vita are untested until the engine plays them.
 
+### Static meshes (M2 step 4)
+
+Decision: D-129 (**Proposed**; it builds on D-012, D-107, D-125, D-126). Code: `tools/assets/
+xfile.py` (the `.x` text reader), `tools/assets/mesh.py` (the loaders, `LoadMesh` collapse, entry
+writer), `cli.py` (jobs, texture links). Tests: `tests/test_mesh.py`, the independent reader
+`tests/mesh_reader.py`, and `python3 tests/mesh_report.py` (re-reads a finished build).
+
+**What converts:** the 48 model files `game.bb` loads (47 `LoadMesh`, one `LoadAnimMesh`; the
+tool derives them from the call sites, `mesh.collect_uses`): `GFX/map*.x`, `map_*.x`,
+`mapending*.x`, `mapnothing.x`, `ending.x`, `act_maze.x`, `elevator.x`, `endingScene.b3d`
+(`game.bb:2221-2268`) and `GFX/map/radio.x` (`5174`), which are `LoadMesh`; and
+`GFX/map/spider.x`, which is `LoadAnimMesh` (`4428`). `npc/mental.b3d` (skinned, `LoadAnimMesh` at
+`2018`) stays `raw` until step 5. A model file reached by any other command, or a `.x` with
+animation data, a `.b3d` with bones or keys, stops the build (D-015). `server.bb` is not read
+(D-104). The 15 unused model files (13 `.x`/`.b3d` in plan 13, `GFX/map/Door.3ds`, `GFX/npc/player.b3d`) are not shipped.
+
+#### How the original loads them (verified in the Blitz3D source)
+
+| Fact | Source |
+|---|---|
+| `LoadMesh` = `loadEntity(file, HINT_COLLAPSE)` and then `collapseMesh` into one new `MeshModel`. `loadEntity` lower-cases the name, picks the loader by extension, sets the texture search folder to the model's folder and gets the conversion matrix from `loader_mat_map[ext]`. `LoadAnimMesh` is the same with hint 0 and keeps the entity tree. The game never calls `LoaderMatrix`. | `bbblitz3d.cpp:149-166, 551-571` |
+| `x` has the identity matrix (so `conv` is off and **no triangle is flipped**: `.x` winding and axes are what the file says); `3ds` swaps Y and Z; `b3d` has no matrix and ignores it. | `bbblitz3d.cpp:1940-1941`, `loader_x.cpp:372-377`, `loader_b3d.cpp:318` |
+| **`collapseMesh`** walks the tree **children first** (first child, each one depth first, then the next child), then the node itself: the node's mesh is transformed by its world transform and `add`ed to the new mesh. | `bbblitz3d.cpp:168-179` |
+| `Rep::add`: for every source surface, `findSurface` (an *equal* brush) or a new surface at the end; the **triangles are appended first** with their indices shifted by the surface's vertex count, then the vertices. `Rep::transform`: every vertex `t*v`. | `meshmodel.cpp:51-71, 73-84` |
+| `.x` is read by Microsoft's DXFile library, which Blitz asks for objects of the D3DRM templates. Only `Mesh`, `Frame`, `FrameTransformMatrix`, `MeshMaterialList`, `Material`, `TextureFilename`, `MeshTextureCoords`, `MeshVertexColors`, `MeshNormals` and `AnimationSet` matter; everything else (`Header`, skin templates, ...) is skipped. | `loader_x.cpp:332-370` |
+| `parseMesh`: vertices as written (no conversion); a face with `n >= 3` indices becomes the **fan** `(v0, v[j-1], v[j])` for `j = 2..n-1`, flipped only if `flip_tris`; `MeshTextureCoords` sets **both** UV sets to the same value (only if its count equals the vertex count); `MeshVertexColors` `int(c*255)` truncated; no material list gives one default brush. | `loader_x.cpp:200-216, 233-254, 271-284` |
+| `parseMaterial`: brush colour from the material, alpha only if it is non-zero, texture `Texture(name, 0)` and then the colour is **forced to (1,1,1)**. A material in a list may be nested or a `{ name }` reference. | `loader_x.cpp:119-147, 149-177` |
+| `parseFrame`: a `FrameTransformMatrix` becomes `Entity::setLocalTform`, which keeps **position, the row lengths as scale, and `matrixQuat` of the orthogonalised matrix as rotation**; the matrix is rebuilt from those (`getLocalTform`). A reflection (determinant -1) cannot survive this. Children are appended in file order. | `loader_x.cpp:291-330`, `entity.cpp:75-93, 145-155`, `geom.h:327-331, 526-556` |
+| `MeshLoader::endMesh`: triangles are grouped in a `std::map<Brush, ...>`; for each brush **in map order** the surface is found (`findSurface`) or created, and vertices are added **in the order triangles first use them** (one copy per surface, nothing welded, unused vertices are not copied). | `meshloader.cpp:45-81, 83-130`, `meshmodel.cpp:35-42` |
+| `Brush::operator<` is `memcmp` of the whole `gxScene::RenderState`: colour, shininess, alpha, **effective** blend and fx, then per texture slot **canvas pointer**, matrix pointer, blend, flags. Equal brushes (same colour, blend, fx, same cached canvas) are the same surface. | `brush.cpp:209-211`, `gxscene.h:67-76` |
+| A canvas is cached per (full lower-cased file name, flags): the file is looked up as *model folder + lower-cased base name*, so a directory stored in the model is ignored. | `cachedtexture.cpp:97-127` |
+| Surface triangles are `unsigned short`: more than 65535 vertices in a surface would wrap silently. | `surface.h:29-31` |
+| `.b3d`: `TEXS` entries (name, flags, blend, position, scale, rotation; `Texture(name, flags & 0xffff)`, flag `0x10000` sets `TEX_COORDS2`), `BRUS` entries (colour, alpha, shininess, blend, fx, texture ids), `VRTS` (optional normals, optional colour, 0-8 UV sets of 1-4 floats, **sets 0 and 1 kept**), `TRIS` (brush id and triangles), `NODE` tree (position, scale, rotation quaternion, optional `MESH`). No conversion. | `loader_b3d.cpp:92-182, 248-316` |
+| `LoadAnimMesh` of a `.x` also reads `AnimationSet`s (only when not collapsing) and gives every entity an `Animator`; `spider.x` has none. | `loader_x.cpp:358-364`, `bbblitz3d.cpp:562-571` |
+| `CopyMesh` makes a new `MeshModel` and `add`s the source (same `findSurface` merging, same order). | `bbblitz3d.cpp:598-605` |
+
+**What the game gets from `LoadMesh`: one mesh built from the nodes in `collapseMesh` order (the
+first child's subtree, ..., the last child's subtree, then the root's own meshes); within a node
+surfaces come in brush order, within a surface vertices and triangles in the order above.** That
+is what the entry stores; the only transform applied is each node's world transform.
+
+#### Surface order: the original's own order is not a function of the files
+
+`std::map<Brush, ...>` orders brushes by `memcmp`, and the brush's texture slot holds a
+`gxCanvas*`, a heap address. For every shipped model the brushes differ **only** in that pointer
+(all 132 surfaces have colour white, alpha 1, blend 0, fx 0; only the textures differ), so the
+order of the surfaces of a loaded mesh in the original depends on where the heap placed the
+canvases, in bytes compared lowest byte first. It cannot be recovered, and it can differ between
+runs and PCs. What it can change in the game: the draw order of opaque surfaces (no visible
+effect) and the order of triangles in the collision tree (`MeshCollider` splits at the median
+with `multimap` order, so only ties on the split axis are affected; a collision or pick that
+hits two triangles at the same distance may pick the other one). **D-129 fixes one order:** the
+canvas pointer is replaced by the *creation rank of the canvas in the file* (materials in the
+order of their first appearance in a material list, or `TEXS` order for a `.b3d`), big endian so
+that `memcmp` orders it numerically; every other field is compared as in the original. For the
+shipped files this means: **surfaces are in the order of the material list of the file** (for
+the two-slot `endingScene` brushes: first by the first texture, then by the lightmap).
+
+#### Output: entry type `mesh` (4)
+
+Names: `<normalised path>.m` for what `LoadMesh` returns (one collapsed mesh, `gfx/map5.x.m`) and
+`<path>.h` for what `LoadAnimMesh` returns (hierarchy kept, `gfx/map/spider.x.h`); the engine
+looks up `normalise(path) + (".m" or ".h")` according to the command, like the `.2d` / `.3d` of
+sounds. Meshes are language neutral, so all 48 are in `game.pak`. TOC `meta0` / `meta1` = vertex
+count and triangle count. The pack stores the entry uncompressed. Little endian, every table and
+block 4-byte aligned, all offsets from the start of the entry:
+
+| Part | Layout |
+|---|---|
+| Header, 48 bytes | `'VMSH'`, u16 version (1), u16 load kind (0 collapsed, 1 hierarchy), u16 node count, u16 surface count, u32 vertex count, u32 triangle count, u32 node table offset (48), u32 surface table offset, u32 string table offset, u32 string table size, u32 data offset, u32 total size (= entry size), u32 reserved (0) |
+| Node, 52 bytes each | i16 parent (-1 for the root; a parent always has a smaller index), u16 first surface, u16 surface count, u16 name length, u32 name offset (into the strings), f32 position[3], f32 scale[3], f32 rotation w, x, y, z. The values are what Blitz's `Entity` holds after loading (see `parseFrame` above). A collapsed mesh has one node (empty name, identity); a hierarchy has the root `MeshModel`, then every frame depth first in file order. Surfaces belong to nodes in consecutive ranges. |
+| Surface, 56 bytes each | u32 vertex count, u32 triangle count, u32 vertex block offset, u32 index block offset, u8 r g b a (brush colour and alpha, `round(x*255)`), u8 blend (**effective** `Brush::getBlend`: 0 replace, 1 alpha, 2 multiply, 3 add), u8 vertex flags (1 vertex colours stored, 2 UV set 1 stored), u16 fx (the brush fx with the alpha-test bit `0x2000` set by a masked texture 0, as `getBlend` leaves it), u8 texture count (0-2), then two texture records of 12 bytes: u32 name offset, u16 name length, u8 slot, u8 texture blend (`gxScene` blend of the texture, 2 = multiply), u16 texture flags (1 = `TEX_COORDS2`, the second UV set), u16 zero; unused records are zero. |
+| Strings | ASCII, not NUL terminated, padded to 4: node names and **texture entry names** (`gfx/brickwall.jpg.t9`, `gfx/endingscene_lightmap0.jpg.t57`: the packed name with the effective flags of D-125) |
+| Per surface, in order | the vertex block, then the index block (u16 triangles, `3 x u16` each, **in Blitz order**, padded with zeros to 4 bytes) |
+| Vertex | f32 x, y, z, f32 u, v (UV set 0), then u8 r g b a **only if the surface has a vertex that is not white** (flag 1), then f32 u, v (UV set 1) **only if a texture of the surface uses `TEX_COORDS2`** (flag 2). Stride 20, 24, 28 or 32. |
+
+Texture links: every texture a surface names must be an existing entry **with the flags Blitz
+uses for a brush texture** (`.x`: 0, so `.t9`; `.b3d`: the `TEXS` flags `& 0xffff`, so `0x10031`
+gives `.t57`; `uses.effective_flags`), looked up in the packs of the texture converter. A missing
+one stops the build. The only exception, `mental.b3d -> mental.png`, is not converted here (step
+5). 17 distinct texture entries are named by the 48 meshes (`manifest.json`, `textures`).
+
+**No normals.** The game has no lights: there is no `CreateLight` in `game.bb`, `server.bb`,
+`dreamfilter.bb` or `bumpmapping.bb`; every light is `AmbientLight` (42 uses in `game.bb`), and
+`LightMesh`, `EntityShininess`, `UpdateNormals`, `FlipMesh` and `LoaderMatrix` are never called.
+Direct3D's ambient term does not use normals. The only other users of normals in Blitz's renderer
+are specular highlights (`shininess > 0`, `gxscene.cpp:423`) and sphere / cube texture mapping
+(texture flags 64 / 128, `gxscene.cpp:145-165`); no model has a brush with shininess (the
+converter stops if one has) and `uses.effective_flags` already rejects those texture flags. A
+`.b3d` that stores normals has them read and dropped (`endingScene` stores none; the original
+computes them with `updateNormals`).
+
+**Collision.** Blitz does not build a collision mesh at `EntityType`: that only stores the type
+(`object.cpp:44-46`, `bbblitz3d.cpp:1693-1703`). `MeshModel::getCollider` builds the `MeshCollider`
+lazily on the first `collide` / `intersects` call (`meshmodel.cpp:133-160, 315-321`), from the
+mesh as it is then: **for every surface in order, for every triangle in order, one collision
+triangle** with indices shifted by the number of vertices of the earlier surfaces, vertex
+coordinates from the surface vertices in order (each surface's vertices are appended after the
+previous surface's), the triangle remembering `(surface, index)`; the tree is then built by
+`MeshCollider::createNode` (`meshcollider.cpp:35-48, 121-165`, leaves of up to 16 triangles,
+median split along the longest axis of a `multimap` ordered by triangle centre). **The engine
+builds exactly that list from the same entry**: the entry holds each surface's vertices and
+triangles in Blitz order and count (nothing welded, reordered or dropped), so no second copy is
+stored. `tests/mesh_reader.py::collision_triangles` is that loop. The model's `(surface, index)`
+pair is what Blitz's `CollisionSurface` / `CollisionTriangle` / `PickedSurface` / `PickedTriangle`
+return; the game uses none of them (`grep`; it uses `EntityPickMode room\mesh, 2` at `2046` and
+one `LinePick` at `5467`; method 2 is the polygon test through the same collider, `world.cpp:132-134`), but the numbering is preserved.
+One copy per floor is made by `CreateFloor` (`CopyMesh`, `game.bb:2044`); whether the port shares
+one collider between the copies is an engine decision (plan 9).
+
+#### Deliberate differences (D-126, `DEVIATION(D-129)`)
+
+| Difference | Why the player cannot notice |
+|---|---|
+| Surface order is one fixed rule instead of heap-pointer order (above). | The original's order is itself arbitrary; see above for what it can affect. |
+| Normals are not stored (and not computed). | No lights; no specular; no sphere mapping (above). |
+| Brush colour and alpha as RGBA8 (`round(x*255)`) instead of floats. | Shipped values are 1.0 (white) and 1.0 everywhere, so the stored colour is 255 255 255 255; a colour that is not representable would round by at most 1/510. The blend that depends on `alpha < 1` is computed from the float before it is rounded. |
+| UV set 1 only where a texture selects it; vertex colours only where one is not white. `.x` UV set 1 is a copy of set 0 (`loader_x.cpp:240-241`) and is dropped. | Nothing reads a set that no texture selects. Only `endingScene.b3d` stores set 1. No shipped model has a vertex colour. |
+| Frame transforms and coordinates are computed in Python with IEEE single precision after every operation, not in the original's compiled code (x87 or SSE, unknown). Decimal text in a `.x` is read as a double and rounded to single (DXFile's own text conversion is not in `reference/`). | Same operations in the same order; a result can differ from the original's in the last bit at most. Vertices that go through the identity transform (all but `spider.x`) are exact. |
+| `.x` type names are matched case-insensitively (`TextureFileName` in the DeleD files is the D3DRM `TextureFilename`). | **Assumption, not verifiable here** (DXFile is not in `reference/`): the game shows textured walls, so the original must have accepted that spelling. If DXFile did not, those brushes would be white without texture; the owner would know from the PC game. |
+
+#### Findings
+
+* **`spider.x` is static but has a hierarchy** (`LoadAnimMesh`, `game.bb:4428`): `Root` >
+  `Spider_Armature` > `Spider`, the mesh (4,308 vertices, 2,136 triangles, one brush) in the
+  innermost frame; **no `AnimationSet`**, no skin weights. The game only moves, rotates and scales the whole entity
+  (`4430-4436`), never a child. The entry keeps the four nodes (root, three frames) with
+  the transforms Blitz holds after loading; the vertices stay in the mesh's own space. The root
+  frame's matrix is `[1 0 0; 0 0 1; 0 1 0]` (swaps Y and Z, determinant -1, a Blender export): Blitz's
+  `setLocalTform` turns it into the rotation `(w 0, x 0, y .7071, z .7071)`, which maps
+  `(x, y, z)` to `(-x, z, y)`, not to `(x, z, y)`. So the spider the player sees is the
+  X-mirror of the exported shape and, being a rotation and not a reflection, its triangles keep
+  their file winding. The converter reproduces this exactly (test: against a double precision
+  evaluation, relative error 2.5e-7). Whether it looks right in the original was not checked; see ORIGINAL_BUGS.md ("not logged").
+* **47,438 vertices in the 47 `.x` files, not 128k** (plan 12.3 said about 128,000, largest `map20.x` at 8,972; nothing in the
+  files reproduces those: `map20.x` has 2,989 vertices and its largest surface 1,279). The stored
+  meshes hold 52,105 vertices (the 47 `.x` files 47,442, `endingScene.b3d` 4,663: vertices shared by faces of two brushes are
+  copied once per surface, the four extra come from that).
+* **Faces are not all triangles**: the 47 `.x` files have 6,359 quads and 3,402 faces with five
+  or more vertices, which the fan split turns into triangles (`loader_x.cpp:279-283`); it is only
+  correct for convex faces, and the original does the same.
+* **Several top-level `Mesh` objects** in the DeleD files (one per editor object: 2 in most room
+  files, 11 in `ending.x`, several named `Mesh1`); equal brushes merge into one surface across
+  them (`endMesh` `findSurface`), the later object's vertices after the earlier one's.
+* **A material name is used twice** (`concretefloor` in `map5.x`, for example): both definitions
+  are identical; the converter resolves a reference by name and stops if two *different*
+  materials share a name.
+* **`radio.x`'s material colour is black** (0,0,0) with a texture: the texture forces white
+  (`loader_x.cpp:139`), so it is a white brush.
+* **No shipped model has a vertex colour, an alpha below 1, a masked or transparent texture, a
+  texture matrix, a bone or an animation key.** All 132 surfaces are opaque white brushes with
+  one texture (`.x`) or a texture and a lightmap on UV set 1 (`endingScene.b3d`, 17 surfaces).
+* `GFX/mapnothing.x` is an empty mesh (0 vertices): a valid entry with no surfaces (100 bytes).
+* Not models, but meshes the game builds itself: `CreateCube` (door at `game.bb:2273`, label
+  `2281`, floor sign `2100`, `2123`), `CreateSprite` (vignette `663`, glimpses `2131`) and
+  `CreatePivot`s. They are engine primitives, not converted.
+
+#### Determinism and checks
+
+Same input, same Python: identical bytes for any `--jobs` (a test converts the real tree with
+one and three processes; a full build with `--jobs 4` and `--jobs 1` gave identical packs and
+manifest). The independent reader (`tests/mesh_reader.py`, shares no code with the converter)
+checks header, sizes, alignment, parent order, padding, index range, finite floats, string ranges,
+texture links and the TOC counts, for every shipped entry; a second test re-reads the source text
+with a regex (no `xfile.py`) and compares the multiset of position triples of every triangle of
+the 46 frame-free `.x` files (27,233 triangles) with the entry.
+
+#### Measured (M2 step 4, 2026-12-02; Python 3.13)
+
+48 entries, **1,288,416 bytes (1.23 MiB)**: vertex data 1,079,404 bytes, index data 193,092
+bytes (6 bytes per triangle), tables and strings the rest. 52,105 vertices, 32,182 triangles,
+132 surfaces; the largest mesh is `endingScene.b3d` (4,663 vertices; `spider.x` 4,308; the largest
+room `map20.x` 2,989) and the largest surface `spider.x` with 4,308 vertices (no surface comes
+near 65,535). As GPU data this is 1.0 MiB of vertices and 0.2 MiB of indices (plan 12.3: 3-4 MiB;
+see the correction there); the collision input is the 0.6 MiB of positions plus the same indices
+for one copy of every model. The pack file `game.pak` shrank from 45.22 MiB to 40.55 MiB (the raw
+`.x` files were 7.3 MiB and are padded to 4 KiB each). Converting the 48 files takes 1.4 s in
+one process; a whole `python3 tools/assets build --jobs 4` 29.5 s, `--jobs 1` 103.6 s. Nothing
+here was run on a Vita: vertex formats, the draw order of surfaces and the load time are
+untested until the engine reads the entries.
+
 ### Requirements
 
 1. Input: the reference tree (never modified). Output: generated into the build directory by
@@ -477,9 +665,10 @@ Vita are untested until the engine plays them.
 4. Lowercase, `/`-separated, space-free output paths; a manifest maps original Blitz paths to
    packaged paths.
 5. Meshes: convert `.x` and `.b3d` to a compact binary the engine loads directly (positions,
-   UVs, vertex colours, materials, skinning for `mental.b3d`). Preserve Blitz3D's left-handed
+   UVs, vertex colours, brushes, skinning for `mental.b3d`). Preserve Blitz3D's left-handed
    coordinates and winding (port the logic of `reference/blitz3d/blitz3d/loader_x.cpp` and
-   `loader_b3d.cpp`). `reference/web-port/tools/` documents format quirks (hints only).
+   `loader_b3d.cpp`). `reference/web-port/tools/` documents format quirks (hints only). Static
+   models are done in step 4 (see "Static meshes"); the skinned `mental.b3d` is step 5.
 6. Textures: DXT1 for opaque, DXT1 with 1-bit alpha for masked, DXT5 when the image has alpha,
    with mipmaps for 3D textures (plan §12.1). Done in step 2, see below.
 7. Audio: sounds of 5 s or less are decoded offline to 16-bit PCM (mono for `Load3DSound`,
