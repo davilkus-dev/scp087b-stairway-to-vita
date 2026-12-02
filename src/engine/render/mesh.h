@@ -1,0 +1,95 @@
+#pragma once
+
+// A GPU mesh made from a `mesh` pack entry (type 4; D-129, D-130). vitaGL calls live in mesh.cpp
+// only (layering rule 8). Load time only: nothing is allocated while a frame is drawn.
+//
+// Buffers: ONE vertex buffer and ONE index buffer PER SURFACE (D-134 item 2). A surface is the unit
+// the renderer draws (one brush = one program, one texture set, one blend state), so a draw call
+// needs no offsets and the buffers can be freed with the surface; the cost is a few more GL
+// objects (the packed meshes have 1 to ~20 surfaces). The vertex block of the pack is uploaded
+// as it is stored: interleaved, little-endian floats, so the draw path of vitaGL is the packed one:
+//     0  position  3 x f32          -> attribute 0 of every world program
+//    12  uv0       2 x f32          -> attribute 1
+//    [colors]      4 x u8           (kVertexColors; not read by the 3.1 programs)
+//    [uv1]         2 x f32          -> attribute 2 of world_ffp_lm (lightmap)
+//    [skin]        4 x u8 + 4 x u8  (kVertexSkin; mental.b3d only, not drawn before M4)
+// Indices are u16 triangle lists in Blitz order (clockwise seen from the front; the renderer uses
+// glFrontFace(GL_CW)).
+//
+// CPU copies kept for M4 collision (D-134 item 3): per surface the positions (3 x f32 per vertex,
+// de-interleaved) and the u16 index list. Nothing else of the vertex block stays in RAM. The mental.b3d
+// skin section is kept byte for byte (`skin`), unused until M4.
+
+#include "engine/assets/mesh_entry.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+#include <vitaGL.h>
+
+namespace render {
+
+struct MeshNode {
+    std::int16_t parent = -1;
+    std::uint16_t firstSurface = 0;
+    std::uint16_t surfaceCount = 0;
+    std::string name;
+    float position[3] = {};
+    float scale[3] = {};
+    float rotation[4] = {}; // w, x, y, z
+};
+
+struct MeshTextureLink {
+    std::string name; // pack entry name, e.g. "gfx/brickwall.jpg.t9"
+    std::uint8_t slot = 0;
+    std::uint8_t blend = 0;  // 1 alpha, 2 multiply, 3 add, 5 multiply x2
+    std::uint16_t flags = 0; // assets::kMeshTexUv1
+};
+
+struct MeshSurface {
+    GLuint vertexBuffer = 0;
+    GLuint indexBuffer = 0;
+    std::uint32_t vertexCount = 0;
+    std::uint32_t triangleCount = 0;
+    std::uint16_t stride = 0;
+    std::uint16_t colorOffset = 0;
+    std::uint16_t uv1Offset = 0;
+    std::uint16_t skinOffset = 0;
+    std::uint8_t color[4] = {}; // brush colour and alpha
+    std::uint8_t blend = 0;     // effective brush blend
+    std::uint8_t vertexFlags = 0;
+    std::uint16_t fx = 0; // brush fx bits
+    std::uint8_t textureCount = 0;
+    MeshTextureLink textures[assets::kMeshMaxTextures];
+    // CPU copies for collision (M4).
+    std::vector<float> positions;       // 3 per vertex
+    std::vector<std::uint16_t> indices; // 3 per triangle
+};
+
+struct Mesh {
+    std::uint16_t loadKind = 0; // 0 collapsed (LoadMesh), 1 hierarchy (LoadAnimMesh)
+    std::vector<MeshNode> nodes;
+    std::vector<MeshSurface> surfaces;
+    std::vector<std::uint8_t> skin; // raw skin section (empty when the mesh has none)
+    assets::MeshSkinSummary skinSummary;
+    std::uint32_t vertexCount = 0;
+    std::uint32_t triangleCount = 0;
+    std::uint32_t diskBytes = 0;
+    std::uint32_t gpuBytes = 0; // vertex + index blocks
+    std::uint32_t cpuBytes = 0; // collision copies + skin section (the vectors' payload)
+
+    bool Valid() const { return !surfaces.empty(); }
+};
+
+// Decodes `data` and builds the buffers. False with `error` set on failure; nothing stays created then.
+bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error);
+void DestroyMesh(Mesh &mesh);
+
+// Binds the surface's buffers and sets the attribute pointers: position at 0, uv0 at 1 and, when
+// `withUv1` and the surface has a second UV set, uv1 at 2. Attribute locations are those of the
+// 3.1 shader table (shader_programs.h): world_ffp and world_ffp_lm.
+void BindSurface(const MeshSurface &surface, bool withUv1);
+// Draws the bound surface as indexed triangles.
+void DrawSurface(const MeshSurface &surface);
+
+} // namespace render

@@ -67,6 +67,14 @@ void PresentTriangle(float offsetX) {
     Present();
 }
 
+void PresentProgress(float fraction) {
+    const float f = fraction < 0.0f ? 0.0f : (fraction > 1.0f ? 1.0f : fraction);
+    glClearColor(0.03f + 0.25f * f, 0.04f + 0.25f * f, 0.08f + 0.30f * f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    Present();
+    glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
+}
+
 void PresentFailure() {
     glClearColor(0.65f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);

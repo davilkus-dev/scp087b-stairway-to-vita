@@ -721,6 +721,111 @@ header.
 
 ## Proposed
 
+### D-134 GPU resources from the packs, the read path and the debug screens (M3 step 3.2)
+Proposed by the M3 worker. Nothing here has run on a Vita: the code was only syntax-checked against the VitaSDK
+headers and vitaGL sources, and its rules were proven in Python (`tests/loader_port.py`). It applies D-015, D-101,
+D-122, D-125, D-129 to D-131, D-133 and layering rule 8; where the docs left a choice, the choice is below.
+Details: [ASSETS.md](ASSETS.md#runtime-loading-m3-step-32), [ARCHITECTURE.md](ARCHITECTURE.md#gpu-resources-m3-step-32).
+
+**1. Sampler state.** 3D textures: trilinear (`LINEAR_MIPMAP_LINEAR` with a stored chain, `LINEAR` for one level),
+magnification `LINEAR`, wrap `REPEAT` except `CLAMP_TO_EDGE` on S for flag 16 and on T for flag 32 (Blitz clamp u /
+clamp v). The state is set before the first level goes up, because vitaGL decides from the minification filter
+whether the chain is used. 2D images (`0x8000`, one level): **`NEAREST`, `CLAMP_TO_EDGE`**. Blitz `DrawImage` is an
+unfiltered copy of the surface; the project's earlier hardware test S-2 showed that nearest on the Vita matches it,
+and bilinear would blur every 1:1 image. Scaling a 2D image (the loading screens) is not done by the original.
+
+**2. Mesh buffers: one vertex buffer and one index buffer per surface.** The alternative, one pair per mesh with
+offsets, saves GL objects (a mesh has 1 to 17 surfaces) but needs a base offset on every draw and ties all
+surfaces' lifetime together. The renderer draws per surface anyway (one brush = one program, textures, blend), a
+per-surface buffer needs no offset arithmetic, and the packed meshes are small (the largest English mesh entry is
+230,272 bytes), so the cost of the extra objects is small. The stored vertex block is uploaded as it is
+(interleaved, so vitaGL takes its packed draw path): position at 0, UV set 0 at 12, then optional colours, UV set 1
+and skin data. Attribute indices are those of `shader_programs.h`: 0 position, 1 UV0, 2 UV1. Front faces are
+clockwise (Blitz / D3D), so the screens use `glFrontFace(GL_CW)` with back-face culling.
+
+**3. RAM copies kept (for M4 collision and skinning).** Per surface the positions (3 floats per vertex,
+de-interleaved) and the u16 index list, exactly the triangles of the original's collision order (D-129). The
+mental.b3d skin section stays in RAM byte for byte, unused until M4. Nothing else of a vertex block stays in RAM.
+English set: 992,828 bytes for the 49 meshes (891,000 bytes of positions and indices, 101,828 bytes of skin
+section), 3,072 bytes of glyph tables for the 2 fonts; no copy of any texture.
+
+**4. Fonts.** The A8 atlas is a `GL_ALPHA` texture (`ui_text.frag` reads `.a`). vitaGL generates the mip chain of
+an A8 texture itself (`glGenerateMipmap`) and ignores stored levels, so level 0 is uploaded and the chain is
+generated when the entry stores one. Magnification `NEAREST` (text is drawn 1:1 and the 1-bit Pretext font must
+stay hard), minification `LINEAR_MIPMAP_LINEAR`. The glyph table and the metrics (the first 48 + 16 x glyphs
+bytes of the entry) are copied to RAM; `StringWidth` is the sum of the advances (`gxFont::getWidth`), a missing code
+gives the default character.
+
+**5. Read path: one implementation (D-015).** Proposal: **`sceIoOpen` / `sceIoRead` in requests of 1 MiB**
+(`platform::FileReader`, used by `assets::Pack` for its header, table and entries). The owner measured plain
+`fread` at about 2.6 MB/s from SD2Vita (D-132); whether large direct reads are faster is the open question, so the
+debug module `src/debug/read_compare` reads the same 82 texture, mesh and font entries of `game.pak` (15,495,309 bytes) by
+every method below, in this order, checks each entry's CRC-32 against the table of contents and logs one
+`READCMP:` line per method. The owner's run fills in the table:
+
+| Method | MB/s (owner, Vita + card) |
+|---|---|
+| stdio `fread`, default buffer (what M2 had) | |
+| stdio, `setvbuf` 1 MiB | |
+| sceIo, 64 KiB requests | |
+| sceIo, 256 KiB requests | |
+| sceIo, 1 MiB requests (the product default) | |
+| sceIo, 4 MiB requests | |
+| stdio, default buffer, again (shows the spread between two identical runs) | |
+
+How the owner's numbers decide it, and which code goes **in the same pull request that records them**:
+* **sceIo is clearly faster** (more than the spread of the two stdio runs): delete `src/debug/read_compare.{h,cpp}`
+  (every `ViaStdio` line and the `<cstdio>` use go with it), their two lines in `GAME_SOURCES` in `CMakeLists.txt`,
+  the `debug/read_compare.h` include and the `RunReadComparison` call in `src/main.cpp`. Set
+  `FileReader::kDefaultRequestBytes` to the fastest size of the table and remove the `requestBytes` parameter of
+  `ReadAt`. `platform/file_reader` and `assets::Pack` stay as they are.
+* **No clear difference or stdio faster:** the product goes back to stdio. Delete `src/platform/file_reader.{h,cpp}`
+  and their line in `GAME_SOURCES`, `SceIofilemgr_stub` in `target_link_libraries`, and the `ViaFileReader` /
+  sceIo lines of `read_compare` together with the whole module as above; `assets::Pack` returns to `<cstdio>`
+  (`fopen`, `fseek`, `fread`; the version before this change is in the git history, `src/engine/assets/pack.{h,cpp}`)
+  with `setvbuf` at the best size of the table if it helps; `tests/test_pack_reader.py::test_reader_layering` allows
+  `<cstdio>` again. `memory_info` and everything else stays.
+Either way exactly one read path stays. The numbers also go into D-108 and the TODO entry "Asset loading speed".
+
+**6. Other choices the docs left open.**
+* A malformed or missing entry, a name in both packs, or a mesh texture link without a texture entry stops loading
+  with one `RESOURCES: FAIL <pack> <entry>: <reason>` line; everything created is freed. The game keeps running (a
+  red screen) so the log can be read. There is no placeholder resource.
+* No CRC-32 at load time (it would cost CPU on every start; the decoders check every structural rule). The read
+  comparison does check CRC-32.
+* One read buffer, sized at load time from the largest entry of the three types (1,400,832 bytes).
+* A frame is presented every 2 MiB of stored bytes and three more after the last upload, so that vitaGL frees its
+  temporary upload memory (it does that when a frame is swapped). The simulation thread starts before loading, so
+  pause, resume and quit keep working while files are read; the loading frames wait while the app is paused.
+* The M2 boot check is removed (it amends D-132 item 5); D-132 item 4 (the reader over `std::FILE`) is amended by
+  item 5 above once the owner has decided. The pack reader's rules did not change.
+* Surfaces with two textures use `world_ffp_lm`, all others `world_ffp`; no new or changed shader was needed (the
+  8 baked programs only).
+* The debug screens (`src/debug/resource_screen`, `engine/render/painter`) are a viewer, not the renderer of 3.3:
+  one draw per call, white ambient, fog off, no texture matrices, 2D quads from vitaGL client arrays.
+
+**7. What the owner's test must settle** (nothing below is known): whether textures are upright and not garbled;
+whether the DXT5 glimpse is transparent; whether the room is textured and not inside-out (Triangle toggles
+culling); whether the mip strip (page a/6) is clean down to the smallest quad (the 2 x 2 and 1 x 1 tail levels of a
+DXT chain hand `sceGxmTransferCopy` a width of 0; if the strip shows noise, stop uploading at 4 x 4); the measured
+GPU memory against the estimate (`gpu_est` against `gpu_measured`, the 960 x 540 images sit in 1024 x 1024 boxes,
+ASSETS.md); the read numbers above; and that the PS button and back keeps both screens intact (vitaGL has no suspend
+code and keeps no shadow copy, so this relies on the system keeping the app's memory, as for the M1 triangle).
+
+**Hardware result (2026-12-02, Vita Slim, SD2Vita, owner):** read comparison over the same 82 entries
+(15,495,309 bytes, every entry CRC-checked): stdio default 3.0 MB/s (twice), stdio with a 1 MiB
+`setvbuf` 11.5, sceIo 64 KiB 11.1, 256 KiB 11.7, **1 MiB 11.8**, 4 MiB 11.7 MB/s. Loading the
+English set (39 textures, 49 meshes, 2 fonts; 16.5 MiB on disk) took **1631 ms** at 11.4 MB/s
+(textures 1279 ms, meshes 185 ms, fonts 136 ms). GPU memory: estimated 18,957,392 bytes, measured
+18,960,784 (vitaGL VRAM free 85,896 -> 67,380 KiB); RAM copies 995,900 bytes. `RESOURCES: OK`. The
+owner reports all textures, models and the `endingScene` lightmaps correct and sharp, and
+pause/resume working (LiveArea and sleep, both in `platform.log`). Not visited in that run
+according to `boot.log` (`SCREEN:` lines): pages a/4-a/6 (Pretext atlas, HUD text, mip strip), so
+the 2x2 and 1x1 DXT tail levels are not yet seen on hardware.
+**Read path:** sceIo in 1 MiB requests stays (it is already the product path under `assets::Pack`);
+stdio is not used. The debug comparison (`src/debug/read_compare.*`) is removed in M3 step 3.3, built
+and tested there.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts

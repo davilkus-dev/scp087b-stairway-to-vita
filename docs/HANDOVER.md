@@ -98,9 +98,9 @@ output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pi
 was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
 critical (live test before merge).
 
-**Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02). Step 3.1 (shader set,
-baker, stale check) passed on the Vita and is merged; 3.2 is next. One session and one pull request per step; all critical. Loading from SD2Vita is
-slow (TODO "Asset loading speed").
+**Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02). Steps 3.1 (shaders) and 3.2 (GPU
+resources, D-134) passed on the Vita and are merged; 3.3 is next and must also remove the debug read
+comparison and check the DXT mip tail (TODO). One session and one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
 logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and

@@ -10,8 +10,8 @@ constexpr std::uint32_t kHeaderSize = 64;
 constexpr std::uint32_t kEntrySize = 32;
 constexpr std::uint32_t kAlign = 4096;
 constexpr std::uint32_t kVersion = 1;
-constexpr std::uint64_t kMaxFileSize = 0x7FFFFFFFu; // fseek and ftell use a 32-bit long on the Vita
-constexpr std::uint32_t kTocChunk = 64;             // TOC records read per fread
+constexpr std::uint64_t kMaxFileSize = 0x7FFFFFFFu; // the format holds 32-bit offsets; keep the file under 2 GiB
+constexpr std::uint32_t kTocChunk = 64;             // TOC records read per request
 
 std::uint32_t Le16(const std::uint8_t *p) {
     return static_cast<std::uint32_t>(p[0]) | (static_cast<std::uint32_t>(p[1]) << 8);
@@ -35,10 +35,6 @@ int CompareNames(const char *a, std::size_t aLength, const char *b, std::size_t 
         return result;
     }
     return aLength < bLength ? -1 : (aLength > bLength ? 1 : 0);
-}
-
-bool SeekTo(std::FILE *file, std::uint64_t offset) {
-    return std::fseek(file, static_cast<long>(offset), SEEK_SET) == 0;
 }
 
 struct Crc32Table {
@@ -131,10 +127,7 @@ Pack::~Pack() {
 }
 
 void Pack::Release() {
-    if (file_ != nullptr) {
-        std::fclose(file_);
-        file_ = nullptr;
-    }
+    file_.Close();
     std::free(block_);
     block_ = nullptr;
     entries_ = nullptr;
@@ -149,8 +142,7 @@ void Pack::Close() {
 
 Status Pack::Open(const char *path, std::uint32_t expectedPackId) {
     Close();
-    file_ = std::fopen(path, "rb");
-    if (file_ == nullptr) {
+    if (!file_.Open(path)) {
         return Status::OpenFailed;
     }
     const Status status = Load(expectedPackId);
@@ -162,21 +154,14 @@ Status Pack::Open(const char *path, std::uint32_t expectedPackId) {
 
 // Rules and their order are mirrored by tests/pack_reader_port.py: keep the two in step.
 Status Pack::Load(std::uint32_t expectedPackId) {
-    if (std::fseek(file_, 0, SEEK_END) != 0) {
-        return Status::IoError;
-    }
-    const long measured = std::ftell(file_);
-    if (measured < 0) {
-        return Status::IoError;
-    }
-    const std::uint64_t actualSize = static_cast<std::uint64_t>(measured);
+    const std::uint64_t actualSize = file_.Size();
     if (actualSize < kHeaderSize || actualSize > kMaxFileSize) {
         return Status::BadFileSize;
     }
     fileSize_ = static_cast<std::uint32_t>(actualSize);
 
     std::uint8_t header[kHeaderSize];
-    if (!SeekTo(file_, 0) || std::fread(header, 1, kHeaderSize, file_) != kHeaderSize) {
+    if (!file_.ReadAt(0, header, kHeaderSize)) {
         return Status::IoError;
     }
     if (std::memcmp(header, "VPAK", 4) != 0) {
@@ -228,19 +213,14 @@ Status Pack::Load(std::uint32_t expectedPackId) {
     entries_ = static_cast<Entry *>(block_);
     char *strings = reinterpret_cast<char *>(entries_ + count);
     strings_ = strings;
-    if (stringsSize != 0 &&
-        (!SeekTo(file_, stringsOffset) || std::fread(strings, 1, static_cast<std::size_t>(stringsSize), file_) !=
-                                              static_cast<std::size_t>(stringsSize))) {
+    if (stringsSize != 0 && !file_.ReadAt(stringsOffset, strings, static_cast<std::size_t>(stringsSize))) {
         return Status::IoError;
     }
 
     std::uint8_t raw[kTocChunk * kEntrySize];
-    if (count != 0 && !SeekTo(file_, tocOffset)) {
-        return Status::IoError;
-    }
     for (std::uint32_t first = 0; first < count; first += kTocChunk) {
         const std::uint32_t inChunk = count - first < kTocChunk ? count - first : kTocChunk;
-        if (std::fread(raw, kEntrySize, inChunk, file_) != inChunk) {
+        if (!file_.ReadAt(tocOffset + static_cast<std::uint64_t>(first) * kEntrySize, raw, inChunk * kEntrySize)) {
             return Status::IoError;
         }
         for (std::uint32_t k = 0; k < inChunk; ++k) {
@@ -323,7 +303,7 @@ std::uint32_t Pack::Find(const char *path) const {
 }
 
 Status Pack::Read(std::uint32_t index, void *buffer, std::size_t capacity) {
-    if (file_ == nullptr || entries_ == nullptr) {
+    if (!file_.IsOpen() || entries_ == nullptr) {
         return Status::NotOpen;
     }
     if (index >= entryCount_) {
@@ -336,7 +316,7 @@ Status Pack::Read(std::uint32_t index, void *buffer, std::size_t capacity) {
     if (e.dataSize == 0) {
         return Status::Ok;
     }
-    if (!SeekTo(file_, e.dataOffset) || std::fread(buffer, 1, e.dataSize, file_) != e.dataSize) {
+    if (!file_.ReadAt(e.dataOffset, buffer, e.dataSize)) {
         return Status::IoError;
     }
     return Status::Ok;

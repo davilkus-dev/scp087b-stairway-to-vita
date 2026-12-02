@@ -1,0 +1,331 @@
+#include "resource_set.h"
+
+#include "engine/assets/pack.h"
+#include "platform/runtime.h"
+
+#include <algorithm>
+#include <cinttypes>
+#include <cstdio>
+#include <cstring>
+
+namespace render {
+namespace {
+
+// Entry types of the pack format (docs/ASSETS.md).
+constexpr std::uint8_t kEntryTexture = 1;
+constexpr std::uint8_t kEntryMesh = 4;
+constexpr std::uint8_t kEntryFont = 5;
+
+constexpr std::uint32_t kGamePackId = 1;
+constexpr std::uint32_t kEnPackId = 2;
+constexpr std::uint32_t kRuPackId = 3;
+
+// A progress frame after this many stored bytes, and this many frames after the last upload so that
+// vitaGL can free its temporary upload memory (it does that when a frame is swapped).
+constexpr std::uint64_t kHookEveryBytes = 2u * 1024 * 1024;
+constexpr unsigned kSettleFrames = 3;
+
+constexpr std::size_t kBufferAlign = 4096;
+
+std::uint8_t EntryTypeOf(ResourceSet::Type type) {
+    switch (type) {
+    case ResourceSet::kTexture:
+        return kEntryTexture;
+    case ResourceSet::kMesh:
+        return kEntryMesh;
+    default:
+        return kEntryFont;
+    }
+}
+
+const char *TypeName(ResourceSet::Type type) {
+    switch (type) {
+    case ResourceSet::kTexture:
+        return "textures";
+    case ResourceSet::kMesh:
+        return "meshes";
+    default:
+        return "fonts";
+    }
+}
+
+unsigned long Ms(std::uint64_t micros) {
+    return static_cast<unsigned long>((micros + 500) / 1000);
+}
+
+// Tenths of MB/s (1 MB = 1e6 bytes), so the log needs no float printf.
+unsigned long TenthsMBps(std::uint64_t bytes, std::uint64_t micros) {
+    if (micros == 0) {
+        return 0;
+    }
+    return static_cast<unsigned long>(bytes * 10 / micros); // bytes/us == MB/s (1e6 bytes/s)
+}
+
+template <class T> const T *FindByName(const std::vector<T> &items, const char *name) {
+    std::size_t low = 0;
+    std::size_t high = items.size();
+    while (low < high) {
+        const std::size_t mid = (low + high) / 2;
+        const int order = items[mid].name.compare(name);
+        if (order == 0) {
+            return &items[mid];
+        }
+        if (order < 0) {
+            low = mid + 1;
+        } else {
+            high = mid;
+        }
+    }
+    return nullptr;
+}
+
+template <class T> const char *FirstDuplicate(const std::vector<T> &items) {
+    for (std::size_t i = 1; i < items.size(); ++i) {
+        if (items[i].name == items[i - 1].name) {
+            return items[i].name.c_str();
+        }
+    }
+    return nullptr;
+}
+
+} // namespace
+
+const Texture *ResourceSet::FindTexture(const char *name) const {
+    const NamedTexture *found = FindByName(textures_, name);
+    return found != nullptr ? &found->value : nullptr;
+}
+
+const Mesh *ResourceSet::FindMesh(const char *name) const {
+    const NamedMesh *found = FindByName(meshes_, name);
+    return found != nullptr ? &found->value : nullptr;
+}
+
+const Font *ResourceSet::FindFont(const char *name) const {
+    const NamedFont *found = FindByName(fonts_, name);
+    return found != nullptr ? &found->value : nullptr;
+}
+
+void ResourceSet::Unload() {
+    for (NamedTexture &t : textures_) {
+        DestroyTexture(t.value);
+    }
+    for (NamedMesh &m : meshes_) {
+        DestroyMesh(m.value);
+    }
+    for (NamedFont &f : fonts_) {
+        DestroyFont(f.value);
+    }
+    textures_.clear();
+    textures_.shrink_to_fit();
+    meshes_.clear();
+    meshes_.shrink_to_fit();
+    fonts_.clear();
+    fonts_.shrink_to_fit();
+    for (TypeStats &s : stats_) {
+        s = TypeStats{};
+    }
+    totalMicros_ = 0;
+    loaded_ = false;
+}
+
+bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
+    Unload();
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    const char *languagePack = language == Language::English ? "en.pak" : "ru.pak";
+    const std::uint32_t languageId = language == Language::English ? kEnPackId : kRuPackId;
+
+    const auto fail = [&](const char *pack, const char *entry, const char *reason) {
+        log.Write("RESOURCES: FAIL %s %s: %s\n", pack, entry, reason);
+        log.Flush();
+        Unload();
+        return false;
+    };
+
+    // --- Open the packs ----------------------------------------------------------------------------
+    struct PackSlot {
+        const char *file;
+        std::uint32_t id;
+        assets::Pack pack;
+    };
+    PackSlot packs[2] = {{"game.pak", kGamePackId, {}}, {languagePack, languageId, {}}};
+    for (PackSlot &slot : packs) {
+        char path[48];
+        std::snprintf(path, sizeof(path), "app0:assets/%s", slot.file);
+        const assets::Status status = slot.pack.Open(path, slot.id);
+        if (status != assets::Status::Ok) {
+            return fail(slot.file, "(pack)", assets::StatusText(status));
+        }
+        log.Write("RESOURCES: pack %s entries=%" PRIu32 " size=%" PRIu32 "\n", slot.file, slot.pack.EntryCount(),
+                  slot.pack.FileSize());
+    }
+
+    // --- Size the one read buffer from the largest entry of the three types -------------------------
+    std::uint64_t totalBytes = 0;
+    std::uint32_t largest = 0;
+    for (const PackSlot &slot : packs) {
+        for (std::uint32_t i = 0; i < slot.pack.EntryCount(); ++i) {
+            const assets::Entry *e = slot.pack.At(i);
+            if (e->type == kEntryTexture || e->type == kEntryMesh || e->type == kEntryFont) {
+                totalBytes += e->dataSize;
+                largest = std::max(largest, e->dataSize);
+            }
+        }
+    }
+    const std::size_t capacity = (largest + kBufferAlign - 1) / kBufferAlign * kBufferAlign;
+    std::vector<std::uint8_t> buffer;
+    buffer.resize(capacity);
+    log.Write("RESOURCES: language=%s read buffer %lu bytes (largest entry %lu), %lu MiB to load\n",
+              language == Language::English ? "en" : "ru", static_cast<unsigned long>(capacity),
+              static_cast<unsigned long>(largest), static_cast<unsigned long>(totalBytes >> 20));
+
+    const MemorySnapshot memoryStart = TakeMemorySnapshot();
+    LogMemory(log, "before loading", memoryStart);
+
+    // --- One pass per type --------------------------------------------------------------------------
+    std::uint64_t doneBytes = 0;
+    std::uint64_t lastHookBytes = 0;
+    for (unsigned t = 0; t < kTypeCount; ++t) {
+        const Type type = static_cast<Type>(t);
+        TypeStats &stats = stats_[t];
+        const MemorySnapshot before = TakeMemorySnapshot();
+        const std::uint64_t passStartUs = platform::MonotonicMicros();
+        for (PackSlot &slot : packs) {
+            for (std::uint32_t i = 0; i < slot.pack.EntryCount(); ++i) {
+                const assets::Entry *entry = slot.pack.At(i);
+                if (entry->type != EntryTypeOf(type)) {
+                    continue;
+                }
+                const assets::Name name = slot.pack.PathOf(*entry);
+                const std::string path(name.data, name.length);
+
+                const std::uint64_t readStartUs = platform::MonotonicMicros();
+                const assets::Status status = slot.pack.Read(i, buffer.data(), buffer.size());
+                const std::uint64_t readEndUs = platform::MonotonicMicros();
+                stats.readMicros += readEndUs - readStartUs;
+                if (status != assets::Status::Ok) {
+                    return fail(slot.file, path.c_str(), assets::StatusText(status));
+                }
+
+                const char *error = nullptr;
+                const std::uint8_t *data = buffer.data();
+                switch (type) {
+                case kTexture: {
+                    NamedTexture item;
+                    item.name = path;
+                    if (!CreateTexture(*entry, data, entry->dataSize, item.value, error)) {
+                        return fail(slot.file, path.c_str(), error);
+                    }
+                    stats.gpuBytes += item.value.gpuBytes;
+                    textures_.push_back(static_cast<NamedTexture &&>(item));
+                    break;
+                }
+                case kMesh: {
+                    NamedMesh item;
+                    item.name = path;
+                    if (!CreateMesh(*entry, data, entry->dataSize, item.value, error)) {
+                        return fail(slot.file, path.c_str(), error);
+                    }
+                    stats.gpuBytes += item.value.gpuBytes;
+                    stats.cpuBytes += item.value.cpuBytes;
+                    meshes_.push_back(static_cast<NamedMesh &&>(item));
+                    break;
+                }
+                case kFont: {
+                    NamedFont item;
+                    item.name = path;
+                    if (!CreateFont(*entry, data, entry->dataSize, item.value, error)) {
+                        return fail(slot.file, path.c_str(), error);
+                    }
+                    stats.gpuBytes += item.value.gpuBytes;
+                    stats.cpuBytes += item.value.cpuBytes;
+                    fonts_.push_back(static_cast<NamedFont &&>(item));
+                    break;
+                }
+                default:
+                    break;
+                }
+                stats.uploadMicros += platform::MonotonicMicros() - readEndUs;
+                ++stats.count;
+                stats.diskBytes += entry->dataSize;
+                doneBytes += entry->dataSize;
+
+                if (hook != nullptr && doneBytes - lastHookBytes >= kHookEveryBytes) {
+                    lastHookBytes = doneBytes;
+                    hook(hookUser,
+                         totalBytes != 0 ? static_cast<float>(doneBytes) / static_cast<float>(totalBytes) : 1.0f);
+                }
+            }
+        }
+        stats.totalMicros = platform::MonotonicMicros() - passStartUs;
+        const MemorySnapshot after = TakeMemorySnapshot();
+        stats.measuredBytes = VitaGlBytesUsed(before, after);
+        log.Write("RESOURCES: %s count=%" PRIu32 " disk=%" PRIu64 " gpu_est=%" PRIu64 " gpu_measured=%" PRIu64
+                  " cpu=%" PRIu64 " read_ms=%lu upload_ms=%lu total_ms=%lu read_MBps=%lu.%lu\n",
+                  TypeName(type), stats.count, stats.diskBytes, stats.gpuBytes, stats.measuredBytes, stats.cpuBytes,
+                  Ms(stats.readMicros), Ms(stats.uploadMicros), Ms(stats.totalMicros),
+                  TenthsMBps(stats.diskBytes, stats.readMicros) / 10,
+                  TenthsMBps(stats.diskBytes, stats.readMicros) % 10);
+        log.Flush();
+    }
+
+    // --- Frames so that vitaGL frees its temporary upload memory ----------------------------------------
+    if (hook != nullptr) {
+        for (unsigned i = 0; i < kSettleFrames; ++i) {
+            hook(hookUser, 1.0f);
+        }
+    }
+
+    // --- Names: sorted for lookup, no duplicates across the two packs ----------------------------------
+    const auto byName = [](const auto &a, const auto &b) { return a.name < b.name; };
+    std::sort(textures_.begin(), textures_.end(), byName);
+    std::sort(meshes_.begin(), meshes_.end(), byName);
+    std::sort(fonts_.begin(), fonts_.end(), byName);
+    if (const char *duplicate = FirstDuplicate(textures_)) {
+        return fail("game.pak+language pack", duplicate, "texture name in both packs");
+    }
+    if (const char *duplicate = FirstDuplicate(meshes_)) {
+        return fail("game.pak+language pack", duplicate, "mesh name in both packs");
+    }
+    if (const char *duplicate = FirstDuplicate(fonts_)) {
+        return fail("game.pak+language pack", duplicate, "font name in both packs");
+    }
+
+    // --- Every texture link of every mesh must name a texture of the set --------------------------------
+    for (const NamedMesh &mesh : meshes_) {
+        for (const MeshSurface &surface : mesh.value.surfaces) {
+            for (unsigned t = 0; t < surface.textureCount; ++t) {
+                if (FindTexture(surface.textures[t].name.c_str()) == nullptr) {
+                    char what[160];
+                    std::snprintf(what, sizeof(what), "texture link %s is not in the packs",
+                                  surface.textures[t].name.c_str());
+                    return fail("game.pak+language pack", mesh.name.c_str(), what);
+                }
+            }
+        }
+    }
+
+    totalMicros_ = platform::MonotonicMicros() - startUs;
+    std::uint64_t disk = 0;
+    std::uint64_t gpu = 0;
+    std::uint64_t cpu = 0;
+    std::uint32_t count = 0;
+    for (const TypeStats &s : stats_) {
+        disk += s.diskBytes;
+        gpu += s.gpuBytes;
+        cpu += s.cpuBytes;
+        count += s.count;
+    }
+    const MemorySnapshot memoryEnd = TakeMemorySnapshot();
+    const std::uint64_t readMicros = stats_[kTexture].readMicros + stats_[kMesh].readMicros + stats_[kFont].readMicros;
+    log.Write("RESOURCES: total count=%" PRIu32 " disk=%" PRIu64 " gpu_est=%" PRIu64 " gpu_measured=%" PRIu64
+              " cpu=%" PRIu64 " time_ms=%lu read_MBps=%lu.%lu\n",
+              count, disk, gpu, VitaGlBytesUsed(memoryStart, memoryEnd), cpu, Ms(totalMicros_),
+              TenthsMBps(disk, readMicros) / 10, TenthsMBps(disk, readMicros) % 10);
+    LogMemory(log, "after loading", memoryEnd);
+    log.Write("RESOURCES: OK\n");
+    log.Flush();
+    loaded_ = true;
+    return true;
+}
+
+} // namespace render

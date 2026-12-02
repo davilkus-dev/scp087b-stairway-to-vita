@@ -3,21 +3,23 @@
 // Reader for the asset packs written by tools/assets (format: docs/ASSETS.md, "Packs and
 // manifest"; the host-side twin of these rules is tests/pack_reader_port.py).
 //
-// Plain C++17 and <cstdio> only: no Vita headers, no vitaGL, no SoLoud (layering rule 8). The
-// caller passes the path ("app0:assets/game.pak"). No exceptions leave this module: every
-// failure is a Status. Not thread-safe: one thread at a time per Pack.
+// Plain C++17: no Vita headers, no vitaGL, no SoLoud (layering rule 8). All file access goes
+// through platform::FileReader (sceIoOpen / sceIoRead in large requests, M3 step 3.2, D-134
+// Proposed; M2 used <cstdio>). The caller passes the path ("app0:assets/game.pak"). No exceptions
+// leave this module: every failure is a Status. Not thread-safe: one thread at a time per Pack.
+
+#include "platform/file_reader.h"
 
 #include <cstddef>
 #include <cstdint>
-#include <cstdio>
 
 namespace assets {
 
 enum class Status : std::uint8_t {
     Ok = 0,
     // Environment.
-    OpenFailed,  // fopen failed
-    IoError,     // seek or read failed, or fewer bytes than the header and TOC promise
+    OpenFailed,  // the file could not be opened
+    IoError,     // a read failed, or fewer bytes than the header and TOC promise
     OutOfMemory, // the one allocation Open makes failed
     // Header.
     BadMagic,         // not "VPAK"
@@ -79,7 +81,7 @@ class Pack {
     // first. On failure nothing stays open.
     Status Open(const char *path, std::uint32_t expectedPackId);
     void Close();
-    bool IsOpen() const { return file_ != nullptr; }
+    bool IsOpen() const { return file_.IsOpen(); }
 
     // While open: the header's entry count and the file size. After a failed Open: what was
     // read before the failure (0 if nothing), for diagnostics.
@@ -102,7 +104,7 @@ class Pack {
     Status Load(std::uint32_t expectedPackId);
     void Release();
 
-    std::FILE *file_ = nullptr;
+    platform::FileReader file_;
     void *block_ = nullptr; // entries_ followed by the string table
     Entry *entries_ = nullptr;
     const char *strings_ = nullptr;

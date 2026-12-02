@@ -6,5 +6,9 @@ namespace boot_renderer {
 const char *Init();
 void PresentTriangle(float offsetX);
 void PresentFailure();
+// A loading frame: the background brightens from dark blue with `fraction` (0..1). It only clears and swaps
+// (no vertex state), so it is safe between resource uploads; the swap lets vitaGL free its temporary upload
+// memory (M3 step 3.2).
+void PresentProgress(float fraction);
 
 } // namespace boot_renderer
