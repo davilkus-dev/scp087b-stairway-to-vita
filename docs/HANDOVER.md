@@ -99,8 +99,10 @@ was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and
 critical (live test before merge).
 
 **Now: M3, engine rendering** (plan §7-10; steps 3.1-3.6 in §22, agreed 2026-12-02). Steps 3.1 (shaders) and 3.2 (GPU
-resources, D-134) passed on the Vita and are merged; 3.3 is next and must also remove the debug read
-comparison (TODO "Asset loading speed"). One session and one pull request per step; all critical.
+resources, D-134) passed on the Vita and are merged. Step 3.3 (Blitz scene graph, camera, render states, D-135
+Proposed) passed on the Vita (start view 1:1 with the PC, 59.9 fps at 4x MSAA) and is merged; 3.4 (stacked floors
+and culling) is next. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
 logic speed-ups at the end (D-126); unintended bugs of the original are ported as they are and

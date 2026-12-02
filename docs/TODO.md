@@ -6,9 +6,19 @@ Planned work that is agreed but not scheduled yet. Decisions behind these items 
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
 **11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
-Left to do: remove the debug read comparison (`src/debug/read_compare.*`, its `GAME_SOURCES` lines, the
-include and the `RunReadComparison` call in `src/main.cpp`) in M3 step 3.3; read on cores 1-2 while
-core 0 draws the loading screen (plan §4) once audio is loaded too; record load times in D-108.
+The debug read comparison is gone (M3 step 3.3): `platform::FileReader` reads in fixed 1 MiB requests, the
+`requestBytes` parameter of `ReadAt` is removed. Left to do: read on cores 1-2 while core 0 draws the
+loading screen (plan §4) once audio is loaded too; record load times in D-108.
+
+## Deploy: clean error when the Vita drive is not there (reported 2026-12-02)
+`./deploy.sh --no-build --drive E:` with the Vita not connected (or USB mode off) prints the raw `sudo mount -t
+drvfs E: ...` failure (`special device E: does not exist`, `UtilCreateProcessAndWait ... status 0x2000`,
+`returned non-zero exit status 32`) instead of a clean message. Cause in `tools/deploy.py`: with `--drive` the
+PowerShell discovery (`discover_drive`), which gives "Vita USB storage not found. Close your game, open
+VitaShell ...", is skipped, so nothing checks that the drive exists before `mounted()` calls `sudo mount`.
+Fix: with `--drive`, test the drive root in Windows first (`Test-Path E:\`, plus the VitaShell marker files the
+discovery checks) and raise the same clean `DeployError`; also turn a failed `mount` into a `DeployError` naming
+the drive. Host test in `tests/test_deploy.py`. Deploy is critical: the owner tests a deploy after the fix.
 
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
@@ -72,6 +82,17 @@ The original game sets brightness in its Windows launcher and while paused; on a
 matters. Plan: a production-style calibration screen on first launch ("adjust until the symbol is
 barely visible"), reachable again from the options menu, stored with the settings (D-014). Not
 implemented yet.
+
+## Launch error C1-2755-9 after reinstall (2026-12-02, dev only so far)
+The M3 step 3.3 build failed right after the start splash with "An error has occurred (C1-2755-9)", before
+`main()` ran (no `ux0:data/DAVG00087`, no crash dump, the menu music kept playing), also after deleting the data
+folder and a fresh reinstall from VitaShell. After a console restart the same build started and passed every
+test. So the build was fine; the system was in a bad state, most likely from the many USB deploys and
+reinstalls of an app that was still suspended in the background during development. Players install once
+from a VPK, so this is not expected in production, but it is not proven either. Developer rule: close the
+game fully (LiveArea, hold and drag the page off) before deploying; if C1-2755-9 appears with no data folder,
+restart the Vita first. If it ever happens after a restart, collect the build log, `arm-vita-eabi-nm -u` of
+`game.elf` and a Vita3K log before changing code.
 
 ## Maintenance reminders
 

@@ -1,0 +1,57 @@
+#pragma once
+
+// What the simulation thread hands to the renderer each time it publishes (D-116, plan section 4): a plain
+// copy of everything the renderer needs, so the renderer never reads the live scene graph. Fixed size, filled
+// in place, never allocated per frame. Plain C++ with no GL.
+
+#include "core/b3d_geom.h"
+#include "engine/scene/brush.h"
+#include "engine/scene/camera.h"
+
+#include <cstdint>
+
+namespace scene {
+
+constexpr unsigned kMaxItems = 512; // models and sprites per snapshot (D-135); more are dropped and counted
+constexpr unsigned kMaxCameras = 2; // the game has one
+
+enum class ItemKind : std::uint8_t { Mesh, Sprite };
+
+// Sprite.h fields (sprite.cpp:42-48): view mode 1 free, 2 fixed, 3 upright, 4 upright2 (sprite.h:12-15).
+struct SpriteData {
+    float rot = 0; // radians (bbRotateSprite multiplies by dtor)
+    float xscale = 1, yscale = 1;
+    float xhandle = 0, yhandle = 0;
+    int viewMode = 1;
+};
+
+// One drawable Model, in the order World::enumVisible visits it (entity.cpp:119-125): `sequence` is its place in that
+// walk and breaks ties of order and distance (D-135).
+struct DrawItem {
+    ItemKind kind = ItemKind::Mesh;
+    std::int32_t order = 0; // EntityOrder
+    std::uint32_t sequence = 0;
+    const render::Mesh *mesh = nullptr;
+    core::b3d::Transform tform; // render transform = world transform (RenderWorld tween 1, object.cpp:87-91)
+    BrushData brush;            // Model::brush with its alpha (model.cpp:72-82 skips alpha <= 0)
+    SpriteData sprite;
+};
+
+struct CameraItem {
+    std::int32_t order = 0;
+    std::uint32_t sequence = 0;
+    core::b3d::Transform tform;
+    CameraSettings settings;
+};
+
+struct Snapshot {
+    std::uint32_t frame = 0;   // number of Publish calls so far
+    std::uint32_t ambient = 0; // packed D3DRENDERSTATE_AMBIENT as AmbientLight sets it (PackRgb)
+    std::uint32_t itemCount = 0;
+    std::uint32_t cameraCount = 0;
+    std::uint32_t itemsDropped = 0;
+    DrawItem items[kMaxItems];
+    CameraItem cameras[kMaxCameras];
+};
+
+} // namespace scene

@@ -827,6 +827,72 @@ and tested there.
 
 ## Proposed
 
+### D-135 Blitz scene graph, camera, render states and the renderer frame (M3 step 3.3)
+Proposed by the M3 worker; **not yet accepted**. Nothing of it has run on a Vita: the code is syntax-checked against the
+VitaSDK headers and vitaGL sources, and its maths are checked by a Python port (`tests/b3d_math_port.py`,
+`tests/test_b3d_math.py`) against first-principles values and against numbers printed by the real C++ compiled on the
+build machine by a throwaway harness (not in the repository; D-110). It applies D-015, D-101, D-116, D-117, D-126,
+D-127 and D-133. Where the docs left a choice, the choice is below, so that the owner can change any of them.
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#scene-graph-camera-and-renderer-m3-step-33-d-135-proposed).
+
+1. **Meshes are shared.** `CopyMesh`, `CopyEntity` and `LoadMesh` of a loaded mesh point at the same GPU buffers; no
+   vertex data is copied. The game never edits a mesh's vertices after copying it (it only moves, turns, scales and
+   textures the copy), which is the one thing that would need a real copy.
+2. **A surface's stored blend counts as explicit.** The pack stores the brush blend of each surface (D-129). It is
+   combined like `Brush::Brush(a, b)` with the entity brush, so an entity's `EntityBlend` wins (brush.cpp:58-80).
+3. **Untextured surfaces and sprites draw with a 1 x 1 white texture** and multiply stage mode, so the brush colour
+   alone shows, which is the Direct3D result with no texture bound.
+4. **Culling.** CCW front faces (Blitz meshes are clockwise from the front: `glFrontFace(GL_CW)`), back faces culled,
+   culling off for EntityFX 16. A negative scale does **not** flip the winding: the plan text for this step said it
+   would, but `gxscene.cpp` flips the cull mode only for `Mirror` (and `ScaleEntity` does not call it). This follows
+   the source; it corrects the step text. The test row shows a mirrored cube.
+5. **Fog `start == end`** (`CameraFogRange camera, 0.1, 0.1`, game.bb:881): Direct3D's formula divides by zero. The
+   span is limited to 1e-6, giving a step at `end` (lit before, fog colour after). Whether a real D3D7 driver does
+   the same is **not known** (the Blitz source and help do not say). In the game it is only used with ambient 0 and
+   black fog, where all readings are black. Owner: compare on the PC if it matters.
+6. **Ties.** Two models of equal `EntityOrder`, or equal origin distance in the transparent queue, are drawn in
+   traversal order (`World::enumVisible`). Blitz's `std::multimap` / priority queue leaves that order unspecified.
+7. **Fixed pools** (no allocation after start; overflow is dropped and counted in the stats line): entities 1024,
+   textures 64, snapshot items 512, cameras 2, sprite quads per frame 64, queued transparent surfaces 1024. The debug
+   scene uses about 50 entities; the whole game about 400 (to be measured in M4).
+8. **Two texture slots per brush** (the world programs have two stages). A texture in slot 2..7 is rejected when set.
+9. **EntityFX bits** 2, 4, 32, 0x4000, 0x8000 and mask (alpha-test) textures are not implemented by the baked
+   programs; they are ignored and logged once (`SCENE: fx bits ...`). The game uses 1 and 8 only and ships no mask texture.
+10. **Logic frustum constants.** The 800 x 600 viewport of `options.ini` is hard-coded (`kLogicViewportWidth/Height`),
+    since it is what `EntityInView` must reproduce (D-117, OB-012). The render frustum keeps the same height and widens
+    to 960 x 544.
+11. **MSAA is a parameter** of `SceneRenderer::Init` (1, 2 or 4), not tied to a clock profile. The test scene uses 4.
+    The frame time with it is not known until measured on the Vita (D-108 stays Open).
+12. **Thread hand-off** as D-116 says, no deviation: a lock-free triple buffer of snapshots, one frame latency. The
+    HUD numbers use a second triple buffer and the simulation thread's log lines a 64-slot ring (`debug/log_queue.h`).
+13. **`kSceneUvMap` is unverified.** The scene target is rendered through an FBO, and vitaGL flips an FBO's
+    viewport; from its source (`misc.c`, `framebuffers.c`) the texture is in OpenGL orientation, so `post_final` is
+    given `uvMap = (1, 1, 0, 0)`. If the owner sees the image upside down, the one constant to change is
+    `kSceneUvMap` (`(1, -1, 0, 1)`).
+14. **Vignette in the test scene** is scaled wider by `(960/544) / (800/600)` so that it still reaches the sides of the
+    wider render frustum. This is presentation (D-126) and applies to the debug scene; the game port decides the
+    final value. `// DEVIATION(D-135)` marks it.
+15. **Test scene presets.** Default Brightness is 80 (the shipped `options.ini`; game.bb:46 clamps 10..150). The
+    camera of the ending-scene preset is the middle of the mesh's bounding box, not a game position (the game places
+    its camera by gameplay code of M4).
+16. **Transcendentals.** `sinf` / `cosf` / `atan2f` on the Vita may differ from the PC's by an ulp. The port does not
+    emulate x87 precision (D-126 note); angles are compared in the tests to 2e-5 degrees.
+17. **Depth range.** The game's camera has near 0.001 and far 10 (game.bb:474). With a depth buffer of limited
+    precision this can fight; the port keeps the numbers. If the owner sees z-fighting at distance, say where, and the
+    near value (a presentation setting) can be revisited.
+18. **Removed** with this step: `debug/read_compare.*` (D-134 item 5, 1 MiB reads stay; measured 11.8 MB/s),
+    `debug/resource_screen.*` and the 3D parts of `engine/render/painter` (BeginFrame/Present too).
+
+**Hardware result (2026-12-02, Vita Slim, owner):** after a console restart (see TODO "Launch error C1-2755-9
+after reinstall") the build ran: `SHADERS: OK`, `RESOURCES: OK` (1605 ms, 11.8 MB/s), `SCENE: ok target=960x544
+msaa=4x`. The owner reports the start view 1:1 with the PC original, all fog and brightness presets, all nine test
+objects, `endingScene` with its lightmaps, movement, culling and pause/resume correct. Measured over 387 one-second
+samples with 4x MSAA: 59.9 fps, 16.68 ms average frame, floor 0 at 11-18 draws and about 650-750 triangles,
+`endingScene` at 18 draws and 2,815 triangles; worst second 54.9 fps (114 ms max frame) apart from one sample of
+6 fps (2.7 s frame), most likely the suspend in the run. No dropped snapshot items. Evidence for D-108, not a target.
+The one visible difference the owner noticed, blurry textures at grazing angles, is the original's filtering
+(D3D 7 trilinear, no anisotropic filtering: `gxscene.cpp` stage defaults); kept, listed in plan §21.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts

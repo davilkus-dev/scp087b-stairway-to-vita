@@ -8,9 +8,8 @@
 // plain C++. One thread at a time per FileReader. All offsets and sizes are 64-bit in the API and
 // limited by the file system (the packs are under 2 GiB).
 //
-// D-134 comparison (debug module only): `ReadAt` takes the request size so that the debug test can
-// log MB/s for several sizes next to plain stdio. If the owner's numbers pick stdio, this file and
-// file_reader.cpp are deleted and assets::Pack goes back to <cstdio> (see D-134).
+// D-134 (accepted): sceIoRead in 1 MiB requests is the one read path, measured at 11.8 MB/s on the owner's
+// SD2Vita against 3.0 MB/s for stdio.
 
 #include <cstddef>
 #include <cstdint>
@@ -22,7 +21,7 @@ class FileReader {
     // Bytes asked from the kernel per sceIoRead call. A multiple of 4096: pack entries start on
     // 4 KiB boundaries and are padded to 4 KiB, so an entry read is a whole number of requests
     // (plus the entry's own tail).
-    static constexpr std::size_t kDefaultRequestBytes = 1024 * 1024;
+    static constexpr std::size_t kRequestBytes = 1024 * 1024;
 
     FileReader() = default;
     ~FileReader();
@@ -39,10 +38,9 @@ class FileReader {
     std::uint64_t Size() const { return size_; }
 
     // Reads exactly `size` bytes starting at `offset` into `destination`, in requests of at most
-    // `requestBytes`. A sequential read that continues where the previous one ended issues no
+    // `kRequestBytes`. A sequential read that continues where the previous one ended issues no
     // seek. False on any error or a short file (the contents of `destination` are then undefined).
-    bool ReadAt(std::uint64_t offset, void *destination, std::size_t size,
-                std::size_t requestBytes = kDefaultRequestBytes);
+    bool ReadAt(std::uint64_t offset, void *destination, std::size_t size);
 
   private:
     int fd_ = -1;

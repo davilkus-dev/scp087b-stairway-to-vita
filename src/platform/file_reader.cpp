@@ -34,8 +34,8 @@ bool FileReader::Open(const char *path) {
     return true;
 }
 
-bool FileReader::ReadAt(std::uint64_t offset, void *destination, std::size_t size, std::size_t requestBytes) {
-    if (fd_ < 0 || requestBytes == 0 || offset > size_ || size > size_ - offset) {
+bool FileReader::ReadAt(std::uint64_t offset, void *destination, std::size_t size) {
+    if (fd_ < 0 || offset > size_ || size > size_ - offset) {
         return false;
     }
     if (size == 0) {
@@ -52,7 +52,7 @@ bool FileReader::ReadAt(std::uint64_t offset, void *destination, std::size_t siz
     auto *out = static_cast<std::uint8_t *>(destination);
     std::size_t remaining = size;
     while (remaining != 0) {
-        const std::size_t ask = remaining < requestBytes ? remaining : requestBytes;
+        const std::size_t ask = remaining < kRequestBytes ? remaining : kRequestBytes;
         const SceSSize got = sceIoRead(fd_, out, static_cast<SceSize>(ask));
         if (got <= 0) {
             position_ = ~std::uint64_t{0};

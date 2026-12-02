@@ -29,6 +29,8 @@
 
 namespace render {
 
+struct Texture;
+
 struct MeshNode {
     std::int16_t parent = -1;
     std::uint16_t firstSurface = 0;
@@ -61,6 +63,9 @@ struct MeshSurface {
     std::uint16_t fx = 0; // brush fx bits
     std::uint8_t textureCount = 0;
     MeshTextureLink textures[assets::kMeshMaxTextures];
+    // The GPU textures of `textures`, set by ResourceSet::Load once every texture exists (null for a procedural mesh
+    // and until then). Drawing uses these, never the names.
+    const Texture *resolved[assets::kMeshMaxTextures] = {};
     // CPU copies for collision (M4).
     std::vector<float> positions;       // 3 per vertex
     std::vector<std::uint16_t> indices; // 3 per triangle
@@ -72,6 +77,9 @@ struct Mesh {
     std::vector<MeshSurface> surfaces;
     std::vector<std::uint8_t> skin; // raw skin section (empty when the mesh has none)
     assets::MeshSkinSummary skinSummary;
+    // Axis-aligned box of every surface vertex (Blitz MeshModel cull box, meshmodel.cpp:213), model space.
+    float boundsMin[3] = {};
+    float boundsMax[3] = {};
     std::uint32_t vertexCount = 0;
     std::uint32_t triangleCount = 0;
     std::uint32_t diskBytes = 0;
@@ -84,6 +92,10 @@ struct Mesh {
 // Decodes `data` and builds the buffers. False with `error` set on failure; nothing stays created then.
 bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error);
 void DestroyMesh(Mesh &mesh);
+
+// Blitz CreateCube (meshutil.cpp:5-35): a cube from -1 to 1, 24 vertices, one surface, no brush (white, no texture).
+// The only procedural mesh; EntityTexture / ScaleEntity give it its look, as game.bb does for doors and signs.
+bool CreateCubeMesh(Mesh &out, const char *&error);
 
 // Binds the surface's buffers and sets the attribute pointers: position at 0, uv0 at 1 and, when
 // `withUv1` and the surface has a second UV set, uv1 at 2. Attribute locations are those of the
