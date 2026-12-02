@@ -91,8 +91,11 @@ is next: converters for textures (DXT with mipmaps), meshes (own binary format, 
 `mental.b3d`), audio (the original Ogg files, renamed), baked bitmap fonts and a package manifest,
 all offline Python under `tools/` with host tests of the converters, and nothing running on a PC
 beyond those tools (D-110). Asset sizes and formats are in plan sections 12 to 14, odd and missing
-assets in section 13 (`python3 tools/asset_inventory.py` cross-checks them). No task has been given
-to the worker for it yet: ask the owner, then write the worker's prompt.
+assets in section 13 (`python3 tools/asset_inventory.py` cross-checks them). Host tools and the
+output location are fixed by D-121; the owner installed `ffmpeg` and `python3-pil` in WSL on
+2026-12-02. The M2 worker prompt (seven steps, one worker session and one pull request per step)
+was given on 2026-12-02. Steps 1-6 are offline tooling; step 7 changes build and packaging and is
+critical (live test before merge).
 
 ## Licensing status (public repository)
 The repository is public under CC BY-SA 4.0. Third-party notices are in `THIRD_PARTY_NOTICES.md`
