@@ -5,7 +5,9 @@ game about descending an endless stairwell. The goal is the original game, faith
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
 **Current stage:** the game VPK contains a platform test. A fixed 60 Hz simulation
-moves the baked cyan triangle horizontally with the left stick. Square centres it.
+moves the baked cyan triangle horizontally with the left stick. Square centres it. The VPK also
+carries the converted asset packs (`app0:assets/*.pak`); at start the game reads a sample of them
+and writes `ASSETS: OK` or `ASSETS: FAIL <reason>` to `ux0:data/DAVG00087/boot.log`.
 
 PS Vita port by **Davilkus Games**.
 
@@ -15,21 +17,21 @@ Host: Windows 11 + WSL2 Ubuntu, VitaSDK installed in WSL (default `~/vitasdk`), 
 and VitaShell on the console. Target toolchain: VitaSDK 2026.08 (GCC 15.2).
 
 ```bash
-sudo apt install cmake ninja-build unzip python3   # CMake >= 3.21
+sudo apt install cmake ninja-build unzip python3 python3-pil ffmpeg   # CMake >= 3.21; Pillow + ffmpeg: asset pipeline
 cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, path without spaces
-./build.sh                                         # -> build/vita/game.vpk
+./build.sh                                         # converts assets (first run: about 25 s), then -> build/vita/game.vpk
 ./deploy.sh                                        # Vita in VitaShell USB mode, game closed
 ```
 
 | Command | Result |
 |---|---|
-| `./build.sh` | RelWithDebInfo build → `build/vita/` (`game.vpk`, `eboot.bin`, unstripped `game.elf`) |
+| `./build.sh` | RelWithDebInfo build → `build/vita/` (`game.vpk`, `eboot.bin`, unstripped `game.elf`). The game target first runs the asset pipeline into `build/vita/assets/` (cached: `[OK] assets up to date` when nothing changed). The probe targets do not |
 | `./build.sh --release` / `--debug` | `build/vita-release/` / `build/vita-debug/` |
-| `./build.sh --clean` | Delete the preset's build folder first |
+| `./build.sh --clean` | Delete the preset's build folder first (the converted assets are rebuilt too) |
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
-| `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline, texture and audio converters; about 85 s) |
+| `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline and its cache, converters, the pack reader's rules; about 120 s) |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
-| `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets`, JPG/PNG converted to DXT, short sounds to PCM, `.x` and static `.b3d` to `mesh` entries (needs `ffmpeg`; not yet run by `build.sh`) |
+| `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets` (default; `build.sh` uses `build/<preset>/assets`), JPG/PNG converted to DXT, short sounds to PCM, models to `mesh` entries, fonts baked. Needs Pillow and `ffmpeg`. Skips the work when the input hashes and tool versions match the manifest |
 | `python3 tools/assets sounds [--out DIR]` | Table of every sound entry of the built `manifest.json` |
 | `python3 tests/psnr_report.py` | DXT quality (PSNR) of every converted texture |
 | `python3 tests/audio_report.py` | SNR of every PCM entry against ffmpeg's own conversion |

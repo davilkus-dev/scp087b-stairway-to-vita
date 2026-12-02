@@ -87,7 +87,7 @@ the GPU clock floating: the Vita idled at 41 MHz GPU at launch. Never implement 
 
 ## Where the next work is
 The plan is `docs/IMPLEMENTATION_PLAN.md` (milestones in section 22). **M2, the asset pipeline**
-is under way (steps 1-6 done: packs and manifest, textures, audio, static meshes, the skinned mesh, baked fonts; see `docs/ASSETS.md`): converters
+is under way (steps 1-6 done: packs and manifest, textures, audio, static meshes, the skinned mesh, baked fonts; step 7, build integration with the cache, the C++ pack reader and the boot check, is written and waits for the owner's console test; see `docs/ASSETS.md`): converters
 for textures (DXT with mipmaps), meshes (own binary format, with the skin section for
 `mental.b3d`), audio (short sounds to PCM, the rest the original Ogg files, renamed), baked bitmap fonts and a package manifest,
 all offline Python under `tools/` with host tests of the converters, and nothing running on a PC

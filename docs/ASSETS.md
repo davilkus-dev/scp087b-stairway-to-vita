@@ -62,16 +62,17 @@ input and tool versions give byte-identical output (no timestamps, sorted entrie
 bytes for any `--jobs`); a different ffmpeg build is a different tool version and may decode to
 different samples (see "Audio", Determinism).
 
-**Status (M2 step 6 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
-step 3 (audio), step 4 (static meshes), step 5 (the skinned mesh, "Skinned mesh" below) and step 6
-(baked bitmap fonts, "Fonts" below) are done. Every JPG/PNG is a `texture` entry (DXT); every Ogg
+**Status (M2 step 7 of 7):** step 1 (packs, manifest, paths), step 2 (textures and images),
+step 3 (audio), step 4 (static meshes), step 5 (the skinned mesh, "Skinned mesh" below), step 6
+(baked bitmap fonts, "Fonts" below) and step 7 (build integration, the cache, the C++ pack reader
+and the boot check, "Build integration" below; proposed as D-132, not tested on the console yet) are done. Every JPG/PNG is a `texture` entry (DXT); every Ogg
 is a `pcm` entry (short sounds) or an `ogg` entry (the original bytes); every shipped `.x` and
 `.b3d` (the static `endingScene.b3d` and the skinned `npc/mental.b3d`) is a `mesh` entry; the two
 fonts are `font` entries. Nothing is stored unconverted any more (type `raw` is unused).
-`build.sh` does not run the pipeline yet (step 7). A full run (47 texture entries, 113 sound uses,
+`build.sh` runs the pipeline for the game VPK since step 7. A full run (47 texture entries, 113 sound uses,
 49 meshes, 2 fonts; 232 entries) takes 19.0 s with 4 cores (`--jobs 4`, measured 2026-12-02;
 70.2 s with `--jobs 1`; the default is the CPU count; the two fonts together take 0.07 s), see the
-measurements below; step 7 adds the input-hash cache.
+measurements below; the input-hash cache of step 7 turns a run with nothing changed into 0.27 s.
 
 ### What ships
 
@@ -121,7 +122,8 @@ height).
 `menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
 screen `gfx/scp.jpg` lives in the language pack, so that pack is mounted before the game set.
 
-`manifest.json` (host side; the pack TOC is what the engine uses): `manifest_version`,
+`manifest.json` (host side; the pack TOC is what the engine uses): `manifest_version` (2 since step 7),
+`cache` (the build cache key, the number of hashed input files and the size and SHA-256 of each pack),
 `tools` (pipeline version, pack format version, per-converter versions, Pillow, libjpeg-turbo,
 zlib and FreeType (Pillow's) versions, and `ffmpeg`: program version plus libavcodec, libavformat and libavutil), `entries` sorted by pack then path, `missing`, `substituted`, `missing_model_textures`
 (`mental.b3d` -> `mental.png`, ignored) and `not_shipped` (unused, replaced, overlay files
@@ -1115,6 +1117,115 @@ FreeType's hinter, so the FreeType version is recorded in the manifest; a differ
 change pixels (never metrics). The independent reader checks header, sizes, alignment, power-of-two
 atlas, mip count, ascending codes, rectangles inside the atlas, ink inside the line, the vertical
 metrics' consistency and the entry size; `tests/test_fonts.py` has a damaged-entry case for each.
+
+### Build integration (M2 step 7)
+
+Proposed as D-132; the Python side was run on the host, the C++ side was only syntax-checked and
+nothing has run on the console.
+
+**Where things land.** `./build.sh` (game target) runs `python3 tools/assets build --out
+build/<preset>/assets` before it packages; CMake does it through the custom target `game_assets`
+that the game VPK depends on (`CMakeLists.txt`). The probe targets (`shader_baker`,
+`graphics_probe`, `platform_probe`, `blitz_probe`) do not depend on it and `build.sh` skips its
+prerequisite checks for them. `./build.sh --clean` deletes the whole `build/<preset>` folder, so
+the packs are converted again. `build.sh` stops with a clear message if `python3` has no Pillow,
+or `ffmpeg` or `ffprobe` is missing (no fallback, D-015); the tool itself also stops on either.
+
+| In the build folder | In the VPK | Note |
+|---|---|---|
+| `assets/menu.pak` | `assets/menu.pak` (`app0:assets/menu.pak`) | |
+| `assets/game.pak` | `assets/game.pak` | |
+| `assets/en.pak` | `assets/en.pak` | |
+| `assets/ru.pak` | `assets/ru.pak` | |
+| `assets/manifest.json` | not packaged | host-only record; also the cache record |
+
+Nothing converted is committed to `assets/` (D-121). The four packs are 61,046,784 bytes
+(58.2 MiB) together (menu 184,320, game 43,814,912, en 7,630,848, ru 9,416,704; measured
+2026-12-02 with ffmpeg 6.1.1, Pillow 13.0.0, FreeType 2.14.3; they depend on those versions, see
+"Determinism"). The VPK is a zip: if the packer stores the files as they are, the packs add 58.2
+MiB to the roughly 0.3 MiB of LiveArea art, manual pages and shader, plus `eboot.bin`; if it
+deflates them (estimate: `zlib` level 6 gives 41.7 MiB for the four packs; Ogg and DXT do not shrink much), about
+42 MiB. The real figure is what `unzip -l build/vita/game.vpk` shows (`eboot.bin` was not measured).
+
+**The cache** (`tools/assets/cache.py`). Every `python3 tools/assets build` first computes a key,
+the SHA-256 over: every file under the game folder and under the Russian overlay folder (path
+and SHA-256; 302 files today, shipped or not, so a changed `source/game.bb` or an unused file also
+counts), the substitute font file, the tool versions that `manifest.json` records under `tools`
+(pipeline, pack format, one per converter, Pillow with libjpeg-turbo, zlib and FreeType, ffmpeg
+with its three libraries), and the pipeline's own Python files (`tools/assets/*.py`,
+`tools/asset_inventory.py`; hashed in addition to the hand-bumped versions, so a forgotten bump
+cannot give a stale hit). If `manifest.json` in the output folder has the same key and the four
+packs on disk have the size and SHA-256 recorded there, it prints `[OK] assets up to date` and
+exits without converting. Otherwise it prints `[INFO] rebuilding all assets: <reason>` and rebuilds
+everything. Reasons: `no manifest.json`, `manifest.json has no usable cache record`,
+`manifest.json is from another pipeline version`, `inputs or tool versions changed`,
+`<pack> is missing`, `<pack> does not match the manifest`. A rebuild deletes the old
+`manifest.json` first and writes the new one last, through a rename: a build that stops half way
+has no manifest, so the next run rebuilds. The key does not depend on where the checkout lives or
+on file times. Measured 2026-12-02 (4 cores, files in the page cache): full run 24.2 s, run with
+nothing changed 0.27 s (it hashes 302 files, 60 MB, and the four packs).
+
+**The reader** (`src/engine/assets/pack.{h,cpp}`, namespace `assets`). Plain C++17 over `std::FILE`
+(`fopen("app0:assets/game.pak", "rb")`); no Vita, vitaGL or SoLoud header. `Pack::Open(path,
+expectedPackId)` checks, in this order: file size at least 64 and under 2 GiB; magic `VPAK`;
+version 1; header size 64; header bytes 40 to 63 zero; pack id equals the expected one; header file
+size equals the real size; file size and data start multiples of 4096; TOC offset at least 64, TOC
+end not past the strings offset, strings end not past the data start, data start not past the file
+end. Then for every TOC record: path length not 0, path inside the strings and only `[a-z0-9_.-/]`;
+flags 0; data offset a multiple of 4096; data inside `[data start, file size]`; path strictly
+greater than the previous (byte order, a prefix first). On the first failure `Open` returns a
+`Status` (named values, `StatusText` for logs) and keeps nothing open. Not checked: data ranges
+overlapping each other, the type byte (the converters add types), the CRC (on demand with
+`assets::Crc32`, zlib polynomial, byte-wise table). `Find(path)` is a binary search on the
+normalised path (it does not normalise); `Read(index, buffer, capacity)` copies the stored bytes
+(`BufferTooSmall` if short; the caller compares the CRC with `Entry::crc32`). `Open` makes the only
+heap allocation: one block of 32 bytes per entry plus the path strings (menu 1 entry, game 171, en 30,
+ru 30: under 12 KiB for all four); nothing is allocated after it. One thread at a time per `Pack`.
+
+`tests/pack_reader_port.py` repeats these rules in Python in the same order, with the same status
+names, because the reader cannot be run on a host (D-110). `tests/test_pack_reader.py` opens the four
+real packs with the port and compares every entry with the writer's own reader and the manifest;
+reads and CRC-checks every entry; looks every name up and a set of near-misses; then damages a
+pack with 154 entries one rule at a time (every status, at several TOC positions around the
+64-record read chunks) and injects read failures. Further tests compare the port with the C++ text
+(status list and texts, constants, path alphabet, no platform headers) and the boot check's sample
+list and buffer size with the real packs. That proves the rules, not the C++ compile or run:
+the C++ was checked with `clang++ -fsyntax-only` only.
+
+**The boot check** (`src/main.cpp`, `RunAssetCheck`, runs after the clock profile is applied and
+before the renderer starts; temporary, the loaders of M3 and later replace it). It opens the four packs,
+reads the first and last entry of each (menu has one entry, so only its first), then
+`sfx/button.ogg.2d` (menu), `gfx/pretext.ttf.f128` and `gfx/npc/mental.b3d.h` (game) by name, ten reads and
+5,255,697 bytes in all, computes each CRC-32 and compares it with the TOC. The reads go to one static buffer of 1,597,440
+bytes: the largest sample is `sfx/radio/radiomusic.ogg.3d`, the last entry of `game.pak`, 1,595,985
+bytes, rounded up to 4 KiB. If a later pipeline change makes a sample bigger, the check logs
+`read failed: buffer too small` and fails: raise the constant. Everything goes to
+`ux0:data/DAVG00087/boot.log` through `platform::Log`; a failure never stops the boot. A good run
+writes (from the packs of the 2026-12-02 measurement; the sizes and CRCs of `pcm`, `texture`, `mesh` and `font` entries can differ
+with other ffmpeg, Pillow or FreeType versions, the entry counts, the `ogg` entries and the word `ok` do not):
+
+```text
+ASSETS: checking app0:assets/*.pak, sample buffer 1597440 bytes
+ASSETS: pack menu.pak entries=1 size=184320 header+toc=ok
+ASSETS: pack game.pak entries=171 size=43814912 header+toc=ok
+ASSETS: pack en.pak entries=30 size=7630848 header+toc=ok
+ASSETS: pack ru.pak entries=30 size=9416704 header+toc=ok
+ASSETS: sample menu.pak [first] sfx/button.ogg.2d type=2 size=176516 crc=0x87812fee toc=0x87812fee ok
+ASSETS: sample game.pak [first] gfx/act_maze.x.m type=4 size=28800 crc=0x85ce68c0 toc=0x85ce68c0 ok
+ASSETS: sample game.pak [last] sfx/radio/radiomusic.ogg.3d type=3 size=1595985 crc=0xb9431111 toc=0xb9431111 ok
+ASSETS: sample en.pak [first] gfx/intro1.jpg.img type=1 size=259216 crc=0x0e24d27e toc=0x0e24d27e ok
+ASSETS: sample en.pak [last] sfx/radio/radioending.ogg.2d type=3 size=647496 crc=0x757943b5 toc=0x757943b5 ok
+ASSETS: sample ru.pak [first] gfx/intro1.jpg.img type=1 size=259216 crc=0x78557222 toc=0x78557222 ok
+ASSETS: sample ru.pak [last] sfx/radio/radioending.ogg.2d type=3 size=482075 crc=0xa86648ab toc=0xa86648ab ok
+ASSETS: sample menu.pak [name] sfx/button.ogg.2d type=2 size=176516 crc=0x87812fee toc=0x87812fee ok
+ASSETS: sample game.pak [name] gfx/pretext.ttf.f128 type=5 size=1399605 crc=0x24036754 toc=0x24036754 ok
+ASSETS: sample game.pak [name] gfx/npc/mental.b3d.h type=4 size=230272 crc=0x25218d77 toc=0x25218d77 ok
+ASSETS: 10 samples read and checked in <ms> ms
+ASSETS: OK
+```
+
+Any problem writes `ASSETS: FAIL <reason> (<n> failure(s))` as the last ASSETS line, after the
+per-item lines (`header+toc=<reason>`, `MISMATCH`, `read failed: <reason>`, `not found`).
 
 ### Requirements
 

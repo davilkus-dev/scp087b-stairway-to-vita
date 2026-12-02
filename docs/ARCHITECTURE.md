@@ -1,6 +1,7 @@
 # Architecture
 
-**Status:** the boot scene uses the renderer, Vita platform services and a fixed-step simulation.
+**Status:** the boot scene uses the renderer, Vita platform services and a fixed-step simulation;
+the game VPK also carries the four asset packs, which a boot check reads and logs (M2 step 7).
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
 The engine is meant to be reused for the SCP – Containment Breach port later.
@@ -17,6 +18,8 @@ src/
   main.cpp      Boot scene, Vita thread setup and render loop.
   platform/     Raw controls, app lifecycle, Vita time, clock profiles and logging.
   core/         Plain C++ fixed 60 Hz scheduler. Future Blitz maths, RNG and strings.
+  engine/assets Pack reader: opens and validates the four .pak files, looks entries up, reads
+                them, CRC-32. Plain C++17 over std::FILE (no Vita, vitaGL or SoLoud headers).
   engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
                 camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
@@ -27,7 +30,9 @@ src/
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
 tools/          Python tools run in WSL (deploy, art, asset inventory, asset converters).
 tests/          Python tests for tools/.
-assets/         Files packed into the VPK as app0:/assets/... (converted media).
+assets/         Hand-made files packed into the VPK as app0:/assets/... Converted media are not
+                here: tools/assets writes the packs into build/<preset>/assets and the VPK gets them
+                as app0:/assets/{menu,game,en,ru}.pak (D-121, D-132).
 ```
 
 Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
@@ -59,6 +64,23 @@ with no desktop build (D-110).
 - Logs are buffered. `platform.log` appends a launch header and flushes at startup,
   transitions, the first tick batch after a resume and every five seconds of active
   sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
+
+## Asset packs (M2 step 7)
+
+- `build.sh` (game target) runs `tools/assets` through the CMake target `game_assets`; the packs
+  are cached on input hashes and tool versions, so a build with nothing changed only checks the
+  cache. Details: [ASSETS.md](ASSETS.md#build-integration-m2-step-7).
+- `engine/assets/pack.{h,cpp}` is the whole reader: `assets::Pack::Open(path, expectedPackId)`
+  validates the header and the table of contents against the format in
+  [ASSETS.md](ASSETS.md#packs-and-manifest) and keeps the file open; `Find` is a binary search on
+  the normalised path; `Read` copies one entry's stored bytes into a caller-owned buffer;
+  `assets::Crc32` is the zlib CRC-32. Status codes, no exceptions. `Open` makes the only
+  allocation (the decoded table and the path strings, about 32 bytes per entry); reads allocate
+  nothing. Decoding an entry (texture, mesh, font, sound) is the job of the loader that owns that
+  type, and only the renderer and the audio module may turn the bytes into GPU or SoLoud objects.
+- `main.cpp` runs a boot check on the four packs (a fixed sample of entries, CRC-32 against the
+  table of contents) and logs `ASSETS: OK` or `ASSETS: FAIL <reason>` to `boot.log`. It never
+  stops the boot. It goes away when the real loaders exist.
 
 ## Mapping from the original
 
@@ -103,7 +125,8 @@ behaviours depend on it.
 
 | Level | What | Where |
 |---|---|---|
-| Tool tests | `tools/` (deployer, asset inventory) | `python3 -m unittest discover -s tests` |
+| Tool tests | `tools/` (deployer, asset inventory, asset pipeline and its cache) | `python3 -m unittest discover -s tests` |
+| Reader rules | `src/engine/assets/pack.cpp` has no host build (D-110): `tests/pack_reader_port.py` repeats its rules in Python and is run on the real packs and on damaged ones | same command |
 | Build | `./build.sh` must succeed with zero warnings in project code | WSL + VitaSDK |
 | Package | `unzip -l build/vita/game.vpk` lists the expected files | WSL |
 | In-game checks | Debug overlays/logs comparing values with the original (e.g. generated `FloorActions`, RNG sequence for a fixed seed) | Vita3K |

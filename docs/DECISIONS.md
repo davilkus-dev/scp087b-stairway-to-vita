@@ -588,6 +588,39 @@ start menu.
 
 ## Proposed
 
+### D-132 Build integration, cache key, pack reader and boot check (M2 step 7)
+Proposed by the M2 worker; not tested on the console yet. It applies D-121 (cache, output location),
+D-122 (pack format), D-015, D-110 and layering rule 8. Details in
+[ASSETS.md](ASSETS.md#build-integration-m2-step-7). The docs left these open, so the worker chose:
+1. **CMake runs the pipeline**, as the custom target `game_assets` (not part of ALL). The game VPK
+   depends on it, so every game build runs `python3 tools/assets build --out build/<preset>/assets`
+   first. `build.sh` only checks the prerequisites (Pillow, ffmpeg, ffprobe) and only for the game
+   target, so the probe targets never touch the pipeline. `--clean` removes the build folder and so
+   rebuilds the assets.
+2. **Cache key** (`tools/assets/cache.py`): SHA-256 over every file under the game and overlay
+   folders (not only the shipped ones, so no list can go stale), the substitute font file, the tool
+   versions of `manifest.tool_versions()`, **and the pipeline's own source files**. The last part is
+   beyond D-121's list: it only adds misses (a converter edited without bumping its version still
+   rebuilds). A hit also needs the four packs on disk to match the size and SHA-256 the manifest
+   records. A miss rebuilds everything; there is no per-file reuse. `manifest.json` is deleted
+   when a rebuild starts and written last, so a stopped build can never look finished.
+   `manifest_version` is 2 (new `cache` record); the pack bytes did not change.
+3. **Packaging:** the four packs go in as `app0:assets/menu.pak`, `game.pak`, `en.pak`, `ru.pak`.
+   `manifest.json` is not packaged.
+4. **Reader** (`src/engine/assets/pack.{h,cpp}`): plain C++17 over `std::FILE`, status codes, no
+   exceptions. `Open` applies the format's rules and a few the writer's own Python reader does not
+   (flags 0, header padding 0, pack id equals the expected one, TOC after the header, the path
+   alphabet, file under 2 GiB). It does not CRC at open: that would read the whole 58 MiB at every
+   start. CRC-32 is computed on demand (`assets::Crc32`, checked against the zlib test vector at
+   compile time). One heap block per open pack (32 bytes per entry plus the path strings).
+5. **Boot check** in `src/main.cpp`, temporary: the first and last entry of every pack plus
+   `sfx/button.ogg.2d`, `gfx/pretext.ttf.f128` and `gfx/npc/mental.b3d.h`, read into one static
+   1,597,440-byte buffer (the largest sample rounded up to 4 KiB). A failure is logged and the
+   game boots anyway.
+6. **Proof without a console:** the reader cannot run on a host (D-110), so
+   `tests/pack_reader_port.py` repeats its rules in Python, rule for rule, and the tests run that
+   port on the real packs and on damaged copies; other tests keep the two texts in step.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts

@@ -59,6 +59,7 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 set(GAME_SOURCES
   src/main.cpp
   src/core/fixed_tick.cpp
+  src/engine/assets/pack.cpp
   src/engine/render/boot_renderer.cpp
   src/platform/clock_profile.cpp
   src/platform/log.cpp
@@ -129,6 +130,27 @@ add_custom_command(
 )
 list(APPEND GAME_RESOURCES "${_boot_shader}" assets/shaders/boot-triangle.bin)
 
+# --- Converted assets (D-121, M2 step 7) ------------------------------------------------------
+# tools/assets converts reference/original into four packs inside the build tree and the VPK
+# gets them as app0:assets/<name>.pak. Nothing converted is committed to assets/. The command runs
+# on every build of the game VPK. Its own cache (SHA-256 of every input file plus tool versions,
+# tools/assets/cache.py) turns a build with nothing changed into a quick check that leaves the packs
+# untouched, so the VPK is not repackaged either. A rebuild converts everything. manifest.json is
+# host-only: it is a byproduct but is not packaged. The probe VPKs do not depend on this target.
+set(GAME_ASSET_DIR "${CMAKE_CURRENT_BINARY_DIR}/assets")
+set(_pack_files)
+foreach(pack menu.pak game.pak en.pak ru.pak)
+  list(APPEND _pack_files "${GAME_ASSET_DIR}/${pack}")
+  list(APPEND GAME_RESOURCES "${GAME_ASSET_DIR}/${pack}" "assets/${pack}")
+endforeach()
+add_custom_target(game_assets
+  COMMAND "${BUILD_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/assets" build --out "${GAME_ASSET_DIR}"
+  BYPRODUCTS ${_pack_files} "${GAME_ASSET_DIR}/manifest.json"
+  WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+  COMMENT "Converting and packing assets (tools/assets, cached)"
+  USES_TERMINAL VERBATIM
+)
+
 # Extra param.sfo entries.
 # VitaSDK's vita_create_vpk runs separate_arguments() on VITA_MKSFOEX_FLAGS without a mode, which
 # splits on every space and keeps quote characters (checked in $VITASDK/share/vita.cmake, line
@@ -196,6 +218,12 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" dg_permissions.txt
     ${GAME_RESOURCES}
 )
+
+# The VPK step needs the packs first (the byproducts above already order it; this states it).
+if(NOT TARGET game.vpk-vpk)
+  message(FATAL_ERROR "vita_create_vpk(game.vpk) did not create target game.vpk-vpk (build.sh builds it by name).")
+endif()
+add_dependencies(game.vpk-vpk game_assets)
 
 include(cmake/ProbePackage.cmake)
 option(VITA_GRAPHICS_PROBE "Build the developer-only shader baker and graphics probe VPKs" OFF)

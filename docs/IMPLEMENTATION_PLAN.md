@@ -520,7 +520,9 @@ engine matter).
 
 Everything converted is packed into a few uncompressed, 4 KiB-aligned pack files read with large
 sequential reads: `menu.pak` (menu set), `game.pak` (language-neutral gameplay set), `en.pak` /
-`ru.pak` (the language overlay). Estimated VPK size ≈ 85–95 MiB.
+`ru.pak` (the language overlay). The earlier estimate of ≈ 85–95 MiB was too high: the four packs
+measure 58.2 MiB together (M2 step 7, [ASSETS.md](ASSETS.md#build-integration-m2-step-7)), so the VPK is about
+59 MiB if the packer stores them, about 42 MiB if it deflates them.
 
 ---
 

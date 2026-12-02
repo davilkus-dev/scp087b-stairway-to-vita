@@ -4,7 +4,7 @@ import json
 
 from . import PIPELINE_VERSION, audio, pack, paths
 
-MANIFEST_VERSION = 1
+MANIFEST_VERSION = 2   # 2: adds the ``cache`` record (key and pack digests, step 7)
 
 # Versions of everything that can change output bytes: the pipeline, the pack format, one
 # version per converter (bump it when that converter's output bytes change) and the libraries
@@ -27,10 +27,12 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def build_manifest(records, report):
+def build_manifest(records, report, versions=None, cache=None):
     """records: list of dicts with pack, path, original, overlay, type, size, source_size,
     source_sha256, crc32, offset and optionally ``extra`` (converter fields such as width, height
-    and format of a texture). Output is deterministic (no timestamps, sorted)."""
+    and format of a texture). ``versions``: the ``tool_versions()`` the key was made from
+    (default: ask again). ``cache``: {key, input_files, packs} for cache.stale_reason. Output is
+    deterministic (no timestamps, sorted)."""
     spell = report['code_spellings']
     entries = []
     for r in sorted(records, key=lambda r: (paths.PACK_ORDER[r['pack']], r['path'])):
@@ -44,8 +46,9 @@ def build_manifest(records, report):
         if r['path'] in spell:
             e['code_spellings'] = spell[r['path']]
         entries.append(e)
-    return {'manifest_version': MANIFEST_VERSION, 'tools': tool_versions(),
-            'entries': entries,
+    return {'manifest_version': MANIFEST_VERSION,
+            'tools': tool_versions() if versions is None else versions,
+            'cache': cache, 'entries': entries,
             'missing': report['missing'],
             'substituted': report['substituted'],
             'missing_model_textures': report['missing_model_textures'],
