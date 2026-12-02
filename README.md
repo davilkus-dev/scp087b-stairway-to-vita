@@ -134,11 +134,19 @@ health-warning flag. Details: D-112.
 
 ## Credits and licensing
 
+This port is licensed under **[Creative Commons Attribution-ShareAlike 4.0 International](LICENSE)**
+(CC BY-SA 4.0), (c) Davilkus Games. It covers what was written for this project. Third-party
+material keeps its own licence: see [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the full
+texts in [licenses/](licenses/).
+
 - *SCP-087-B* (2012) by Regalis (Joonas Rikkonen); *Extended Edition* by JackFastGame; Russian
   localisation credits in `reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt`.
 - PS Vita port by Davilkus Games.
-- Based on SCP-087 from the SCP Foundation wiki. SCP Foundation content is generally
-  CC BY-SA 3.0; the game archives contain no licence file of their own. Settle attribution and
-  licensing before any public release.
-- `reference/` snapshots keep their own licences (Blitz3D: zlib; vita-headers, vitaGL, etc.: see
-  each folder). This repository does not relicense them.
+- Based on SCP-087 from the SCP Wiki (CC BY-SA 3.0): https://scp-wiki.wikidot.com/scp-087
+- Libraries and fonts: Blitz3D (zlib/libpng, parts ported), vitaGL and vitaShaRK (LGPL-3.0),
+  SoLoud (zlib/libpng) with stb_vorbis (public domain), Liberation Mono (SIL OFL 1.1), vita-headers
+  and libvita2d (MIT), VitaSDK samples (CC0). Details and licence texts are in the notices file.
+- **The original game's own licence statement and the music, texture and model credits still have
+  to be added** before any release that ships game assets. The original Windows executable and its
+  `fmod.dll` are not part of this repository.
+- `reference/` snapshots keep their own licences. This repository does not relicense them.

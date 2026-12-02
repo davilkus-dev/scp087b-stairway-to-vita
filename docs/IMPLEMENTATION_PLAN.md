@@ -527,7 +527,7 @@ Full list with paths: `python3 tools/asset_inventory.py --list`.
 | `bumpmapping.bb` code | Included but never called |
 | `DrawFloorMarkers`, `CheckHit`, `WordWrap`, `Download`, `GetMentalRoomMesh` | Dead functions ([SOURCE_MAP.md](SOURCE_MAP.md)) |
 | `server.bb` networking | Multiplayer not ported now (§21); its solo-relevant globals are ported |
-| `fmod.dll`, `.exe`, `options.ini`, `icon.ico`, `Chatlogs/` | PC runtime files |
+| `options.ini`, `icon.ico`, `Chatlogs/` | PC runtime files (the Windows `.exe` and `fmod.dll` are removed from the repository) |
 
 **Missing in the original** (referenced but not shipped): `GFX/Courier.ttf` (Windows substitutes
 a system font, §10), `SFX/Monsters/act_radio6.ogg` and `SFX/Events/transision.ogg` (loaded into
