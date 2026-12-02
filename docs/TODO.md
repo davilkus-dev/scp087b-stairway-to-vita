@@ -3,15 +3,23 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Asset loading speed (measured 2026-12-02, not blocking; M3 step 3.2 tooling in place)
-The M2 boot check read 5.2 MB from `app0:` in 2019 ms on the owner's Vita Slim with SD2Vita
-(about 2.6 MB/s, plain `fread`; D-132). At that rate the full game set (about 60 MB) would take
-about 23 s at Play, against the plan's < 5 s (plan §14). The owner accepts long loading as long
-as the game runs. M3 step 3.2 added `sceIoRead` in large requests (`platform/file_reader`) and a debug
-comparison (`debug/read_compare`: stdio, stdio with a 1 MiB buffer, sceIo at 64 KiB, 256 KiB, 1 MiB and 4 MiB,
-stdio again, all CRC-checked) that logs MB/s to `boot.log`. **Open until the owner's numbers are in:** pick the
-one read path (D-134 item 5 lists the lines that go for each outcome), then record the numbers in D-108. Still
-to do after that: read on cores 1-2 while core 0 draws the loading screen (plan §4).
+## Asset loading speed (measured 2026-12-02, solved for now)
+M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
+**11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
+Left to do: remove the debug read comparison (`src/debug/read_compare.*`, its `GAME_SOURCES` lines, the
+include and the `RunReadComparison` call in `src/main.cpp`) in M3 step 3.3; read on cores 1-2 while
+core 0 draws the loading screen (plan §4) once audio is loaded too; record load times in D-108.
+
+## Check the DXT mip tail on hardware (M3 step 3.3)
+The 2x2 and 1x1 levels of DXT textures go through vitaGL with a block width of 0 (`w / 4`). Page a/6 of the
+3.2 debug screen (mip strip) was not opened in the owner's run. Step 3.3 must show far, small surfaces or
+the mip strip and confirm no noise; if bad, stop uploading below 4x4 (one line in `render/texture.cpp`).
+
+## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
+On the LiveArea page the title and creator texts have a black background instead of a transparent one.
+When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
+blocks visibly stick out of the game card. Check `sce_sys/livearea/contents/template.xml` (text frame
+background) and the frame images, fix if possible. Owner tests on the Vita; not urgent.
 
 ## Boot sequence (production-grade)
 

@@ -812,6 +812,20 @@ GPU memory against the estimate (`gpu_est` against `gpu_measured`, the 960 x 540
 ASSETS.md); the read numbers above; and that the PS button and back keeps both screens intact (vitaGL has no suspend
 code and keeps no shadow copy, so this relies on the system keeping the app's memory, as for the M1 triangle).
 
+**Hardware result (2026-12-02, Vita Slim, SD2Vita, owner):** read comparison over the same 82 entries
+(15,495,309 bytes, every entry CRC-checked): stdio default 3.0 MB/s (twice), stdio with a 1 MiB
+`setvbuf` 11.5, sceIo 64 KiB 11.1, 256 KiB 11.7, **1 MiB 11.8**, 4 MiB 11.7 MB/s. Loading the
+English set (39 textures, 49 meshes, 2 fonts; 16.5 MiB on disk) took **1631 ms** at 11.4 MB/s
+(textures 1279 ms, meshes 185 ms, fonts 136 ms). GPU memory: estimated 18,957,392 bytes, measured
+18,960,784 (vitaGL VRAM free 85,896 -> 67,380 KiB); RAM copies 995,900 bytes. `RESOURCES: OK`. The
+owner reports all textures, models and the `endingScene` lightmaps correct and sharp, and
+pause/resume working (LiveArea and sleep, both in `platform.log`). Not visited in that run
+according to `boot.log` (`SCREEN:` lines): pages a/4-a/6 (Pretext atlas, HUD text, mip strip), so
+the 2x2 and 1x1 DXT tail levels are not yet seen on hardware.
+**Read path:** sceIo in 1 MiB requests stays (it is already the product path under `assets::Pack`);
+stdio is not used. The debug comparison (`src/debug/read_compare.*`) is removed in M3 step 3.3, built
+and tested there.
+
 ## Open — owner decides
 
 ### D-123 "Press SPACEBAR" prompts
