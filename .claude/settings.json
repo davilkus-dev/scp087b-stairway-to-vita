@@ -1,0 +1,31 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(/reference/**)",
+      "Edit(reference/**)",
+      "Bash(git push --force *)",
+      "Bash(git push -f *)",
+      "Bash(git push --force-with-lease *)",
+      "Bash(git push * --force*)",
+      "Bash(git push * -f)",
+      "Bash(git push * --delete *)",
+      "Bash(git branch -D *)",
+      "Bash(git branch -d -r *)"
+    ],
+    "ask": [
+      "Edit(/cmake/Game.cmake)",
+      "Edit(cmake/Game.cmake)",
+      "Bash(*deploy.sh*)",
+      "Bash(*deploy.cmd*)",
+      "Bash(*tools/deploy.py*)",
+      "Bash(*build.sh --deploy*)",
+      "Bash(git commit *)",
+      "Bash(git push *)",
+      "Bash(git tag *)",
+      "Bash(git reset --hard *)",
+      "Bash(git clean *)",
+      "Bash(gh api *merge*)",
+      "Bash(gh pr merge *)"
+    ]
+  }
+}
