@@ -29,7 +29,7 @@ code looks the way it does, never as the behaviour to port.
 | `original/scp087b-ee-v4.1/source/dreamfilter.bb` | Motion-blur feedback filter | `CreateBlurImage` / `UpdateBlur`. |
 | `original/scp087b-ee-v4.1/source/bumpmapping.bb` | Bump-mapping helper | `Include`d by `game.bb`, but nothing outside the file calls it. Dead code; do not port. |
 | `original/scp087b-ee-v4.1/GFX`, `SFX` | Original media (.x/.b3d/.3ds, jpg/png, ogg, ttf) | Input to the future asset pipeline. Run `python3 tools/asset_inventory.py`. |
-| `original/scp087b-ee-v4.1/SCP 087-B_v4.1.exe`, `fmod.dll`, `options.ini` | Original Windows build | Side-by-side behaviour comparison on Windows/Wine. |
+| `original/scp087b-ee-v4.1/options.ini` | Original launcher settings | Default option values. The Windows executable and `fmod.dll` are not included (licensing). |
 | `original/scp087b-ee-v4.1-ru-overlay/` | Russian files that differ | Copy over the English tree for the Russian build. |
 | `original/SHA256SUMS` | Checksums of `original/` | Prove the reference is untouched. |
 | `blitz3d/bbruntime/bbblitz3d.cpp` | Blitz command → engine binding | Start here to find a 3D command's implementation. |

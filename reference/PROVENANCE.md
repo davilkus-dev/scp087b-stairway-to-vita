@@ -9,7 +9,7 @@ from every snapshot so they cannot interfere with this repository.
 
 | Folder | Source archive | Notes |
 |---|---|---|
-| `scp087b-ee-v4.1/` | `SCP-087-B_Extended_Edition_v4_1.zip` | Complete English v4.1 distribution. Only change: `Source code/` renamed to `source/`. `game.bb` dated 2019-06-28, `server.bb` 2019-06-23. |
+| `scp087b-ee-v4.1/` | `SCP-087-B_Extended_Edition_v4_1.zip` | English v4.1 distribution. Changes: `Source code/` renamed to `source/`; `SCP 087-B_v4.1.exe` and `fmod.dll` removed (licensing: FMOD is proprietary and the port does not need the Windows build). `game.bb` dated 2019-06-28, `server.bb` 2019-06-23. |
 | `scp087b-ee-v4.1-ru-overlay/` | `SCP-087-B_Extended_Edition_v4_1_Rus.zip` | Only the 35 files whose bytes differ from the English build (intro/launcher/sign textures and voiced audio), plus the Russian info file renamed from `Инфо.txt` to `INFO_RU.txt`. The four `.bb` files are byte-identical to the English ones. Russian build = English tree with this overlay copied on top. |
 | `scp087b-2012/` | `SCP-087-B.zip` | Pre-EE 2012 original by Regalis (Joonas Rikkonen): `source/` and `options.ini` only. Historical context; **not** the port target. |
 
