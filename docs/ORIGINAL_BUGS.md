@@ -52,6 +52,18 @@ Not bugs in play; recorded so nobody mistakes them for missing features.
   engine plays them.
 - `TransisionSFX` (`game.bb:593`, file `transision.ogg`, missing) is a misspelt twin of
   `TransitionSFX` (564); only the correct one is played (`game.bb:3630`).
+- **Not logged, unverified (M2 step 4): the spider's mirror.** The root frame of `GFX/map/spider.x`
+  (`LoadAnimMesh`, `game.bb:4428`) is a reflection (`[1 0 0; 0 0 1; 0 1 0]`, determinant -1, a
+  Blender export). Blitz keeps only position, scale and rotation (`Entity::setLocalTform`,
+  `entity.cpp:150-155`), so it applies the rotation that maps `(x, y, z)` to `(-x, z, y)` instead
+  of the reflection `(x, z, y)`: the spider is the X-mirror of what was exported. The port
+  reproduces the original's result (the entry stores the rotation Blitz holds). Whether the
+  mirror (or inside-out faces, from the unchanged winding) was visible or intended in the PC
+  game was not checked; the owner can compare the spider on PC. Not a code bug, so no OB number.
+- **Model oddities, harmless** (M2 step 4): `GFX/map25.x` is 0 bytes (unused); `map5.x` and others
+  define `Material concretefloor` twice (identical); DeleD writes `TextureFileName` where the
+  template is `TextureFilename` (see D-129) and `;;,` in coordinate lists; `radio.x`'s material
+  colour is black under a texture (the loader forces white).
 - Missing files (`GFX/Courier.ttf`, `SFX/Monsters/act_radio6.ogg`, `SFX/Events/transision.ogg`) and the `pretext.ttf` / `Pretext.TTF` case mismatch: handled by D-103 and the asset pipeline (D-122).
 
 ## Deliberate quirks: keep them

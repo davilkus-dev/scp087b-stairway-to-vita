@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, manifest as mf, pack, paths, plan, textures
+from . import audio, manifest as mf, mesh, pack, paths, plan, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -64,6 +64,36 @@ def _convert_sounds(items, report, jobs):
     return {(it.pack, it.path): r for it, r in zip(todo, results)}
 
 
+def _mesh_jobs(item, report, texture_entries):
+    """Picklable jobs for ``mesh.convert_file``: one per load command the code uses on the file."""
+    found = report['mesh_uses'].get(item.original)
+    if not found:
+        raise ValueError(f'{item.original}: shipped model, but game.bb never loads it with '
+                         'LoadMesh or LoadAnimMesh')
+    return [(str(item.source), item.original, mode, texture_entries)
+            for mode in sorted({u.mode for u in found})]
+
+
+def _convert_meshes(items, report, texture_entries, jobs):
+    """Convert all static models. Returns {(pack, path): [result dict]}; output does not depend
+    on ``jobs``. ``texture_entries``: every packed texture entry name (a model naming a texture
+    that has no entry stops the build)."""
+    todo = [it for it in items if plan.pack_type(it.path) == 'mesh']
+    names = sorted(texture_entries)
+    work = [_mesh_jobs(it, report, names) for it in todo]
+    flat = [j for w in work for j in w]
+    if jobs > 1 and len(flat) > 1:
+        with ProcessPoolExecutor(max_workers=min(jobs, len(flat))) as pool:
+            results = list(pool.map(mesh.convert_file, flat, chunksize=1))
+    else:
+        results = [mesh.convert_file(j) for j in flat]
+    out, pos = {}, 0
+    for it, w in zip(todo, work):
+        out[(it.pack, it.path)] = results[pos:pos + len(w)]
+        pos += len(w)
+    return out
+
+
 def build(game_dir, overlay_dir, out_dir, jobs=1):
     """Write the four packs and manifest.json into out_dir. Returns the manifest dict.
 
@@ -74,6 +104,8 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
     out_dir.mkdir(parents=True, exist_ok=True)
     converted = _convert_textures(items, report, jobs)
     sounds = _convert_sounds(items, report, jobs)
+    texture_entries = {e['path'] for entries in converted.values() for e in entries}
+    meshes = _convert_meshes(items, report, texture_entries, jobs)
     records = []
     for name in pack.PACK_NAMES:
         packed = []
@@ -108,6 +140,22 @@ def build(game_dir, overlay_dir, out_dir, jobs=1):
                         'source_channels': e['source_channels'],
                         'source_rate': e['source_rate'], 'source_frames': e['source_frames'],
                         'clipped': e['clipped'], 'uses': wheres})
+                continue
+            if (name, it.path) in meshes:
+                modes = sorted({u.mode for u in report['mesh_uses'][it.original]})
+                for e, mode in zip(meshes[(name, it.path)], modes):
+                    s = e['stats']
+                    packed.append((e['path'], pack.TYPE_MESH, e['data'], len(data),
+                                   e['meta0'], e['meta1']))
+                    meta[e['path']] = (it, digest, {
+                        'kind': 'mesh', 'load': mode, 'nodes': s['nodes'],
+                        'surfaces': s['surfaces'], 'vertices': s['vertices'],
+                        'triangles': s['triangles'],
+                        'max_surface_vertices': s['max_surface_vertices'],
+                        'vertex_attrs': s['vertex_attrs'], 'textures': s['textures'],
+                        'notes': e['notes'],
+                        'uses': sorted(u.where for u in report['mesh_uses'][it.original]
+                                       if u.mode == mode)})
                 continue
             typ = pack.TYPE_RAW
             packed.append((it.path, typ, data, len(data)))
@@ -151,7 +199,7 @@ def summary(manifest, out_dir):
     for e in manifest['entries']:
         r = rows.setdefault(e['pack'], {})
         ext = (e['format'] if e['type'] == 'texture' else
-               e['type'] if e['type'] in ('pcm', 'ogg') else e['path'].rsplit('.', 1)[-1])
+               e['type'] if e['type'] in ('pcm', 'ogg', 'mesh') else e['path'].rsplit('.', 1)[-1])
         c = r.setdefault(ext, [0, 0])
         c[0] += 1
         c[1] += e['size']

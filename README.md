@@ -29,10 +29,11 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
 | `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline, texture and audio converters; about 85 s) |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
-| `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets`, JPG/PNG converted to DXT, short sounds to PCM (needs `ffmpeg`; not yet run by `build.sh`) |
+| `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets`, JPG/PNG converted to DXT, short sounds to PCM, `.x` and static `.b3d` to `mesh` entries (needs `ffmpeg`; not yet run by `build.sh`) |
 | `python3 tools/assets sounds [--out DIR]` | Table of every sound entry of the built `manifest.json` |
 | `python3 tests/psnr_report.py` | DXT quality (PSNR) of every converted texture |
 | `python3 tests/audio_report.py` | SNR of every PCM entry against ffmpeg's own conversion |
+| `python3 tests/mesh_report.py` | Re-reads a finished build: every `mesh` entry through the independent reader, texture links, one row per mesh |
 | `python3 tools/make_art.py` | Regenerate placeholder LiveArea art (needs Pillow) |
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |

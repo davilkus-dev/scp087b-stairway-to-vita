@@ -432,9 +432,9 @@ enforces the rule itself:
 | Scene target + 2 blur-history targets, 960×544 RGBA8 | 6.0 MiB |
 | 3D textures (DXT, with mips, §12.1) | ≈ 15 MiB |
 | 2D images, menu background, fonts (§12.1) | ≈ 8 MiB |
-| Vertex and index buffers (≈ 128k vertices) | ≈ 6 MiB |
+| Vertex and index buffers (52k vertices, measured 1.2 MiB; was ≈ 128k, ≈ 6 MiB) | ≈ 1.2 MiB |
 | vitaGL internal pools (to measure) | ≈ 16 MiB |
-| **Total** | **≈ 65 MiB** — about half of CDRAM, leaves room for Containment Breach later |
+| **Total** | **≈ 60 MiB** — about half of CDRAM, leaves room for Containment Breach later |
 
 **Main RAM budget (estimates):** audio ≈ 51 MiB (§12.2, incl. menu music), collision meshes
 ≈ 5 MiB, game state and snapshots < 4 MiB, code + libraries ≈ 10 MiB, loader staging buffers
@@ -492,11 +492,13 @@ maps to SoLoud `set3dListenerParameters` + `INVERSE_DISTANCE` attenuation, min d
 
 | Kind | Format |
 |---|---|
-| Static rooms and props (47 used `.x` files, ≈ 128k vertices; largest `map20.x` 8 972) | Own binary: positions f32×3, UV0 f32×2, colour RGBA8 when vertex colours are used, UV1 only for `endingScene` (lightmap). No normals (no lights in the game). u16 indices, surfaces grouped by brush. Blitz axes and winding kept. |
+| Static rooms and props (47 used `.x` files and `endingScene.b3d`: **measured 52,105 vertices, 32,182 triangles, 1.23 MiB** stored, M2 step 4; the earlier ≈ 128k vertices and `map20.x` at 8 972 could not be reproduced: `map20.x` has 2 989) | Own binary (D-129, [ASSETS.md](ASSETS.md#static-meshes-m2-step-4)): nodes, surfaces grouped by brush, per surface positions f32×3, UV0 f32×2, colour RGBA8 only when a vertex is not white (none are), UV1 only for `endingScene` (lightmap). No normals (no lights in the game). u16 indices. Blitz axes, winding, vertex and triangle order kept; the surface order is the file's material order (the original's is heap dependent). |
 | Skinned (`mental.b3d`) | Same plus 4 × u8 bone indices + 4 × u8 weights, bone hierarchy, bind pose, animation keys (Blitz key layout) |
-| Collision | Triangles per mesh in Blitz `MeshCollider` input order; the tree is built at load by the ported code (deterministic) |
+| Collision | Triangles per mesh in Blitz `MeshCollider` input order (surfaces, then triangles of the same entry, no second copy); the tree is built at load by the ported code (deterministic) |
 
-Vertex data ≈ 3–4 MiB in CDRAM; collision copies ≈ 5 MiB in RAM.
+Vertex and index data **1.2 MiB measured** (was estimated at 3–4 MiB) in CDRAM; collision input for
+one copy of every model 0.8 MiB (positions and indices; the number of copies and the tree are an
+engine matter).
 
 ### 12.4 Package
 
