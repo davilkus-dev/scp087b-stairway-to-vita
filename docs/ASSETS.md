@@ -611,8 +611,9 @@ one collider between the copies is an engine decision (plan 9).
   evaluation, relative error 2.5e-7). Whether it looks right in the original was not checked; see ORIGINAL_BUGS.md ("not logged").
 * **47,438 vertices in the 47 `.x` files, not 128k** (plan 12.3 said about 128,000, largest `map20.x` at 8,972; nothing in the
   files reproduces those: `map20.x` has 2,989 vertices and its largest surface 1,279). The stored
-  meshes hold 52,105 vertices (the 47 `.x` files 47,442, `endingScene.b3d` 4,663: vertices shared by faces of two brushes are
-  copied once per surface, the four extra come from that).
+  meshes hold 52,105 vertices (the 47 `.x` files 47,442, `endingScene.b3d` 4,663). The 47,442
+  are net +4 against the sources' 47,438: a vertex used by two brushes is copied into both
+  surfaces, and vertices no triangle uses are dropped.
 * **Faces are not all triangles**: the 47 `.x` files have 6,359 quads and 3,402 faces with five
   or more vertices, which the fan split turns into triangles (`loader_x.cpp:279-283`); it is only
   correct for convex faces, and the original does the same.
