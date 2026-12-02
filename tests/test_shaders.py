@@ -287,8 +287,18 @@ class TestStaleCheck(unittest.TestCase):
     def test_committed_bake_is_current(self):
         if not (ROOT / 'tools/shader_baker/baked/manifest.json').exists():
             self.skipTest('no bake committed yet: the owner bakes on the Vita, the maintainer commits the files')
-        commit = check_shaders.pinned_vitagl_commit()
+        try:
+            commit = check_shaders.pinned_vitagl_commit()
+        except check_shaders.SubmoduleNotInitialised as error:
+            self.skipTest(str(error))
         self.assertEqual(check_shaders.check(vitagl_commit=commit), [])
+
+    def test_uninitialised_submodule_is_reported_not_misread(self):
+        # An empty folder inside this repository must not yield this repository's own commit.
+        with tempfile.TemporaryDirectory(dir=ROOT / 'build' if (ROOT / 'build').is_dir() else ROOT) as empty:
+            with self.assertRaises(check_shaders.SubmoduleNotInitialised) as caught:
+                check_shaders.pinned_vitagl_commit(empty)
+            self.assertIn('git submodule update --init third_party/vitaGL', str(caught.exception))
 
 
 @unittest.skipUnless(CXX, 'no C++ compiler on this host: the two host compilations are skipped')
