@@ -1,0 +1,94 @@
+"""Decide what ships and in which pack (plan 12.4, 13, 14; D-106).
+
+Authority for "used" is tools/asset_inventory.py: files the code loads (including dynamic
+patterns) plus textures named by loaded models. Everything else is not shipped. A referenced
+file that does not exist stays absent (plan 13): nothing is invented and the runtime lookup
+fails silently.
+"""
+import sys
+from pathlib import Path
+
+from . import paths
+
+ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(ROOT / 'tools'))
+import asset_inventory  # noqa: E402
+
+GAME_DIR = ROOT / 'reference/original/scp087b-ee-v4.1'
+OVERLAY_DIR = ROOT / 'reference/original/scp087b-ee-v4.1-ru-overlay'
+
+# Used by the original code but replaced in the port (plan 13, "Unused after our changes").
+# Compared on normalised names.
+NOT_SHIPPED = (
+    'gfx/launcher.jpg', 'gfx/launcher_a1.png', 'gfx/launcher_a1_s1.png',
+    'gfx/launcher_a1_s2.png', 'gfx/launcher_a2.png', 'gfx/launcher_s1.png',
+    'gfx/launcher_s2.png',   # the Windows launcher is replaced by the main menu
+    'gfx/npc/player.jpg',    # multiplayer avatar only (game.bb:1596, server.bb)
+)
+
+# Menu set (plan 14): what the original already loads before the game starts and that has no
+# language variant. Menu background, logo, menu font and music are new assets (TODO.md).
+MENU_SET = ('sfx/button.ogg',)   # game.bb:16 ButtonSFX
+
+
+def pack_type(path):
+    return 'ogg' if path.endswith('.ogg') else 'raw'
+
+
+class Item:
+    """One shipped file: where it comes from and where it goes."""
+    __slots__ = ('pack', 'path', 'source', 'original', 'overlay')
+
+    def __init__(self, pack, path, source, original, overlay):
+        self.pack, self.path, self.source = pack, path, source
+        self.original, self.overlay = original, overlay   # original: 'GFX/npc/173.jpg' (disk spelling)
+
+
+def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
+    """Return (items, report). Items are sorted by (pack, path)."""
+    inv = asset_inventory.analyse(game_dir)
+    unused = set(inv['unreferenced'])
+    items, seen = [], {}
+    overlay_files = {}
+    if overlay_dir is not None and Path(overlay_dir).is_dir():
+        for p in sorted(Path(overlay_dir).rglob('*')):
+            rel = p.relative_to(overlay_dir).as_posix()
+            if p.is_file() and rel.split('/', 1)[0].upper() in asset_inventory.ASSET_DIRS:
+                overlay_files[paths.normalise(rel)] = (rel, p)
+    excluded = []
+    for rel in asset_inventory.shipped(game_dir):
+        if rel in unused:
+            continue
+        key = paths.normalise(rel)
+        if key in NOT_SHIPPED:
+            excluded.append(rel)
+            continue
+        if key in seen:
+            raise ValueError(f'{rel} and {seen[key]} collide as {key}')
+        seen[key] = rel
+        src = game_dir / rel
+        if key in overlay_files:
+            orel, opath = overlay_files.pop(key)
+            items.append(Item('en', key, src, rel, False))
+            items.append(Item('ru', key, opath, rel, True))
+        elif key in MENU_SET:
+            items.append(Item('menu', key, src, rel, False))
+        else:
+            items.append(Item('game', key, src, rel, False))
+    # Overlay files whose English counterpart is not shipped are not shipped either.
+    overlay_unused = sorted(r for r, _ in overlay_files.values())
+    items.sort(key=lambda it: (paths.PACK_ORDER[it.pack], it.path))
+    refs = {}   # normalised path -> distinct spellings the code uses
+    for r in inv['references']:
+        for m in r['matches']:
+            if r['path'] != m and '*' not in r['path']:
+                refs.setdefault(paths.normalise(m), set()).add(r['path'].replace('/', '\\'))
+    missing = sorted({r['path'].replace('/', '\\') for r in inv['references']
+                      if r['status'] == 'missing'})
+    ignored = sorted({f"{m['model']} -> {m['texture']}" for m in inv['model_textures']
+                      if m['status'] == 'missing'})
+    report = {'unused': sorted(unused), 'excluded': sorted(excluded),
+              'overlay_unused': overlay_unused, 'missing': missing,
+              'missing_model_textures': ignored,
+              'code_spellings': {k: sorted(v) for k, v in sorted(refs.items())}}
+    return items, report

@@ -2,8 +2,8 @@
 
 Original media live in `reference/original/scp087b-ee-v4.1/{GFX,SFX}` (English) with the
 Russian differences in `reference/original/scp087b-ee-v4.1-ru-overlay/`. They are the single
-source for everything the Vita build ships. `assets/` (packed as `app0:/assets/…`) is empty
-until the asset pipeline exists.
+source for everything the Vita build ships. `assets/` (packed as `app0:/assets/…`) holds only
+hand-made files; converted media come from the pipeline below and are never committed (D-121).
 
 Recompute everything in this file with:
 
@@ -51,26 +51,76 @@ decision D-106.
 
 ## Pipeline
 
-Formats are decided (D-107, [STACK.md](STACK.md#content-pipeline-offline-in-wsl)); the
-converters are not written yet. Requirements:
+Entry point: `python3 tools/assets build [--out build/assets]` (`verify` re-reads the packs and
+checks them against `manifest.json`). Code: `tools/assets/` (`paths.py` normalisation,
+`plan.py` what ships where, `pack.py` format, `manifest.py`, `cli.py`). Standard library only
+so far; Pillow and `ffmpeg` arrive with the texture and audio converters. Same input gives
+byte-identical output (no timestamps, sorted entries); a full run takes about 2 s in step 1.
+
+**Status (M2 step 1 of 7):** every shipped file is stored *unconverted* (type `raw`, or `ogg`
+for Ogg Vorbis). Textures, audio, meshes and fonts get their converters in the next steps and
+change the entry type and size, not the layout. `build.sh` does not run the pipeline yet (step 7).
+
+### What ships
+
+`tools/asset_inventory.py` decides: files the code loads (dynamic names included) plus the
+textures named by the loaded models. Unused files (33, plan §13) are not shipped. Two groups
+the code does use are dropped as replaced (plan §13): the seven `GFX/launcher*` images and
+`GFX/npc/player.jpg`. Files the code asks for that do not exist (`GFX/Courier.ttf`,
+`SFX/Monsters/act_radio6.ogg`, `SFX/Events/transision.ogg`) stay absent: no entry, no
+placeholder. `manifest.json` lists them under `missing` for the build report only. A Russian
+overlay file is shipped only if its English counterpart ships. See D-122 for the assignment.
+
+| Pack | Content (step 1) | Entries |
+|---|---|---:|
+| `menu.pak` | `sfx/button.ogg` | 1 |
+| `game.pak` | language-neutral gameplay set | 169 |
+| `en.pak` | English version of every path the Russian overlay replaces | 28 |
+| `ru.pak` | the Russian overlay version of the same 28 paths | 28 |
+
+### Packs and manifest
+
+Runtime names are the normalised Blitz path: lowercase, `\` to `/`, spaces to `_`, only
+`[a-z0-9_.-]` and `/` (anything else, e.g. `;` or `=`, stops the build). The ported game
+applies the same normalisation to the strings it takes from `game.bb`, so
+`GFX\pretext.ttf` finds the file `Pretext.TTF`.
+
+Pack file (little-endian, uncompressed, version 1):
+
+| Part | Layout |
+|---|---|
+| Header, 64 bytes | `'VPAK'`, u16 version (1), u16 header size (64), u32 pack id (0 menu, 1 game, 2 en, 3 ru), u32 entry count, u32 TOC offset, u32 strings offset, u32 strings size, u32 data start, u32 file size, zero padding |
+| TOC, 32 bytes per entry | u32 path offset (into strings), u16 path length, u8 type, u8 flags (0), u32 data offset, u32 data size, u32 CRC-32 of the stored bytes, u32 source size, u32 meta0, u32 meta1 (0 for now; converters will carry width/height etc.). Sorted by path bytes, so the engine can binary-search. |
+| Strings | ASCII paths, not NUL terminated |
+| Data | Each entry starts at a multiple of 4096 and is padded with zeros to the next 4096 boundary; the file size is a multiple of 4096. `data start` is aligned too. |
+
+Entry types: 0 `raw`, 3 `ogg`. Further values are assigned by the converters (never reused).
+`menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
+screen `gfx/scp.jpg` lives in the language pack, so that pack is mounted before the game set.
+
+`manifest.json` (host side; the pack TOC is what the engine uses): `manifest_version`,
+`tools` (pipeline version, pack format version, per-converter versions; later also Pillow and
+ffmpeg versions), `entries` sorted by pack then path, `missing`, `missing_model_textures`
+(`mental.b3d` -> `mental.png`, ignored) and `not_shipped` (unused, replaced, overlay files
+without an English file). Each entry has `blitz` (original on-disk path in Blitz spelling, e.g.
+`GFX\npc\173.jpg`), `path`, `pack`, `type`, `size` (stored), `source_size`, `source_sha256`,
+`crc32`, `overlay` (Russian entries) and `code_spellings` (how the code spells it when that
+differs, e.g. `GFX\pretext.ttf`).
+
+### Requirements
 
 1. Input: the reference tree (never modified). Output: generated into the build directory by
    `build.sh`, cached on input hashes, never committed (D-121).
-2. Deterministic: same input → byte-identical output; record tool versions.
-3. Only ship files the inventory marks as used, plus the RU overlay if D-106 says so.
-4. Lowercase, `/`-separated, space-free output paths; keep a manifest mapping original Blitz
-   paths (`GFX\npc\173.jpg`) to packaged paths so ported code can use original names.
-5. Meshes: convert `.x`/`.b3d`/`.3ds` to a compact binary the engine loads directly
-   (positions, normals, UVs, vertex colours, materials, skinning for `mental.b3d`). Preserve
-   Blitz3D's left-handed coordinates and winding (port the logic of
-   `reference/blitz3d/blitz3d/loader_x.cpp` / `loader_b3d.cpp`).
-   `reference/web-port/tools/legacy_models.py`, `static_b3d.py` and `b3d_animation.py` (same
-   folder) document format quirks (DeleD `;;,` typo, material names with spaces).
-6. Textures: DXT1 for opaque, DXT5 when the image has alpha, with mipmaps; check how vitaGL
-   handles non-power-of-two sizes before deciding whether to resize.
+2. Deterministic: same input gives byte-identical output; record tool versions.
+3. Only ship files the inventory marks as used, plus the RU overlay (D-106).
+4. Lowercase, `/`-separated, space-free output paths; a manifest maps original Blitz paths to
+   packaged paths.
+5. Meshes: convert `.x` and `.b3d` to a compact binary the engine loads directly (positions,
+   UVs, vertex colours, materials, skinning for `mental.b3d`). Preserve Blitz3D's left-handed
+   coordinates and winding (port the logic of `reference/blitz3d/blitz3d/loader_x.cpp` and
+   `loader_b3d.cpp`). `reference/web-port/tools/` documents format quirks (hints only).
+6. Textures: DXT1 for opaque, DXT5 when the image has alpha, with mipmaps (plan §12.1).
 7. Audio: sounds of 5 s or less are decoded offline to 16-bit PCM (mono for `Load3DSound`,
    44.1 kHz) with `ffmpeg` plus our own downmix/resample code; longer sounds and music stay the
-   original Ogg bytes, renamed only, streamed with `WavStream` (D-121, plan §12.2).
-8. Fonts: TTF → bitmap atlas + metrics at the sizes the game uses (D-103).
-
-Large originals stay out of `assets/` until the pipeline decides their final form.
+   original Ogg bytes, renamed only (D-121, plan §12.2).
+8. Fonts: TTF to bitmap atlas plus metrics at the sizes the game uses (D-103).

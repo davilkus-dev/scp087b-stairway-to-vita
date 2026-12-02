@@ -1,0 +1,44 @@
+"""Manifest: original Blitz path -> packed entry, with type, sizes and source hash."""
+import hashlib
+import json
+
+from . import PIPELINE_VERSION, pack, paths
+
+MANIFEST_VERSION = 1
+
+# Versions of everything that can change output bytes. Later steps add 'pillow' and 'ffmpeg'
+# and a per-converter version; the build cache (step 7) is keyed on this dict.
+def tool_versions():
+    return {'pipeline': PIPELINE_VERSION, 'pack_format': pack.VERSION,
+            'converters': {'raw': 1}}
+
+
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def build_manifest(records, report):
+    """records: list of dicts with pack, path, original, overlay, type, size, source_size,
+    source_sha256, crc32, offset. Output is deterministic (no timestamps, sorted)."""
+    spell = report['code_spellings']
+    entries = []
+    for r in sorted(records, key=lambda r: (paths.PACK_ORDER[r['pack']], r['path'])):
+        e = {'blitz': paths.blitz_path(r['original']), 'path': r['path'], 'pack': r['pack'],
+             'type': pack.TYPE_NAMES[r['type']], 'size': r['size'],
+             'source_size': r['source_size'], 'source_sha256': r['source_sha256'],
+             'crc32': r['crc32']}
+        if r['overlay']:
+            e['overlay'] = True
+        if r['path'] in spell:
+            e['code_spellings'] = spell[r['path']]
+        entries.append(e)
+    return {'manifest_version': MANIFEST_VERSION, 'tools': tool_versions(),
+            'entries': entries,
+            'missing': report['missing'],
+            'missing_model_textures': report['missing_model_textures'],
+            'not_shipped': {'unused': report['unused'], 'replaced': report['excluded'],
+                            'overlay_without_english_file': report['overlay_unused']}}
+
+
+def dumps(manifest):
+    return json.dumps(manifest, indent=1, sort_keys=True, ensure_ascii=True) + '\n'

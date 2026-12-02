@@ -325,6 +325,24 @@ Single-player only at first. Multiplayer (`server.bb`), the Windows launcher, th
 and debug features are not ported; the launcher's Area/Sector choice moves to a Vita-native
 start menu.
 
+### D-122 Pack layout, manifest and pack assignment (M2 step 1)
+Proposed by the M2 worker, 2026-12-02; format in [ASSETS.md](ASSETS.md#packs-and-manifest).
+- Four uncompressed packs with a sorted table of contents, 4 KiB-aligned entries and a CRC-32
+  per entry. The pack TOC is the runtime lookup; `manifest.json` is the host-side record
+  (Blitz path, sizes, SHA-256 of the source, tool versions) and is not needed at run time.
+- Runtime names are the normalised Blitz path (lowercase, `/`, spaces to `_`); the game applies
+  the same function to the strings it ports, so `"GFX\pretext.ttf"` finds `Pretext.TTF`.
+- Assignment: `menu.pak` = `SFX/Button.ogg` only (the one language-neutral asset the original
+  loads before play; menu art, font and music are new and arrive later). `en.pak`/`ru.pak` hold
+  every shipped path that exists in the Russian overlay (the English file in `en.pak`, the
+  overlay file in `ru.pak`), including `GFX/scp.jpg` (the loading screen), so the language pack
+  must be mounted before Play. `game.pak` holds the rest.
+- **Conflict to settle:** D-106 lists "launcher" textures among the 35 Russian files, but plan
+  §13 says the launcher images are replaced by the main menu. The pipeline follows §13: the 7
+  `launcher*` images are not shipped in either language, so `ru.pak` has 28 entries. Say so if
+  they should ship (a future menu may reuse them).
+- `GFX/npc/player.jpg` (multiplayer avatar, `game.bb:1596`) is also not shipped, as in §13.
+
 ## Open — owner decides
 
 ### D-108 Performance targets
