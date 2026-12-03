@@ -18,6 +18,7 @@
 // step 3.6, and the original creates none for floors 0 and 140 (game.bb:2056).
 
 #include "engine/scene/scene.h"
+#include "game/player_floor.h"
 
 namespace render {
 struct Mesh;
@@ -45,8 +46,8 @@ FloorPlacement PlaceFloor(int floornum);
 bool FloorHasSign(int floornum);
 // game.bb:2113-2117.
 SignPlacement PlaceSign(int floornum);
-// game.bb:827, 1032: PlayerFloor = (-EntityY(collider) - 0.3) / 2 + 0.1, an Int variable (nearest-even rounding).
-int PlayerFloorAtY(float colliderY);
+// game.bb:827, 1032: PlayerFloor = (-EntityY(collider) - 0.3) / 2 + 0.1, an Int variable (nearest-even rounding):
+// PlayerFloorAtY, in player_floor.h (header only since M5 step 5.1).
 
 // CreateFloor without the sign (game.bb:2044-2054): CopyMesh, EntityPickMode 2, EntityType hit_map, then TurnEntity and
 // PositionEntity, in that order (the first UpdateWorld therefore sweeps against the identity placement of a new floor,

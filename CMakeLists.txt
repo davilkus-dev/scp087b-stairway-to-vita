@@ -95,6 +95,67 @@ set(GAME_SOURCES
   src/game/floor_placement.cpp
   src/game/floor_sign.cpp
   src/game/floor_stack.cpp
+  # M5 step 5.1 (D-142): the run, the generation, the player's loop; events/ holds one pair of files per floor event
+  src/game/act.cpp
+  src/game/death.cpp
+  src/game/enemies.cpp
+  src/game/generation.cpp
+  src/game/glimpses.cpp
+  src/game/objects.cpp
+  src/game/resources.cpp
+  src/game/run.cpp
+  src/game/run_overlay.cpp
+  src/game/sounds.cpp
+  src/game/teleport.cpp
+  src/game/update_floors.cpp
+  src/game/events/act_173.cpp
+  src/game/events/act_173_2.cpp
+  src/game/events/act_attention.cpp
+  src/game/events/act_behind.cpp
+  src/game/events/act_bigstairsroom.cpp
+  src/game/events/act_blur.cpp
+  src/game/events/act_breath.cpp
+  src/game/events/act_brokenroom.cpp
+  src/game/events/act_cell.cpp
+  src/game/events/act_cell_2.cpp
+  src/game/events/act_charge173.cpp
+  src/game/events/act_corner_trap.cpp
+  src/game/events/act_elevator.cpp
+  src/game/events/act_elevator_start.cpp
+  src/game/events/act_ending.cpp
+  src/game/events/act_ending_2.cpp
+  src/game/events/act_flash.cpp
+  src/game/events/act_goright.cpp
+  src/game/events/act_hallwaytrap.cpp
+  src/game/events/act_illusions.cpp
+  src/game/events/act_illusions_2.cpp
+  src/game/events/act_light.cpp
+  src/game/events/act_lights.cpp
+  src/game/events/act_lock.cpp
+  src/game/events/act_maze.cpp
+  src/game/events/act_mental_trap.cpp
+  src/game/events/act_proceed.cpp
+  src/game/events/act_radio2.cpp
+  src/game/events/act_radio3.cpp
+  src/game/events/act_radio4.cpp
+  src/game/events/act_random_sound.cpp
+  src/game/events/act_roar.cpp
+  src/game/events/act_run.cpp
+  src/game/events/act_run_2.cpp
+  src/game/events/act_run_3.cpp
+  src/game/events/act_run_4.cpp
+  src/game/events/act_spider.cpp
+  src/game/events/act_steps.cpp
+  src/game/events/act_sudden_attack.cpp
+  src/game/events/act_transition.cpp
+  src/game/events/act_trap.cpp
+  src/game/events/act_trick1.cpp
+  src/game/events/act_trick2.cpp
+  src/game/events/act_trick3.cpp
+  src/game/events/act_turnaround.cpp
+  src/game/events/act_unknown.cpp
+  src/game/events/act_wait.cpp
+  src/game/events/floor_env.cpp
   src/platform/clock_profile.cpp
   src/platform/file_reader.cpp
   src/platform/log.cpp
@@ -111,10 +172,10 @@ set(GAME_SOURCES
 )
 
 add_executable(game.elf ${GAME_SOURCES})
-# The collision and animation ports must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
+# The collision, animation and game-logic ports must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
 # (the Cortex-A9's VFPv3 has no FMA, so this only states it; a different target would not silently change the results).
 foreach(src IN LISTS GAME_SOURCES)
-  if(src MATCHES "^src/engine/collision/" OR src MATCHES "^src/engine/anim/" OR src MATCHES "^src/engine/scene/scene\\.cpp$")
+  if(src MATCHES "^src/engine/collision/" OR src MATCHES "^src/engine/anim/" OR src MATCHES "^src/engine/scene/scene\\.cpp$" OR src MATCHES "^src/game/")
     set_source_files_properties(${src} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   endif()
 endforeach()

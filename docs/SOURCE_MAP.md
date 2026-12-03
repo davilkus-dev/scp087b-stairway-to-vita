@@ -49,77 +49,77 @@ chat, `UpdateLights`) is MP-only.
 | 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load). **Shared logo (M4 step 4.2, D-140, DEVIATION(D-123))**: the converter covers the baked "Creating stairwell . . ." line, one `gfx/scp.jpg.img` in `game.pak` serves this screen and the done screen (746, `LoadImage("GFX\scpdone.jpg")` is not shipped), and the label is the string `loading.creating` drawn with the HUD font at the old label's place |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources`; fonts are baked entries `gfx/pretext.ttf.f128`, `gfx/courier.ttf.f18` (M2 step 6, D-131) |
 | 395–400 | Collision type constants `hit_*` | yes | `game/collision_types.h`. **Ported (M4 step 4.1, D-139)**, with `SetupCollisions` for the `Collisions` table at 644–652 (the duplicate `hit_monster, hit_map` at 651 is a no-op: the first rule of a pair stays, `world.cpp:66-69`) |
-| 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
-| 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
-| 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
-| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (`SoundScene::CreateListener`, built M4 step 4.3, D-141 accepted, not built or run) |
+| 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`); **ported (M5 step 5.1)**: `Run::StartRun(section, seed)` seeds with `Run::MilliSecs()` (the system clock in ms) or a forced debug seed, and logs it (`GAME: run start ... seed=`) |
+| 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | **Ported (M5 step 5.1)**: `game/state.h` (`GameState`), `game/player_loop.h` |
+| 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | **Ported (M5 step 5.1)**: `game/entities.h` (fixed pools with `Each` semantics; ENEMIES are filled by 5.2), `FloorStack` for FLOORS |
+| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | **Built (M5 step 5.1)** in `Run::Init` (`game/run.cpp`). Earlier ports: | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (`SoundScene::CreateListener`, built M4 step 4.3, D-141 accepted, not built or run) |
 | 479–481 | Includes; `CreateBlurImage()` | yes | `Scene::CreateBlurImage` + `SceneRenderer::CreateBlurImage` (history target, shader `fx_blur`, D-133; ported M3 step 3.5, D-137) |
-| 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
-| 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
-| 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
-| 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` (M5) over `engine/audio` `Engine::LoadSound` / `Load3DSound` / `SoundVolume` (M4 step 4.3; the pack entries are loaded by `SoundBank`) |
-| 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
+| 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | **Ported (M5 step 5.1)**: `Run::Init`, `game/resources.cpp` (`BuildGameResources`), `GameState` (the handles of 501) |
+| 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | **Ported (M5 step 5.1)**: `GameState` (`CurrEnemy` is an index into the enemy pool, -1 = Null) |
+| 507–514 | `ACT_*` constants (see table below) | yes | **Ported (M5 step 5.1)**: `game/act.h` (`ActName` for the debug lines) |
+| 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | **Ported (M5 step 5.1)**: `game/sounds.cpp` `LoadGameSounds` fills `game::Sounds` (`game/sound_ids.h`, the original's names) through `Engine::LoadSound` / `Load3DSound` / `SoundVolume` (M4 step 4.3); two files are missing in the original and stay 0 |
+| 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | **Textures ported (M5 step 5.1)**: `game/resources.cpp`; the collision table 644-652 is `SetupCollisions` (M4), set in `Run::Init`; the enemy instances are step 5.2 |
 | 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14); M3 step 3.5: the sprite is built by `scene/vignette.h` `CreateVignette` (ORIGINAL-BUG(OB-003) kept, horizontal Hor+ widening DEVIATION(D-137)) |
-| 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
-| 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | `game/state` |
-| 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
+| 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | **Ported (M5 step 5.1)**: `GameState` fields (the ending's code is step 5.4) |
+| 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | **Ported (M5 step 5.1)**: `game/state.h`; `Sensitivity` starts at the options.ini value 0.75, not saved before M6 |
+| 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | **Ported (M5 step 5.1)**: `game/generation.cpp` (the Rand part, proven) and `Run::StartRun` (the scene part) |
 | 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 |
 | 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | `game/intro` |
-| 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | `game/start_run`, `core/fixed_tick` |
+| 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | **Ported (M5 step 5.1)**: `Run::StartRun` (`game/run.cpp`); the timer is `core/fixed_tick` (M1) |
 
 ## Main loop `game.bb:852–1865` (`While QUIT`, one iteration = one 1/60 s tick)
 
 | Lines | Step | Solo? | Port target |
 |---|---|---|---|
 | 853–857 | `UpdateServer()` | MP | — |
-| 870–885 | Intro match-light (`IntroTimer`) | yes | `game/intro` |
-| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | `game/pause`; M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6 |
-| 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | `game/pause` |
-| 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | main loop |
+| 870–885 | Intro match-light (`IntroTimer`) | yes | **Ported (M5 step 5.1)**: `IntroLight` in `game/player_loop.h` (the run's first 150 ticks; the intro pictures are step 5.4) |
+| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6 |
+| 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick` |
+| 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick`, `doRender = ticks % updateWorldEveryNthTick == 0` (the D-108 profile) |
 | 997–1006 | FPS counter, `timerlowfps` (computed, never read) | dead-ish | skip |
-| 1008–1031 | Music selection and fade-in | yes | `game/music` |
-| 1034–1040 | `FogTimer` | yes | `game/atmosphere` |
-| 1042–1106 | Sprint (LShift), stamina, exhaustion, crouch timer | yes | `game/player` |
+| 1008–1031 | Music selection and fade-in | yes | **Ported (M5 step 5.1)**: `MusicAndFog` |
+| 1034–1040 | `FogTimer` | yes | **Ported (M5 step 5.1)**: `MusicAndFog` |
+| 1042–1106 | Sprint (LShift), stamina, exhaustion, crouch timer | yes | **Ported (M5 step 5.1)**: `SprintAndStamina` |
 | 1107–1112 | `ACT_DARKNESS` visibility | MP | — |
-| 1114–1122 | Match/lighter flicker (`MatchTimer`) | yes | `game/atmosphere` |
-| 1124–1208 | Movement (WASD/arrows), head bob/shake, strafe, zoom | yes | `game/player` |
-| 1209–1214 | `UpdateEnemies()` | yes | `game/enemies` |
-| 1216–1226 | Gravity, collision count/floor contact | yes | `game/player` (M5). The same lines run in the debug WALK mode (`debug/walk_mode`, M4 step 4.1) on `engine/collision` `World::UpdateWorld`, `CountCollisions`, `CollisionY` |
-| 1227–1232 | Random ambient sounds (`AmbientTimer`) | yes | `game/atmosphere` |
-| 1233–1262 | Fall death, landing/step sounds, MP input history | mostly yes | `game/player` |
-| 1264–1267 | `UpdateFloors()`, `UpdateGlimpses()` | yes | `game/events`, `game/glimpses` |
-| 1269 | `Kill()` while `KillTimer > 0` | yes | `game/death` |
+| 1114–1122 | Match/lighter flicker (`MatchTimer`) | yes | **Ported (M5 step 5.1)**: `SprintAndStamina` |
+| 1124–1208 | Movement (WASD/arrows), head bob/shake, strafe, zoom | yes | **Ported (M5 step 5.1)**: `Movement` |
+| 1209–1214 | `UpdateEnemies()` | yes | call site **ported (M5 step 5.1)**, the function is an empty stub (`game/enemies.cpp`, step 5.2) |
+| 1216–1226 | Gravity, collision count/floor contact | yes | **Ported (M5 step 5.1)**: `GravityAndSounds`. The same lines run in the debug WALK mode (`debug/walk_mode`, M4 step 4.1) on `engine/collision` `World::UpdateWorld`, `CountCollisions`, `CollisionY` |
+| 1227–1232 | Random ambient sounds (`AmbientTimer`) | yes | **Ported (M5 step 5.1)**: `GravityAndSounds`; the three Rand draws of the emitter's position run y, z, x (see "Order of evaluation" below) |
+| 1233–1262 | Fall death, landing/step sounds, MP input history | mostly yes | **Ported (M5 step 5.1)**: `GravityAndSounds` (the `DirList` code is recorded; its bits 16 and 32 are the launcher's stale `MouseHit1/2`, 0 here) |
+| 1264–1267 | `UpdateFloors()`, `UpdateGlimpses()` | yes | **Ported (M5 step 5.1)**: `game/update_floors.cpp` (dispatcher, handlers empty); `UpdateGlimpses` is a stub (step 5.2) |
+| 1269 | `Kill()` while `KillTimer > 0` | yes | call site **ported (M5 step 5.1)**; `Kill` is an empty stub (`game/death.cpp`, step 5.2) |
 | 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | `core/fixed_tick`, called by the simulation thread |
 | 1283 | `UpdateWorld : RenderWorld` | yes | `collision::World::UpdateWorld` (**ported, M4 step 4.1, D-139**); the frame-limit rhythm of 986–995 is `render::ProfileSettings::updateWorldEveryNthTick` (1 at 60 fps, 2 at 30 fps), read by the debug walker; the game loop is M5 |
-| 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
+| 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | **Ported (M5 step 5.1)**: `BlurByState`; drawn by `fx_blur` (D-133) |
 | 1304–1347 | Chat, client timeout | MP | — |
 | 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
-| 1843–1848 | "Can't pause on this floor" text | yes | `game/pause` |
-| 1850–1854 | `MouseLook()` or frozen camera | yes | `game/player` |
-| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | `game/player`, `engine/render/` (`Scene::PositionEntity/MoveEntity/RotateEntity` and `SceneRenderer::DrawFrame` exist since M3 step 3.3; the start view is in `debug/render_test`) |
+| 1843–1848 | "Can't pause on this floor" text | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick`, text in `game/run_overlay.cpp` |
+| 1850–1854 | `MouseLook()` or frozen camera | yes | **Ported (M5 step 5.1)**: `MouseLook`, `FrozenCamera` |
+| 1856–1864 | Camera follows collider (+0.58), `Flip` | yes | **Ported (M5 step 5.1)**: `FollowCamera`; also `engine/render/` (`Scene::PositionEntity/MoveEntity/RotateEntity` and `SceneRenderer::DrawFrame` exist since M3 step 3.3; the start view is in `debug/render_test`) |
 
 ## Functions
 
 | Lines | Function | Called from | Solo? | Port target |
 |---|---|---|---|---|
-| 1870–1880 | `min`, `max`, `even` | everywhere | yes | `core/blitz_math` |
+| 1870–1880 | `min`, `max`, `even` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` |
 | 1882–1884 | `CurveValue` | nowhere | dead | — |
-| 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
-| 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
+| 1886–1941 | `MouseLook` | 1851 | yes | **Ported (M5 step 5.1)**: `MouseLook` in `game/player_loop.h` (the right stick is `MouseXSpeed`; the re-centring 1913-1915 is omitted) |
+| 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies.cpp`: **stub (step 5.2)** |
 | 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies`. **Engine commands ready (M4 step 4.2, D-140), the function is M5:** 2018 `LoadAnimMesh("GFX\npc\mental.b3d")` is `Scene::LoadAnimMesh(mesh, mesh->skinModel.get())`, 2019 `ScaleEntity 0.15`, 2037 `EntityTexture` (one of the five textures: `mental` 29 call sites, `tex173` 21, `clothwandertex` 16, `eyekiller` 2, `unknownTex` 1). The collider (2022-2025) is a separate `CreatePivot` with `EntityType hit_player` and radii 0.2 / 0.5; the mesh itself has no collider and no `EntityType` (`MeshGeometry` gives it the rest-pose box for `EntityInView`) |
-| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. `EntityPickMode` / `EntityType` (2046–2047) **ported (M4 step 4.1)** in `CreateFloorRoom`, before the turn and the position as in the original; the door and label types (2275, 2283) in `CreateDoorAndLabel`. `FloorActions` setup is M5. |
-| 2121–2126 | `CreateObject` | events | yes | `game/events` |
-| 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **2058-2096, the choice of the text and its `Rand` calls, is ported (M5 step 5.1)** in `game/generation.cpp` (and proven against the original text); `Run::BuildFloors` calls `FloorStack::AddFloor` with the room and text of the plan. `EntityPickMode` / `EntityType` (2046–2047) **ported (M4 step 4.1)** in `CreateFloorRoom`, before the turn and the position as in the original; the door and label types (2275, 2283) in `CreateDoorAndLabel`. `FloorActions` setup is `game/generation.cpp` (M5 step 5.1). |
+| 2121–2126 | `CreateObject` | events | yes | **Ported (M5 step 5.1)**: `game/objects.cpp` |
+| 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses.cpp`: **creation ported (M5 step 5.1)** (`CreateGlimpse`, the sprites; the Rand draws are `generation.cpp` `CreateGlimpses`); `UpdateGlimpses` is a **stub (step 5.2)**, so the sprites do not vanish yet |
 | 2186–2190 | `Animate2` | events, enemies | yes | **`game/animate2.h` (M4 step 4.2, D-140)**, a template over `SetAnimTime` / `AnimTime` (`scene::Scene` has both); its callers are M5: 1968 (walk 0-14 at `10 * speed`), 1969 (idle 205-299 at 0.08), 1971 (32-44 at 0.2), 3397 (206-250 at 0.05), 3607 (88-94 at 0.018); `SetAnimTime(…, 0)` at 4760 and 4796; the `DO_ANIMATION` flag (37, set at 3061-3503 and 3593, 3616) is game logic for M5. The animator is `engine/anim` |
 | 2192–2217 | `GetMentalRoomMesh` | only a commented-out call | dead | — |
-| 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288 (**ported**: `game::CreateDoorAndLabel`); assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | `game/generation` |
+| 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288 (**ported**: `game::CreateDoorAndLabel`); assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | **Ported (M5 step 5.1)**: `game/generation.cpp` (every `Rand` in the original's order, proven by `tests/test_generation.py`) and `Run::StartRun` / `Run::Impl::BuildFloors` (door, label, floors) |
 | 2799–2868 | `DrawFloorMarkers` | nowhere | dead | — |
 | 2871–2883 | `CheckHit` | nowhere | dead | — |
-| 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | `game/events` |
-| 5341–5346 | `Distance2` | everywhere | yes | `core/blitz_math` |
+| 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files") |
+| 5341–5346 | `Distance2` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` `Distance2` |
 | 5348–5427 | `RestartGame` | `Kill` | yes | `game/restart` |
 | 5429–5535 | `Kill` | 1269, MP | yes | `game/death` |
-| 5537–5562 | `TeleportToFloor` | events | yes | `game/events` |
+| 5537–5562 | `TeleportToFloor` | events | yes | **Ported (M5 step 5.1)**: `game/teleport.cpp` (also the debug floor jump) |
 | 5564–5598 | `GetINIString/Int/Float` | init | yes | `core/config` |
 | 5601–5633 | `WordWrap` | nowhere | dead | — |
 | 5634–5744 | `PutINIValue`, `INI_*` helpers | pause, launcher | yes | `core/config` |
@@ -211,6 +211,8 @@ handlers are reachable; trust this table and the source over it when they differ
 | `KeyDown(12)`, `KeyDown(13)` | `-`, `=` | Sensitivity while paused |
 | `KeyHit(57)`, `KeyDown(57)` | Space | Continue after "SCP done" screen; **quit** from pause |
 
+Vita (M5 step 5.1, `main.cpp` `MakeGameInput`, `platform/stick.h`, D-105, D-142): W A S D = left stick (eight sectors) or D-pad, Left Shift = L or L3, left mouse button = R or Cross, Esc = Start, `-` / `=` = D-pad left / right in the pause screen, Space (quit) = the system's enter button, mouse = right stick.
+
 MP-only: `KeyHit(28)` Enter (chat), `KeyDown(15)` Tab (player list). Scancode reference:
 `reference/blitz3d/_release/help/commands/scancodes.htm`.
 
@@ -271,3 +273,18 @@ port has it. Which sound plays when is M5 (`game/`); the engine only offers the 
   `PlayCDTrack`. There is no master-volume option in `options.ini` (the settings screen of M6 uses `Engine::SetMasterVolume`).
 - Port targets: `engine/audio/` (`audio`, `sound_bank`, `sound_scene`, `mixer_soloud`, `model3d.h`, `command_queue.h`, `channel_table.h`),
   `platform/thread`, `debug/sound_test`.
+
+
+## Order of evaluation (found in M5 step 5.1; checked against `reference/blitz3d/compiler`)
+
+Two beliefs of the earlier docs were wrong; `tests/bb_interp.py` (the interpreter behind the generation proof) models both, and its
+`order_log` (or `python3 tests/generation_twin.py <seed> <section> --explain-order`) says in which order the operands of a site
+run.
+- **A `For` bound is evaluated before every pass** (`stmtnode.cpp:329-355`: the bound is compiled into the loop condition). `For n = 1 To Rand(4)` (`game.bb:2093`) draws
+  `Rand(4)` again for each character. (The plan and the porting guide said "once".)
+- **Sibling operands are not evaluated left to right.** The x86 back end (`codegen_x86/tile.cpp:92-135`) evaluates the right child
+  first when its register need is larger, and the arguments of a call form a right-nested chain (`exprnode.cpp:83-110`). It only
+  matters where two operands draw random numbers or have other effects: `CreateGlimpse(...)` at 2177 draws z, texture, then x; the
+  ambient sound at 1229 draws y, z, then x of `PositionEntity(SoundEmitter, ...)`; the two sides of the `Or` at 2091 run left to right
+  (equal need). Rule of thumb from the model: a call with 3 effect-bearing arguments runs 1, 2, 0; with 4 it runs 2, 3, 1, 0; with 2 it stays
+  left to right. Do not trust the rule of thumb for a new site: ask `bb_interp`.

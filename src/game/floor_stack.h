@@ -71,6 +71,10 @@ class FloorStack {
     scene::EntityId SignOf(int floornum) const;
     const draw2d::CanvasText *SignTextOf(int floornum) const;
     void SetNoFog(int floornum, bool noFog);
+    // Frees every floor entity and sign cube and forgets the floors (the window starts again): the Each FLOORS loop of
+    // RestartGame (game.bb:5349-5353) and the debug restart of M5 step 5.1. The caller clears World::SetPickWhenHidden
+    // of every floor entity first. Simulation thread only.
+    void Clear(scene::Scene &scene);
 
     // Once per tick, after the camera moved and before Publish. `view` was Begin()-ed with the camera of this tick.
     void Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor);

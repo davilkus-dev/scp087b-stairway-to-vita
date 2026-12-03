@@ -1699,7 +1699,110 @@ sound played several times; the engine's `StopChannel` is right): fixed in a sep
 
 ## Proposed
 
-None at the moment (2026-12-03).
+### D-142 The run: generation, the main loop, the player, the input layer and the event files (M5 step 5.1)
+Proposed by the M5 worker on 2026-12-03. **Nothing here was built or run**: the C++ is syntax-checked with the host clang against the
+Vita headers, the vitaGL sources and the SoLoud stubs; the logic that can be proven on the host is: generation against the original text
+(`tests/test_generation.py`, 254 seeds x 3 sections, bit-identical), the player's loop against a transcription of game.bb
+(`tests/test_player_loop.py`, thousands of ticks, every call and every Rand), the stick maths (`tests/test_stick.py`), the dispatcher
+against `game.bb` (`tests/test_update_floors.py`). It applies D-010, D-012, D-015, D-104, D-105, D-108, D-116, D-117, D-119, D-123,
+D-126, D-127, D-135 to D-141. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#the-run-the-generation-and-the-main-loop-m5-step-51-d-142-proposed).
+
+**1. Facts the compiler settles (corrections to the plan and the porting guide)**
+- `For n = 1 To Rand(4)` evaluates its bound **before every pass** (`reference/blitz3d/compiler/stmtnode.cpp:329-355`), not once.
+  The sign text of a floor above 70 therefore draws `Rand(4)`, a character, `Rand(4)`, a character, ... (game.bb:2093).
+- Sibling operands are **not** evaluated left to right: `compiler/codegen_x86/tile.cpp:92-135` runs the right child first when its
+  register need is larger and `exprnode.cpp:83-110` chains a call's arguments to the right. For `CreateGlimpse(...)` (2177) the draws
+  are z, texture, x; for the ambient sound's `PositionEntity(SoundEmitter, ...)` (1229) y, z, x; for `TurnEntity camera, Rnd, Rnd, Rnd`
+  (nine sites) yaw, roll, pitch; the two sides of the `Or` at 2091 stay left to right. Assumes the original `.exe` was built without
+  Blitz3D's debug option.
+- `StartX = 7.5` and `EndX = 0.5` in `CreateGlimpses` and `UpdateFloors` are undeclared, hence Int variables: 8 and 0.
+- Method: `tests/bb_interp.py`, a small Blitz BASIC interpreter written from the compiler sources (with a port of the x86 tile model for
+  the order of operands), runs the original text of the generation functions; the C++ port is compared with it. The interpreter was
+  validated against an independent hand transcription of the same functions, not against a running Blitz3D (none exists here), so the
+  two beliefs above rest on the compiler sources. **Open for the owner:** if the PC game's maps can be compared for one known seed
+  (a debug `SeedRnd` build), that would settle the evaluation-order model; until then it is the source's reading.
+- Line numbers: the `Or` is at 2091 and the `For` at 2093 (earlier docs said 2090 and 2092).
+
+**2. The host and the boot.** The game boots into its run (upper sector, floor 1, a `MilliSecs()` seed, logged). `debug/render_test` stays the
+host (renderer, exchange, statistics, debug views) with two modes; **L + R + Triangle** switches between the run and the old test scene (every
+M3/M4 view and chord is unchanged there). If the run cannot start (a `GAME: FAIL` line says why) the test scene is shown instead: a debug
+convenience of this phase, not a product fallback. One renderer, two scenes, one snapshot exchange.
+
+**3. Seeds and sections.** `SeedRnd MilliSecs()` becomes `Run::MilliSecs()`: the system clock in ms since boot, as `timeGetTime` is on Windows.
+Debug chords force a seed (presets 1, 2, 3, 12345, 87087, 20261203, or random) and choose the start section (upper, lower, second);
+the menu with locked sections is M6. The intro (pictures and voice, 729-801) is step 5.4: a run starts as with `skipintro` on, and the
+match lights up as in the original (the first 150 ticks, `IntroLight`).
+
+**4. The main loop** follows game.bb:852-1865 in order (ARCHITECTURE "Per tick"). The snapshot is published at the place of `RenderWorld`
+(after `UpdateWorld` and the blur), before `MouseLook` and the camera follow, as the original renders before them. `UpdateWorld` and the
+snapshot run every Nth tick (`updateWorldEveryNthTick` of the D-108 profile: 1 at 60 fps, 2 at 30 fps); the simulation, the audio and
+`EndTick` run every tick. `elapsedloops` is the run's tick counter (the original resets it once a second of wall time, which only shifts
+the parity).
+
+**5. Input layer.** One place reads the stick bytes: `platform/stick.h`, for both sticks, **fixed and not configurable**: inner dead zone
+**0.12** of the travel (radial), outer **0.05** (full output from 0.95), linear between. Chosen by me: typical Vita drift is a few
+percent; the owner may change the two numbers (they are `constexpr`). The debug scenes' own 0.2 dead zones are removed.
+
+**6. Digital directions.** The left stick gives W A S D in eight sectors of 45 degrees centred on the axes and diagonals (within 22.5
+degrees of an axis one key, in a diagonal two); the D-pad also gives them. The expressions at 1042 and 1139 are evaluated with the
+original's And / Or / Xor rules on those four booleans (the arrow keys are 0), so, as on the PC, left plus right cancel in the sprint
+test.
+
+**7. Buttons.** Sprint L (L3 on a PS TV), interact R or Cross (`MouseDown(1)`, read by events), pause Start, as D-105.
+
+**8. Look.** The right stick is `MouseXSpeed` / `MouseYSpeed`: `16 * s * |s|` counts per tick (a signed square: fine aim near the centre,
+16 at the rim; at the original's sensitivity 0.75 that is 3.6 degrees per tick, 216 degrees a second at full deflection). The five-sample
+average, the factors 0.3 and `Sensitivity`, the pitch clamp at +-70 and the `RotateEntity` calls are the original's (`MouseLook`
+in `player_loop.h`). The pointer re-centring (1913-1915) has no meaning for a stick and is omitted. `Sensitivity` starts at the
+original's 0.75 and changes with D-pad left / right in the pause screen exactly like `-` / `=` (steps 0.01, 0.05 extra after 100 passes, 0.1..10); it is
+**not saved** before M6 (settings). Invert-Y is off. **Open for the owner:** the 16 and the squaring are my choice; judge by hand against
+the PC game.
+
+**9. Pause** (887-984). One pass of the loop every 20 ms (`Delay 20`), the world frozen behind the 0.97 blur, `BlurTimer = 250` kept so
+the blur fades out after the pause as in the original, "Can't pause on this floor" for 150 ticks. Texts: `PAUSED` and the prompts in the
+HUD font; "Press ESC to continue" and "Press SPACEBAR to quit" are the Start and enter-button prompts of D-123 and D-138; "Press +/- to change
+mouse sensitivity" becomes `prompt.sensitivity` ("Press Left/Right to change look sensitivity", Russian too). Deviations:
+- `DEVIATION(D-142)`: **the quit needs the enter button pressed after the screen opened** (the original: Space held). Cross is also the
+  interact button, so a Cross still held when Start is pressed would quit by accident.
+- Quit sets `QUIT = False`; the main menu does not exist yet (M6), so the host starts the next run instead (placeholder).
+- `DEVIATION(D-142)`: **the voices pause while the pause screen is up** (`Engine::SetGamePaused`, as TODO "M5 hook-up" says); the original
+  keeps playing them. One call to remove if the owner prefers the original.
+
+**10. Audio hook-up.** `SoundScene::RenderWorld` where the game calls `RenderWorld` (every Nth tick), `Engine::EndTick` once per tick (also
+while paused), `EntityFreed` before every `FreeEntity` of an entity that may emit, `SetGamePaused` from the pause loop, `SetSuspended`
+when the test scene is up. Without SoLoud (the boot logged why) every command answers 0 and the game runs silent.
+
+**11. Generation and the scene.** `generation.cpp` (plain C++) makes a `MapPlan`; `Run` builds the door, the label and the floors from it
+in the original's creation order (the collider, then the door and label, then each floor followed by its sign, the second area, floor 200,
+the glimpses), so the collision enumeration order, which decides ties, is the original's. The first area is built from `Firstfloor` (0, 49
+or none), the second area (140..170) and floor 200 always. Sign texts are the plan's, drawn with the Pretext glyph list of D-138.
+`DEVIATION(D-142)`: the original leaks a new door and label cube at every `CreateMap` (a restart); the port frees the old pair at a debug
+restart (identical cubes in the same place change nothing, and the entity pool is finite).
+
+**12. The Globals** are one `GameState` with the original's names and types. `MouseHit1` and `MouseHit2` (bits 16 and 32 of the
+`DirList` code) are set only by the launcher's `Button()` in the original and are 0 here; nothing in solo reads `DirList` (it is
+multiplayer's). `Brightness` is 80 (options.ini) and `InvertMouse` false until the settings exist (M6).
+
+**13. The event files.** `update_floors.cpp` is the dispatcher; every event has a pair `events/act_<name>.{h,cpp}` with empty
+`Act<Name>All` / `Act<Name>Player` and a state struct embedded in `GameState`; `FloorEnv` carries the locals of 2891-2903 and 4386-4394
+(`StartX`, `EndX` as Ints); handlers get `GameContext`. The steps 5.3 and 5.4 touch only their own files (a proposed split is in
+ARCHITECTURE). `UpdateEnemies`, `UpdateGlimpses` and `Kill` are empty stubs for 5.2.
+
+**14. Pools** (all fixed): enemies 16, glimpse entries 93, objects 128, floors 256 slots (168 used), scene entities 1024 (at most about
+435 live at the start), `DirList` 60. Allocation: none per tick; `StartRun` and the loaders allocate (string buffers of the lookups).
+
+**15. Debug tools** (RUN mode, Select held; the player stands still): floor +-1 and +-10 (`TeleportToFloor`), restart, next seed preset,
+next section, the debug lines (seed, section, tick, floor, ACT name and FloorTimer of the player's floor, position, stamina) on or off;
+L + R + Triangle: the render test. All listed in `debug/render_test.h`.
+
+**What 5.1 is not (so the console test is read right):** no enemies, no death screen (a fall that kills sets `KillTimer`, the screen blurs and
+the player is frozen until a debug restart), no floor events (every floor is a plain stairwell piece with its sign), the glimpse sprites stay
+where they were made (they should vanish when seen), no intro pictures, no menu.
+
+**Expected on the console:** `GAME: run ready ...`, `GAME: run start section=upper seed=<n> (MilliSecs) floors=168 glimpses=<n> ...`,
+`GAME: acts ...` lines, `RENDER_TEST: stats mode=run ...` every second; a black screen for 70 ticks, then the light fades in over 80
+(game.bb:870-885); the walk, sprint with the stamina fading out, the head bob, the fog breathing, the match going out now and then,
+ambient sounds, the music of the section.
 
 ## Open — owner decides
 

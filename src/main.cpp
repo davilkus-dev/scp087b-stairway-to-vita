@@ -7,9 +7,11 @@
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/shader_registry.h"
+#include "game/game_input.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
+#include "platform/stick.h"
 #include "platform/system_settings.h"
 
 #include <psp2/ctrl.h>
@@ -26,11 +28,6 @@ namespace {
 enum class Activity { Paused, Active, Failed, Quit };
 constexpr std::uint32_t kIdlePollUs = 10000;
 constexpr std::uint64_t kLogIntervalUs = 5000000;
-constexpr float kStickCenter = 128.0f;
-
-float StickAxis(std::uint8_t raw) {
-    return (static_cast<float>(raw) - kStickCenter) / kStickCenter;
-}
 
 std::uint32_t TestButtons(std::uint32_t buttons) {
     std::uint32_t out = 0;
@@ -54,6 +51,32 @@ std::uint32_t TestButtons(std::uint32_t buttons) {
     return out;
 }
 
+// The pad as the original's keys and mouse (game/game_input.h; D-105, M5 step 5.1): the left stick (eight sectors of 45
+// degrees, speed never scales with the tilt) and the D-pad are W A S D, L (or L3 on a PS TV) is Left Shift, R or Cross
+// is the left mouse button, Start is Esc, D-pad left / right are the - and = of the pause screen, the system's enter
+// button is Space (the pause screen's quit), the right stick is the mouse speed. Both sticks come through ONE fixed
+// dead zone (platform/stick.h).
+game::GameInput MakeGameInput(const platform::PadState &pad, std::uint32_t previousButtons,
+                              const platform::StickValue &left, const platform::StickValue &right,
+                              platform::EnterButton enter) {
+    const std::uint32_t b = pad.buttons;
+    const platform::Directions stick = platform::DirectionsFromStick(left);
+    game::GameInput g;
+    g.forward = stick.forward || (b & SCE_CTRL_UP) != 0;
+    g.back = stick.back || (b & SCE_CTRL_DOWN) != 0;
+    g.left = stick.left || (b & SCE_CTRL_LEFT) != 0;
+    g.right = stick.right || (b & SCE_CTRL_RIGHT) != 0;
+    g.sprint = (b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L3)) != 0;
+    g.interact = (b & (SCE_CTRL_RTRIGGER | SCE_CTRL_CROSS)) != 0;
+    g.pauseHit = ((b & ~previousButtons) & SCE_CTRL_START) != 0;
+    g.sensitivityDown = (b & SCE_CTRL_LEFT) != 0;
+    g.sensitivityUp = (b & SCE_CTRL_RIGHT) != 0;
+    g.quitHeld = (b & (enter == platform::EnterButton::Circle ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS)) != 0;
+    g.lookX = right.x;
+    g.lookY = right.y;
+    return g;
+}
+
 struct Simulation {
     // The clock profile in force. Changed only by the simulation thread (resume applies it again; the debug scene's
     // profile switch of M3 step 3.4 stores the new one), read at resume.
@@ -69,6 +92,9 @@ struct Simulation {
     // M4 step 4.3: the engine audio, set before the simulation thread starts (null if SoLoud did not start). The
     // lifecycle below pauses and resumes every voice through it (D-141 item 7).
     audio::Engine *audio = nullptr;
+    // The system's enter button, read by the main thread before `sceneReady` is stored (release) and used by the
+    // simulation thread after it has seen the flag (acquire): the pause screen's quit button.
+    platform::EnterButton enterButton = platform::EnterButton::Cross;
 };
 
 struct TickStats {
@@ -162,14 +188,18 @@ int RunSimulation(SceSize, void *args) {
         for (unsigned i = 0; i < batch.ticks; ++i) {
             const platform::PadState pad = platform::ReadPad();
             if (sceneReady) {
+                const platform::StickValue leftStick = platform::ApplyStickDeadZone(pad.lx, pad.ly);
+                const platform::StickValue rightStick = platform::ApplyStickDeadZone(pad.rx, pad.ry);
                 debug::TestInput input;
                 input.pressed = TestButtons(pad.buttons & ~previousButtons);
-                input.moveX = StickAxis(pad.lx);
-                input.moveY = StickAxis(pad.ly);
-                input.lookX = StickAxis(pad.rx);
-                input.lookY = StickAxis(pad.ry);
+                input.held = TestButtons(pad.buttons);
+                input.moveX = leftStick.x;
+                input.moveY = leftStick.y;
+                input.lookX = rightStick.x;
+                input.lookY = rightStick.y;
                 input.lHeld = (pad.buttons & SCE_CTRL_LTRIGGER) != 0;
                 input.rHeld = (pad.buttons & SCE_CTRL_RTRIGGER) != 0;
+                input.game = MakeGameInput(pad, previousButtons, leftStick, rightStick, simulation.enterButton);
                 simulation.scene->Tick(input);
             }
             previousButtons = pad.buttons;
@@ -321,6 +351,7 @@ int main() {
         loading_screen::Shutdown(); // game.bb:387 FreeImage
         sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button);
         if (sceneOk) {
+            simulation.enterButton = enter.button;
             simulation.scene = &test;
             simulation.sceneReady.store(true, std::memory_order_release);
         } else {

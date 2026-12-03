@@ -38,14 +38,10 @@ constexpr float kEnemyXRadius = 0.2f, kEnemyYRadius = 0.5f;           // game.bb
 constexpr float kPivotAhead = 1.5f;
 constexpr std::uint32_t kWindowTicks = 60;
 
+// The sticks arrive with the fixed dead zone already applied (platform/stick.h, M5 step 5.1: one dead zone for the
+// whole product, none of its own here).
 float Deadzone(float v) {
-    constexpr float kDead = 0.2f;
-    const float a = v < 0 ? -v : v;
-    if (a <= kDead) {
-        return 0.0f;
-    }
-    const float scaled = (a - kDead) / (1.0f - kDead);
-    return v < 0 ? -scaled : scaled;
+    return v;
 }
 
 } // namespace

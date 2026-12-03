@@ -12,3 +12,7 @@ prompt.restart = Press {start} to restart
 # M4 step 4.2 (D-140, DEVIATION(D-123)): the label of the loading screen. The original's scp.jpg has "Creating stairwell . . ." baked
 # into the picture (game.bb:379-387); the converter covers that line and the game draws this text with the HUD font.
 loading.creating = Creating stairwell . . .
+# M5 step 5.1 (D-142): the pause screen's "Press +/- to change mouse sensitivity" (game.bb:910-912) and "Sensitivity: x" (914-918):
+# the Vita has no +/- keys, the D-pad left / right change the look sensitivity while the game is paused.
+prompt.sensitivity = Press Left/Right to change look sensitivity
+pause.sensitivity = Sensitivity:
