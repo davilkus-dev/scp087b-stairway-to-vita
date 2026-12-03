@@ -24,7 +24,7 @@ bool FloorStack::AddFloor(scene::Scene &scene, const FloorRoom &room, int floorn
     if (count_ >= kMaxFloors || Find(floornum) >= 0 || room.mesh == nullptr) {
         return false;
     }
-    const scene::EntityId entity = CreateFloorRoom(scene, room.mesh, floornum);
+    const scene::EntityId entity = CreateFloorRoom(scene, room.mesh, room.geometry, floornum);
     if (entity == scene::kNoEntity) {
         return false;
     }

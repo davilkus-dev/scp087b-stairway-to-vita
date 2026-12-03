@@ -39,8 +39,9 @@ constexpr int kMaxFloors = 256;
 
 struct FloorRoom {
     const render::Mesh *mesh = nullptr;
-    scene::Box bounds;  // model-space box of the mesh (render::Mesh::boundsMin / boundsMax)
-    bool noFog = false; // the mesh has a surface with EntityFX 8 (Mesh::fxUnion)
+    scene::ModelGeometry geometry; // the mesh's collider and rest box (render::MeshGeometry)
+    scene::Box bounds;             // model-space box of the mesh (render::Mesh::boundsMin / boundsMax)
+    bool noFog = false;            // the mesh has a surface with EntityFX 8 (Mesh::fxUnion)
 };
 
 struct FloorStats {

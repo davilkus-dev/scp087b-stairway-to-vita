@@ -45,7 +45,44 @@ void ComputeBounds(Mesh &mesh) {
     }
 }
 
+// Builds the collider from the CPU copies and, on success, releases them (the collider keeps the only copy). A mesh
+// with a hierarchy gets none (M4 step 4.2 handles mental.b3d). Returns the bytes now held in RAM for it.
+std::uint32_t BuildCollider(Mesh &mesh) {
+    if (mesh.loadKind != 0) {
+        return 0;
+    }
+    std::vector<collision::SurfaceSource> sources(mesh.surfaces.size());
+    for (std::size_t i = 0; i < mesh.surfaces.size(); ++i) {
+        const MeshSurface &s = mesh.surfaces[i];
+        sources[i].positions = s.positions.data();
+        sources[i].vertexCount = s.vertexCount;
+        sources[i].indices = s.indices.data();
+        sources[i].triangleCount = s.triangleCount;
+    }
+    auto collider = std::make_shared<collision::MeshCollider>();
+    if (!collider->Build(sources.data(), static_cast<unsigned>(sources.size()))) {
+        return 0; // keep the copies; the mesh has no collider
+    }
+    const std::uint32_t bytes = collider->Bytes();
+    for (MeshSurface &s : mesh.surfaces) {
+        std::vector<float>().swap(s.positions);
+        std::vector<std::uint16_t>().swap(s.indices);
+    }
+    mesh.collider = std::move(collider);
+    return bytes;
+}
+
 } // namespace
+
+scene::ModelGeometry MeshGeometry(const Mesh &mesh) {
+    scene::ModelGeometry g;
+    if (mesh.collider != nullptr) {
+        g.collider = mesh.collider.get();
+        g.restBox = mesh.collider->VertexBox();
+        g.hasRestBox = true;
+    }
+    return g;
+}
 
 bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error) {
     DestroyMesh(out);
@@ -142,6 +179,18 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     ComputeBounds(mesh);
 
+    // The collider takes over the CPU copies (and frees them): what stays in RAM is its own size.
+    {
+        std::uint32_t copies = 0;
+        for (const MeshSurface &s : mesh.surfaces) {
+            copies += static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + s.indices.size() * 2);
+        }
+        const std::uint32_t colliderBytes = BuildCollider(mesh);
+        if (mesh.collider != nullptr) {
+            cpuBytes = cpuBytes - copies + colliderBytes;
+        }
+    }
+
     if (view.skin.offset != 0) {
         mesh.skin.assign(data + view.skin.offset, data + view.skin.offset + view.skin.size);
         cpuBytes += view.skin.size;
@@ -237,7 +286,11 @@ bool CreateCubeMesh(Mesh &out, const char *&error) {
     mesh.gpuBytes = static_cast<std::uint32_t>(vertices.size() * sizeof(float) + indices.size() * 2);
     mesh.cpuBytes = static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + indices.size() * 2);
     mesh.surfaces.push_back(static_cast<MeshSurface &&>(s));
-    ComputeBounds(mesh);
+    ComputeBounds(mesh); // before BuildCollider: it reads the positions
+    const std::uint32_t colliderBytes = BuildCollider(mesh);
+    if (mesh.collider != nullptr) {
+        mesh.cpuBytes = colliderBytes;
+    }
     out = static_cast<Mesh &&>(mesh);
     return true;
 }

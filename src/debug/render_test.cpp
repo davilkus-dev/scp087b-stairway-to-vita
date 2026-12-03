@@ -3,6 +3,7 @@
 #include "core/blitz_cube.h"
 #include "debug/fly_path.h"
 #include "debug/test_layout.h"
+#include "debug/walk_mode.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/painter.h"
@@ -218,6 +219,9 @@ struct RenderTest::Impl {
     EntityId spinning[kRowCount] = {};
     unsigned spinningCount = 0;
     game::FloorStack floors;
+    std::unique_ptr<WalkMode>
+        walk; // M4 step 4.1: the collision world and the walker (declared after `scene`: it uses it)
+    EntityId doorEntity = kNoEntity;
     scene::ViewCull view;
     FlyPath path;
 
@@ -331,6 +335,8 @@ struct RenderTest::Impl {
     void StopFly(FlyState end);
     void StepFly();
     void StepFreeCamera(const TestInput &in);
+    void ToggleWalk();
+    void StepWalk(const TestInput &in);
     static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
     void DrawOverlay();
     void LogSecond(std::uint64_t nowUs);
@@ -389,7 +395,8 @@ void RenderTest::Impl::BuildScene(bool &ok) {
 
     // The door and the label cube of CreateMap (game.bb:2272-2287), then the floors of the test layout
     // (debug/test_layout.h) placed by CreateFloor (game.bb:2042-2054): floor 0..60 and the ending floor 200.
-    game::CreateDoorAndLabel(s, &cube, door, label);
+    const scene::ModelGeometry cubeGeometry = render::MeshGeometry(cube);
+    doorEntity = game::CreateDoorAndLabel(s, &cube, cubeGeometry, door, label).door;
     int added = 0;
     auto addFloor = [&](int floornum) {
         const char *name = RoomForFloor(floornum);
@@ -399,6 +406,7 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         }
         game::FloorRoom room;
         room.mesh = mesh;
+        room.geometry = render::MeshGeometry(*mesh);
         room.bounds.a = core::b3d::Vec3(mesh->boundsMin[0], mesh->boundsMin[1], mesh->boundsMin[2]);
         room.bounds.b = core::b3d::Vec3(mesh->boundsMax[0], mesh->boundsMax[1], mesh->boundsMax[2]);
         room.noFog = (mesh->fxUnion & scene::kFxNoFog) != 0;
@@ -479,6 +487,12 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     {
         const EntityId e = makeCube(8, kNoTexture); // untextured: EntityColor
         s.EntityColor(e, 255.0f, 0.0f, 0.0f);
+    }
+
+    // The collision world and the walker (M4 step 4.1); the collision table of game.bb:644-652.
+    walk = std::make_unique<WalkMode>(s);
+    if (!walk->Init(camera, doorEntity, *log)) {
+        ok = false;
     }
 
     // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
@@ -651,6 +665,7 @@ void RenderTest::Impl::CullAndPublish() {
     h.flyFloor = flyFloor;
     h.flyDistance = flyDistance;
     h.flyTotal = path.TotalLength();
+    walk->Fill(h.walk);
     h.signView = signView;
     h.signWalk = signWalk;
     if (signView) {
@@ -755,6 +770,73 @@ void RenderTest::Impl::StepFreeCamera(const TestInput &in) {
     }
 }
 
+// --- WALK mode (DEBUG ONLY, R + Triangle, M4 step 4.1) -----------------------------------------------------------
+
+int FloorOfEntity(void *user, EntityId e) {
+    const game::FloorStack &stack = *static_cast<const game::FloorStack *>(user);
+    for (int n = 0; n <= kLayoutLastFloor; ++n) {
+        if (stack.EntityOf(n) == e) {
+            return n;
+        }
+    }
+    return stack.EntityOf(kEndingFloor) == e ? kEndingFloor : -1;
+}
+
+void RenderTest::Impl::ToggleWalk() {
+    WalkPose pose;
+    pose.x = posX;
+    pose.y = posY;
+    pose.z = posZ;
+    pose.yaw = yaw;
+    pose.pitch = pitch;
+    if (walk->Active()) {
+        walk->Leave(pose);
+        posX = pose.x;
+        posY = pose.y;
+        posZ = pose.z;
+        ApplyCamera();
+        logQueue.Push("WALK: left, free camera at %.3f,%.3f,%.3f", static_cast<double>(posX), static_cast<double>(posY),
+                      static_cast<double>(posZ));
+        return;
+    }
+    if (endingShown) {
+        logQueue.Push("WALK: not on the ending scene (the walker lives on floors 0..%d)", kLayoutLastFloor);
+        return;
+    }
+    int floornum = playerFloor;
+    if (floornum < 0) {
+        floornum = 0;
+    }
+    if (floornum > kLayoutLastFloor) {
+        floornum = kLayoutLastFloor;
+    }
+    walk->Enter(pose, floornum);
+    logQueue.Push("WALK: entered floor=%d collider at %.3f,%.3f,%.3f radii 0.20/0.72 (game.bb:489-491)", floornum,
+                  static_cast<double>(posX), static_cast<double>(posY - kCameraAboveCollider),
+                  static_cast<double>(posZ));
+}
+
+void RenderTest::Impl::StepWalk(const TestInput &in) {
+    WalkPose pose;
+    pose.x = posX;
+    pose.y = posY;
+    pose.z = posZ;
+    pose.yaw = yaw;
+    pose.pitch = pitch;
+    const render::ProfileSettings settings =
+        render::SettingsFor(static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire)));
+    WalkMode::FloorLookup lookup;
+    lookup.of = &FloorOfEntity;
+    lookup.user = &floors;
+    walk->Tick(in, pose, settings.updateWorldEveryNthTick, ticks, logQueue, lookup, kLayoutLastFloor);
+    posX = pose.x;
+    posY = pose.y;
+    posZ = pose.z;
+    yaw = pose.yaw;
+    pitch = pose.pitch;
+    ApplyCamera();
+}
+
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
@@ -820,7 +902,11 @@ void RenderTest::Tick(const TestInput &in) {
     }
     const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? (in.pressed & kButtonStart) : in.pressed;
     bool signToggled = false;
-    if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld) {
+    if ((pressed & kButtonTriangle) != 0 && in.rHeld && !flying && !in.lHeld && !d.signView) {
+        // R + Triangle: the WALK mode on / off (M4 step 4.1)
+        d.ToggleWalk();
+        signToggled = true; // nothing else this tick
+    } else if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld && !d.walk->Active()) {
         // R + Select: the sign view on / off (M3 step 3.6)
         if (d.signView) {
             d.LeaveSignView();
@@ -849,6 +935,24 @@ void RenderTest::Tick(const TestInput &in) {
         d.StepSignView(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart));
     } else if (signToggled) {
         // nothing else this tick
+    } else if (d.walk->Active()) {
+        // The walker takes the pad (Start still switches the profile and Select the overlay; the free camera's own
+        // buttons are off)
+        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
+            const int current = d.appliedProfile.load(std::memory_order_acquire);
+            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
+                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
+                                 : static_cast<int>(platform::ClockProfile::Performance);
+            d.switchBusy.store(true, std::memory_order_release);
+            d.clockRequest.store(next, std::memory_order_release);
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
+        }
+        TestInput walkIn = in;
+        walkIn.pressed =
+            pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart | kButtonTriangle | kButtonUp);
+        d.StepWalk(walkIn);
     } else if ((pressed & kButtonUp) != 0) {
         if (flying) {
             d.StopFly(FlyState::Cancelled);
@@ -1005,6 +1109,26 @@ void RenderTest::Impl::DrawOverlay() {
                       st.canvasTextsDrawn);
         put(yellow);
     }
+    if (shownHud.walk.active) {
+        const WalkHud &w = shownHud.walk;
+        std::snprintf(
+            line, sizeof line,
+            "WALK floor %d  y %.3f  drop %.3f  ground %s  collisions %d  UpdateWorld every %d tick  records %d",
+            w.floor, static_cast<double>(w.colliderY), static_cast<double>(w.dropSpeed), w.onFloor ? "yes" : "no",
+            w.collisions, w.everyNthTick, w.recordsUsed);
+        put(yellow);
+        std::snprintf(line, sizeof line,
+                      "world/s: updates %u sweeps %u passes %u cand %u rej %u tri %u/%u hits %u | UpdateWorld avg %u "
+                      "us max %u us",
+                      w.second.updates, w.second.sweeps, w.second.passes, w.second.candidates, w.second.broadRejected,
+                      w.second.trianglesTested, w.second.leafTriangles, w.second.collisions, w.updateAvgUs,
+                      w.updateMaxUs);
+        put(yellow);
+        std::snprintf(line, sizeof line, "pivot %s  visible %s  in view %s | door in view %s | pick down %s floor %d",
+                      w.pivotPlaced ? "placed" : "off", w.pivotVisible ? "yes" : "no", w.pivotInView ? "yes" : "no",
+                      w.doorInView ? "yes" : "no", w.pickDist >= 0 ? "hit" : "-", w.pickFloor);
+        put(yellow);
+    }
     // The test row, left to right from the start view.
     int x = 8;
     painter::DrawText(*font, "row L>R:", x, y, white);
@@ -1017,13 +1141,17 @@ void RenderTest::Impl::DrawOverlay() {
             y += step;
         }
     }
-    if (shownHud.signView) {
+    if (shownHud.walk.active) {
+        std::snprintf(
+            line, sizeof line,
+            "WALK: stick move  L sprint  X respawn  O probes  [] pivot  Down pivot off  L/R floor  R+/\\ leave");
+    } else if (shownHud.signView) {
         std::snprintf(line, sizeof line,
                       "SIGN VIEW: X text O fog /\\ face [] walk away L/R floor Up/Down dist R+Select leave");
     } else {
-        std::snprintf(
-            line, sizeof line,
-            "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide R+Select signs");
+        std::snprintf(line, sizeof line,
+                      "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide "
+                      "R+Select signs R+/\\ walk");
     }
     painter::DrawText(*font, line, 8, painter::kScreenHeight - step - 4, white);
 }

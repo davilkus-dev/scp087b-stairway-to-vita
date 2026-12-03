@@ -30,7 +30,8 @@ src/
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
   debug/        Temporary: the M3 renderer test scene (`render_test`, `log_queue`; step 3.4 added `test_layout.h` and
-                `fly_path`). The step 3.2 screens and the read-speed comparison are gone.
+                `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`). The step 3.2 screens and the read-speed
+                comparison are gone.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
@@ -437,6 +438,77 @@ Expected `boot.log` (the owner's check): the existing `SHADER:` lines (all eight
 `gfx/sign.jpg.t9` and `gfx/pretext.ttf.f128`, `RENDER_TEST: floors added=62 of 62`, no `FAIL`; in the sign view
 `SIGN: view on floor=1 face=-Z dist=1.00 text="2" glyphs=1 fog="game 1..2.8 black (3166)" ...`, then a `SIGN:` line per
 button press; every second `RENDER_TEST: stats ... | signs drawn=<n> glyph_quads=<n> sign_view=1 floor=<n> face=<f> dist=<d>`.
+
+## Collision, picks and the walker (M4 step 4.1, D-139 Proposed)
+
+Nothing here has been built or run on a Vita: syntax-checked with the host clang, the rules tested on the host
+(`tests/test_collision.py`, twin `tests/collision_port.py`), and the real C++ compiled for the host and run by a throwaway
+harness that is not in the repository (D-110). Decisions: [D-139](DECISIONS.md#d-139-collisions-picks-entityvisible-and-entityinview-m4-step-41).
+
+- `core/b3d_geom.h`: `Line`, `Box` (with `overlaps`, `expand`, `update`), `Plane` (point/normal form, `t_intersect`,
+  `intersect`, `nearest`), `Transform * Line / Box`: the geometry of `geom.h` that the collision code needs.
+- `engine/collision/collision.{h,cpp}`: `Collision` (`update`, `sphereCollide`, `triangleCollide`, `edgeTest` of
+  `collision.cpp` "NEW VERSION"). One DEVIATION(D-139): a zero-area triangle is skipped (its NaN normal is not a hit).
+- `engine/collision/mesh_collider.{h,cpp}`: the bounding tree of `meshcollider.cpp` (16 triangles per leaf, longest axis,
+  stable sort by centre), built at load from the RAM positions and indices (D-134 item 3), shared by every copy of a mesh;
+  `Collide` allocates nothing and never writes to the collider. Plain C++17, no GL.
+- `engine/collision/world.{h,cpp}`: `World` over a `scene::Scene` (simulation thread only, D-116): the collision table,
+  `UpdateWorld`, the collision results, `LinePick` / `Picked*`, `EntityVisible`, `EntityInView`, the broad phase and `Stats`.
+  Fixed pools: 32 rules, 512 collision records, the scene's 1024 entities (`sizeof(World)` 125,480 bytes).
+- `engine/scene/object_data.h`: the collision part of a Blitz `Object` that every entity carries (`collisionType`, `radii`,
+  pick mode and obscurer flag, `prevTform`, velocity, the collision list, the mesh's `ModelGeometry`). `Scene` got
+  `EntityType`, `EntityRadius`, `EntityPickMode`, `ResetEntity`, `SetModelGeometry`, `EnumEnabled`; `ShowEntity` and
+  `CopyEntity` reset the collision state as Blitz does.
+- `engine/render/mesh.{h,cpp}`: `Mesh::collider` (a `shared_ptr<const MeshCollider>`, built by `CreateMesh` and
+  `CreateCubeMesh` for collapsed meshes; the surfaces' CPU copies are released after it), `MeshGeometry(mesh)`. The mesh
+  layer is the only place that knows both the GL mesh and the collider; the collision code never sees GL.
+- `game/collision_types.h`: `hit_*` (`game.bb:395-400`) and `SetupCollisions` (`game.bb:644-652`, in the original order).
+  `game/floor_placement`: `CreateFloorRoom` sets `EntityPickMode 2` and `EntityType hit_map` before it turns and places
+  the floor (`game.bb:2046-2054`); `CreateDoorAndLabel` sets the type between `ScaleEntity` and `PositionEntity`
+  (`2275`, `2283`).
+- `debug/walk_mode.{h,cpp}`, integrated in `debug/render_test.cpp`: the WALK mode (below).
+
+**How a sweep runs.** `UpdateWorld` enumerates the enabled entities (a hidden floor is not enabled), groups those with a
+type, and for each entity in enumeration order: clears its collision list, runs `collide` if it has a type, then stores the
+transform and velocity. `collide` is `world.cpp:145-282`: if the position did not move more than `EPSILON` per axis it is
+snapped back and nothing else happens; otherwise the ellipsoid is turned into a sphere by scaling y with `radius_x /
+radius_y`, and up to 9 hits are resolved by sliding along the planes hit (two planes: along their crease, three: stop), with
+the response 2 / 3 limits on the length of the slide, ending at `hits < 10` with the new position, else at the old one.
+Per pass the candidates are the entities of the destination types in creation order; `Collision::update` keeps the LAST of
+equal hit times, so the order is part of the result. The broad phase only removes meshes that the root box test of
+`MeshCollider::collide` would remove (D-139 item 5).
+
+**The walker** (`debug/walk_mode`, R + Triangle in the render test; R + Triangle again leaves). It puts the player's collider
+(`game.bb:489-491`) under the camera, runs the movement and gravity of the main loop and `World::UpdateWorld` per the frame
+limit, and writes the camera at the collider + 0.58. The free camera, the fly-through and the sign view are off while it
+runs; Start (profile switch), Select (overlay) and L + Select (the 2D page) work as before.
+
+| Button in WALK mode | Does |
+|---|---|
+| left stick | walk: forward 0.02, back 0.016, sideways 0.012 per tick at full deflection (dead zone 0.2) |
+| right stick | look |
+| L (hold) | sprint x1.7 |
+| Cross | respawn at the start of this floor (`game.bb:489`, in the floor's own frame) |
+| Left / Right | previous / next floor of the layout (0..60), respawn there |
+| Square | put the test pivot (an enemy collider, radii 0.2 / 0.5) 1.5 units in front, at the walker's height |
+| Down | take the test pivot away |
+| Circle | probes: `LinePick` straight down 4 units, `EntityVisible` camera to pivot, `EntityInView` of the pivot and the door; one `WALK: probe` line |
+| R + Triangle | leave WALK mode (the free camera continues at the walker's eye) |
+| Start / Select / L + Select | as in the free camera |
+
+The overlay adds three lines (floor, collider y, drop speed, ground contact, collision count and the `UpdateWorld` rhythm;
+the counters of the last second and the `UpdateWorld` time; pivot visibility, in view, door in view, pick) and a button
+line. Up (the fly-through) is off in WALK mode.
+
+Expected `boot.log` (the owner's check): the existing lines, then `COLLIDER: meshes=47 without=2 triangles=30046 nodes=5159
+biggest_triangles=2813 bytes=1501028` after the `RESOURCES:` lines (the 47 collapsed meshes; `mental.b3d` and `spider.x` keep
+their hierarchy and have none; these numbers are from the host's conversion of the same files and should match),
+`WALK: init collisions_table=ok refused=0 radii=0.20/0.72 enemy_radii=0.20/0.50 (game.bb:431-432, 2025)`, `RENDER_TEST: floors
+added=62 of 62`, no `FAIL`. In WALK mode `WALK: entered floor=<n> collider at x,y,z radii 0.20/0.72`, then every second
+`WALK: floor=<n> y=<y> drop=<d> ground=<0|1> coll=<n> | upd=<n>/<N>tick avg=<us>us max=<us>us | sweeps=<n> passes=<n> cand=<n>
+rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the floor surface
+(floor 0: -1.2764), `drop=0.000`, `lim=0`. `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
+handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
 
 ## Mapping from the original
 

@@ -1,6 +1,7 @@
 #include "game/floor_placement.h"
 
 #include "core/blitz_primitives.h"
+#include "game/collision_types.h"
 
 #include <cmath>
 
@@ -50,8 +51,15 @@ int PlayerFloorAtY(float colliderY) {
     return core::blitz::ToInt((-colliderY - 0.3f) / 2.0f + 0.1f);
 }
 
-scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, int floornum) {
+scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, const scene::ModelGeometry &geometry,
+                                int floornum) {
     const scene::EntityId entity = scene.CreateModel(room); // game.bb:2044 CopyMesh: shares the GPU mesh (D-135)
+    if (entity == scene::kNoEntity) {
+        return entity;
+    }
+    scene.SetModelGeometry(entity, geometry); // CopyMesh shares the collider with the mesh (meshmodel.cpp:133-160)
+    scene.EntityPickMode(entity, 2);          // game.bb:2046
+    scene.EntityType(entity, hit_map);        // game.bb:2047
     const FloorPlacement p = PlaceFloor(floornum);
     if (p.turnYaw != 0.0f) {
         scene.TurnEntity(entity, 0.0f, p.turnYaw, 0.0f); // game.bb:2052
@@ -60,15 +68,19 @@ scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, i
     return entity;
 }
 
-DoorAndLabel CreateDoorAndLabel(scene::Scene &scene, const render::Mesh *cube, scene::TextureId doorTexture,
-                                scene::TextureId labelTexture) {
+DoorAndLabel CreateDoorAndLabel(scene::Scene &scene, const render::Mesh *cube, const scene::ModelGeometry &cubeGeometry,
+                                scene::TextureId doorTexture, scene::TextureId labelTexture) {
     DoorAndLabel r;
-    r.door = scene.CreateModel(cube);                    // game.bb:2273
-    scene.ScaleEntity(r.door, 0.5f, 1.0f, 0.5f);         // game.bb:2274
-    scene.PositionEntity(r.door, -3.5f, -1.0f, -0.5f);   // game.bb:2276
-    scene.EntityTexture(r.door, doorTexture);            // game.bb:2279
-    r.label = scene.CreateModel(cube);                   // game.bb:2281
+    r.door = scene.CreateModel(cube); // game.bb:2273
+    scene.SetModelGeometry(r.door, cubeGeometry);
+    scene.ScaleEntity(r.door, 0.5f, 1.0f, 0.5f);       // game.bb:2274
+    scene.EntityType(r.door, hit_map);                 // game.bb:2275
+    scene.PositionEntity(r.door, -3.5f, -1.0f, -0.5f); // game.bb:2276
+    scene.EntityTexture(r.door, doorTexture);          // game.bb:2279
+    r.label = scene.CreateModel(cube);                 // game.bb:2281
+    scene.SetModelGeometry(r.label, cubeGeometry);
     scene.ScaleEntity(r.label, 0.35f, 0.35f, 0.35f);     // game.bb:2282
+    scene.EntityType(r.label, hit_map);                  // game.bb:2283
     scene.PositionEntity(r.label, 0.34f, -0.7f, -1.49f); // game.bb:2284
     scene.EntityTexture(r.label, labelTexture);          // game.bb:2287
     return r;

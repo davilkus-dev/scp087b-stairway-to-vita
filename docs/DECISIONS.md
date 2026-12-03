@@ -1005,7 +1005,8 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md#stacked-floors-culling-and-the-render
     to the game's defaults first; Start is ignored during a run. About 15 minutes at 1x. Not verified against the
     meshes of rooms other than `map`.
 11. **`updateWorldEveryNthTick`** (1 at 60 fps, 2 at 30 fps; game.bb:986-995) is a documented hook in
-    `render/render_profile.h` that nothing reads. M4 decides how collisions use it.
+    `render/render_profile.h` that nothing reads. M4 decides how collisions use it. *(M4 step 4.1, D-139 item 9: the debug
+    walker reads it; the real game loop will in M5.)*
 12. **Measurements** are averages per second and per run on the render thread; black frames of a switch are not counted.
     Frame time is the time between two `Frame()` calls, so it includes the vsync wait. Numbers in plan 9 stay estimates.
 13. **Deploy fix** (`tools/deploy.py`): with `--drive` a PowerShell check of the drive's `app\VITASHELL\eboot.bin` and `data`
@@ -1267,7 +1268,113 @@ texture** are a post-port improvement over the original (plan §21, `TODO.md`), 
 
 ## Proposed
 
-None at the moment (2026-12-03).
+### D-139 Collisions, picks, EntityVisible and EntityInView (M4 step 4.1)
+**Proposed** by the M4 worker on 2026-12-03; the owner has not run it on the Vita. As proposed, before the console test: the
+code is syntax-checked against the Vita headers and the vitaGL sources with the host clang, and the host maths and rules are
+tested (`tests/test_collision.py`, twin `tests/collision_port.py`); the real C++ was also compiled for the host and run by a
+throwaway harness that is not in the repository (D-110): 20000 random sweeps on the rooms of the test layout gave 0
+differences between the broad phase and a full scan, and its numbers are the golden values of the host test. Nothing was
+built for the Vita and nothing ran on it. It applies D-015, D-116, D-126, D-127, D-134 (item 3), D-135, D-136 and D-117. The
+owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#collision-picks-and-the-walker-m4-step-41-d-139-proposed).
+No shader changed, so this step costs no bake round.
+
+1. **What is ported (`src/engine/collision`, `src/core/b3d_geom.h`).** `Collision` (`collision.cpp` "NEW VERSION":
+   `update`, `sphereCollide`, `edgeTest`, `triangleCollide`), `MeshCollider` (`meshcollider.cpp`: the same bounding tree, 16
+   triangles per leaf, split on the longest axis, stable sort by centre, the same visiting order, so the triangle that wins a tie
+   is the one Blitz picks), `World` (`world.cpp`: `Collisions`, `UpdateWorld` with `beginUpdate` / `collide` / `endUpdate`, the
+   sweep with its slide responses and iteration limit, `LinePick`, `checkLOS`), `EntityType`, `EntityRadius`, `EntityPickMode`,
+   `ResetEntity`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Time/Entity`, `EntityCollided`, `PickedX..NZ/Time/Entity/Surface/
+   Triangle`, `EntityVisible`, `EntityInView`. Every Blitz line carries its file:line in the code.
+2. **What is not ported, and refused loudly.** The game's table (`game.bb:644-652`) uses methods 1 (sphere) and 2 (polygon)
+   with responses 2 (slide) and 3 (slide in xz) only. Method 3 (box, `EntityBox`), response 1 (stop), `EntityPick`,
+   `CameraPick`, `CollisionSurface/Triangle` are never reached by the game. `World::Collisions` returns false and counts the
+   call (`Stats::rejectedRules`) for them; pick mode 3 is skipped and counted. Nothing falls back to anything (D-015).
+3. **Collider geometry from RAM (D-134 item 3, amended).** Each collapsed mesh (`loadKind` 0) gets a `MeshCollider` at load,
+   built from the de-interleaved positions and the u16 indices that item 3 keeps. The collider owns the only RAM copy: the
+   surfaces' own `positions` / `indices` vectors are released once it is built, so the geometry is not held twice. Copies of a
+   mesh share the collider (D-135 item 1; `CopyMesh` shares the mesh). Measured on the host from the converted data (not on the
+   Vita): the 47 collapsed meshes have 30046 triangles, 5159 tree nodes and 1,501,028 bytes of collider (the largest mesh,
+   `endingscene.b3d`, has 2813 triangles); the log line `COLLIDER:` prints the same numbers from the console. A mesh that keeps
+   its hierarchy (`LoadAnimMesh`: `mental.b3d`, `spider.x`) gets no collider; step 4.2 decides what it needs. Run-time meshes
+   (`CreateMesh` / `AddVertex` / `AddTriangle`, `GetMentalRoomMesh`, M5) hand the same two arrays to `MeshCollider::Build`.
+4. **UpdateWorld, in Blitz's order.** Enabled entities in `enumEnabled` order (orphans in creation order, a parent before its
+   children, a hidden subtree skipped), grouped by type with a stable counting sort, then per entity in that order: its
+   collision list is cleared (`beginUpdate`), it is swept (`collide`), `prev_tform` and the velocity are updated
+   (`endUpdate`). A sweep starts at the entity's `prev_tform` (where it was at the end of the last update, or at the last
+   `ResetEntity` / `EntityType` / `ShowEntity`) and ends at its current position; other entities are tested at THEIR
+   `prev_tform`, as in the original. A consequence kept faithfully: `CreateFloor` sets the pick mode and the type BEFORE it turns
+   and positions the floor (`game.bb:2046-2054`), so until its first `UpdateWorld` a new floor is still at the origin for
+   collisions. The collision lists carry the number of the update that made them: an entity that did not run `beginUpdate`
+   in the latest update reads as empty (Blitz would read freed memory).
+5. **Broad phase (in front of the narrow phase, bit-identical results).** For every candidate mesh the sweep box (the
+   segment's box widened by the radius and 0.05) is tested against the box of the mesh's triangles in world space; a mesh is
+   skipped only when Blitz's own first test, the root box test of `MeshCollider::collide`, would also reject it. Written
+   argument: that test is `box(local sweep) overlaps root box` where the local sweep box is the box of the 8 corners of the
+   sweep box taken through the mesh's inverse transform. For a transform whose three columns point along world axes (every
+   floor, door, label: the half turn of an odd floor has `sinf(pi)` = 8.7e-8 in its matrix; `AxisAligned` accepts an
+   off-axis part below 1e-4 of a column) the local test and the world test compare the same two boxes up to the rounding of
+   the transform, at most about 2e-4 for coordinates below 512 (float spacing 3e-5 at 420, a few roundings), and the 0.05
+   margin is 250 times that, so the broad phase never rejects what Blitz would test. A transform that is not axis aligned is
+   never rejected. A mesh without triangles has an empty root box, which nothing overlaps (`geom.h:381-386`), so it is
+   skipped as Blitz skips it. The survivors go to the narrow phase in their original creation order, so every tie resolves as
+   in Blitz. The box of a mesh in world space is cached per entity and keyed on the bits of the transform. The sweep box is
+   recomputed after every hit of a sweep (the line moves). **Measured on the host** (random sweeps on the 61 floors of the test
+   layout, three radii sets, 20000 sweeps): 0 differences in the final position bits and in the number of collisions
+   against a full scan written line by line from `world.cpp`; 3470 sweeps had hits; 48,533 meshes went to the narrow phase and
+   1,438,281 were left out (about 97%); 190,476 triangles reached `triangleCollide` of 1,196,765 in the leaves. The test
+   `test_broad_phase_equals_the_full_scan` repeats it with 120 sweeps against the Python twin. There is no runtime switch to
+   the full scan (D-015): the harness compared against its own copy of the loop.
+6. **Hidden floors and render-culled floors (D-136).** `HideEntity` (the floor window, D-136 layer 1) takes a floor out of
+   `enumEnabled` and so out of every sweep, pick and line-of-sight test; `SetRenderCulled` (span, frustum, fog) only keeps it
+   out of the draw, it still collides (D-136: logic is never culled). The window keeps every floor the player can reach in a
+   few ticks, so no sweep of a walking player is changed. **Possible deviation, for the owner:** a `LinePick` or
+   `EntityVisible` longer than the window (the respawn pick of `game.bb:5467` is 40 units = 20 floors long) cannot hit a
+   floor that the window hides; the original tests all 210. In practice the nearest hit is on the player's own floor, which
+   is always in the window. Option if the owner wants no difference at all: picks and line-of-sight tests also walk the
+   hidden floors (a second list), at a cost of one box test per hidden floor.
+7. **Zero-area triangles (DEVIATION(D-139) in `Collision::TriangleCollide`).** 3020 of the 30046 triangles of the test layout
+   (about 10%, every room has some) have a zero cross product, so `Plane::Plane(v0, v1, v2)` divides 0 by 0 and its normal is
+   NaN. Run with IEEE-754 (this build), `NaN >= 0` is false, the test `if (p.n.dot(line.d) >= 0) return false` does not
+   reject, and the NaN goes on to a "hit" with a NaN time and normal and a NaN player position; the host run found it within
+   the first sweeps (floor 43). The shipped game has the same triangles and does not do that, so its build must answer that
+   comparison with true. This is an inference from the way the game behaves, not something read from the executable (only the
+   sources are in the repository); MSVC's x87 code for `>=` is the likely reason. The port writes the test as `!(x < 0)`:
+   identical for every non-NaN value, a skipped triangle for NaN. The twin has the same line.
+8. **Arithmetic.** 32-bit floats and the Blitz operation order (`-ffp-contract=off` on the collision files and `scene.cpp`; the
+   Cortex-A9's VFPv3 has no fused multiply-add, the flag only states it). The game's `sqrt(d)` may be the C `double` function
+   (MSVC's `math.h` of the time), which would make `(-b + sqrt(d)) / (2 * a)` a double expression rounded once; the port uses
+   `sqrtf` and float operations (D-126, 32-bit floats). The two differ by at most one unit in the last place of a hit time,
+   far below the 0.001 collision epsilon; they cannot be told apart without the original executable.
+9. **Frame limit (`updateWorldEveryNthTick`).** D-136 item 11 left the hook for M4. The debug walker calls `UpdateWorld` on
+   every tick in Performance and on every second tick in Battery saver (`game.bb:986-995, 1283`): movement and gravity run
+   every tick, the collision pass every N-th, so a sweep covers N ticks of motion, as in the original at 30 fps. The collision
+   lists of the last update stay readable until the next one.
+10. **Pools (nothing allocated after construction).** 32 collision rules (the game registers 7), 512 collision records (two
+    per registered hit, at most 9 hits per mover and update: 28 movers fit), the scene's 1024 entities for the enabled and
+    per-type lists and for the box cache. `sizeof(World)` is 125,480 bytes, on the heap (the debug scene owns it with
+    `unique_ptr`). Counters (`Stats`) are logged once a second by the walker; `recordOverflow` must stay 0.
+11. **EntityPickMode, `LinePick`, `EntityVisible`.** Mode 2 (polygon, `game.bb:2046`) as Blitz: every enabled entity with a pick
+    mode, in creation order, tested at its CURRENT transform (not `prev_tform`); a hit keeps the nearest, the `picked` result
+    (`Picked*`) survives a miss; the obscurer flag (the default of `EntityPickMode`, `true`) is what `EntityVisible` reads; the
+    two end entities are excluded.
+12. **EntityInView** tests the rest-pose box of a mesh (`MeshModel::getBox`: every vertex as loaded, NOT the animated pose, plan
+    section 6 and `docs/HANDOVER.md`) through `-camWorld * entWorld` against the camera-space frustum, and the position of an
+    entity that is not a mesh. The frustum is the 4:3 LOGIC frustum (D-117, OB-012): not the wider render frustum, so an
+    object just outside the 4:3 view but inside the widened screen counts as not in view, as in the original.
+13. **Debug WALK mode (`debug/walk_mode`, R + Triangle in the render test).** The player's collider (`game.bb:489-491`, radii
+    0.2 / 0.72, type `hit_player`) walks on the real floors under the real `World`: left stick forward 0.02, back 0.016,
+    sideways 0.012 per tick at full deflection after a 0.2 dead zone (the original has keys; the analogue stick scales the
+    same speeds linearly), L sprints at 1.7 (`game.bb:1044`), gravity -0.004 per tick, `UpdateWorld` per the frame limit,
+    `CollidedFloor` as `game.bb:1221-1225`, a fall speed beyond -0.18 reset as `game.bb:1238` (no kill timer). It also holds
+    one enemy-like collider (radii 0.2 / 0.5, `game.bb:2025`) to reach the sphere-against-sphere rule `hit_player, hit_player,
+    1, 3`. All buttons are listed in `walk_mode.h`, in the overlay and in the PR.
+14. **Not decided here.** Animation, `mental.b3d` colliders (step 4.2) and the real player and enemy loops (M5).
+
+**Open about this proposal:** item 6 (hidden floors and very long rays), item 7 (the NaN rule: the owner can only confirm it by
+walking along walls and around corners of many rooms and seeing no stuck or lost player), item 8 (float versus double
+intermediates). The first console run should tell whether the walker slides along walls and over steps like the original
+player: any difference to the original's feel is a finding, not a tuning knob.
+
 
 ## Open — owner decides
 

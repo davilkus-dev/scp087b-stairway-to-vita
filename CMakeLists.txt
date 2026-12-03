@@ -63,11 +63,15 @@ set(GAME_SOURCES
   src/debug/fly_path.cpp
   src/debug/overlay_test.cpp
   src/debug/render_test.cpp
+  src/debug/walk_mode.cpp
   src/engine/assets/font_entry.cpp
   src/engine/assets/string_file.cpp
   src/engine/assets/mesh_entry.cpp
   src/engine/assets/pack.cpp
   src/engine/assets/texture_entry.cpp
+  src/engine/collision/collision.cpp
+  src/engine/collision/mesh_collider.cpp
+  src/engine/collision/world.cpp
   src/engine/draw2d/canvas_text.cpp
   src/engine/render/boot_renderer.cpp
   src/engine/render/draw2d.cpp
@@ -97,6 +101,13 @@ set(GAME_SOURCES
 )
 
 add_executable(game.elf ${GAME_SOURCES})
+# The collision port must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
+# (the Cortex-A9's VFPv3 has no FMA, so this only states it; a different target would not silently change the results).
+foreach(src IN LISTS GAME_SOURCES)
+  if(src MATCHES "^src/engine/collision/" OR src MATCHES "^src/engine/scene/scene\\.cpp$")
+    set_source_files_properties(${src} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
+  endif()
+endforeach()
 target_include_directories(game.elf PRIVATE src)
 target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).

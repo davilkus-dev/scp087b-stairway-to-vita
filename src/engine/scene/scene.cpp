@@ -160,6 +160,13 @@ EntityId Scene::CopyRecursive(EntityId src) {
     c.pred = pred;
     c.invalid = kInvalidLocalTform | kInvalidWorldTform;
     c.renderCulled = false; // a copy starts drawn; the culling layer decides again (M3 step 3.4)
+    // Object::Object(const Object &) (object.cpp:11-16): type, radii and pick mode are copied; then reset() takes the
+    // copy's own transform (not yet parented) as the old position and forgets collisions and velocity.
+    c.object.collFirst = c.object.collLast = -1;
+    c.object.collCount = 0;
+    c.object.collEpoch = 0;
+    c.object.velocity = Vec3();
+    c.object.prevTform = WorldTform(copy);
     for (EntityId child = s.firstChild; child != kNoEntity; child = entities_[child].succ) {
         const EntityId childCopy = CopyRecursive(child); // object.cpp:30-33
         if (childCopy != kNoEntity) {
@@ -209,6 +216,7 @@ void Scene::ShowEntity(EntityId e) {
     if (Entity *p = Get(e)) {
         p->visible = true;
         p->enabled = true;
+        ResetEntity(e); // bbblitz3d.cpp:1371: e->getObject()->reset()
     }
 }
 
@@ -449,6 +457,98 @@ float Scene::EntityRoll(EntityId e, bool global) {
 const Transform &Scene::WorldTransform(EntityId e) {
     static const Transform kIdentity;
     return Get(e) != nullptr ? WorldTform(e) : kIdentity;
+}
+
+// --- collision attributes (bbblitz3d.cpp:1680-1725, object.cpp:35-52) -----------------------------------------------
+
+void Scene::ResetEntity(EntityId e) {
+    Entity *p = Get(e);
+    if (p == nullptr) {
+        return;
+    }
+    p->object.collFirst = p->object.collLast = -1; // colls.clear()
+    p->object.collCount = 0;
+    p->object.velocity = Vec3();
+    p->object.prevTform = WorldTform(e);
+}
+
+void Scene::EntityType(EntityId e, int type, bool recursive) {
+    Entity *p = Get(e);
+    if (p == nullptr || type < 0 || type > 999) {
+        return;
+    }
+    p->object.collisionType = type;
+    ResetEntity(e);
+    if (recursive) {
+        for (EntityId c = p->firstChild; c != kNoEntity; c = entities_[c].succ) {
+            EntityType(c, type, true); // bbblitz3d.cpp:1686-1691
+        }
+    }
+}
+
+int Scene::GetEntityType(EntityId e) const {
+    const Entity *p = Get(e);
+    return p != nullptr ? p->object.collisionType : 0;
+}
+
+void Scene::EntityRadius(EntityId e, float xRadius, float yRadius) {
+    if (Entity *p = Get(e)) {
+        p->object.radii = Vec3(xRadius, yRadius ? yRadius : xRadius, xRadius);
+    }
+}
+
+void Scene::EntityPickMode(EntityId e, int mode, bool obscurer) {
+    if (Entity *p = Get(e)) {
+        p->object.pickGeometry = mode;
+        p->object.obscurer = obscurer;
+    }
+}
+
+void Scene::SetModelGeometry(EntityId e, const ModelGeometry &geometry) {
+    if (Entity *p = Get(e)) {
+        p->object.geometry = geometry;
+    }
+}
+
+ObjectData *Scene::Object(EntityId e) {
+    Entity *p = Get(e);
+    return p != nullptr ? &p->object : nullptr;
+}
+
+const ObjectData *Scene::Object(EntityId e) const {
+    const Entity *p = Get(e);
+    return p != nullptr ? &p->object : nullptr;
+}
+
+bool Scene::IsMeshModel(EntityId e) const {
+    const Entity *p = Get(e);
+    return p != nullptr && p->kind == Kind::Mesh;
+}
+
+bool Scene::Enabled(EntityId e) const {
+    const Entity *p = Get(e);
+    return p != nullptr && p->enabled;
+}
+
+void Scene::EnumEnabledWalk(EntityId id, EntityId *out, int capacity, int &count) const {
+    const Entity &e = entities_[id];
+    if (!e.enabled) {
+        return; // entity.cpp:128: a disabled entity hides its subtree
+    }
+    if (count < capacity) {
+        out[count++] = id; // every entity is an Object in Blitz (entity.cpp:129: getObject())
+    }
+    for (EntityId c = e.firstChild; c != kNoEntity; c = entities_[c].succ) {
+        EnumEnabledWalk(c, out, capacity, count);
+    }
+}
+
+int Scene::EnumEnabled(EntityId *out, int capacity) const {
+    int count = 0;
+    for (EntityId e = firstOrphan_; e != kNoEntity; e = entities_[e].succ) {
+        EnumEnabledWalk(e, out, capacity, count);
+    }
+    return count;
 }
 
 // --- brush and textures ----------------------------------------------------------------------------------------
