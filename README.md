@@ -4,7 +4,7 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** M4 step 4.2 (animation, GPU skinning, the shared logo) is written but not built or tested on a Vita, and needs one shader bake round on the owner's console (`tools/shader_baker/README.md`, D-140); until the bake is committed the game package does not build. M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
+**Current stage:** M4 steps 4.1 (collisions, picks) and 4.2 (animation, GPU skinning, the shared logo) passed on the Vita; 4.3 (engine audio) is in review. M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
 (62 stacked floors with culling and floor signs, the D-108 profile switch on Start and a fly-through on Up). At start it loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
 scene graph with the baked shaders (MSAA 4x, linear fog, ambient light, brush and blend rules). Left stick moves,

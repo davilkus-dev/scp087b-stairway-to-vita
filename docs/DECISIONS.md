@@ -1424,16 +1424,15 @@ tests it).** Stays Accepted.
   (`PlayerFloorAtY` of the collider minus 1, clamped to 0..60), not `PlayerFloor` (room + 1 on a floor), so entering in room
   0 logs `floor=0` and Cross respawns at the game start instead of floor 1's landing.
 
-## Proposed
-
 ### D-140 Animation, GPU skinning, the animation view and the shared logo (M4 step 4.2)
-Proposed by the M4 step 4.2 worker on 2026-12-03. **Not built and not run on a Vita**: syntax-checked with the host clang against
+**Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 step
+4.2 worker on 2026-12-03. As proposed, before the bake and the console test: syntax-checked with the host clang against
 the Vita headers and the vitaGL sources; the rules are tested on the host (`tests/test_anim.py`: the real `engine/anim` C++
 compiled with the host compiler, run on the real `mental.b3d` entry and compared with the single-precision twin
 `tests/anim_port.py` and the double-precision `tests/skin_pose.py`). The new shader has **never been compiled**: the owner's Shader
 Baker does that (one bake round, item 10). It applies D-012, D-015, D-101, D-116, D-126, D-127, D-130, D-133 to D-139 and layering
 rule 8. Where the docs left a choice, the choice is below; the owner may change any item. Details:
-[ARCHITECTURE.md](ARCHITECTURE.md#animation-and-skinned-drawing-m4-step-42-d-140-proposed), [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5).
+[ARCHITECTURE.md](ARCHITECTURE.md#animation-and-skinned-drawing-m4-step-42-d-140-accepted), [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5).
 
 **Animation (`engine/anim`, simulation thread, plain C++, built with `-ffp-contract=off`)**
 1. **What is ported** (Blitz source, file:line): `LoadAnimMesh` leaves the animator in `animate(1, 0, 0, 0)` (`bbblitz3d.cpp:562-572`,
@@ -1536,6 +1535,20 @@ rule 8. Where the docs left a choice, the choice is below; the owner may change 
 *Owner: confirm the 16 animators, the 0.05 culling margin (and that the larger box is wanted), the English logo for both languages and the Russian label text; and look at the
 spider's mirror (ORIGINAL_BUGS, "not logged") on the PC while you compare.*
 
+**Bake and hardware result (2026-12-03, Vita Slim, owner):** the first bake failed on `world_skinned` only: `row` is a
+keyword of the Vita compiler (`int row` in `SkinSlot`), and `step(254.5f, ids)` picked the scalar overload (a real bug:
+the per-slot empty test). The worker renamed the local to `base`, used a `float4` edge, and added a host test that rejects
+reserved words of the compiler in shader sources (`tests/test_shaders.py`). The second bake passed every program
+(`world_skinned.bin` 1,758 bytes; the eight older binaries byte-identical) and was committed with the step (PR 36, which
+replaced PR 32). On the console everything was verified by the owner by eye against the PC game: the walk, idle and the
+other cycles, scale and textures, the frozen instance, the spider, the logo screens with the text labels in EN and RU.
+`boot.log`: `SHADER: world_skinned ok`, `SHADERS: OK`, `ANIM_VIEW: ready instances=8 spider=1 animators=8 (pool 16)`, no
+`FAIL`, 59.9 fps; skinning on the simulation thread about 0.91 ms per tick for 7 animating instances (420 poses/s, about
+115 us per pose; measured), a candidate for the optimisation pass at the end.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 

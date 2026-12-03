@@ -523,7 +523,7 @@ floor=<n> room=<mesh> no floor under the landing (pick down 40 from y=<y> hit fl
 that other floor (`at` then differs from `floor+1`). `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
 handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
 
-## Animation and skinned drawing (M4 step 4.2, D-140 Proposed)
+## Animation and skinned drawing (M4 step 4.2, D-140 accepted)
 
 Nothing here has been built or run on a Vita: syntax-checked with the host clang against the Vita headers, the animator
 compiled for the host with the real `mental.b3d` entry and tested (`tests/test_anim.py`, twins `tests/anim_port.py`,
