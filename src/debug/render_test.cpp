@@ -494,6 +494,9 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     if (!walk->Init(camera, doorEntity, *log)) {
         ok = false;
     }
+    for (int n = 0; n <= kLayoutLastFloor; ++n) {
+        walk->MarkFloor(floors.EntityOf(n)); // picks see the floors the window hides (D-139 item 6, step 4.1b)
+    }
 
     // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
     vignette = scene::CreateVignette(s, camera, fog);

@@ -1,5 +1,6 @@
 #include "debug/walk_mode.h"
 
+#include "debug/test_layout.h"
 #include "game/collision_types.h"
 #include "game/floor_placement.h"
 #include "platform/log.h"
@@ -10,10 +11,25 @@
 namespace debug {
 namespace {
 
-constexpr float kColliderXRadius = 0.2f;                              // game.bb:431
-constexpr float kColliderYRadius = 0.72f;                             // game.bb:432
-constexpr float kEyeAboveCollider = 0.58f;                            // game.bb:1859
-constexpr float kStartX = -2.5f, kStartY = -1.3f, kStartZ = -0.5f;    // game.bb:489 (PositionEntity collider)
+constexpr float kColliderXRadius = 0.2f;   // game.bb:431
+constexpr float kColliderYRadius = 0.72f;  // game.bb:432
+constexpr float kEyeAboveCollider = 0.58f; // game.bb:1859
+// The start of the game: PositionEntity collider, -2.5, ColliderDefaultY, -0.5 (game.bb:805; ColliderDefaultY = -1.0,
+// game.bb:435). NOT game.bb:489 (-2.5, -1.3, -0.5): that is only where the pivot is made, before the intro. With the
+// y radius 0.72 and the floor of map0 at y = -2.0, a collider at -1.3 starts 0.02 inside the floor and the engine,
+// like Blitz (collision.cpp:205, Collision::update ignores a plane the sphere starts more than 0.001 behind), lets it
+// fall through; at -1.0 it lands at y = -1.276.
+constexpr float kStartX = -2.5f, kStartY = -1.0f, kStartZ = -0.5f;
+// Floors other than 0 have no floor at map0's start point (only map0 has one there), but 34 of the 36 rooms of the
+// first area have a floor at y = -2.0 (local) under this point of the stair landing.
+constexpr float kLandingX = 0.5f, kLandingZ = -1.0f;
+constexpr float kRespawnPickDown = -40.0f; // game.bb:5466: LinePick(x, y, z, 0.0, -40.0, 0.0, 0.0)
+// The collider rests this far above the floor plane at the game's start (ColliderDefaultY - (-2.0)). The respawn
+// pick of game.bb:5467-5468 puts it at PickedY + 0.5, which is 0.22 inside the floor for this ellipsoid: the original
+// gets away with it because it does not ResetEntity (game.bb:5465, 5469 are commented out) and sweeps in from the old
+// position; the walker teleports with a reset, where the engine lets such a collider fall through (as at -1.3). So the
+// settle keeps the start's height above the picked floor: DEVIATION(D-139 step 4.1b), debug walker only.
+constexpr float kAboveFloor = 1.0f;
 constexpr float kForward = 0.02f, kBackward = 0.016f, kSide = 0.012f; // game.bb:1127, 1133, 1191, 1197
 constexpr float kSprint = 1.7f;                                       // game.bb:1044
 constexpr float kGravity = 0.004f;                                    // game.bb:1216
@@ -55,19 +71,46 @@ bool WalkMode::Init(scene::EntityId camera, scene::EntityId probe, platform::Log
     return refused == 0;
 }
 
-void WalkMode::Respawn(WalkPose &pose) {
-    // The start of a floor: the position of game.bb:489 in the floor's own frame. An odd floor is the even layout
-    // turned half a turn about (4, y, -3.5): x -> 8 - x, z -> -7 - z (floor_placement.h).
+void WalkMode::Respawn(WalkPose &pose, LogQueue &queue, FloorLookup floors) {
+    // Floor 0 keeps the game's start (game.bb:805, -2.5, -1.0, -0.5 in the floor's frame). Every other floor puts the
+    // collider on the stair landing (0.5, -1.0) at the same height, then settles it on the floor found under it with
+    // the drop-to-floor LinePick of game.bb:5466-5468. An odd floor is the even layout turned half a turn about
+    // (4, y, -3.5): x -> 8 - x, z -> -7 - z (floor_placement.h). The pick sees hidden floors too (D-139 item 6), so the
+    // target floor need not be inside the floor window yet.
     const game::FloorPlacement p = game::PlaceFloor(floor_);
-    float x = kStartX + p.x, z = kStartZ + p.z;
+    const bool gameStart = floor_ == 0;
+    const float lx = gameStart ? kStartX : kLandingX, lz = gameStart ? kStartZ : kLandingZ;
+    float x = lx + p.x, z = lz + p.z;
     if (p.turnYaw != 0.0f) {
-        x = p.x - kStartX;
-        z = p.z - kStartZ;
+        x = p.x - lx;
+        z = p.z - lz;
     }
-    const float y = kStartY + p.y;
+    float y = kStartY + p.y;
+    const char *room = debug::RoomForFloor(floor_) != nullptr ? debug::RoomForFloor(floor_) : "?";
+    if (gameStart) {
+        queue.Push("WALK: respawn floor=%d room=%s game start %.3f,%.3f,%.3f", floor_, room, static_cast<double>(x),
+                   static_cast<double>(y), static_cast<double>(z));
+    } else {
+        const scene::EntityId hit = world_.LinePick(x, y, z, 0.0f, kRespawnPickDown, 0.0f);
+        const int hitFloor = hit != scene::kNoEntity && floors.of != nullptr ? floors.of(floors.user, hit) : -1;
+        if (hitFloor == floor_) {
+            y = world_.PickedY() + kAboveFloor;
+            queue.Push("WALK: respawn floor=%d room=%s landing %.3f,%.3f,%.3f floor under it at y=%.3f", floor_, room,
+                       static_cast<double>(x), static_cast<double>(y), static_cast<double>(z),
+                       static_cast<double>(world_.PickedY()));
+        } else if (hit == scene::kNoEntity) {
+            queue.Push("WALK: respawn floor=%d room=%s no floor under the landing (pick down %.0f from y=%.3f: miss)",
+                       floor_, room, static_cast<double>(-kRespawnPickDown), static_cast<double>(y));
+        } else {
+            queue.Push("WALK: respawn floor=%d room=%s no floor under the landing (pick down %.0f from y=%.3f hit "
+                       "floor %d at y=%.3f)",
+                       floor_, room, static_cast<double>(-kRespawnPickDown), static_cast<double>(y), hitFloor,
+                       static_cast<double>(world_.PickedY()));
+        }
+    }
     scene_.PositionEntity(collider_, x, y, z);
     scene_.ResetEntity(collider_); // nothing to sweep: a teleport (the original does the same at game.bb:5558-5561)
-    dropSpeed_ = 0;
+    dropSpeed_ = 0;                // game.bb:5557 (TeleportToFloor)
     onFloor_ = false;
     pose.x = x;
     pose.y = y + kEyeAboveCollider;
@@ -76,6 +119,10 @@ void WalkMode::Respawn(WalkPose &pose) {
     pose.yaw = p.turnYaw != 0.0f ? 90.0f : -90.0f;
     pose.pitch = 0;
     scene_.RotateEntity(collider_, 0, pose.yaw, 0);
+}
+
+void WalkMode::MarkFloor(scene::EntityId floor) {
+    world_.SetPickWhenHidden(floor, true); // D-139 item 6: picks see the floors the window hides
 }
 
 void WalkMode::Enter(const WalkPose &pose, int floornum) {
@@ -118,7 +165,9 @@ void WalkMode::PlacePivot(const WalkPose &pose) {
 void WalkMode::Probe(LogQueue &queue, FloorLookup floors) {
     // LinePick straight down from the collider (the picks of game.bb use the same call with the camera's direction).
     const float x = scene_.EntityX(collider_), y = scene_.EntityY(collider_), z = scene_.EntityZ(collider_);
+    const collision::Stats before = world_.PeekStats();
     const scene::EntityId hit = world_.LinePick(x, y, z, 0, -4.0f, 0);
+    const collision::Stats after = world_.PeekStats();
     pickFloor_ = -1;
     pickDist_ = -1;
     if (hit != scene::kNoEntity) {
@@ -129,9 +178,12 @@ void WalkMode::Probe(LogQueue &queue, FloorLookup floors) {
     pivotInView_ = pivotPlaced_ && world_.EntityInView(pivot_, camera_);
     doorInView_ = probe_ != scene::kNoEntity && world_.EntityInView(probe_, camera_);
     queue.Push(
-        "WALK: probe pick_down=%s dist=%.3f floor=%d tri=%u | pivot placed=%d visible=%d in_view=%d | door in_view=%d",
+        "WALK: probe pick_down=%s dist=%.3f floor=%d tri=%u boxes=%u hidden=%u | pivot placed=%d visible=%d in_view=%d "
+        "| door in_view=%d",
         hit != scene::kNoEntity ? "hit" : "miss", static_cast<double>(pickDist_), pickFloor_,
-        hit != scene::kNoEntity ? static_cast<unsigned>(world_.PickedTriangle()) : 0u, pivotPlaced_ ? 1 : 0,
+        hit != scene::kNoEntity ? static_cast<unsigned>(world_.PickedTriangle()) : 0u,
+        static_cast<unsigned>(after.pickBoxTests - before.pickBoxTests),
+        static_cast<unsigned>(after.pickHiddenBoxTests - before.pickHiddenBoxTests), pivotPlaced_ ? 1 : 0,
         pivotVisible_ ? 1 : 0, pivotInView_ ? 1 : 0, doorInView_ ? 1 : 0);
 }
 
@@ -145,14 +197,14 @@ void WalkMode::Tick(const TestInput &in, WalkPose &pose, int everyNth, std::uint
     // Buttons (the caller has taken R+Triangle, Start and Select).
     if ((in.pressed & kButtonLeft) != 0 && floor_ > 0) {
         --floor_;
-        Respawn(pose);
+        Respawn(pose, queue, floors);
     }
     if ((in.pressed & kButtonRight) != 0 && floor_ < lastFloor) {
         ++floor_;
-        Respawn(pose);
+        Respawn(pose, queue, floors);
     }
     if ((in.pressed & kButtonCross) != 0) {
-        Respawn(pose);
+        Respawn(pose, queue, floors);
     }
     if ((in.pressed & kButtonSquare) != 0) {
         PlacePivot(pose);
@@ -249,11 +301,12 @@ void WalkMode::Tick(const TestInput &in, WalkPose &pose, int everyNth, std::uint
         updateUsMax_ = 0;
         const collision::Stats &s = lastSecond_;
         queue.Push(
-            "WALK: floor=%d y=%.3f drop=%.3f ground=%d coll=%d | upd=%u/%dtick avg=%uus max=%uus | sweeps=%u passes=%u "
-            "cand=%u rej=%u tri=%u/%u hits=%u lim=%u",
-            floor_, static_cast<double>(scene_.EntityY(collider_)), static_cast<double>(dropSpeed_), onFloor_ ? 1 : 0,
-            count, s.updates, everyNth_, lastAvgUs_, lastMaxUs_, s.sweeps, s.passes, s.candidates, s.broadRejected,
-            s.trianglesTested, s.leafTriangles, s.collisions, s.hitLimit);
+            "WALK: floor=%d at=%d y=%.3f drop=%.3f ground=%d coll=%d | upd=%u/%dtick avg=%uus max=%uus | sweeps=%u "
+            "passes=%u cand=%u rej=%u tri=%u/%u hits=%u lim=%u",
+            floor_, game::PlayerFloorAtY(scene_.EntityY(collider_)), static_cast<double>(scene_.EntityY(collider_)),
+            static_cast<double>(dropSpeed_), onFloor_ ? 1 : 0, count, s.updates, everyNth_, lastAvgUs_, lastMaxUs_,
+            s.sweeps, s.passes, s.candidates, s.broadRejected, s.trianglesTested, s.leafTriangles, s.collisions,
+            s.hitLimit);
     }
 }
 

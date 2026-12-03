@@ -551,6 +551,24 @@ int Scene::EnumEnabled(EntityId *out, int capacity) const {
     return count;
 }
 
+void Scene::EnumAllWalk(EntityId id, EntityId *out, int capacity, int &count) const {
+    const Entity &e = entities_[id];
+    if (count < capacity) {
+        out[count++] = id;
+    }
+    for (EntityId c = e.firstChild; c != kNoEntity; c = entities_[c].succ) {
+        EnumAllWalk(c, out, capacity, count);
+    }
+}
+
+int Scene::EnumAll(EntityId *out, int capacity) const {
+    int count = 0;
+    for (EntityId e = firstOrphan_; e != kNoEntity; e = entities_[e].succ) {
+        EnumAllWalk(e, out, capacity, count);
+    }
+    return count;
+}
+
 // --- brush and textures ----------------------------------------------------------------------------------------
 
 void Scene::EntityColor(EntityId e, float r, float g, float b) {

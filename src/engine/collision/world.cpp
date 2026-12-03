@@ -522,6 +522,34 @@ EntityId World::EntityCollided(EntityId e, int type) const {
 // --- picks and visibility
 // --------------------------------------------------------------------------------------------------
 
+void World::SetPickWhenHidden(EntityId e, bool on) {
+    if (e >= 0 && e < scene::kMaxEntities) {
+        pickWhenHidden_[e] = on;
+    }
+}
+
+bool World::PickWhenHidden(EntityId e) const {
+    return e >= 0 && e < scene::kMaxEntities && pickWhenHidden_[e];
+}
+
+// The list of picks and visibility tests: enumEnabled's order (every entity, a parent before its children, orphans in
+// creation order) with the entities that are hidden but marked counted as enabled. Without marks it is exactly
+// Scene::EnumEnabled, so a scene with no marked entity behaves as before. D-139 item 6, step 4.1b.
+int World::EnumPickable() {
+    const int n = scene_.EnumAll(all_, scene::kMaxEntities);
+    int count = 0;
+    for (int i = 0; i < n; ++i) {
+        const EntityId id = all_[i];
+        const EntityId parent = scene_.GetParent(id);
+        const bool ok = (scene_.Enabled(id) || pickWhenHidden_[id]) && (parent == kNoEntity || pickable_[parent]);
+        pickable_[id] = ok; // the parent came earlier in the list, so its flag is of this walk
+        if (ok) {
+            enabled_[count++] = id;
+        }
+    }
+    return count;
+}
+
 // bbblitz3d.cpp:955-959 (doPick) and world.cpp:121-139 (traceRay)
 EntityId World::LinePick(float x, float y, float z, float dx, float dy, float dz, float radius) {
     ++stats_.picks;
@@ -531,7 +559,7 @@ EntityId World::LinePick(float x, float y, float z, float dx, float dy, float dz
     Box sweepBox(line);
     sweepBox.expand(radius + kBroadMargin);
 
-    const int n = scene_.EnumEnabled(enabled_, scene::kMaxEntities);
+    const int n = EnumPickable();
     EntityId collObj = kNoEntity;
     for (int i = 0; i < n; ++i) {
         const EntityId id = enabled_[i];
@@ -547,6 +575,10 @@ EntityId World::LinePick(float x, float y, float z, float dx, float dy, float dz
         if (od.pickGeometry == kMethodPolygon) {
             if (od.geometry.collider == nullptr) {
                 continue;
+            }
+            ++stats_.pickBoxTests;
+            if (!scene_.Enabled(id)) {
+                ++stats_.pickHiddenBoxTests;
             }
             if (!BroadAccepts(id, tf, od.geometry.collider, sweepBox, 1.0f)) {
                 continue;
@@ -570,7 +602,7 @@ bool World::EntityVisible(EntityId src, EntityId dest) {
     if (!scene_.Alive(src) || !scene_.Alive(dest)) {
         return false;
     }
-    const int n = scene_.EnumEnabled(enabled_, scene::kMaxEntities);
+    const int n = EnumPickable();
 
     Collision curr;
     const Vec3 sp = scene_.WorldTransform(src).v;
@@ -597,6 +629,10 @@ bool World::EntityVisible(EntityId src, EntityId dest) {
         if (od.pickGeometry == kMethodPolygon) {
             if (od.geometry.collider == nullptr) {
                 continue;
+            }
+            ++stats_.pickBoxTests;
+            if (!scene_.Enabled(id)) {
+                ++stats_.pickHiddenBoxTests;
             }
             if (!BroadAccepts(id, tf, od.geometry.collider, sweepBox, 1.0f)) {
                 continue;
