@@ -439,7 +439,7 @@ Expected `boot.log` (the owner's check): the existing `SHADER:` lines (all eight
 `SIGN: view on floor=1 face=-Z dist=1.00 text="2" glyphs=1 fog="game 1..2.8 black (3166)" ...`, then a `SIGN:` line per
 button press; every second `RENDER_TEST: stats ... | signs drawn=<n> glyph_quads=<n> sign_view=1 floor=<n> face=<f> dist=<d>`.
 
-## Collision, picks and the walker (M4 step 4.1, D-139 Proposed)
+## Collision, picks and the walker (M4 step 4.1, D-139 accepted)
 
 Nothing here has been built or run on a Vita: syntax-checked with the host clang, the rules tested on the host
 (`tests/test_collision.py`, twin `tests/collision_port.py`), and the real C++ compiled for the host and run by a throwaway

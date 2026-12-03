@@ -201,7 +201,7 @@ calls SoLoud (AGENTS.md).
 |---|---|---|
 | `engine/entity` | `CreatePivot`, `CopyMesh`/`CopyEntity`, `FreeEntity`, `EntityParent`, `Position/Move/Turn/Rotate/ScaleEntity`, `EntityX/Y/Z/Pitch/Yaw/Roll`, `PointEntity`, `TFormPoint`, `EntityDistance`, `GetChild`, `HideEntity`/`ShowEntity`, `EntityOrder` | `blitz3d/entity.cpp`, `object.cpp`, `geom.h` |
 | `engine/camera` | `CreateCamera`, `CameraRange`, `CameraZoom`, `CameraFogMode/Range/Color`, `CameraClsMode/Color`, `CameraViewport`, `EntityInView`, `CameraProject` | `camera.cpp`, `frustum.cpp` |
-| `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityVisible`, `PickedX…` (`EntityPick`, `CameraPick`, `EntityBox` and method 3 are not used by the game and not ported). **M4 step 4.1: implemented, not yet run on a Vita (D-139 Proposed).** `EntityInView` lives here too (rest-pose box against the 4:3 logic frustum) | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
+| `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityVisible`, `PickedX…` (`EntityPick`, `CameraPick`, `EntityBox` and method 3 are not used by the game and not ported). **M4 step 4.1: passed on the Vita (D-139 accepted).** `EntityInView` lives here too (rest-pose box against the 4:3 logic frustum) | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
 | `engine/mesh` | Static meshes, `CreateCube`, `CreateSprite`, `CreateMesh`/`AddVertex`/`AddTriangle` (blur quad), `EntityTexture`, `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityBlend`, `ScaleTexture`, `TextureBlend` | `mesh*.cpp`, `brush.cpp`, `sprite.cpp` |
 | `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
 | `engine/audio` | `LoadSound`, `Load3DSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `ChannelPan`, `ChannelPitch`, `SoundVolume`, `CreateListener` | Semantics from `bbaudio.cpp`; engine is SoLoud |
@@ -919,17 +919,16 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);
 menus and settings (M6). The M3 test camera is a debug free camera, removed later.
 
-### M4 worker steps (proposed 2026-12-03)
+### M4 worker steps (agreed with the owner 2026-12-03)
 
-One worker session and one pull request per step. Steps 4.1 and 4.3 are critical (they change what runs on the console, 4.3
-changes a shader), so the owner tests them on the Vita before they are merged; 4.2 has no console-visible change by itself.
-Nothing below is done yet.
+One worker session and one pull request per step; all three are critical, so the owner tests each on the Vita before it
+is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so that M5 is game logic only.
 
 | Step | Content |
 |---|---|
-| 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** implemented and syntax-checked, host tests of the rules and the broad phase, not built, not run on a Vita; proposal D-139 |
-| 4.2 | Animation on the simulation thread: the B3D animator (`SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used), bone matrices in the snapshot, the hierarchy meshes (`mental.b3d`, `spider.x`): their entities and colliders. **Status:** not started |
-| 4.3 | GPU skinning: the `world_skinned` shader (a bake round on the owner's Vita, D-101), drawing skinned entities, a test scene with `mental.b3d`. **Status:** not started |
+| 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** passed on the Vita (2026-12-03), merged; D-139 accepted. Follow-up for the worker in `TODO.md` ("Step 4.1 follow-up": hidden floors in picks, two debug-walker respawn bugs) |
+| 4.2 | Animation and GPU skinning: the Blitz animator (`SetAnimTime`, `AnimTime`, the game's `Animate2`, key interpolation as Blitz), bone matrices built on the simulation thread and passed in the snapshot, the `world_skinned` shader (full 32-bit float; one bake round on the owner's Vita, D-101), `mental.b3d` loaded once and instanced, culling box = rest-pose box plus a margin measured over the animation, the hierarchy of `spider.x`; also the approved shared logo with the `scp.jpg` label as text (`TODO.md`). **Status:** not started |
+| 4.3 | Engine audio (SoLoud, `engine/audio` only): `LoadSound`/`Load3DSound`, `PlaySound`/`EmitSound`, `StopChannel`, `ChannelPlaying`/`Volume`/`Pan`/`Pitch`, `CreateListener` with Blitz's 3D rolloff (`bbaudio.cpp`), the command queue from the simulation and the mirrored channel state, Ogg streaming for music, silence on pause and sleep; a sound test page. **Status:** not started |
 
 ## 23. Verification
 
