@@ -965,10 +965,8 @@ Performance
 S-3 restore: PASS
 ```
 
-## Proposed
-
 ### D-136 Stacked floors, culling and the live render profiles (M3 step 3.4)
-Proposed by the M3 worker. Nothing of it has run: the code is syntax-checked against the Vita headers and vitaGL sources,
+Proposed by the M3 worker and accepted by the owner on 2026-12-03 after the hardware pass below. When proposed, nothing of it had run: the code is syntax-checked against the Vita headers and vitaGL sources,
 and its rules are checked on the host by `tests/test_floors.py` (a Python twin plus counts printed by the real C++ compiled
 on the build machine by a throwaway harness that is not in the repository, D-110). It applies D-010, D-012, D-015, D-101,
 D-108 (accepted), D-116, D-117, D-126, D-127 and D-135. The owner may change any item.
@@ -1030,6 +1028,10 @@ in all 16 samples. The fly-through path was not run (no `FLY:` lines); the owner
 saver to Performance: the first 4x scene target took about 10,200 KiB of vitaGL VRAM, but every re-created "4x" target
 takes the same 4,080 KiB as the 1x target (TODO "MSAA after a live profile switch"). Start-up in Performance is not
 affected.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 
