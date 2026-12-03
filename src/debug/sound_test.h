@@ -6,21 +6,24 @@
 // one loaded with Load3DSound), circles a 3D emitter around the listener, starts and stops a looping sound, fades a
 // music stream with ChannelVolume as game.bb:1030 does, and shows the engine's counters live.
 //
-// Buttons while the page is open (the sticks still move and turn the camera, which is the listener, so turning the
-// head changes the panning; L and R are modifiers here, they do not move the camera up and down):
-//   Up / Down        select the previous / next sound entry          Left / Right  page up / down (8 entries)
-//   Cross            play the entry: a 2d entry with PlaySound, a 3d entry with EmitSound at a fixed point 3 units
-//   ahead Circle           StopChannel on the entry's last channel R + Cross        LoopSound(entry), then play it (a
-//   loop cannot be undone in Blitz: stop it with Circle) Square           the circling emitter on / off:
-//   radiomusic.ogg.3d emitted at a pivot that goes round the camera,
-//                    emitted again whenever its channel has ended (game.bb:5169-5175)
-//   Triangle         the ring of the circle: near (2 units) / far (12 units)
-//   L + Square       music fade: the longest 2d Ogg starts at volume 0 and rises over 100 ticks (game.bb:713, 1030);
-//                    pressed again it falls over 30 ticks and stops (game.bb:2937, 2947)
-//   R + Left / Right SoundVolume of the entry down / up by 0.2 (the next plays of it; Blitz does not touch playing
-//   channels) R + Down         the game's own pause call (SetGamePaused) on / off Select           a stale handle:
-//   ChannelPlaying / StopChannel / ChannelVolume on a channel that has ended, and on 0 Start            (not taken by
-//   this page) the profile switch of the render test
+// clang-format off
+// Buttons while the page is open (the sticks still move and turn the camera, which is the listener, so turning the head
+// changes the panning; L and R are modifiers here, they do not move the camera up and down):
+//   Up / Down         select the previous / next sound entry         Left / Right   page up / down (8 entries)
+//   Cross             play the entry: a 2d entry with PlaySound, a 3d entry with EmitSound at a fixed point 3 units ahead;
+//                     up to 8 copies of one entry can play at once
+//   Circle            StopChannel on every copy of the entry that is still playing
+//   R + Cross         LoopSound(entry), then play it (a loop cannot be undone in Blitz: stop it with Circle)
+//   Square            the circling emitter on / off: radiomusic.ogg.3d emitted at a pivot that goes round the camera,
+//                     emitted again whenever its channel has ended (game.bb:5169-5175)
+//   Triangle          the ring of the circle: near (2 units) / far (12 units)
+//   L + Square        music fade: the longest 2d Ogg starts at volume 0 and rises over 100 ticks (game.bb:713, 1030);
+//                     pressed again it falls over 30 ticks and stops (game.bb:2937, 2947)
+//   R + Left / Right  SoundVolume of the entry down / up by 0.2 (the next plays of it; Blitz does not touch playing channels)
+//   R + Down          the game's own pause call (SetGamePaused) on / off
+//   Select            a stale handle: ChannelPlaying / StopChannel / ChannelVolume on a channel that has ended, and on 0
+//   Start             (not taken by this page) the profile switch of the render test
+// clang-format on
 //
 // Chords of the render test (all different from this one): L + Select (2D page), R + Select (sign view), R + Triangle
 // (WALK), L + Triangle (animation view, step 4.2), Up (fly-through), Start (profile), Select (HUD), and the plain
@@ -73,6 +76,7 @@ class SoundTest {
     void Select(int delta);
     void PlaySelected(scene::Scene &scene, bool loop, LogQueue &queue);
     void StopSelected(LogQueue &queue);
+    unsigned PlayingCopies(int id) const;
     void StepCircle(scene::Scene &scene, LogQueue &queue);
     void StepMusic(LogQueue &queue);
     void ToggleMusic(LogQueue &queue);
@@ -86,7 +90,9 @@ class SoundTest {
     scene::EntityId circler_ = scene::kNoEntity; // the pivot that goes round the camera
     bool open_ = false;
     int selected_ = 1;
-    audio::ChannelId last_[audio::kMaxSounds + 1] = {};
+    // Every channel the page started for an entry (up to kCopies at once), so that Circle can stop all of them.
+    static constexpr unsigned kCopies = 8;
+    audio::ChannelId copies_[audio::kMaxSounds + 1][kCopies] = {};
     audio::ChannelId stale_ = 0;
     // circling emitter
     bool circling_ = false;
