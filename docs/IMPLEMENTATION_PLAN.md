@@ -423,10 +423,10 @@ once for the length and `Rand(33,122)` per character. Otherwise the text is `flo
 4. Cost: 1 shared texture + 1 atlas instead of 208 textures; at most 12 glyphs per sign and
    one draw call per visible sign (1 to 3 faces); only signs on active floors exist.
 
-**As built (M3 step 3.6, D-138 Proposed, not yet run on a Vita):** `game/floor_sign.*` makes the
+**As built (M3 step 3.6, D-138 accepted, passed on the Vita 2026-12-03):** `game/floor_sign.*` makes the
 cube and the glyph list, `engine/draw2d/canvas_text.*` lays the text out and builds the quads,
 `FloorStack` keeps a sign with its floor (D-136), `SceneRenderer::DrawCanvasText` draws them.
-Which text a floor shows is M5. See [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-proposed).
+Which text a floor shows is M5. See [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-accepted).
 
 Rejected alternatives: per-floor render-to-texture at Play (13–52 MiB of CDRAM depending on
 resolution, and slower load); signed-distance-field text (softer edges than the hard GDI
@@ -848,6 +848,11 @@ Compared with the original PC game:
 button three times with a countdown prompt, and saving between floors with a save icon, two alternating
 files and deletion on death. Details and open questions: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later).
 
+**Mipmaps for the floor signs (owner, 2026-12-03).** The original's sign canvas is `CreateTexture` with no mip
+chain (`game.bb:2098`, D-138 item 2), so signs shimmer at a distance; the port copies that. A post-port
+improvement: sample the sign texture and the glyph atlas trilinear (both already have mips; the atlas is
+bleed-free to level 3). Presentation only (D-126), with its own decision and the owner's test.
+
 **Anisotropic filtering (owner, 2026-12-02).** The original samples every texture trilinear without
 anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors and walls seen at
 grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
@@ -892,6 +897,8 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 
 ### M3 worker steps (agreed 2026-12-02)
 
+**M3 is done (2026-12-03):** steps 3.1-3.6 passed on the owner's Vita Slim and are merged.
+
 One worker session and one pull request per step; every step is critical (rendering and
 shaders), so the owner tests each on the Vita before it is merged. Shaders are baked on the
 owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a round trip.
@@ -903,7 +910,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 | 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room. **Status:** implemented and syntax-checked, not yet run on a Vita; proposal D-135 |
 | 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence, the D-108 render profiles with a live switch. **Status:** implemented and syntax-checked, host tests of the rules, not built, not run on a Vita; proposal D-136 |
 | 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma. **Status:** implemented and syntax-checked, not built or run (D-137 Proposed); also D-123 option A (covered prompt, string table, Cyrillic HUD font, enter button) and the MSAA diagnostics |
-| 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog; also the Vita pause / death prompts (Start symbol) and the logo check. **Status:** implemented and syntax-checked, host tests, not built, not run on a Vita; proposal D-138. M3 is **not** marked done: the owner's console test comes first |
+| 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog; also the Vita pause / death prompts (Start symbol) and the logo check. **Status:** passed on the Vita (2026-12-03), merged; D-138 accepted. The shared logo with text labels is approved and left in TODO |
 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);
 menus and settings (M6). The M3 test camera is a debug free camera, removed later.
@@ -915,7 +922,7 @@ menus and settings (M6). The M3 test camera is a debug free camera, removed late
 | RNG and generation | Debug build with a fixed seed prints `FloorActions`, `FloorTimer` and sign texts; compare with the same values computed by a reference implementation of the Blitz RNG over the original `CreateMap` (Python, from the `.bb` source) |
 | Maths and conversions | Unit tests for `bb::toInt`, string conversions, `Rand`/`Rnd` sequences, Euler/matrix helpers |
 | Collisions and picks | Replay recorded input sequences; compare positions per tick with captures from the original on Windows (same section, same seed where possible) |
-| Visuals | Side-by-side screenshots against the original at 800×600 (fog, ambient levels, blur, vignette, signs) |
+| Visuals | The owner compares on the Vita by eye against the original (fog, ambient levels, blur, vignette, signs); no screenshots are asked for |
 | Audio | Listening tests on hardware against the original; 3D panning and falloff |
 | Performance | Overlay numbers on hardware in both modes; no frame over budget during a full playthrough |
 | Memory | CDRAM spill check (fatal in debug), peak RAM logged at Play and at the endings |

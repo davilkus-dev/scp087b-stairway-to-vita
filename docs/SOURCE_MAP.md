@@ -107,7 +107,7 @@ chat, `UpdateLights`) is MP-only.
 | 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
 | 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
 | 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
-| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138 Proposed, not run on a Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. EntityPickMode/EntityType (2046–2047) and `FloorActions` setup are M4/M5. |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. EntityPickMode/EntityType (2046–2047) and `FloorActions` setup are M4/M5. |
 | 2121–2126 | `CreateObject` | events | yes | `game/events` |
 | 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
 | 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |
@@ -132,7 +132,7 @@ scene into the history per rendered frame).
 
 2D commands of `game.bb` (M3 step 3.5): ported as `render/draw2d` (`Text`, `DrawImage`, `Color`, `Cls`, `ClsColor`, `Rect`, `SetFont`,
 `StringWidth`, `StringHeight`, `FontHeight`, `GraphicsWidth/Height`); each carries its Blitz file:line, see
-[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-proposed). Call sites of the game stay with their
+[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-accepted). Call sites of the game stay with their
 blocks above (death screen 5487-5504 with "YOU DIED" 5491-5493, "Can't pause" 1846).
 
 ## Floor events (`ACT_*`)

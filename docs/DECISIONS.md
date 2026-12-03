@@ -835,7 +835,7 @@ VitaSDK headers and vitaGL sources, and its maths are checked by a Python port (
 `tests/test_b3d_math.py`) against first-principles values and against numbers printed by the real C++ compiled on the
 build machine by a throwaway harness (not in the repository; D-110). It applies D-015, D-101, D-116, D-117, D-126,
 D-127 and D-133. Where the docs left a choice, the choice is below, so that the owner can change any of them.
-Details: [ARCHITECTURE.md](ARCHITECTURE.md#scene-graph-camera-and-renderer-m3-step-33-d-135-proposed).
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#scene-graph-camera-and-renderer-m3-step-33-d-135-accepted).
 
 1. **Meshes are shared.** `CopyMesh`, `CopyEntity` and `LoadMesh` of a loaded mesh point at the same GPU buffers; no
    vertex data is copied. The game never edits a mesh's vertices after copying it (it only moves, turns, scales and
@@ -969,7 +969,7 @@ Proposed by the M3 worker and accepted by the owner on 2026-12-03 after the hard
 and its rules are checked on the host by `tests/test_floors.py` (a Python twin plus counts printed by the real C++ compiled
 on the build machine by a throwaway harness that is not in the repository, D-110). It applies D-010, D-012, D-015, D-101,
 D-108 (accepted), D-116, D-117, D-126, D-127 and D-135. The owner may change any item.
-Details: [ARCHITECTURE.md](ARCHITECTURE.md#stacked-floors-culling-and-the-render-profiles-m3-step-34-d-136-proposed).
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#stacked-floors-culling-and-the-render-profiles-m3-step-34-d-136-accepted).
 
 1. **Placement is game code** (`game/floor_placement`), a function of the floor number and the room mesh with no random
    numbers; engine code knows no floors (D-012). It is ported with game.bb line numbers; M5 calls it unchanged.
@@ -1035,7 +1035,7 @@ against the Vita headers and the vitaGL sources, and its rules are checked on th
 `tests/test_fonts.py`, `tests/test_textures.py`, `tests/test_loader_port.py` and a throwaway C++ harness that is not in
 the repository (D-110). It applies D-010, D-012, D-015, D-101, D-105, D-106, D-116, D-123 (accepted, option A), D-126,
 D-127, D-131, D-133 and D-135. The owner may change any item. Details:
-[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-proposed).
+[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-accepted).
 
 **2D coordinates and drawing**
 1. **Coordinate rule.** The 2D layer is a 960 x 544 pixel grid, origin top left, y down: `GraphicsWidth()` is 960 and
@@ -1144,16 +1144,15 @@ numbers are as item 16 expects.
 measured 10,200 KiB after its first frame, equal to the estimate (colour 2,040 + 4x depth 8,160); 1x targets
 4,080 KiB. The 3.4 reading was taken before vitaGL made the 4x depth buffer. The owner also confirmed that
 pause/resume keeps the profile's MSAA state. Noted for the next batch: the pause line "Press ESC to continue"
-(`game.bb:901-903`) looks wrong on the Vita; handled in [D-138](#d-138-floor-signs-the-vita-prompts-and-the-logo-check-m3-step-36).
-
-## Proposed
+(`game.bb:901-903`) looks wrong on the Vita; handled in [D-138](#d-138-floor-signs-the-vita-prompts-and-the-logo-check-m3-step-36) (accepted).
 
 ### D-138 Floor signs, the Vita prompts and the logo check (M3 step 3.6)
-Proposed by the M3 worker on 2026-12-03. **Nothing here has been built or run**: the code is syntax-checked against the
+**Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry); the owner's choices on
+the options are listed there. Proposed by the M3 worker on 2026-12-03. As proposed, before the test: the code is syntax-checked against the
 Vita headers and the vitaGL sources with the host clang, the rules are tested on the host (`tests/test_signs.py`,
 `tests/test_fonts.py`, `tests/test_draw2d.py`) and `canvas_text.cpp` was compared with its Python twin by a throwaway C++
 harness that is not in the repository (D-110). It applies D-015, D-101, D-123, D-126, D-127, D-131, D-133, D-135, D-136 and
-D-137. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-proposed).
+D-137. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-accepted).
 No shader changed (the eight baked programs stay valid: `sign_text` was baked in step 3.1), so this step costs no bake round.
 
 **Floor signs (plan section 10)**
@@ -1256,6 +1255,19 @@ No shader changed (the eight baked programs stay valid: `sign_text` was baked in
     70/71, 100 and 139 are not in the 62-floor layout), Up / Down closer / farther by 0.25. One `SIGN:` log line per change;
     the per-second `RENDER_TEST: stats` line gets `signs drawn`, `glyph_quads` and the view state. The pause / death screens
     in both languages, the loading screen and the done screen are on the 2D page (L + Select, Square / Triangle).
+
+**Hardware result and owner's choices (2026-12-03, Vita Slim, owner):** everything verified and works as intended: the
+signs (position, size, centred text, all six faces, fog, distance), the Start prompts in both languages, the loading and
+done screens, pause/resume. `boot.log`: no `FAIL`, 59.9 fps at 4x MSAA in the Performance profile, frame time max 16.7 ms
+apart from two single 24.8 ms samples. The owner judges the look by eye against the PC game (see AGENTS.md, maintainer
+duties: no screenshots). Choices: restart on **Start** (item 12) and level-0 sampling like the original (item 3) are
+kept, the clip-space depth bias (item 8) is accepted. **Logo (items 15-16): the owner accepts the JPEG noise**: ship one
+shared logo and draw both labels as text; not built yet, scheduled in `TODO.md` ("Next batch"). **Mipmaps for the sign
+texture** are a post-port improvement over the original (plan §21, `TODO.md`), not part of the faithful port.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 

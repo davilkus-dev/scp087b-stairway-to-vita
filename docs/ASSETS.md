@@ -1110,7 +1110,7 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
 * `GFX/Pretext.TTF` has glyphs for all of 33-122; no random sign character falls back to a missing
   glyph. `DrawFloorMarkers` and `WordWrap` (`game.bb:5601`) are never called.
 
-#### Step 3.6 additions: the Start symbol (D-138 Proposed)
+#### Step 3.6 additions: the Start symbol (D-138 accepted)
 
 * **HUD font** (`gfx/courier.ttf.f18`, font converter version **3**): a third generated symbol, U+E002 (Start), a 14 x 8
   outline pill with advance 16 (`fonts.icon_pixels(code)`; Cross and Circle are unchanged, `tests/test_fonts.py` checks

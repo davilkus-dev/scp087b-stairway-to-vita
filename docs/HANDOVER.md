@@ -35,6 +35,9 @@ and pull request numbers it remembers are invalid.
   which log to send back, and do **not merge until the owner reports a pass**.
   **Cosmetic changes** (docs, text, images, tooling that is not in the game package): merge after
   review and add a row to `docs/PENDING_REVIEW.md`. The owner clears those in one batch later.
+- **Never ask the owner for screenshots** (owner, 2026-12-03). The owner knows the original very well and
+  judges the look by eye on the Vita; "looks good" is the verdict. Ask only for `boot.log` (or the log the
+  step writes) and the owner's yes/no on the pass criteria.
 - Merge only when told ("merge #N"). Opening a pull request does not mean merging it.
 - Give the owner commands as copy-paste blocks. Each one in its own fenced block, no `$` prompt.
 - Deliver prompts for the worker as one plain text block, short, with: what changed, the task in
@@ -69,8 +72,11 @@ Title IDs: game `DAVG00087`, Shader Baker `DAVG00088`, Graphics Probe `DAVG00089
   (PS button, LiveArea, sleep), and applies one of two clock profiles with readback and retry. The
   Blitz RNG, rounding, maths and string primitives live in `src/core/` and pass 197 of 197 vectors
   in the Blitz Self Test (Python generator in `tools/`, per D-115 option A).
-- **Not done**: the asset pipeline (M2), rendering of the real game, game logic, UI, saves. Nothing
-  of the real game is playable yet.
+- **M2 (done)**: the asset pipeline, packs in the VPK. **M3 (done, 2026-12-03)**: the renderer (baked
+  shaders, GPU resources, Blitz scene graph and camera, stacked floors and culling, the 2D layer and
+  effects, floor signs) in a debug test scene.
+- **Not done**: physics and animation (M4), game logic (M5), UI (M6), saves. Nothing of the real game
+  is playable yet.
 - **Not tested on the Vita**: the Battery saver profile run (set `clock_profile = battery_saver` in
   `ux0:data/DAVG00087/options.ini`; expect `333/222/111/111` with `verified=yes`) and the cosmetic
   items in `docs/PENDING_REVIEW.md`.
@@ -104,9 +110,9 @@ resources, D-134) passed on the Vita and are merged. Step 3.3 (Blitz scene graph
 Proposed) passed on the Vita (start view 1:1 with the PC, 59.9 fps at 4x MSAA) and is merged; 3.4 (stacked floors,
 culling, the live D-108 profile switch; D-136, accepted) passed on the Vita and is merged; 3.5 (2D layer and effects,
 D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs, the Start
-prompts, the logo check; D-138 Proposed) is implemented and syntax-checked, **not built, not run on a Vita**, and finishes
-M3 once the owner's console test passes. Left in TODO: the scp.jpg label (the logos are not pixel-identical, waiting for the
-owner). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** Left in TODO:
+the shared logo with the scp.jpg label as text (approved by the owner, not built yet). **Next: M4** (engine physics:
+collisions, picks, `EntityInView`, animation and GPU skinning; plan §22), when the owner says so. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
