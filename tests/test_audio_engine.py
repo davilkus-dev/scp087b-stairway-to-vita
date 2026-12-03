@@ -295,15 +295,24 @@ class TestModel3d(unittest.TestCase):
             self.assertLessEqual(a(d), previous + 1e-12)
             previous = a(d)
 
-    def test_balance_law(self):
-        b = port.balance
-        self.assertEqual(b(0.0), (1.0, 1.0))          # the centre is full volume on both channels (A3)
-        self.assertEqual(b(1.0), (0.0, 1.0))
-        self.assertEqual(b(-1.0), (1.0, 0.0))
-        l, r = b(0.5)
-        self.assertAlmostEqual(l, 0.5)
-        self.assertEqual(r, 1.0)
-        self.assertEqual(b(7.0), (0.0, 1.0))          # clamped
+    def test_pan_law_is_constant_power(self):
+        p = port.pan
+        c = math.sqrt(0.5)
+        l, r = p(0.0)
+        self.assertAlmostEqual(l, c)                   # the centre: 71 % on each side, -3 dB (A3, FMOD 3.75 API reference)
+        self.assertAlmostEqual(r, c)
+        l, r = p(1.0)
+        self.assertAlmostEqual(l, 0.0, places=12)
+        self.assertAlmostEqual(r, 1.0)
+        l, r = p(-1.0)
+        self.assertAlmostEqual(l, 1.0)
+        self.assertAlmostEqual(r, 0.0, places=12)
+        for s in [-1.0 + 0.05 * i for i in range(41)]:
+            l, r = p(s)
+            self.assertAlmostEqual(l * l + r * r, 1.0)  # constant power everywhere
+        self.assertEqual(p(7.0), p(1.0))               # clamped
+        l, r = p(0.5)
+        self.assertGreater(r, l)
 
     def listener(self, yaw_degrees=0.0):
         yaw = math.radians(yaw_degrees)
@@ -311,49 +320,52 @@ class TestModel3d(unittest.TestCase):
         forward = (math.sin(yaw), 0.0, math.cos(yaw))
         return (0.0, 0.0, 0.0), forward, (0.0, 1.0, 0.0)
 
+    def assertPan(self, got, want_left, want_right):
+        self.assertAlmostEqual(got[1], want_left, places=9)
+        self.assertAlmostEqual(got[2], want_right, places=9)
+
     def test_pan_follows_the_side_of_the_source(self):
         pos, fwd, up = self.listener()
-        att, l, r = port.compute_3d(pos, fwd, up, (4.0, 0.0, 0.0))
-        self.assertAlmostEqual(att, 0.25)
-        self.assertEqual((l, r), (0.0, 1.0))           # on the right: only the right channel
-        _, l, r = port.compute_3d(pos, fwd, up, (-4.0, 0.0, 0.0))
-        self.assertEqual((l, r), (1.0, 0.0))
-        _, l, r = port.compute_3d(pos, fwd, up, (0.0, 0.0, 4.0))
-        self.assertEqual((l, r), (1.0, 1.0))           # ahead
-        _, l, r = port.compute_3d(pos, fwd, up, (0.0, 0.0, -4.0))
-        self.assertEqual((l, r), (1.0, 1.0))           # behind: no front / back cue (A3)
-        _, l, r = port.compute_3d(pos, fwd, up, (3.0, 0.0, 3.0))
-        self.assertAlmostEqual(l, 1.0 - math.sqrt(0.5))   # 45 degrees to the right
-        self.assertEqual(r, 1.0)
+        c = math.sqrt(0.5)
+        got = port.compute_3d(pos, fwd, up, (4.0, 0.0, 0.0))
+        self.assertAlmostEqual(got[0], 0.25)
+        self.assertPan(got, 0.0, 1.0)                   # on the right: only the right channel
+        self.assertPan(port.compute_3d(pos, fwd, up, (-4.0, 0.0, 0.0)), 1.0, 0.0)
+        self.assertPan(port.compute_3d(pos, fwd, up, (0.0, 0.0, 4.0)), c, c)    # ahead
+        self.assertPan(port.compute_3d(pos, fwd, up, (0.0, 0.0, -4.0)), c, c)   # behind: mirrored, no front / back cue (A3)
+        s = math.sqrt(0.5)                               # 45 degrees to the right
+        self.assertPan(port.compute_3d(pos, fwd, up, (3.0, 0.0, 3.0)), math.cos((s + 1) * math.pi / 4),
+                       math.sin((s + 1) * math.pi / 4))
 
     def test_turning_the_listener_moves_the_source_across(self):
-        pos, fwd, up = self.listener(90.0)             # facing +x
-        _, l, r = port.compute_3d(pos, fwd, up, (5.0, 0.0, 0.0))
-        self.assertAlmostEqual(l, 1.0)
-        self.assertEqual(r, 1.0)                       # now straight ahead
-        _, l, r = port.compute_3d(pos, fwd, up, (0.0, 0.0, 5.0))
-        self.assertEqual((l, r), (1.0, 0.0))           # +z is on the left when facing +x
+        c = math.sqrt(0.5)
+        pos, fwd, up = self.listener(90.0)             # facing +x (Blitz yaw turns to the right)
+        self.assertPan(port.compute_3d(pos, fwd, up, (5.0, 0.0, 0.0)), c, c)      # now straight ahead
+        self.assertPan(port.compute_3d(pos, fwd, up, (0.0, 0.0, 5.0)), 1.0, 0.0)  # +z is on the left when facing +x
         pos, fwd, up = self.listener(-90.0)
-        _, l, r = port.compute_3d(pos, fwd, up, (0.0, 0.0, 5.0))
-        self.assertEqual((l, r), (0.0, 1.0))
+        self.assertPan(port.compute_3d(pos, fwd, up, (0.0, 0.0, 5.0)), 0.0, 1.0)
 
     def test_a_source_at_the_listener_is_centred_and_full(self):
         pos, fwd, up = self.listener()
-        self.assertEqual(port.compute_3d(pos, fwd, up, pos), (1.0, 1.0, 1.0))
+        c = math.sqrt(0.5)
+        self.assertPan(port.compute_3d(pos, fwd, up, pos), c, c)
+        self.assertEqual(port.compute_3d(pos, fwd, up, pos)[0], 1.0)
 
     def test_listener_position_matters_not_only_direction(self):
         _, fwd, up = self.listener()
-        att, l, r = port.compute_3d((10.0, 5.0, -2.0), fwd, up, (10.0, 5.0, 8.0))
-        self.assertAlmostEqual(att, 1.0 / 10.0)
-        self.assertEqual((l, r), (1.0, 1.0))
+        c = math.sqrt(0.5)
+        got = port.compute_3d((10.0, 5.0, -2.0), fwd, up, (10.0, 5.0, 8.0))
+        self.assertAlmostEqual(got[0], 1.0 / 10.0)
+        self.assertPan(got, c, c)
 
     def test_the_cpp_text_has_the_same_model(self):
         t = text('model3d.h')
         self.assertIn('float minDistance = 1.0f;', t)
         self.assertIn('float maxDistance = 1.0e9f;', t)
         self.assertIn('return o.minDistance / (o.minDistance + o.rolloff * (clamped - o.minDistance));', t)
-        self.assertIn('left = s > 0.0f ? 1.0f - s : 1.0f;', t)
-        self.assertIn('right = s < 0.0f ? 1.0f + s : 1.0f;', t)
+        self.assertIn('left = std::cos((s + 1.0f) * kQuarterPi);', t)
+        self.assertIn('right = std::sin((s + 1.0f) * kQuarterPi);', t)
+        self.assertIn('constexpr float kQuarterPi = 0.78539816339f;', t)
         self.assertIn('const float rx = l.up[1] * l.forward[2] - l.up[2] * l.forward[1];', t)
         self.assertIn('const float d = distance / o.distanceScale;', t)
 

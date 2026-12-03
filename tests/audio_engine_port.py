@@ -213,9 +213,10 @@ def attenuation(distance, rolloff=1.0, distance_scale=1.0, min_distance=1.0, max
     return min_distance / (min_distance + rolloff * (clamped - min_distance))
 
 
-def balance(s):
+def pan(s):
+    """A3: constant-power pan (FMOD 3.75 API reference: 71 % on each side at the centre), s in -1 (left) .. 1 (right)."""
     s = max(-1.0, min(1.0, s))
-    return (1.0 - s if s > 0.0 else 1.0), (1.0 + s if s < 0.0 else 1.0)
+    return math.cos((s + 1.0) * math.pi / 4.0), math.sin((s + 1.0) * math.pi / 4.0)
 
 
 def compute_3d(listener_pos, forward, up, source, rolloff=1.0, distance_scale=1.0):
@@ -228,7 +229,7 @@ def compute_3d(listener_pos, forward, up, source, rolloff=1.0, distance_scale=1.
     s = 0.0
     if distance > 1e-6 and right_len > 1e-6:
         s = sum(d[i] * right[i] for i in range(3)) / (distance * right_len)
-    left, rightg = balance(s)
+    left, rightg = pan(s)
     return attenuation(distance, rolloff, distance_scale), left, rightg
 
 

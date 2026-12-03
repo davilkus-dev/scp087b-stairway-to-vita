@@ -513,13 +513,13 @@ handful per sweep (the walker's own floor and, near the stair, a neighbour) whil
 ## Engine audio (M4 step 4.3, D-141 Proposed)
 
 **Not built, not run on a Vita.** Syntax-checked with the host clang against hand-written SoLoud declarations
-(`tests/syntax_stubs/`, not the package headers); the rules are tested on the host through a Python twin
+(`tests/syntax_stubs/`, with the signatures of the package's pinned SoLoud commit as the maintainer checked them; not the package headers); the rules are tested on the host through a Python twin
 (`tests/audio_engine_port.py`, `tests/test_audio_engine.py`). Decision and assumptions: [D-141](DECISIONS.md#d-141-engine-audio-on-soloud-commands-threads-channels-and-the-3d-model-m4-step-43);
 Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud).
 
 - `engine/audio/types.h`, `path.h`, `pcm_entry.h`, `model3d.h`, `command_queue.h`, `channel_table.h`: plain C++ (no SoLoud, no Vita):
   the handle (23-bit serial + 8-bit slot), the sound path rule, the `pcm` entry parser, the 3D model (inverse-distance gain
-  and a "balance" pan from the listener pose), the 512-command ring and the channel table with its mirror.
+  and a constant-power pan from the listener pose), the 512-command ring and the channel table with its mirror.
 - `engine/audio/mixer.h` + `mixer_soloud.cpp`: the only code that includes SoLoud (rule 8). `Mixer` starts SoLoud
   (VITA_HOMEBREW, 44.1 kHz, 1024 frames, stereo, as S-4), owns one `PcmSource` (int16) or `WavStream` per sound and one silent
   keep-alive voice, and exposes `Play / Stop / SetGains / SetPause / LoopSource`. Compiled with `-fno-rtti`.

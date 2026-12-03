@@ -13,18 +13,26 @@
 //   * a channel's position is its entity's world position (object.cpp:146, 158), the velocity the entity's velocity
 //     per UpdateWorld (object.cpp:75-78);
 //   * Blitz never calls FSOUND_Sample_SetMinMaxDistance (grep over bbruntime and gxruntime: no hit).
-// Assumptions (FMOD 3 is not in the repository):
-//   A1 minimum distance 1.0 and maximum 1e9 (FMOD 3's documented defaults);
-//   A2 attenuation by the inverse-distance law with the rolloff factor: gain = min / (min + rolloff x (d - min)) for
-//      d > min, 1 inside (FMOD 3 documents "1.0 = real world, 6 dB per doubling");
-//   A3 stereo panning from the lateral direction only: s = dot(direction, right) in -1..1, no front / back cue, with
-//      the "balance" law: the far channel is reduced linearly, the near channel stays at 1, so the centre is full
-//      volume on both channels (as FSOUND_SetPan 128 leaves a mono sample on both speakers); this differs from SoLoud's
-//      own equal-power pan, which is 3 dB down at the centre, and is why the engine sets the two channel volumes
-//      itself (setPanAbsolute);
-//   A4 the distance factor divides the distance (units per metre): the game passes 1;
-//   A5 doppler is not applied: the velocity Blitz passes is per UpdateWorld (elapsed 1.0), so even 1 unit per tick
-//      changes the pitch by 1/340 = 0.3 % (5 cents) at most (speed of sound 340, FMOD's default), below what is heard.
+// What the "FMOD 3.75 API reference" says (checked by the maintainer; FMOD itself is not in the repository), and what
+// it does not:
+//   A1 minimum distance 1.0, maximum 1e9: documented defaults. Confirmed.
+//   A2 attenuation: documented for rolloff 1 as full volume inside the minimum distance and min / distance beyond it,
+//      constant beyond the maximum. min / (min + rolloff x (d - min)) is that law at rolloff 1; **the general rolloff
+//      formula is not documented** (the game passes 1).
+//   A3 stereo panning is CONSTANT POWER in FMOD's software engine ("middle: 71% to left, 71% to right"; added in 3.6):
+//      left = cos((s + 1) pi / 4), right = sin((s + 1) pi / 4), s = -1..1 (centre 0.7071 on each side, -3 dB). How
+//      FMOD turns a 3D direction into s is not documented: the engine takes the lateral component of the direction to
+//      the source (dot with the listener's right vector), front and back mirrored (no front / back cue). That curve is
+//      the remaining assumption for the ear test.
+//   A4 the distance factor is units per metre (default 1); minimum and maximum distance are in user units. With factor
+//   1
+//      nothing changes; the game passes 1. Here the factor divides the distance.
+//   A5 doppler: FMOD applies it to software 3D channels (default factor 1, 340 m/s, velocities in units PER SECOND).
+//   Blitz
+//      passes the velocity per UpdateWorld (elapsed 1.0, object.cpp:75-78) and FMOD reads it as per second, so even 1
+//      unit per tick is 1/340 = 0.3 % (5 cents): the shift stays tiny. Doppler is therefore left off.
+// 2D playback is full volume on both speakers (A9: samples default to FSOUND_STEREOPAN), so a 2D mono sound is 3 dB
+// louder at the centre than the same 3D sound straight ahead; that is the documented behaviour, not a bug of this port.
 
 #include <cmath>
 
@@ -45,7 +53,7 @@ struct Model3dOptions {
 
 struct Gains3d {
     float attenuation = 1.0f; // 0..1, multiplies the channel volume
-    float left = 1.0f;        // 0..1 per-channel gain of the balance law
+    float left = 1.0f;        // 0..1 per-channel gain of the constant-power pan law (A3)
     float right = 1.0f;
 };
 
@@ -59,11 +67,12 @@ inline float Attenuation(float distance, const Model3dOptions &o) {
     return o.minDistance / (o.minDistance + o.rolloff * (clamped - o.minDistance));
 }
 
-// A3: s in -1 (full left) .. +1 (full right).
-inline void Balance(float s, float &left, float &right) {
+// A3: constant-power pan, s in -1 (full left) .. +1 (full right).
+inline void Pan(float s, float &left, float &right) {
+    constexpr float kQuarterPi = 0.78539816339f;
     s = s < -1.0f ? -1.0f : (s > 1.0f ? 1.0f : s);
-    left = s > 0.0f ? 1.0f - s : 1.0f;
-    right = s < 0.0f ? 1.0f + s : 1.0f;
+    left = std::cos((s + 1.0f) * kQuarterPi);
+    right = std::sin((s + 1.0f) * kQuarterPi);
 }
 
 inline Gains3d Compute3d(const ListenerPose &l, const float source[3], const Model3dOptions &o) {
@@ -82,7 +91,7 @@ inline Gains3d Compute3d(const ListenerPose &l, const float source[3], const Mod
     }
     Gains3d g;
     g.attenuation = Attenuation(distance, o);
-    Balance(s, g.left, g.right);
+    Pan(s, g.left, g.right);
     return g;
 }
 

@@ -1,9 +1,10 @@
-// SYNTAX-CHECK STUB, not SoLoud. The VitaSDK `soloud` package headers are not in the repository and were not available
-// to the session that wrote src/engine/audio (M4 step 4.3). This file declares the subset of the SoLoud API that
-// src/engine/audio/mixer_soloud.cpp calls, in the shape the S-4 probe (tools/platform_probe/audio_test.cpp, built and
-// run on the Vita) proves for the first group and in the shape long-standing SoLoud has for the rest. It lets
-// `clang -fsyntax-only` find typos and type errors in OUR code. It proves nothing about the package: the real build
-// is the check (docs/DECISIONS.md D-141, "not built").
+// SYNTAX-CHECK STUB, not SoLoud. The VitaSDK `soloud` package headers are not in the repository. This file declares the
+// subset of the SoLoud API that src/engine/audio/mixer_soloud.cpp calls, with the signatures of the package's pinned
+// version (upstream SoLoud commit 7b6cb71, SOLOUD_VERSION 111), as the maintainer checked them: the old `void
+// getAudio(float *, unsigned)`, play(src, volume, pan, paused, bus), setPanAbsolute with four defaulted channel
+// arguments, WavStream::loadMem(data, length, copy, takeOwnership). The enum VALUES (BACKENDS) are placeholders; they
+// are not used by the check. It lets `clang -fsyntax-only` find typos and type errors in OUR code; the real build is
+// the check (docs/DECISIONS.md D-141, "not built").
 #pragma once
 
 namespace SoLoud {
@@ -67,6 +68,7 @@ class Soloud {
     const char *getBackendString();
     unsigned int getBackendSamplerate();
     unsigned int getBackendChannels();
+    unsigned int getBackendBufferSize();
     handle play(AudioSource &aSound, float aVolume = -1.0f, float aPan = 0.0f, bool aPaused = 0, unsigned int aBus = 0);
     void stop(handle aVoiceHandle);
     bool isValidVoiceHandle(handle aVoiceHandle);

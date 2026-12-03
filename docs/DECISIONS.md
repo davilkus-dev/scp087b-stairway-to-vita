@@ -1387,8 +1387,11 @@ follow-up.
 
 ### D-141 Engine audio on SoLoud: commands, threads, channels and the 3D model (M4 step 4.3)
 Proposed by the M4 step 4.3 worker (2026-12-03). **Not built, not run:** the code is syntax-checked with the host clang
-against hand-written SoLoud declarations (`tests/syntax_stubs/`, not the package headers), the rules are tested on the host
-through a Python twin (`tests/test_audio_engine.py`, `tests/audio_engine_port.py`), nothing was heard. It applies D-012,
+against hand-written SoLoud declarations (`tests/syntax_stubs/`, the package headers are not in the repository; the stub
+signatures are those of the package's pinned version as the maintainer checked them), the rules are tested on the host
+through a Python twin (`tests/test_audio_engine.py`, `tests/audio_engine_port.py`), nothing was heard. After review, the
+maintainer checked the SoLoud calls against the package's pinned commit and the 3D model against the "FMOD 3.75 API reference"
+(items 6 and 10); the facts are used as given. It applies D-012,
 D-015, D-102, D-116, D-126, D-128 and layering rule 8. Module and threads: [ARCHITECTURE.md](ARCHITECTURE.md#engine-audio-m4-step-43-d-141-proposed);
 the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left these open, so the worker chose:
 1. **Ported and refused.** Ported, with the Blitz rule and its source line at each place: `LoadSound`, `Load3DSound`
@@ -1438,41 +1441,56 @@ the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left t
    about 3 + emitters commands; the ring holds more than 6 busy ticks.
 6. **The 3D model** (the owner's ear decides; `model3d.h`, tested at sample distances). SoLoud's own 3D (`play3d`, listener
    parameters, its pan law) is **not** used: the engine computes the gains and gives SoLoud per-voice volumes
-   (`setVolume`, `setPanAbsolute`), so that the model is the one FMOD 3 is assumed to have and is testable on a host. FMOD 3 is
-   not in the repository; what Blitz fixes (listener pose from the listener entity's world matrix, defaults rolloff 1, doppler 1,
-   distance 1, no `FSOUND_Sample_SetMinMaxDistance` call anywhere) is ported, the rest is an **assumption**:
-   - **A1** minimum distance 1.0, maximum 1e9 (FMOD 3's documented defaults).
-   - **A2** attenuation `min / (min + rolloff x (d - min))` for `d > min`, 1 inside: 6 dB per doubling at rolloff 1
-     (FMOD 3 documents the factor as "1.0 = real world").
-   - **A3** panning from the lateral direction only, `s = dot(direction, right)` in -1..1 with `right = up x forward`
-     (Blitz and Direct3D are left handed), the "balance" law: the far channel falls linearly to 0, the near one stays 1,
-     the centre is **full volume on both channels**, no front / back cue. SoLoud's own pan is equal-power (3 dB down at the
-     centre); a plain 2D sound here is also centred at full volume on both channels (assumption **A9**: FMOD 3 leaves a mono
-     sample at pan 128 on both speakers).
-   - **A4** the distance factor divides the distance (units per metre); the game passes 1.
-   - **A5** doppler is not applied. Blitz passes the velocity per `UpdateWorld` (elapsed 1.0, `object.cpp:75-78`) and FMOD's speed of
-     sound is 340 units/s, so even 1 unit per tick shifts the pitch by 1/340 = 0.3 % (5 cents); the game's own movement is far
-     below that. The option is accepted and ignored. Applying it would also put SoLoud's resampler on every moving voice.
-   - **A6** a sound loaded with `Load3DSound` but started with `PlaySound` has no position; FMOD 3 puts such a channel at the
-     world origin (0, 0, 0), so it is attenuated by the distance from the listener to the origin. It matters at `game.bb:4165, 4863,
-     4869` (`AmbientSFX(1)`, `(17)`, `(18)`) and `4872` (`loudstepsound`; D-128 counted only this one). **Needs the owner's ear**
-     on those events: if they are as loud as everything else on the PC, set `kPlain3dAtOrigin` (`audio.cpp`) to false to place them at the listener.
-     Logged as OB-014.
-   - **A7** `ChannelVolume` / `SoundVolume` are `volume x 255.0f` truncated toward zero (the float goes into an int parameter,
-     `gxaudio.cpp:25`, `gxsound.cpp:43`) and clamped to 0..255 (`game.bb:3373` passes `25.0 / (dist x dist)`, above 1 near the enemy).
-   - **A8** `LoopSound` changes the loop mode of the sample, so channels of it that are already playing loop too (FMOD reads
-     the mode from the sample while mixing); `game.bb` always calls it right before `PlaySound`. A loop cannot be undone
-     (`bbaudio.cpp` has no un-loop).
+   (`setVolume`, `setPanAbsolute`), so that the model is FMOD's as far as it is documented and is testable on a host. FMOD 3 itself
+   is not in the repository; the "FMOD 3.75 API reference" (read by the maintainer, quoted here as given) says that `Load3DSound`
+   (`FSOUND_NORMAL | FSOUND_FORCEMONO`, no `FSOUND_HW3D`) is a **software 3D** sample and `LoadSound` (`FSOUND_2D`) a software 2D one.
+   What Blitz fixes (listener pose from the listener entity's world matrix, defaults rolloff 1, doppler 1, distance 1, no
+   `FSOUND_Sample_SetMinMaxDistance` call anywhere) is ported. For the rest:
+   - **A1** minimum distance 1.0, maximum 1e9: the documented defaults. Confirmed.
+   - **A2** full volume inside the minimum distance, `min / distance` beyond it ("volume drops off at mindistance / distance"),
+     constant beyond the maximum. Confirmed for rolloff 1. The engine uses `min / (min + rolloff x (d - min))`, which is that law at
+     rolloff 1; **the general rolloff formula is not documented** (the game passes 1).
+   - **A3** panning is **constant power** in FMOD's software engine ("middle: 71% to left, 71% to right ... FMOD uses constant power
+     panning", `FSOUND_SetPan`; added to the software engine in revision 3.6): `left = cos((s + 1) pi / 4)`, `right = sin((s + 1) pi / 4)`,
+     `s` in -1..1, so the centre is 0.7071 on each side (-3 dB). How FMOD derives `s` from a 3D direction is **not documented**: the
+     engine takes the lateral component of the direction to the source (`right = up x forward`, Blitz and Direct3D are left handed),
+     front and back mirrored, no front / back cue. That curve is the remaining assumption for the ear test. (An earlier version of
+     this item used a linear "balance" law; the maintainer's check of the reference replaced it.)
+   - **A4** the distance factor is units per metre (default 1); minimum and maximum distance are in user units, so with factor 1
+     nothing changes. The engine divides the distance by it; the game passes 1.
+   - **A5** doppler **is** applied by FMOD to software 3D channels (default factor 1, 340 m/s, velocities in units **per second**).
+     Blitz passes the velocity per `UpdateWorld` (elapsed 1.0, `object.cpp:75-78`), which FMOD reads as per second, so even 1 unit
+     per tick shifts the pitch by 1/340 = 0.3 % (5 cents): the shift stays tiny. Doppler is left off here (the option is accepted and
+     ignored); applying it would also put SoLoud's resampler on every moving voice.
+   - **A6** not documented for software samples. The only documented case is an `FSOUND_HW3D` sample started with `FSOUND_PlaySound`,
+     which gets the **listener's** position and velocity. If FMOD did the same for a software 3D sample, a `Load3DSound` sound started
+     with `PlaySound` would sit at the listener: full volume and centred. This port keeps the other reading, **the world origin**
+     (0, 0, 0), so those sounds are attenuated by the listener's distance to it (`kPlain3dAtOrigin` in `audio.cpp`; false places them at
+     the listener). It matters at `game.bb:4165, 4863, 4869` (`AmbientSFX(1)`, `(17)`, `(18)`) and `4872` (`loudstepsound`; D-128
+     counted only this one). M5's ear test decides. Logged as OB-014.
+   - **A7** `FSOUND_SetVolume` is 0 (silent) to 255 (full), linear. Confirmed. The engine truncates `volume x 255.0f` toward zero (the
+     float goes into an int parameter, `gxaudio.cpp:25`, `gxsound.cpp:43`) and clamps to 0..255 (`game.bb:3373` passes
+     `25.0 / (dist x dist)`, above 1 near the enemy). That a channel at volume 0 keeps playing is **not documented** (inferred from
+     the revision notes); the engine keeps such a voice advancing (`setInaudibleBehavior(true, false)`; `game.bb:713, 4057`).
+   - **A8** not documented (`FSOUND_Sample_SetMode` on a channel that is playing): `LoopSound` changes the loop mode of the sample and
+     the engine also loops channels of it that are already playing. `game.bb` always calls it right before `PlaySound`. A loop
+     cannot be undone (`bbaudio.cpp` has no un-loop).
+   - **A9** confirmed by the revision history: samples default to `FSOUND_STEREOPAN`, full volume on both speakers, for 2D playback. A
+     plain 2D sound is therefore played at 1.0 on both channels, which is 3 dB louder at the centre than the same sound as a 3D
+     sound straight ahead (0.7071 per channel). That is the documented behaviour.
+   - `FSOUND_FORCEMONO` is "forcing stereo streams and samples to be mono", listed under loading behaviour; **the down-mix method
+     (average or sum) is not documented**: the converter and the engine's mono stream use (L + R) / 2.
    - A 2D-loaded sound given to `EmitSound` plays without positioning (D-128 owner decision).
 7. **Pause, LiveArea and sleep.** `Engine::SetSystemPaused` pauses every voice (not the silent keep-alive voice that measures the
    mixer) and the lifecycle in `main.cpp` calls it on every pause reason (`system-suspend`, `app-deactivated`, `system-ui`) and
    again at the start of a resume, before the clocks are applied, releasing it when ticking restarts; voices resume where they
    were. A voice started while paused starts paused. `Engine::SetGamePaused` is the same for the game's own pause screen
-   (M5 decides when); a master volume (`SetMasterVolume`) is there for the settings screen (M6). **sceAudio across suspend was
-   not checked:** the SoLoud Vita backend's source is not in the repository. What is assumed: the process is frozen as a whole on
-   sleep (M1: the app sees only the resume), the audio port survives it, and the mixer thread goes on filling buffers. No
-   re-initialisation is coded (D-015). The page logs the mixer's callback counter and longest gap every second, so a mixer
-   that did not survive shows as a counter that stops or a gap that does not close.
+   (M5 decides when); a master volume (`SetMasterVolume`) is there for the settings screen (M6). **sceAudio across suspend:** the
+   maintainer checked the SoLoud Vita backend of the pinned commit: it opens one audio port (`sceAudioOutOpenPort`, BGM, 1024 frames,
+   44100 Hz, stereo, ping-pong int16 buffers), creates its thread with the default affinity and does nothing on suspend or resume.
+   So the app-side pause and the pinning from the keep-alive voice are the whole handling; nothing is re-initialised (D-015). What
+   the port does after a real sleep is still untested: the page logs the mixer's callback counter and longest gap every second, so a
+   mixer that did not survive shows as a counter that stops or a gap that does not close.
 8. **Emitters and the listener** keep Blitz's rhythm: an emitted channel's position is refreshed by `SoundScene::RenderWorld`
    (where the game calls `RenderWorld`, once per rendered frame, with the framelimit-30 rhythm of plan 5; `object.cpp:87-88,
    155-162`, `world.cpp:546-557`) for visible entities only, and by `EntityFreed` just before `FreeEntity` (`object.cpp:22-26`);
@@ -1489,13 +1507,19 @@ the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left t
    the simulation thread. The sound page opens with **L + R + Square**; chords already taken: L + Select (2D page), R + Select
    (sign view), R + Triangle (WALK), Up (fly-through), Start (profile), Select (HUD). Step 4.2's animation view must not use it.
 10. **Build.** `soloud` and `SceAudio_stub` from the VitaSDK package as STACK.md says (nothing vendored, no package installed);
-    `mixer_soloud.cpp` is compiled with `-fno-rtti` like the probe. **What is unverified:** every SoLoud call except the S-4
-    group (`init`, `play(source)`, `isValidVoiceHandle`, `getAudio` / `hasEnded`, backend queries) was written from memory of
-    SoLoud's API and checked only against our own stub: `stop`, `setVolume`, `setPanAbsolute`, `setPause`, `setLooping`,
-    `setMaxActiveVoiceCount`, `setGlobalVolume`, `getActiveVoiceCount`, `getVoiceCount`, `WavStream::loadMem`, deriving
-    `WavStreamInstance` and `WavStream::createInstance`, `AudioSource::setLooping`, `setInaudibleBehavior`. All of them are in
-    `src/engine/audio/mixer_soloud.cpp`: a signature that differs is fixed there only. `setInaudibleBehavior(true, false)` on every
-    source keeps a voice at volume 0 advancing (FMOD mixes silent channels, `game.bb:713, 4057`).
+    `mixer_soloud.cpp` is compiled with `-fno-rtti` like the probe (the package is built without exceptions and RTTI). The package
+    builds upstream SoLoud at one pinned commit (`7b6cb71`, SOLOUD_VERSION 111, no source patches). **Every call in
+    `mixer_soloud.cpp` was checked by the maintainer against that version; not yet built.** Points from that check that the code
+    follows: `getBackendString()` is NULL on the Vita backend (guarded); the backend reports its buffer as 2048 (frames x channels),
+    the log says 1024 frames; `play()` returns the error code 7, not 0, when no voice is free, so the engine treats a handle that is
+    not valid (`isValidVoiceHandle`) as a failure; `getAudio`, `hasEnded` and instance destructors run with SoLoud's non-recursive
+    audio mutex held, so no custom `getAudio` calls SoLoud (the keep-alive voice calls only the platform layer: the clock and the
+    thread id); the mixer always asks for 512 samples per `getAudio` and every sample is written; `setGlobalVolume` is not mutex
+    protected (a benign float race); `setMaxActiveVoiceCount` accepts 1..1023. **Shutdown order:** `deinit()` first (it stops every
+    voice and ends the mixer thread, so nothing mixes a source), then the sources are destroyed while the Soloud object still exists
+    (an `AudioSource` destructor calls stop on it; `Impl` declares `soloud` before `sources`, so it also outlives them). The
+    mono-down-mix stream class derives `WavStreamInstance` (public constructor, virtual `getAudio` called as the base).
+    `setInaudibleBehavior(true, false)` on every source keeps a voice at volume 0 advancing.
 Maximum 32 voices are mixed (plan 12.2: raised from SoLoud's 16); the sound page shows the count the game's events actually reach.
 
 

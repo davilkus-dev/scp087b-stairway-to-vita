@@ -158,11 +158,11 @@ settings table, §19 `deadZone` field).
 
 ## Engine audio follow-ups (M4 step 4.3, D-141 Proposed; added by the worker, 2026-12-03)
 
-- **Ear test decides, after the owner has run the step:** the 3D model assumptions A1-A9 of D-141 (distance law, balance pan, centre
-  at full volume, doppler off); the four `PlaySound` calls of 3D sounds (OB-014, `kPlain3dAtOrigin` in `engine/audio/audio.cpp`);
+- **Ear test decides, after the owner has run the step:** the 3D model assumptions A1-A9 of D-141 (the direction-to-pan curve, doppler off, the 2D versus 3D
+  level at the centre); the four `PlaySound` calls of 3D sounds (OB-014, `kPlain3dAtOrigin` in `engine/audio/audio.cpp`);
   loudness of steps and ambients against the PC game.
-- **If the package differs from what `mixer_soloud.cpp` assumes** (it was never built): fix that one file; the list of calls that
-  S-4 did not prove is in D-141 item 10.
+- **If the package still differs from `mixer_soloud.cpp`** (checked by the maintainer against the pinned commit, never built): fix
+  that one file; D-141 item 10 lists the calls.
 - **If RAM or load time matters later:** Ogg entries could be streamed from the pack through a SoLoud `File` instead of staying
   compressed in RAM (about 20 MiB less, an SD read on the mixer thread); not done, D-141 item 2.
 - **Russian:** `main.cpp` loads `menu`, `game` and `en`; the language switch (M6) must load `ru.pak` (pack id 3) instead and

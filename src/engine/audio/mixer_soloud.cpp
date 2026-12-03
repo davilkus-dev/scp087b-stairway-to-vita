@@ -1,18 +1,21 @@
 // The SoLoud side of the engine audio (M4 step 4.3, D-141 Proposed). The only file that includes SoLoud headers.
 //
-// API used (VitaSDK package `soloud`; the S-4 spike, tools/platform_probe/audio_test.cpp, compiled and ran the first
-// group on the owner's Vita; the second group is long-standing SoLoud API that this change has NOT built -- if a
-// signature differs in the package, this file is the only place to fix):
-//   proven by S-4:  Soloud::init(flags, VITA_HOMEBREW, rate, buffer, channels), getErrorString, getBackendString,
-//                   getBackendSamplerate, getBackendChannels, play(source), isValidVoiceHandle,
-//                   AudioSource::createInstance / mChannels / mBaseSamplerate,
-//                   AudioSourceInstance::getAudio(float *, unsigned) (planar: channel c at buffer + c * requested) /
-//                   hasEnded
-//   not yet built:  Soloud::deinit, play(source, volume, pan, paused), stop, setVolume, setPanAbsolute, setPause,
-//                   setLooping(handle), setMaxActiveVoiceCount, setGlobalVolume, getActiveVoiceCount, getVoiceCount,
-//                   getVersion, AudioSource::setLooping / setInaudibleBehavior, WavStream::loadMem,
-//                   WavStreamInstance (constructor from WavStream *, virtual getAudio)
-// RTTI is off for this file (the package is built without it; the probe does the same).
+// API used: the VitaSDK package `soloud` builds upstream SoLoud at one pinned commit (7b6cb71, SOLOUD_VERSION 111, no
+// source patches, NoExceptions and NoRTTI, the vita_homebrew backend and the null driver). Every call below was
+// **checked by the maintainer against that version, not yet built** (the S-4 spike,
+// tools/platform_probe/audio_test.cpp, ran init, play, isValidVoiceHandle, getAudio / hasEnded and the backend queries
+// on the owner's Vita):
+//   Soloud::init(flags, VITA_HOMEBREW, rate, buffer, channels), deinit, getVersion, getErrorString, getBackendString
+//   (NULL on this backend: guarded), getBackendSamplerate / Channels, play(source, volume, pan, paused, bus), stop,
+//   setVolume, setPanAbsolute, setPause, setLooping(handle, bool), isValidVoiceHandle, setMaxActiveVoiceCount
+//   (1..1023), setGlobalVolume, getActiveVoiceCount, getVoiceCount; AudioSource::createInstance / mChannels /
+//   mBaseSamplerate / setLooping / setInaudibleBehavior; AudioSourceInstance: the old `void getAudio(float *,
+//   unsigned)` (planar, channel stride = the sample count, always 512 from the mixer, every sample must be written) and
+//   `hasEnded`; WavStream::loadMem(data, length, copy, takeOwnership), WavStream::createInstance,
+//   WavStreamInstance(WavStream *) and its getAudio, callable as the base.
+// getAudio, hasEnded and instance destructors run with SoLoud's non-recursive audio mutex held: nothing in them calls
+// SoLoud (the keep-alive voice below calls only the platform layer). RTTI is off for this file (the package is built
+// without it; the probe does the same).
 
 #include "engine/audio/mixer.h"
 
@@ -213,7 +216,7 @@ bool Mixer::Init(unsigned maxActiveVoices, platform::Log &log) {
         log.Flush();
         return false;
     }
-    const char *backend = d.soloud.getBackendString();
+    const char *backend = d.soloud.getBackendString(); // NULL on the Vita backend
     // One more than the game's voices: the keep-alive voice takes one of the active places.
     const SoLoud::result maxResult = d.soloud.setMaxActiveVoiceCount(maxActiveVoices + 1);
     log.Write("AUDIO: SoLoud %u backend=%s %u Hz %u channels buffer=%u frames max_active_voices=%u (set result %d)\n",
@@ -224,7 +227,8 @@ bool Mixer::Init(unsigned maxActiveVoices, platform::Log &log) {
     log.Flush();
     d.keepAlive.reset(new KeepAliveSource(d.shared));
     d.keepAlive->setInaudibleBehavior(true, false);
-    if (d.soloud.play(*d.keepAlive, 1.0f, 0.0f) == 0) {
+    const SoLoud::handle keepAliveVoice = d.soloud.play(*d.keepAlive, 1.0f, 0.0f);
+    if (keepAliveVoice == 0 || !d.soloud.isValidVoiceHandle(keepAliveVoice)) {
         log.Write("AUDIO: FAIL the keep-alive voice did not start\n");
         log.Flush();
         d.soloud.deinit();
@@ -239,7 +243,11 @@ void Mixer::Shutdown() {
     if (!d.ready) {
         return;
     }
-    d.soloud.deinit(); // stops every voice and the backend thread before the sources go
+    // Order: deinit first (it stops every voice and ends the mixer thread, so nothing mixes a source any more), then
+    // the sources go while the Soloud object still exists (Impl declares `soloud` before `sources`, so it is also
+    // destroyed after them). An AudioSource's destructor calls stop on the Soloud object; no voice and no thread is
+    // left to race with it.
+    d.soloud.deinit();
     d.sources.clear();
     d.keepAlive.reset();
     d.ready = false;
@@ -292,8 +300,10 @@ Voice Mixer::Play(int source, float volume, float left, float right, bool startP
     SoLoud::AudioSource &src = *d.sources[static_cast<std::size_t>(source)].source;
     // Created paused, set up, then released: the first buffer is never mixed with the wrong gains (the same order as
     // gxaudio.cpp:202-205, which plays an emitted sound paused, sets its 3D attributes, then unpauses).
+    // play() returns UNKNOWN_ERROR (7), not 0, when no voice is free (only possible when every voice is protected): a
+    // handle that is not valid is a failure.
     const SoLoud::handle voice = d.soloud.play(src, 1.0f, 0.0f, true);
-    if (voice == 0) {
+    if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
         return 0;
     }
     d.soloud.setVolume(voice, volume);
