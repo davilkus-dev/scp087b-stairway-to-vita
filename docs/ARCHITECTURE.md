@@ -1,6 +1,6 @@
 # Architecture
 
-**Status (M5 step 5.1, D-142 Proposed; built by nobody, run by nobody):** the game boots into its run (upper sector, floor 1):
+**Status (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03):** the game boots into its run (upper sector, floor 1):
 the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
 order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
 a second mode of the same host, reached with a chord. Earlier steps: the VPK carries the four asset packs and the baked
@@ -611,7 +611,7 @@ What to look for in the owner's log (`boot.log`): `SHADER: world_skinned ok` and
 instances=8 spider=1 animators=8 (pool 16)`; in the view `ANIM_VIEW: stats instances_drawn=` (up to 8), `bones_uploaded=` (36 per draw),
 `skin_us_avg_per_tick=` and `frame_ms_avg=`.
 
-## The run, the generation and the main loop (M5 step 5.1, D-142 Proposed)
+## The run, the generation and the main loop (M5 step 5.1, D-142 accepted)
 
 Nothing here has been built or run: syntax-checked with the host clang against the Vita headers, and the logic proven on the host
 against the original's text (below). Decisions and the choices the docs did not settle: [D-142](DECISIONS.md).

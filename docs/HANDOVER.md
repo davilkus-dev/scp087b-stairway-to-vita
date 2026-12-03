@@ -119,8 +119,10 @@ culling, the live D-108 profile switch; D-136, accepted) passed on the Vita and 
 D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs, the Start
 prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** **M4 is done (2026-12-03)** (plan §22: 4.1
 collisions and picks with its follow-up, 4.2 animation and GPU skinning with the shared logo, 4.3 engine audio; D-139, D-140,
-D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 34) is merged untested (PENDING_REVIEW); a
-debug sound-page fix (Circle stops every copy) is with the 4.3 worker. **Next: M5, the game logic**, when the owner says so.
+D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 34) and the sound-page fix (PR 39) are merged untested
+(PENDING_REVIEW). **Now: M5, the game logic** (plan §22: 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor
+events, 5.4 set pieces/endings/intro; 5.3 and 5.4 in parallel after 5.2). 5.1 (D-142, accepted) passed on the Vita and is
+merged: the game boots into a generated run; 5.2 is with a worker.
 Note for M5: the respawn pick at `game.bb:5467-5468` keeps `PickedY + 0.5` and the original's commented-out `ResetEntity`
 (the debug walker uses +1.0, D-139 step 4.1b, which is not the game). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.

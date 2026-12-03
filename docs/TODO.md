@@ -123,7 +123,7 @@ decision entry and the owner's test. Listed also in plan §21.
    Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
    tested by the owner after the port, with its own decision entry. Plan §21.
 
-## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 Proposed)
+## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 accepted, passed on the Vita)
 Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); plus a fixed **press
 threshold 0.40** (dead-zoned) for the movement directions only, added after the first console run (a drifting stick held "forward"); the debug scenes' own
 0.2 dead zones are gone. The text below is the owner's rule as written. Checked 2026-12-03: there is **no** dead zone in the product input path (`platform/runtime` passes the raw stick
@@ -146,7 +146,7 @@ settings table, §19 `deadZone` field).
   compressed in RAM (about 20 MiB less, an SD read on the mixer thread); not done, D-141 item 2.
 - **Russian:** `main.cpp` loads `menu`, `game` and `en`; the language switch (M6) must load `ru.pak` (pack id 3) instead and
   rebuild the `SoundBank` (plan 14: unload and reload only when the language changes). `SoundBank` has no `Unload` yet.
-- **M5 hook-up (done in M5 step 5.1, `game/run.cpp`, `game/game_audio.h`; D-142 Proposed):** `SoundScene::RenderWorld` next to the game's `RenderWorld`, `Engine::EndTick` once per tick, `EntityFreed` before
+- **M5 hook-up (done in M5 step 5.1, `game/run.cpp`, `game/game_audio.h`; D-142 accepted):** `SoundScene::RenderWorld` next to the game's `RenderWorld`, `Engine::EndTick` once per tick, `EntityFreed` before
   `FreeEntity`, `SetGamePaused` from the pause screen, `SetMasterVolume` from the settings (M6). The ported `While ChannelPlaying(...)`
   loops at `game.bb:775, 795` become states of the intro sequence.
 - No mixer CPU figure: SoLoud reports none; the page shows the mixer's callback count, longest gap and late callbacks instead.
