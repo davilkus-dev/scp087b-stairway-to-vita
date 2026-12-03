@@ -111,6 +111,19 @@ void FloorStack::SetNoFog(int floornum, bool noFog) {
     }
 }
 
+void FloorStack::Clear(scene::Scene &scene) {
+    for (int i = 0; i < count_; ++i) {
+        if (floors_[i].sign != scene::kNoEntity) {
+            scene.FreeEntity(floors_[i].sign); // FreeEntity room\sign
+        }
+        scene.FreeEntity(floors_[i].entity); // FreeEntity room\mesh
+        floors_[i] = Floor{};
+    }
+    count_ = 0;
+    window_ = FloorWindow{};
+    stats_ = FloorStats{};
+}
+
 scene::EntityId FloorStack::EntityOf(int floornum) const {
     const int i = Find(floornum);
     return i >= 0 ? floors_[i].entity : scene::kNoEntity;

@@ -14,6 +14,8 @@
 #include "engine/scene/vignette.h"
 #include "game/floor_placement.h"
 #include "game/floor_sign.h"
+#include "game/run.h"
+#include "game/run_overlay.h"
 #include "platform/runtime.h"
 
 #include <atomic>
@@ -100,6 +102,11 @@ const char *const kRowNames[kRowCount] = {"alpha sprite", "add sprite",   "multi
 
 constexpr std::uint64_t kStatsIntervalUs = 1000000; // boot.log statistics interval
 
+// The debug seed presets of the run (M5 step 5.1): index 0 is the original's `SeedRnd MilliSecs()`, the others force a
+// seed.
+constexpr std::int32_t kSeedPresets[] = {0, 1, 2, 3, 12345, 87087, 20261203};
+constexpr unsigned kSeedPresetCount = sizeof(kSeedPresets) / sizeof(kSeedPresets[0]);
+
 // --- the sign view (M3 step 3.6; R + Select). DEBUG ONLY: the texts are not the game's (which text a floor shows,
 // game.bb:2058-2096, is M5); they exercise the glyph layout: a number, one glyph, blanks inside, a trailing blank, a
 // lone blank, ten characters (wider than the canvas), 4-5 characters of random looking ASCII 33..122 (Pretext
@@ -130,14 +137,10 @@ const char *SignTextFor(unsigned index, int floornum, char *buf, std::size_t siz
     return buf;
 }
 
+// The sticks arrive with the fixed dead zone already applied (platform/stick.h, M5 step 5.1: one dead zone for the
+// whole product, none of its own here).
 float Deadzone(float v) {
-    constexpr float kDead = 0.2f;
-    const float a = v < 0 ? -v : v;
-    if (a <= kDead) {
-        return 0.0f;
-    }
-    const float scaled = (a - kDead) / (1.0f - kDead);
-    return v < 0 ? -scaled : scaled;
+    return v;
 }
 
 const char *FlyStateName(FlyState s) {
@@ -231,6 +234,19 @@ struct RenderTest::Impl {
     EntityId doorEntity = kNoEntity;
     scene::ViewCull view;
     FlyPath path;
+
+    // M5 step 5.1: the game's run and its 2D layer
+    std::unique_ptr<game::Run> gameRun;
+    game::RunOverlay runOverlay;
+    bool runMode = false; // false: the render test is up
+    unsigned seedPreset = 0;
+    // M5 step 5.1 console finding: the D-pad directions held with Select, the last pad seen and the INPUT log
+    // countdown.
+    std::uint8_t chordPadMask = 0;
+    TestInput lastInput;
+    bool lastMoving = false;
+    int inputLogCountdown = 0;
+    game::Section runSection = game::Section::Upper;
 
     // simulation-thread state
     float posX = kStartX, posY = kStartY, posZ = kStartZ;
@@ -346,6 +362,15 @@ struct RenderTest::Impl {
     void StepWalk(const TestInput &in);
     void ToggleAnimView();
     void RequestProfileSwitch();
+    // M5 step 5.1 (the run)
+    bool BuildRun(bool &ok);
+    void StartGameRun(const char *why);
+    void EnterRunMode();
+    void EnterTestMode();
+    void TickRun(const TestInput &in);
+    void LogInput(const TestInput &in, const game::GameInput &gin);
+    void PublishRunHud();
+    static void RunLogThunk(void *user, const char *line) { static_cast<LogQueue *>(user)->Push("%s", line); }
     static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
     void DrawOverlay();
     void LogSecond(std::uint64_t nowUs);
@@ -667,6 +692,7 @@ void RenderTest::Impl::CullAndPublish() {
     exchange.Publish();
 
     HudState &h = hud.Back();
+    h.runMode = false;
     h.pos[0] = posX;
     h.pos[1] = posY;
     h.pos[2] = posZ;
@@ -916,6 +942,152 @@ void RenderTest::Impl::RequestProfileSwitch() {
                   platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
 }
 
+// --- M5 step 5.1: the game's run
+
+bool RenderTest::Impl::BuildRun(bool &ok) {
+    gameRun = std::make_unique<game::Run>();
+    game::RunSetup setup;
+    setup.resources = resources;
+    setup.audio = audioEngine;
+    setup.exchange = &exchange;
+    setup.log = log;
+    setup.sink = &RunLogThunk;
+    setup.sinkUser = &logQueue;
+    const render::ProfileSettings profile =
+        render::SettingsFor(static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire)));
+    setup.updateWorldEveryNthTick = profile.updateWorldEveryNthTick;
+    if (!gameRun->Init(setup)) {
+        ok = false;
+        return false;
+    }
+    return true;
+}
+
+// Starts a run of the chosen section with the chosen seed (index 0 of the presets is `SeedRnd MilliSecs()`), on the
+// calling thread (the main thread at boot, the simulation thread for the chords).
+void RenderTest::Impl::StartGameRun(const char *why) {
+    const std::int32_t preset = kSeedPresets[seedPreset];
+    const bool forced = preset != 0;
+    const std::int32_t seed = forced ? preset : game::Run::MilliSecs();
+    inputLogCountdown = 0; // an INPUT line on the first tick of the new run
+    logQueue.Push("GAME: %s: new run section=%s seed=%d (%s)", why, game::SectionName(runSection),
+                  static_cast<int>(seed), forced ? "forced preset" : "MilliSecs");
+    gameRun->StartRun(runSection, seed, forced);
+}
+
+void RenderTest::Impl::EnterRunMode() {
+    runMode = true;
+    const auto profile = static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire));
+    gameRun->SetUpdateWorldEveryNthTick(render::SettingsFor(profile).updateWorldEveryNthTick);
+    gameRun->SetSuspended(false);
+    logQueue.Push("MODE: run (L+R+Triangle: render test)");
+}
+
+void RenderTest::Impl::EnterTestMode() {
+    runMode = false;
+    gameRun->SetSuspended(true); // the voices of the run wait
+    logQueue.Push("MODE: render test (L+R+Triangle: back to the run)");
+    CullAndPublish();
+}
+
+// One tick of the RUN mode: the debug chords (Select held), then the game's own tick.
+// Console finding of 2026-12-03: the raw sticks, the dead-zoned left magnitude and whether the game got a movement key,
+// once at the start of a run (the countdown is 0) and every 10 s, so that a run that walks by itself shows its rest
+// values.
+void RenderTest::Impl::LogInput(const TestInput &in, const game::GameInput &gin) {
+    lastInput = in;
+    lastMoving = gin.forward || gin.back || gin.left || gin.right;
+    if (inputLogCountdown > 0) {
+        --inputLogCountdown;
+        return;
+    }
+    inputLogCountdown = 600; // 10 s of ticks
+    const float mag = std::sqrt(in.moveX * in.moveX + in.moveY * in.moveY);
+    logQueue.Push("INPUT: left raw=%u,%u right raw=%u,%u left_mag=%.3f moving=%d", static_cast<unsigned>(in.rawLX),
+                  static_cast<unsigned>(in.rawLY), static_cast<unsigned>(in.rawRX), static_cast<unsigned>(in.rawRY),
+                  static_cast<double>(mag), lastMoving ? 1 : 0);
+}
+
+void RenderTest::Impl::TickRun(const TestInput &in) {
+    if ((in.pressed & kButtonTriangle) != 0 && in.lHeld && in.rHeld) {
+        EnterTestMode();
+        return;
+    }
+    game::GameInput gin = in.game;
+    const bool selectHeld = (in.held & kButtonSelect) != 0;
+    // The D-pad is also the chords' key: a direction held with Select stays off until it is released (game_input.h).
+    game::ApplyChordMask(gin, chordPadMask, selectHeld);
+    LogInput(in, gin);
+    if (selectHeld) {
+        // Select is the modifier of the debug tools: the player stands still and the buttons belong to the chords.
+        gin.sprint = gin.interact = gin.pauseHit = false;
+        // Floor numbers grow downwards (floor 0 is the top): Up goes up the stairs (a lower number), Down goes deeper.
+        int delta = 0;
+        if ((in.pressed & kButtonUp) != 0) {
+            delta = -1;
+        }
+        if ((in.pressed & kButtonDown) != 0) {
+            delta = 1;
+        }
+        if ((in.pressed & kButtonRight) != 0) {
+            delta = 10; // deeper
+        }
+        if ((in.pressed & kButtonLeft) != 0) {
+            delta = -10; // up
+        }
+        if (delta != 0) {
+            gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
+        }
+        if ((in.pressed & kButtonCross) != 0) {
+            StartGameRun("debug restart");
+        }
+        if ((in.pressed & kButtonCircle) != 0) {
+            seedPreset = (seedPreset + 1) % kSeedPresetCount;
+            StartGameRun("debug seed");
+        }
+        if ((in.pressed & kButtonSquare) != 0) {
+            runSection = static_cast<game::Section>((static_cast<int>(runSection) + 1) % game::kSectionCount);
+            StartGameRun("debug section");
+        }
+        if ((in.pressed & kButtonTriangle) != 0) {
+            gameRun->DebugSetHudShown(!gameRun->DebugHudShown());
+        }
+    }
+    gameRun->Tick(gin);
+    if (gameRun->QuitRequested()) {
+        // The pause screen's quit (game.bb:953-956): the main menu is M6, so for now it starts the next run.
+        gameRun->ClearQuitRequest();
+        StartGameRun("quit from the pause screen (the main menu is M6)");
+    }
+}
+
+void RenderTest::Impl::PublishRunHud() {
+    HudState &h = hud.Back();
+    h.runMode = true;
+    gameRun->FillHud(h.run);
+    h.run.rawLX = lastInput.rawLX;
+    h.run.rawLY = lastInput.rawLY;
+    h.run.rawRX = lastInput.rawRX;
+    h.run.rawRY = lastInput.rawRY;
+    h.run.leftX = lastInput.moveX;
+    h.run.leftY = lastInput.moveY;
+    h.run.rightX = lastInput.lookX;
+    h.run.rightY = lastInput.lookY;
+    h.run.leftMag = std::sqrt(lastInput.moveX * lastInput.moveX + lastInput.moveY * lastInput.moveY);
+    h.run.moving = lastMoving;
+    h.overlay = OverlayState{};
+    h.sound.open = false;
+    h.floors = gameRun->Floors();
+    h.playerFloor = h.run.playerFloor;
+    h.profile = static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire));
+    h.ticks = ticks;
+    h.signView = h.signWalk = false;
+    h.walk.active = false;
+    h.anim.active = false;
+    h.flyState = FlyState::Idle;
+    hud.Publish();
+}
+
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
@@ -941,9 +1113,23 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
     if (!d.sound.Init(d.audioEngine, *d.scene, d.camera, log)) { // M4 step 4.3: the listener and the sound page
         return false;
     }
-    // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
-    // this function returns (the caller hands over with a release store).
-    d.CullAndPublish();
+    // M5 step 5.1: the game's run is the default mode. If it cannot start (a FAIL line says why) the render test is
+    // shown instead, so that the debug views still work.
+    bool runOk = false;
+    {
+        bool ignored = true;
+        runOk = d.BuildRun(ignored) && d.runOverlay.Init(resources, enterButton, log);
+    }
+    if (runOk) {
+        d.runMode = true;
+        d.StartGameRun("boot (the original starts in the upper sector)"); // publishes the run's first snapshot
+        d.PublishRunHud();
+    } else {
+        log.Write("GAME: the run did not start; the render test is shown instead (debug host)\n");
+        // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
+        // this function returns (the caller hands over with a release store).
+        d.CullAndPublish();
+    }
     log.Write("RENDER_TEST: init ok profile=%s msaa=%d vsync_interval=%d entities=%d items_in_first_snapshot=%u "
               "cameras=%u\n",
               platform::ClockProfileName(profile), d.renderer.Samples(), d.renderer.VsyncInterval(),
@@ -971,6 +1157,15 @@ void RenderTest::Tick(const TestInput &rawInput) {
         return;
     }
     ++d.ticks;
+    if (d.runMode) { // M5 step 5.1: the game
+        d.TickRun(rawInput);
+        return;
+    }
+    if (d.gameRun != nullptr && d.gameRun->Ready() && (rawInput.pressed & kButtonTriangle) != 0 && rawInput.lHeld &&
+        rawInput.rHeld) {
+        d.EnterRunMode(); // L + R + Triangle: back to the run (before any view takes the pad)
+        return;
+    }
     // M4 step 4.3: the engine audio page (L + R + Square) takes the pad while it is open; `in` is what is left.
     TestInput in = rawInput;
     d.sound.Tick(in, *d.scene, d.logQueue);
@@ -1126,6 +1321,10 @@ void RenderTest::Publish() {
     if (!ready_) {
         return;
     }
+    if (d.runMode) {
+        d.PublishRunHud(); // the run publishes its own frames inside Tick, at game.bb:1283
+        return;
+    }
     d.CullAndPublish();
 }
 
@@ -1152,6 +1351,10 @@ void RenderTest::SetAudio(audio::Engine *engine) {
 }
 
 void RenderTest::Impl::DrawOverlay() {
+    if (shownHud.runMode) { // M5 step 5.1: the game's 2D layer and the debug lines of its tools
+        runOverlay.Draw(shownHud.run);
+        return;
+    }
     // M4 step 4.3: the engine audio page (draws nothing while it is closed; while it is open it has the screen)
     SoundTest::Draw(font, shownHud.sound);
     overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
@@ -1290,22 +1493,22 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
     const double seconds = static_cast<double>(nowUs - windowStartUs) / 1000000.0;
     const render::FrameStats &st = renderer.Stats();
     log->Write(
-        "RENDER_TEST: stats profile=%s msaa=%d vsync=%d fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f "
+        "RENDER_TEST: stats mode=%s profile=%s msaa=%d vsync=%d fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f "
         "draws=%.0f tris=%.0f | floors active=%.1f drawn=%.1f window_hidden=%.1f span=%.1f frustum=%.1f fog=%.1f "
         "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
         "skipped=%u dropped=%u log_dropped=%u | 2d page=%d blur=%.2f gamma=%.2f picture=%d text=%d lang=%s fade=%.2f "
         "blur_drawn=%d history_copied=%d | signs drawn=%.1f glyph_quads=%.1f sign_view=%d floor=%d face=%s dist=%.2f\n",
-        platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
-        static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0, static_cast<double>(a.maxUs) / 1000.0,
-        a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive), a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow),
-        a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog), a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum),
-        a.Avg(a.culledFog), shownHud.playerFloor, shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState),
-        st.surfacesSkipped, st.itemsDropped, logQueue.Dropped(), shownHud.overlay.open ? 1 : 0,
-        static_cast<double>(kBlurPresets[shownHud.overlay.blur]), static_cast<double>(renderer.DisplayGamma()),
-        shownHud.overlay.picture, shownHud.overlay.text, shownHud.overlay.russian ? "ru" : "en",
-        static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0, st.historyCopied ? 1 : 0,
-        a.Avg(a.signsDrawn), a.Avg(a.glyphQuads), shownHud.signView ? 1 : 0, shownHud.signFloor, shownHud.signFace,
-        static_cast<double>(shownHud.signDist));
+        shownHud.runMode ? "run" : "test", platform::ClockProfileName(shownHud.profile), renderer.Samples(),
+        renderer.VsyncInterval(), static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0,
+        static_cast<double>(a.maxUs) / 1000.0, a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive),
+        a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow), a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog),
+        a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum), a.Avg(a.culledFog), shownHud.playerFloor,
+        shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState), st.surfacesSkipped, st.itemsDropped,
+        logQueue.Dropped(), shownHud.overlay.open ? 1 : 0, static_cast<double>(kBlurPresets[shownHud.overlay.blur]),
+        static_cast<double>(renderer.DisplayGamma()), shownHud.overlay.picture, shownHud.overlay.text,
+        shownHud.overlay.russian ? "ru" : "en", static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0,
+        st.historyCopied ? 1 : 0, a.Avg(a.signsDrawn), a.Avg(a.glyphQuads), shownHud.signView ? 1 : 0,
+        shownHud.signFloor, shownHud.signFace, static_cast<double>(shownHud.signDist));
     if (shownHud.anim.active) {
         // M4 step 4.2: what the animation view costs. Instances drawn and bones uploaded are the render thread's
         // averages per frame over the second; the skinning time is the simulation thread's (the poses of the last 60

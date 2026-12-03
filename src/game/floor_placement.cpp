@@ -47,10 +47,6 @@ SignPlacement PlaceSign(int floornum) {
     return p;
 }
 
-int PlayerFloorAtY(float colliderY) {
-    return core::blitz::ToInt((-colliderY - 0.3f) / 2.0f + 0.1f);
-}
-
 scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, const scene::ModelGeometry &geometry,
                                 int floornum) {
     const scene::EntityId entity = scene.CreateModel(room); // game.bb:2044 CopyMesh: shares the GPU mesh (D-135)

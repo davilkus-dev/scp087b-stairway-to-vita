@@ -33,11 +33,18 @@ void KeepScreenAwake() {
 }
 
 int InitPad() {
-    return sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
+    const int status = sceCtrlSetSamplingMode(SCE_CTRL_MODE_ANALOG);
+    // One blocking read, so that the analogue sampling is running and the first Peek of the first tick sees real data
+    // (console finding of 2026-12-03: a stick that was never read must not count as pushed).
+    SceCtrlData first{};
+    sceCtrlReadBufferPositive(0, &first, 1);
+    return status;
 }
 
 PadState ReadPad() {
+    // A stick that was never read is CENTRED (128), not 0: the byte 0 is the full up-left deflection (-1.0).
     SceCtrlData sample{};
+    sample.lx = sample.ly = sample.rx = sample.ry = 128;
     if (sceCtrlPeekBufferPositive(0, &sample, 1) <= 0) {
         return {};
     }

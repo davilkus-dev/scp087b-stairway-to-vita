@@ -1,0 +1,710 @@
+#include "game/run.h"
+
+#include "core/blitz_math.h"
+#include "engine/audio/audio.h"
+#include "engine/audio/sound_scene.h"
+#include "engine/collision/world.h"
+#include "engine/render/mesh.h"
+#include "engine/render/resource_set.h"
+#include "engine/scene/scene.h"
+#include "engine/scene/view_cull.h"
+#include "engine/scene/vignette.h"
+#include "game/collision_types.h"
+#include "game/death.h"
+#include "game/enemies.h"
+#include "game/floor_placement.h"
+#include "game/game_audio.h"
+#include "game/game_context.h"
+#include "game/generation.h"
+#include "game/glimpses.h"
+#include "game/player_loop.h"
+#include "game/resources.h"
+#include "game/sounds.h"
+#include "game/state.h"
+#include "game/teleport.h"
+#include "game/update_floors.h"
+#include "platform/runtime.h"
+
+#include <cstdio>
+#include <cstring>
+#include <new>
+
+namespace game {
+namespace {
+
+// game.bb:488-491 and 805-806: the player's pivot.
+constexpr float kPivotStartX = -2.5f, kPivotStartY = -1.3f, kPivotStartZ = -0.5f; // 489 (before the run starts)
+constexpr float kStartX = -2.5f, kStartZ = -0.5f;                                 // 805 (y is ColliderDefaultY)
+constexpr float kLowerX = 7.7f, kLowerY = -98.5f, kLowerZ = -13.0f;               // 811
+constexpr float kSecondX = 0.5f, kSecondY = -280.5f, kSecondZ = -0.5f;            // 817
+
+} // namespace
+
+struct Run::Impl {
+    // --- what the run owns
+    std::unique_ptr<scene::Scene> scene;
+    std::unique_ptr<collision::World> world;
+    FloorStack floors;
+    scene::ViewCull view;
+    render::Mesh cube;
+    bool cubeBuilt = false;
+    GameResources res;
+    GameState state;
+    Sounds snd;
+    GameAudio audio;
+    std::unique_ptr<audio::SoundScene> soundScene;
+    core::blitz::Random rng;
+    PlayerSettings cfg;
+    GameLog log;
+    scene::SnapshotExchange *exchange = nullptr;
+    int everyNth = 1;
+    bool ready = false;
+
+    // --- the run in progress
+    Section section = Section::Upper;
+    std::int32_t seed = 0;
+    bool seedForced = false;
+    scene::EntityId doorEntity = scene::kNoEntity, labelEntity = scene::kNoEntity; // CreateMap's door and label cubes
+    std::uint32_t ticks = 0;
+    bool doRender = true;
+    // the pause screen: one pass of its loop every 20 ms (`Delay 20`, game.bb:921) = 50 per second: the accumulator
+    // adds 50 per 1/60 s tick and a pass costs 60 (units of 1/3 ms)
+    int pauseAccum = 0;
+    bool startHit = false;         // KeyHit(1) latched until the next call that reads it
+    bool pauseLoopEntered = false; // the first paused tick has run the iteration's IntroLight; the loop passes do not
+    bool quitArmed = false;        // the enter button must be let go once after the pause screen opens (D-142)
+    bool quitRequested = false;
+    bool suspended = false;
+    bool debugHud = true;
+    bool cantPauseShown = false;
+    int cantPauseGrey = 0;
+    int floorsBuilt = 0;
+
+    // --- the Host of player_loop.h over the scene, the audio and the RNG
+    struct LoopHost {
+        Impl &d;
+        int Rand(int from, int to) { return d.rng.Rand(from, to); }
+        float ColliderX() { return d.scene->EntityX(d.state.collider); }
+        float ColliderY() { return d.scene->EntityY(d.state.collider); }
+        float ColliderZ() { return d.scene->EntityZ(d.state.collider); }
+        float ColliderYaw() { return d.scene->EntityYaw(d.state.collider); }
+        void MoveCollider(float x, float y, float z) { d.scene->MoveEntity(d.state.collider, x, y, z); }
+        void TurnCollider(float p, float y, float r) { d.scene->TurnEntity(d.state.collider, p, y, r); }
+        void RotateCollider(float p, float y, float r) { d.scene->RotateEntity(d.state.collider, p, y, r); }
+        void PositionCamera(float x, float y, float z) { d.scene->PositionEntity(d.state.camera, x, y, z); }
+        void MoveCamera(float x, float y, float z) { d.scene->MoveEntity(d.state.camera, x, y, z); }
+        void TurnCamera(float p, float y, float r) { d.scene->TurnEntity(d.state.camera, p, y, r); }
+        void RotateCamera(float p, float y, float r) { d.scene->RotateEntity(d.state.camera, p, y, r); }
+        void CameraZoom(float zoom) { d.scene->CameraZoom(d.state.camera, zoom); }
+        void CameraFogRange(float near, float far) { d.scene->CameraFogRange(d.state.camera, near, far); }
+        void AmbientLight(float v) { d.scene->AmbientLight(v, v, v); }
+        void UpdateBlur(float power) { d.scene->UpdateBlur(power); }
+        audio::ChannelId PlaySound(audio::SoundId sound) { return d.audio.PlaySound(sound); }
+        bool ChannelPlaying(audio::ChannelId channel) { return d.audio.ChannelPlaying(channel); }
+        void ChannelVolume(audio::ChannelId channel, float volume) { d.audio.ChannelVolume(channel, volume); }
+        void LoopSound(audio::SoundId sound) { d.audio.LoopSound(sound); }
+        void EmitSoundCollider(audio::SoundId sound) { d.audio.EmitSound(sound, *d.scene, d.state.collider); }
+        void EmitSoundAmbient(audio::SoundId sound) { d.audio.EmitSound(sound, *d.scene, d.state.SoundEmitter); }
+        void PositionSoundEmitter(float x, float y, float z) { d.scene->PositionEntity(d.state.SoundEmitter, x, y, z); }
+        int CountCollisions() { return d.world->CountCollisions(d.state.collider); }
+        float CollisionY(int i) { return d.world->CollisionY(d.state.collider, i); }
+    };
+
+    GameContext Context() { return GameContext{state, *scene, *world, floors, rng, audio, snd, res, cfg, log}; }
+
+    ~Impl() {
+        if (cubeBuilt) {
+            render::DestroyMesh(cube);
+        }
+    }
+
+    bool KeyHitStart() { // KeyHit(1): the presses since the last call
+        const bool hit = startHit;
+        startHit = false;
+        return hit;
+    }
+
+    void ResetState();
+    void TearDown();
+    bool BuildFloors();
+    void PublishFrame();
+    void PauseStep(const GameInput &in);
+    void Tick(const GameInput &in);
+    void StartRun(Section sec, std::int32_t sd, bool forced);
+    void LogActs();
+};
+
+// The Globals at their values at program start (game.bb:405-711), except the player's settings and the entities that
+// the whole program keeps (the camera, the collider, the sound emitter, the vignette). A placement new: GameState is
+// large and the simulation thread's stack is 64 KiB.
+void Run::Impl::ResetState() {
+    const float sensitivity = state.Sensitivity;
+    const scene::EntityId camera = state.camera, collider = state.collider, emitter = state.SoundEmitter,
+                          vignette = state.vignette;
+    state.~GameState();
+    new (&state) GameState();
+    state.Sensitivity = sensitivity;
+    state.camera = camera;
+    state.collider = collider;
+    state.SoundEmitter = emitter;
+    state.vignette = vignette;
+}
+
+// What RestartGame does with the entities of the old run (game.bb:5349-5368), and for the debug restart also the door
+// and label cubes (DEVIATION(D-142): the original leaks a new pair at every CreateMap; two identical cubes in the same
+// place change nothing, and the entity pool of this port is finite).
+void Run::Impl::TearDown() {
+    if (!ready) {
+        return;
+    }
+    for (int k = 0; k < state.glimpses.Size(); ++k) {
+        audio.EntityFreed(*scene, state.glimpses[k].obj);
+        scene->FreeEntity(state.glimpses[k].obj);
+    }
+    state.glimpses.Clear();
+    for (int k = 0; k < state.objects.Size(); ++k) {
+        audio.EntityFreed(*scene, state.objects[k].mesh);
+        scene->FreeEntity(state.objects[k].mesh);
+    }
+    state.objects.Clear();
+    for (int k = 0; k < state.enemies.Size(); ++k) {
+        const Enemy &e = state.enemies[k];
+        audio.EntityFreed(*scene, e.obj);
+        scene->FreeEntity(e.obj);
+        audio.EntityFreed(*scene, e.collider);
+        scene->FreeEntity(e.collider);
+        audio.EntityFreed(*scene, e.soundemitter);
+        scene->FreeEntity(e.soundemitter);
+    }
+    state.enemies.Clear();
+    for (int n = 0; n <= kFloorAmount; ++n) {
+        const scene::EntityId e = floors.EntityOf(n);
+        if (e != scene::kNoEntity) {
+            world->SetPickWhenHidden(e, false);
+        }
+    }
+    floors.Clear(*scene);
+    scene->FreeEntity(doorEntity);
+    scene->FreeEntity(labelEntity);
+    doorEntity = labelEntity = scene::kNoEntity;
+    audio.StopChannel(state.MusicChannel);
+    audio.StopChannel(state.SoundChannel);
+    audio.StopChannel(state.ChaseChannel);
+    audio.StopChannel(state.BreathChannel);
+    audio.StopChannel(state.StepChannel);
+}
+
+// game.bb:2271-2288 (the door and the label) and the CreateFloor calls of 2554-2745, from the plan.
+bool Run::Impl::BuildFloors() {
+    const MapPlan &plan = state.plan;
+    const DoorAndLabel dl = CreateDoorAndLabel(*scene, res.cube, res.cubeGeometry, res.doorTexture, res.labelTexture);
+    doorEntity = dl.door;
+    labelEntity = dl.label;
+    state.door = dl.door; // the globals `door` and `label` (501) get their handles here
+    state.label = dl.label;
+    floorsBuilt = 0;
+    bool ok = true;
+    for (int i = 0; i <= kFloorAmount; ++i) {
+        const FloorPlan &fp = plan.floors[i];
+        if (fp.room == Room::None) {
+            continue;
+        }
+        FloorRoom room;
+        if (!LookupFloorRoom(res, fp.room, room)) {
+            log.Write("GAME: FAIL the mesh of floor %d (%s) is not in the loaded set", i, RoomName(fp.room));
+            ok = false;
+            continue;
+        }
+        if (!floors.AddFloor(*scene, room, i, fp.hasSign ? fp.sign : nullptr)) {
+            log.Write("GAME: FAIL floor %d was not added (entity pool or floor stack full)", i);
+            ok = false;
+            continue;
+        }
+        world->SetPickWhenHidden(floors.EntityOf(i), true); // picks see the floors the window hides (D-139 item 6)
+        ++floorsBuilt;
+    }
+    return ok;
+}
+
+// RenderWorld (game.bb:1283): the audio side effects of RenderWorld, then the culling layers and the snapshot for the
+// render thread. The floor window follows PlayerFloor.
+void Run::Impl::PublishFrame() {
+    audio.RenderWorld(*scene);
+    view.Begin(scene->WorldTransform(state.camera), *scene->Camera(state.camera), scene->CameraCount());
+    floors.Update(*scene, view, state.PlayerFloor);
+    if (exchange != nullptr) {
+        scene->Publish(exchange->Back());
+        exchange->Publish();
+    }
+}
+
+void Run::Impl::LogActs() {
+    // The non-zero FloorActions of the map in a few lines: "floor:ACT/timer". Not a comparison with the PC (the seed
+    // differs), a record for the owner's notes.
+    char line[176];
+    int len = 0;
+    int lines = 0;
+    line[0] = '\0';
+    for (int i = 0; i <= kFloorAmount; ++i) {
+        const int act = state.plan.floorActions[i];
+        if (act == 0 || (state.plan.floorTimer[i] == 0 && act != ACT_TRANSITION)) {
+            continue;
+        }
+        char item[40];
+        const int n = std::snprintf(item, sizeof item, " %d:%s/%d", i, ActName(act), state.plan.floorTimer[i]);
+        if (len + n >= static_cast<int>(sizeof line) - 1) {
+            log.Write("GAME: acts%s", line);
+            ++lines;
+            len = 0;
+            line[0] = '\0';
+        }
+        std::memcpy(line + len, item, static_cast<std::size_t>(n) + 1);
+        len += n;
+    }
+    if (len > 0 && lines < 8) {
+        log.Write("GAME: acts%s", line);
+    }
+}
+
+// --- game.bb:707-849 for one section
+void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
+    TearDown();
+    ResetState();
+    section = sec;
+    seed = sd;
+    seedForced = forced;
+    ticks = 0;
+    pauseAccum = 0;
+    startHit = false;
+    quitArmed = false;
+    quitRequested = false;
+    cantPauseShown = false;
+    pauseLoopEntered = false;
+    GameContext g = Context();
+    audio.SetGamePaused(false);
+
+    // 486, 678: the lights and the fog before the first tick
+    scene->AmbientLight(static_cast<float>(cfg.Brightness + 34), static_cast<float>(cfg.Brightness + 34),
+                        static_cast<float>(cfg.Brightness + 34));
+    scene->CameraFogRange(state.camera, 1.0f, 6.3f);
+    scene->CameraZoom(state.camera, 1.0f);
+    // 489-491 (and RestartGame 5376-5379): the pivot of the player at the pre-run place
+    scene->EntityType(state.collider, 0);
+    scene->PositionEntity(state.collider, kPivotStartX, kPivotStartY, kPivotStartZ);
+    scene->EntityRadius(state.collider, state.ColliderXRadius, state.ColliderYRadius);
+    scene->EntityType(state.collider, hit_player);
+
+    // 402, 707
+    rng.Seed(seed);
+    state.AmbientTimer = rng.Rand(500, 2000);
+
+    // 716-720: CreateMap, then CreateGlimpses
+    CreateMap(rng, section, state.plan);
+    const bool floorsOk = BuildFloors();
+    CreateGlimpses(rng, section, state.plan);
+    CreateGlimpseSprites(g);
+
+    // 729-801: the intro (the "Press SPACEBAR" screen and the intro pictures) is step 5.4; the run starts as with
+    // skipintro on (the original does the same when the launcher's "Skip intro" is set, 761).
+    // 805-823: the start position
+    scene->EntityType(state.collider, hit_map);
+    scene->PositionEntity(state.collider, kStartX, state.ColliderDefaultY, kStartZ);
+    scene->TurnEntity(state.collider, 0.0f, -90.0f, 0.0f);
+    scene->EntityType(state.collider, hit_player);
+    if (IsLowerSector(section)) {
+        scene->PositionEntity(state.collider, kLowerX, kLowerY, kLowerZ); // no ResetEntity: as the original
+        state.GameStarted = true;
+        state.DeepMusicON = true;
+    }
+    if (IsSecondArea(section)) {
+        scene->PositionEntity(state.collider, kSecondX, kSecondY, kSecondZ);
+        scene->MoveEntity(state.collider, 0.0f, 0.1f, 0.0f);
+        scene->RotateEntity(state.collider, 0.0f, -90.0f, 0.0f);
+        state.GameStarted = true;
+        state.DeepMusicON = true;
+    }
+    state.PlayerFloor = PlayerFloorAtY(scene->EntityY(state.collider)); // 827
+    state.collider_oldy = scene->EntityY(state.collider);
+    // 847
+    state.MatchTimer = rng.Rand(15600, 30000);
+
+    log.Write("GAME: run start section=%s seed=%d%s floors=%d glimpses=%d entities=%d ambient_timer=%d match_timer=%d "
+              "player_floor=%d%s",
+              SectionName(section), static_cast<int>(seed), forced ? " (forced)" : " (MilliSecs)", floorsBuilt,
+              state.glimpses.Size(), scene->EntityCount(), state.AmbientTimer, state.MatchTimer, state.PlayerFloor,
+              floorsOk ? "" : " FAIL: some floors are missing");
+    LogActs();
+    // The first snapshot, which the render thread draws until the first Tick publishes. The original's first rendered
+    // frame is the first tick's, with introtimer = 150: ambient 0 and fog 0.1 .. 0.1 (game.bb:882-884), i.e. black; the
+    // same two commands here keep a bright frame of the stairwell from the origin off the screen at the start.
+    scene->AmbientLight(0.0f, 0.0f, 0.0f);
+    scene->CameraFogRange(state.camera, 0.1f, 0.1f);
+    PublishFrame();
+}
+
+// --- game.bb:887-934: one pass of `While IsPaused`
+void Run::Impl::PauseStep(const GameInput &in) {
+    GameState &s = state;
+    // 889-891: Cls, RenderWorld, UpdateBlur(0.97), BlurTimer = 250. (The texts of 892-918 are drawn by the render
+    // thread from the HUD: game/run_overlay.cpp.) The blur is applied before the snapshot so that the renderer copies
+    // this frame into the history, as the original's UpdateBlur does after its RenderWorld.
+    scene->UpdateBlur(0.97f);
+    s.BlurTimer = 250.0f;
+    PublishFrame();
+    // 920-933
+    if (s.PauseTimer > 200) {
+        s.PauseBool = true;
+    } else if (s.PauseTimer < 100) {
+        s.PauseBool = false;
+    }
+    if (s.PauseBool) {
+        s.PauseTimer = s.PauseTimer - 1;
+    } else {
+        s.PauseTimer = s.PauseTimer + 1;
+    }
+    // 935-947: KeyDown(12) and KeyDown(13), "-" and "=" (D-pad left and right). PutINIValue is the settings of M6.
+    if (in.sensitivityDown) {
+        s.Sensitivity = s.Sensitivity - 0.01f;
+        s.SensTimer =
+            core::blitz::ToInt(core::blitz::Min(250.0f, core::blitz::Max(150.0f, static_cast<float>(s.SensTimer + 2))));
+        if (s.SensTimer == 250) {
+            s.Sensitivity = s.Sensitivity - 0.04f;
+        }
+    }
+    if (in.sensitivityUp) {
+        s.Sensitivity = s.Sensitivity + 0.01f;
+        s.SensTimer =
+            core::blitz::ToInt(core::blitz::Min(250.0f, core::blitz::Max(150.0f, static_cast<float>(s.SensTimer + 2))));
+        if (s.SensTimer == 250) {
+            s.Sensitivity = s.Sensitivity + 0.04f;
+        }
+    }
+    s.Sensitivity = core::blitz::Max(0.1f, core::blitz::Min(10.0f, s.Sensitivity));
+    s.SensTimer = core::blitz::ToInt(core::blitz::Max(0.0f, static_cast<float>(s.SensTimer - 1)));
+    // 949-952: KeyHit(1) ends the pause
+    if (KeyHitStart()) {
+        s.IsPaused = false;
+        s.PauseTimer = 0;
+        audio.SetGamePaused(false);
+    }
+    // 953-956: KeyDown(57) quits. DEVIATION(D-142): the enter button must have been up once since the pause screen
+    // opened, so that a Cross that is still held from the game (interact) cannot quit by accident.
+    if (!in.quitHeld) {
+        quitArmed = true;
+    }
+    if (in.quitHeld && quitArmed) {
+        s.QUIT = false;
+        s.IsPaused = false;
+        quitRequested = true;
+        audio.SetGamePaused(false);
+    }
+}
+
+// --- one pass of `While QUIT`, game.bb:852-1865 (solo)
+void Run::Impl::Tick(const GameInput &in) {
+    GameState &s = state;
+    LoopHost host{*this};
+    GameContext g = Context();
+    ++ticks;
+    startHit = startHit || in.pauseHit;
+
+    // 870-885: the match lights up. The pause loop of 887-934 runs INSIDE one iteration, after this block, so a pause
+    // runs it once (on its first tick) and the loop's own passes do not.
+    if (!(s.IsPaused && pauseLoopEntered)) {
+        IntroLight(s, host, snd, cfg);
+    }
+
+    // 887-934: While IsPaused. Each tick that has a pass due runs one; the loop ends inside a pass, and the rest of the
+    // iteration (the code after the loop) then runs in the same tick.
+    if (s.IsPaused) {
+        pauseLoopEntered = true;
+        pauseAccum += 50; // 50 per 1/60 s; a pass costs 60: 50 passes per second (Delay 20)
+        if (pauseAccum >= 60) {
+            pauseAccum -= 60;
+            PauseStep(in);
+        }
+        if (s.IsPaused || !s.QUIT) {
+            audio.EndTick();
+            return;
+        }
+        pauseLoopEntered = false;
+    }
+
+    // 936-961: Esc
+    if (KeyHitStart()) {
+        if (s.KillTimer == 0) {
+            const bool timerRunning =
+                s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount && s.FloorTimer(s.PlayerFloor) > 1;
+            if (timerRunning && s.GameStarted) {
+                s.PauseTimer = 150; // "Can't pause on this floor" (the text is drawn by the overlay)
+            } else {
+                s.IsPaused = true;
+                s.PauseTimer = 100;
+                pauseAccum = 10; // the first pass of the loop is not delayed: it runs on the next tick
+                pauseLoopEntered = false;
+                quitArmed = !in.quitHeld;
+                audio.SetGamePaused(true);
+            }
+        }
+    }
+
+    // 963-995: the frame limit as the D-108 profile (UpdateWorld and RenderWorld every Nth tick)
+    doRender = (s.elapsedloops % everyNth) == 0;
+    s.elapsedloops = s.elapsedloops + 1;
+
+    // 1008-1040: the music, PlayerFloor, the fog breathing
+    MusicAndFog(s, host, snd);
+    // 1041-1122: sprint, stamina, the match flicker, stamina regeneration
+    float speedMultiplier = SprintAndStamina(s, host, in, snd, cfg);
+    // 1124-1208: movement
+    Movement(s, host, in, snd, speedMultiplier);
+    // 1209-1211
+    UpdateEnemies(g);
+    // 1213-1262: the input history, gravity, the floor contact, ambient sounds, the fall
+    GravityAndSounds(s, host, snd, speedMultiplier);
+    // 1264-1267
+    UpdateFloors(g);
+    UpdateGlimpses(g);
+    // 1269
+    if (s.KillTimer > 0) {
+        Kill(g);
+    }
+    // 1283: If DoRender Then UpdateWorld : RenderWorld
+    const bool renderedThisTick = doRender;
+    if (doRender) {
+        world->UpdateWorld();
+    }
+    // 1285-1302 comes right after RenderWorld; the snapshot is taken after it so that it carries this tick's UpdateBlur
+    // (the renderer draws the frame, then copies it into the blur history).
+    BlurByState(s, host);
+    if (renderedThisTick) {
+        PublishFrame();
+    }
+
+    // 1843-1848: "Can't pause on this floor": the grey is the value before the decrement
+    cantPauseShown = s.PauseTimer > 0 && !s.IsPaused;
+    cantPauseGrey = s.PauseTimer;
+    if (cantPauseShown) {
+        s.PauseTimer = s.PauseTimer - 1;
+    }
+    // 1850-1854
+    if (!s.IsPaused) {
+        MouseLook(s, host, LookStickToMouseSpeed(in.lookX), LookStickToMouseSpeed(in.lookY), cfg);
+    } else {
+        FrozenCamera(s, host);
+    }
+    // 1856-1864
+    if (renderedThisTick) {
+        FollowCamera(s, host);
+    }
+    audio.EndTick();
+}
+
+// --- the public side
+
+Run::Run() : impl_(std::make_unique<Impl>()) {}
+Run::~Run() = default;
+
+bool Run::Ready() const {
+    return impl_->ready;
+}
+
+bool Run::Init(const RunSetup &setup) {
+    Impl &d = *impl_;
+    d.log.Set(setup.sink, setup.sinkUser);
+    d.exchange = setup.exchange;
+    d.everyNth = setup.updateWorldEveryNthTick < 1 ? 1 : setup.updateWorldEveryNthTick;
+    platform::Log *boot = setup.log;
+    auto fail = [&](const char *what) {
+        if (boot != nullptr) {
+            boot->Write("GAME: FAIL %s\n", what);
+            boot->Flush();
+        }
+        return false;
+    };
+    if (setup.resources == nullptr || setup.exchange == nullptr) {
+        return fail("the run needs the resource set and a snapshot exchange");
+    }
+    d.scene = std::make_unique<scene::Scene>();
+    d.world = std::make_unique<collision::World>(*d.scene);
+    scene::Scene &s = *d.scene;
+
+    const char *cubeError = nullptr;
+    if (!render::CreateCubeMesh(d.cube, cubeError)) {
+        return fail("CreateCube");
+    }
+    d.cubeBuilt = true;
+    GameLog bootLog; // Init runs on the main thread: its lines go straight to boot.log
+    if (boot != nullptr) {
+        bootLog.Set([](void *user, const char *line) { static_cast<platform::Log *>(user)->Write("%s\n", line); },
+                    boot);
+    }
+    if (!BuildGameResources(*setup.resources, s, &d.cube, d.res, bootLog)) {
+        return fail("a texture or the sign font of the game set is missing (see the GAME: lines above)");
+    }
+
+    // The signs of the floors: the shared sign.jpg and the Pretext atlas (D-138)
+    d.floors.SetSignResources(d.res.sign, &d.res.sign.font->view);
+
+    GameState &st = d.state;
+    // 472-478: the camera, its range, fog and the listener (microphone = CreateListener(camera))
+    st.camera = s.CreateCamera();
+    s.CameraRange(st.camera, 0.001f, 10.0f);
+    s.CameraFogMode(st.camera, 1);
+    s.CameraFogRange(st.camera, 1.0f, 2.5f);
+    s.CameraFogColor(st.camera, 0.0f, 0.0f, 0.0f);
+    d.audio.Bind(setup.audio, nullptr);
+    if (setup.audio != nullptr) {
+        d.soundScene = std::make_unique<audio::SoundScene>(*setup.audio);
+        if (!d.soundScene->CreateListener(s, st.camera)) {
+            return fail("CreateListener");
+        }
+        d.audio.Bind(setup.audio, d.soundScene.get());
+    }
+    s.CreateBlurImage(); // 481
+    // 486: AmbientLight Brightness+34
+    s.AmbientLight(static_cast<float>(d.cfg.Brightness + 34), static_cast<float>(d.cfg.Brightness + 34),
+                   static_cast<float>(d.cfg.Brightness + 34));
+    // 488-491: the player's pivot
+    st.collider = s.CreatePivot();
+    s.PositionEntity(st.collider, kPivotStartX, kPivotStartY, kPivotStartZ);
+    s.EntityType(st.collider, hit_player);
+    s.EntityRadius(st.collider, st.ColliderXRadius, st.ColliderYRadius);
+    // 504-505: the sound emitter
+    st.SoundEmitter = s.CreatePivot();
+    s.ScaleEntity(st.SoundEmitter, 0.1f, 0.1f, 0.1f);
+    // 644-652: the collision table
+    const int refused = SetupCollisions(*d.world);
+    if (refused != 0) {
+        return fail("the collision table was refused");
+    }
+    // 659-668: the vignette (OB-003, D-137)
+    st.vignette = scene::CreateVignette(s, st.camera, d.res.fogTexture);
+    // 678: the fog of the start
+    s.CameraFogRange(st.camera, 1.0f, 6.3f);
+
+    // 517-615: the sounds
+    if (boot != nullptr) {
+        LoadGameSounds(d.audio, d.snd, *boot);
+    }
+    d.ready = true;
+    if (boot != nullptr) {
+        boot->Write("GAME: run ready entities=%d textures ok, sounds %u loaded %u missing, audio %s\n", s.EntityCount(),
+                    d.snd.loaded, d.snd.missing, setup.audio != nullptr ? "on" : "OFF (no SoLoud)");
+        boot->Flush();
+    }
+    return true;
+}
+
+std::int32_t Run::MilliSecs() {
+    return static_cast<std::int32_t>(platform::MonotonicMicros() / 1000);
+}
+
+void Run::StartRun(Section section, std::int32_t seed, bool forced) {
+    if (impl_->ready) {
+        impl_->StartRun(section, seed, forced);
+    }
+}
+
+void Run::Tick(const GameInput &input) {
+    if (!impl_->ready || impl_->suspended) {
+        return;
+    }
+    impl_->Tick(input);
+}
+
+void Run::SetSuspended(bool suspended) {
+    Impl &d = *impl_;
+    d.suspended = suspended;
+    // while the render test is up the voices are held; the pause screen's own state is kept
+    d.audio.SetGamePaused(suspended || d.state.IsPaused);
+}
+
+bool Run::QuitRequested() const {
+    return impl_->quitRequested;
+}
+
+void Run::ClearQuitRequest() {
+    impl_->quitRequested = false;
+    impl_->state.QUIT = true;
+}
+
+void Run::SetUpdateWorldEveryNthTick(int n) {
+    impl_->everyNth = n < 1 ? 1 : n;
+}
+
+void Run::DebugJumpToFloor(int floor) {
+    Impl &d = *impl_;
+    if (!d.ready) {
+        return;
+    }
+    if (floor < 0) {
+        floor = 0;
+    }
+    if (floor > kEndingSceneFloor) {
+        floor = kEndingSceneFloor;
+    }
+    GameContext g = d.Context();
+    TeleportToFloor(g, floor);
+    d.log.Write("GAME: debug jump to floor %d (TeleportToFloor, game.bb:5537)", floor);
+}
+
+void Run::DebugSetHudShown(bool shown) {
+    impl_->debugHud = shown;
+}
+
+bool Run::DebugHudShown() const {
+    return impl_->debugHud;
+}
+
+Section Run::CurrentSection() const {
+    return impl_->section;
+}
+
+std::int32_t Run::CurrentSeed() const {
+    return impl_->seed;
+}
+
+int Run::PlayerFloor() const {
+    return impl_->state.PlayerFloor;
+}
+
+const FloorStats &Run::Floors() const {
+    return impl_->floors.Stats();
+}
+
+void Run::FillHud(RunHud &out) const {
+    const Impl &d = *impl_;
+    const GameState &s = d.state;
+    out.valid = d.ready;
+    out.paused = s.IsPaused;
+    out.pauseTimer = s.PauseTimer;
+    out.sensTimer = s.SensTimer;
+    out.sensitivity = s.Sensitivity;
+    out.cantPause = d.cantPauseShown;
+    out.cantPauseGrey = d.cantPauseGrey;
+    out.killTimer = s.KillTimer;
+    out.debugShown = d.debugHud;
+    out.seed = d.seed;
+    out.seedForced = d.seedForced;
+    out.section = d.section;
+    out.playerFloor = s.PlayerFloor;
+    const bool inRange = s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount;
+    out.floorAction = inRange ? s.plan.floorActions[s.PlayerFloor] : 0;
+    out.floorTimer = inRange ? s.plan.floorTimer[s.PlayerFloor] : 0;
+    out.introtimer = s.introtimer;
+    if (d.scene != nullptr && s.collider != scene::kNoEntity) {
+        out.colliderX = d.scene->EntityX(s.collider);
+        out.colliderY = d.scene->EntityY(s.collider);
+        out.colliderZ = d.scene->EntityZ(s.collider);
+    }
+    out.stamina = s.Stamina;
+    out.staminaTimer = s.StaminaTimer;
+    out.gameStarted = s.GameStarted;
+    out.quitRequested = d.quitRequested;
+    out.tick = d.ticks;
+    out.floorsBuilt = d.floorsBuilt;
+    out.glimpses = s.glimpses.Size();
+}
+
+} // namespace game

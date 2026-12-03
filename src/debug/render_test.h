@@ -1,5 +1,22 @@
 #pragma once
 
+// DEBUG HOST (M5 step 5.1): the game boots into its RUN (game/run.h: Upper sector, floor 1) and this class stays the
+// host of the render thread, the snapshot exchange, the frame statistics and every debug view. Two modes:
+//   RUN mode (the default)  the real game. Pad: left stick / D-pad move, right stick look, L sprint (L3 on a PS TV), R
+//   or
+//       Cross interact, Start pause. Debug chords with SELECT HELD (the player stands still while it is down):
+//         Select + Up / Down      jump to the floor -1 / +1: Up = up the stairs (a lower number), Down = deeper
+//         (TeleportToFloor, game.bb:5537)
+//         Select + Right / Left   jump +10 (deeper) / -10 (up)
+//         Select + Cross          restart the run (same section; the same seed when one is forced, else a new MilliSecs
+//         seed) Select + Circle         next seed preset (random, 1, 2, 3, 12345, 87087, 20261203) and restart Select +
+//         Square         next start section (upper, lower, second) and restart Select + Triangle       the debug lines
+//         on / off L + R + Triangle        to the RENDER TEST mode (and back)
+//   TEST mode: the M3 / M4 test scene below with all its views (free camera, fly-through, sign view R + Select, WALK
+//       R + Triangle, animation view L + Triangle, 2D page L + Select, sound page L + R + Square, profile switch Start,
+//       overlay Select). No chord of either mode collides with the other: the run's chords need Select held, the test's
+//       view chords use L or R with a single face button, and the mode switch is L + R + Triangle in both.
+//
 // DEBUG ONLY (M3 step 3.4): the renderer's test scene on the Vita. Step 3.3 had two floors; step 3.4 stacks 62 of them
 // (floors 0..60 and the ending floor 200, debug/test_layout.h) placed exactly as CreateFloor places them, and measures.
 // It builds a scene with the Blitz scene graph (src/engine/scene), changes it on the simulation thread (core 1) from
@@ -53,6 +70,9 @@
 #include "engine/scene/scene.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "game/floor_stack.h"
+#include "game/run.h"
+#include "game/run_hud.h"
+#include "game/run_overlay.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 
@@ -97,6 +117,9 @@ struct HudState {
     AnimHud anim;
     // The engine audio page (L + R + Square, M4 step 4.3)
     SoundHud sound;
+    // M5 step 5.1: the game's run is the default mode; `run` is what its 2D layer draws (game/run_overlay.h)
+    bool runMode = false;
+    game::RunHud run;
 };
 
 class RenderTest {

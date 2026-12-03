@@ -1,0 +1,81 @@
+#include "game/resources.h"
+
+#include "engine/render/mesh.h"
+#include "engine/render/resource_set.h"
+#include "engine/render/texture.h"
+
+#include <cstdio>
+
+namespace game {
+namespace {
+
+scene::TextureId MakeTexture(const render::ResourceSet &set, scene::Scene &scene, const char *name, GameLog &log,
+                             unsigned &missing) {
+    const render::Texture *gpu = set.FindTexture(name);
+    if (gpu == nullptr) {
+        log.Write("GAME: FAIL texture %s is not in the loaded set", name);
+        ++missing;
+        return scene::kNoTexture;
+    }
+    return scene.AddTexture(gpu, gpu->flags);
+}
+
+} // namespace
+
+bool BuildGameResources(const render::ResourceSet &set, scene::Scene &scene, const render::Mesh *cube,
+                        GameResources &out, GameLog &log) {
+    out = GameResources{};
+    out.set = &set;
+    out.cube = cube;
+    if (cube != nullptr) {
+        out.cubeGeometry = render::MeshGeometry(*cube);
+    }
+    unsigned &m = out.texturesMissing;
+    out.brickwalltexture = MakeTexture(set, scene, "gfx/brickwall.jpg.t9", log, m);       // 496
+    out.brickwalltexture_a2 = MakeTexture(set, scene, "gfx/brickwall_a2.jpg.t9", log, m); // 497
+    out.whitetexture = MakeTexture(set, scene, "gfx/white.jpg.t9", log, m);               // 498
+    out.mental = MakeTexture(set, scene, "gfx/npc/mental.jpg.t9", log, m);                // 625
+    out.tex173 = MakeTexture(set, scene, "gfx/npc/173.jpg.t9", log, m);                   // 626
+    out.eyekiller = MakeTexture(set, scene, "gfx/npc/eyekiller.jpg.t9", log, m);          // 627
+    out.clothwandertex = MakeTexture(set, scene, "gfx/npc/clothwander.jpg.t9", log, m);   // 628
+    out.unknownTex = MakeTexture(set, scene, "gfx/npc/unknown.jpg.t9", log, m);           // 629
+    for (int k = 0; k < 4; ++k) {                                                         // 631-635
+        char name[48];
+        std::snprintf(name, sizeof name, "gfx/npc/glimpse%d.png.t11", k + 1);
+        out.GlimpseTextures[k] = MakeTexture(set, scene, name, log, m);
+    }
+    out.doorTexture = MakeTexture(set, scene, "gfx/map/door.jpg.t9", log, m);   // 2285
+    out.labelTexture = MakeTexture(set, scene, "gfx/map/label.jpg.t9", log, m); // 2293
+    out.fogTexture = MakeTexture(set, scene, "gfx/fog.jpg.t9", log, m);         // 659
+
+    // The shared sign (D-138): one texture and the Pretext atlas.
+    const render::Texture *signGpu = set.FindTexture("gfx/sign.jpg.t9");
+    const render::Font *signFont = set.FindFont("gfx/pretext.ttf.f128");
+    if (signGpu == nullptr || signFont == nullptr) {
+        log.Write("GAME: FAIL %s is not in the loaded set",
+                  signGpu == nullptr ? "gfx/sign.jpg.t9" : "gfx/pretext.ttf.f128");
+        ++m;
+    } else {
+        out.sign.cube = cube;
+        out.sign.texture = scene.AddTexture(signGpu, kSignTextureFlags);
+        out.sign.font = signFont;
+    }
+    return m == 0 && cube != nullptr;
+}
+
+bool LookupFloorRoom(const GameResources &res, Room room, FloorRoom &out) {
+    char name[64];
+    std::snprintf(name, sizeof name, "%s.m", RoomName(room));
+    const render::Mesh *mesh = res.set != nullptr ? res.set->FindMesh(name) : nullptr;
+    if (mesh == nullptr) {
+        return false;
+    }
+    out.mesh = mesh;
+    out.geometry = render::MeshGeometry(*mesh);
+    out.bounds.a = core::b3d::Vec3(mesh->boundsMin[0], mesh->boundsMin[1], mesh->boundsMin[2]);
+    out.bounds.b = core::b3d::Vec3(mesh->boundsMax[0], mesh->boundsMax[1], mesh->boundsMax[2]);
+    out.noFog = (mesh->fxUnion & scene::kFxNoFog) != 0;
+    return true;
+}
+
+} // namespace game

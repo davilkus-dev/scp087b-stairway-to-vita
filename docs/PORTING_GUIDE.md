@@ -42,6 +42,25 @@ so you can re-check.
 | `Exit` | Leaves the innermost loop | |
 | Function default args | Evaluated at call | |
 
+### 2b. Order of evaluation (corrected in M5 step 5.1: read before porting any line with two or more `Rand` / `Rnd` calls)
+
+The compiler does **not** evaluate sibling operands in the order they are written, and `For` does not evaluate its bound once.
+Both change the sequence of random numbers, so both change the map and every event that draws them.
+
+| Blitz | What the compiler does (source) | Port |
+|---|---|---|
+| `For n = 1 To Rand(4)` | The bound is compiled into the loop condition and runs before **every** pass and once more to leave (`compiler/stmtnode.cpp:329-355`). Draws: `Rand(4)`, body, `Rand(4)`, body, ... | `for (n = 1; n <= rng.Rand(4); ++n)`; never hoist the bound |
+| `f(a, b, c)`, `a + b`, `a And b` where two operands draw numbers | The x86 back end (`compiler/codegen_x86/tile.cpp:92-135`, Sethi-Ullman) evaluates the **right** child first when its register "need" is larger, and a call's arguments are a right-nested chain (`compiler/exprnode.cpp:83-110`). Operands with equal need run left to right | Ask `tests/bb_interp.py`: `python3 tests/generation_twin.py <seed> <section> --explain-order` prints `order_log`, or use `Interp(...).order_log` on a snippet. Sites known so far: `CreateGlimpse(...)` (2177) draws z, texture, x; `PositionEntity(SoundEmitter, EntityX(collider)+Rand(-1,1), EntityY(collider)+Rand(-1,-5), EntityZ(collider)+Rand(-1,1))` (1229) draws y, z, x; the `Or` at 2091 runs left to right |
+| An expression with only one side effect | Order cannot matter | Write it in any order |
+
+**Sites in the events with three draws in one call** (`TurnEntity camera, a, b, c`: game.bb:2999, 3606, 4003, 4026, 4369, 4457, 4851,
+4853, 4998; the model gives needs [1, 2, 2, 2] for them, the same as the ambient sound's `PositionEntity`): the draws run **yaw
+first, roll second, pitch third** (arguments 2, 3, 1). So the first number drawn goes to the yaw argument `b`, the second to the roll
+argument `c`, the third to the pitch argument `a`. Write the three `Rand`/`Rnd` calls into locals in that order and pass them in
+their places (see `player_loop.h` `GravityAndSounds` for the pattern), and say so in a comment. The same holds for every call with
+three effect-bearing arguments after one plain one; a site that differs (a different shape of operand, a nested call) must be asked
+of the model, never assumed.
+
 ## 3. Timing
 
 - The game is **tick-based**: almost every timer is a counter changed once per main-loop

@@ -1,9 +1,10 @@
 # Architecture
 
-**Status:** the game VPK carries the four asset packs and the baked shader set (M3 step 3.1, D-133);
-at start the game loads the English texture, mesh and font entries into GPU memory and shows two debug
-screens over them (M3 step 3.2, proposed as D-134, not yet run on a Vita), on the platform layer and the
-fixed-step simulation of M1.
+**Status (M5 step 5.1, D-142 Proposed; built by nobody, run by nobody):** the game boots into its run (upper sector, floor 1):
+the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
+order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
+a second mode of the same host, reached with a chord. Earlier steps: the VPK carries the four asset packs and the baked
+shader set, the engine renders, collides, animates and plays sound (M3, M4: all passed on a Vita).
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
 The engine is meant to be reused for the SCP – Containment Breach port later.
@@ -35,9 +36,10 @@ src/
                 `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`; M4 step 4.2 the animation view, `anim_view`; step 4.3 the sound page,
                 `sound_test`). The step 3.2 screens and the read-speed
                 comparison are gone.
-  game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
-                (UpdateFloors, one file per event family), player (movement, stamina,
-                MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
+  game/         The port of game.bb: generation (CreateMap/CreateFloor/CreateGlimpses: generation.*), the run
+                (run.*: scene, start of a run, the main loop), the player's loop (player_loop.h), floor
+                events (UpdateFloors in update_floors.*, one file pair per event in events/), enemies,
+                glimpses, objects, death/restart, teleport. Later: intro, menus, finales.
 tools/          Python tools run in WSL (deploy, art, asset inventory, asset converters).
 tests/          Python tests for tools/.
 assets/         Hand-made files packed into the VPK as app0:/assets/... Converted media are not
@@ -495,7 +497,7 @@ runs; Start (profile switch), Select (overlay) and L + Select (the 2D page) work
 
 | Button in WALK mode | Does |
 |---|---|
-| left stick | walk: forward 0.02, back 0.016, sideways 0.012 per tick at full deflection (dead zone 0.2) |
+| left stick | walk: forward 0.02, back 0.016, sideways 0.012 per tick at full deflection (the fixed dead zone of `platform/stick.h` since M5 step 5.1; 0.2 before) |
 | right stick | look |
 | L (hold) | sprint x1.7 |
 | Cross | respawn at the start of this floor: floor 0 the game's start (`game.bb:805`, -2.5, -1.0, -0.5), every other floor the stair landing (0.5, -1.0 of the floor) settled on the floor under it (`LinePick` 40 down, `game.bb:5466`); dropspeed 0, `ResetEntity` |
@@ -608,6 +610,103 @@ What to look for in the owner's log (`boot.log`): `SHADER: world_skinned ok` and
 `mental.b3d`, a cull box larger than the rest box; `LOADING: screen ready (gfx/scp.jpg.img 640x480, label "...")`; `ANIM_VIEW: ready
 instances=8 spider=1 animators=8 (pool 16)`; in the view `ANIM_VIEW: stats instances_drawn=` (up to 8), `bones_uploaded=` (36 per draw),
 `skin_us_avg_per_tick=` and `frame_ms_avg=`.
+
+## The run, the generation and the main loop (M5 step 5.1, D-142 Proposed)
+
+Nothing here has been built or run: syntax-checked with the host clang against the Vita headers, and the logic proven on the host
+against the original's text (below). Decisions and the choices the docs did not settle: [D-142](DECISIONS.md).
+
+**Files** (`src/game/` unless noted)
+
+| File | Role |
+|---|---|
+| `generation.{h,cpp}` | Plain C++. `CreateMap`, the sign text of `CreateFloor`, the Rand use of `CreateGlimpses` -> a `MapPlan` (FloorActions, FloorTimer, the room of each floor, every sign text, the glimpses, MapString). No scene, no GL: the host test compiles it. |
+| `run.{h,cpp}` | `Run`: owns the game's `scene::Scene`, the collision `World`, the `FloorStack` (up to 168 floors + signs), the audio hook-up, the `GameState`; `StartRun(section, seed)` is game.bb:707-849; `Tick(GameInput)` is one pass of `While QUIT` (852-1865, solo); it publishes its snapshots at the place of `RenderWorld` (1283). |
+| `player_loop.h` | The player's part of the loop as function templates over a `Host` (the Blitz commands): music, fog, sprint, stamina, the match, movement, head bob, zoom, gravity, ambient sounds, the fall, the blur, MouseLook, camera follow. The same source runs in the game (host over scene, audio, RNG) and in `tests/test_player_loop.py` (recording host). |
+| `state.h`, `entities.h`, `sound_ids.h`, `resources.{h,cpp}`, `sounds.{h,cpp}`, `game_context.h`, `game_audio.h`, `game_log.h`, `game_input.h`, `run_hud.h`, `run_overlay.{h,cpp}` | The Globals and Types of game.bb, the sound handles, the textures, what a handler receives, the audio commands with a null engine, the pad as keys and mouse, the 2D layer of the run. |
+| `update_floors.{h,cpp}`, `events/*` | The dispatcher and the event files (below). `enemies`, `glimpses` (creation only), `death`, `objects`, `teleport`: UpdateEnemies, UpdateGlimpses and Kill are empty stubs for step 5.2. |
+| `platform/stick.h` | The fixed dead zone and the eight-sector digital directions, for both sticks. |
+| `core/blitz_math.h` | `min#`, `max#`, `even`, `Distance2#`. |
+| `debug/render_test.*` | The host: one object that owns the renderer, the exchange and the log; RUN mode (default) and TEST mode (the M3/M4 views). |
+
+**Per tick** (`Run::Tick`, game.bb line numbers): the match lights up 870-885 -> the pause loop's pass 887-934 -> Esc 936-961 ->
+frame-limit rhythm 986-995 -> music, PlayerFloor, fog 1008-1040 -> sprint, stamina, match flicker, regeneration 1041-1122 ->
+movement and head bob 1124-1208 -> `UpdateEnemies` 1209-1211 (stub) -> input history, gravity, floor contact, ambient sounds,
+fall death 1213-1262 -> `UpdateFloors`, `UpdateGlimpses` 1264-1267 -> `Kill` 1269 (stub) -> `UpdateWorld` (every Nth tick, the
+D-108 profile) 1283 -> blur by state 1285-1302 -> **snapshot published** (with this tick's `UpdateBlur`, at the place of
+`RenderWorld`) -> "Can't pause" 1843-1848 -> `MouseLook` or the frozen camera 1850-1854 -> camera follows the collider + 0.58
+1856-1864 (only on a rendered tick) -> `Engine::EndTick`. The snapshot is taken before `MouseLook` and the camera follow, as the
+original renders before them, so the first frame of a tick shows the previous tick's camera plus the roll of 1171.
+
+**The proof of exact generation** (plan 23, `tests/test_generation.py`): `tests/generation_twin.py` does not port anything; it
+runs the original text of `CreateFloor`, `CreateGlimpse(s)` and `CreateMap` with `tests/bb_interp.py`, a small Blitz3D BASIC
+interpreter written from the compiler sources (types by suffix, untyped variables are Ints, nearest-even conversions, 32-bit
+floats, no short circuit, and the x86 back end's order of evaluation of sibling operands). The test compiles the real
+`generation.cpp` for the host and compares, for 254 seeds (the edges of `SeedRnd` and a spread) and the three starts, every
+FloorActions and FloorTimer value, the room (or absence) of every floor, every sign text, every glimpse, MapString, the
+AmbientTimer and MatchTimer draws and the Rand state after `CreateMap`, after `CreateGlimpses` and at the end: 762 dumps, all
+bit-identical. Two facts the docs had wrong and this proof found (D-142 item 1): a `For` bound is evaluated before every pass, and
+the arguments of a call are not evaluated left to right.
+
+**Pools** (all fixed, nothing allocated while playing): enemies 16 (the animator pool of the scene; the largest event makes 4 + 2),
+glimpse entries 93 (floors 8..100), objects 128 (30 `CreateObject` sites in the original, each run once when its event starts, never per tick), floors 256 slots (168 used: 0..135,
+140..170, 200), scene entities 1024 (at most about 435 live at the start: 168 floors + 167 signs + up to 93 glimpses + door, label, camera,
+collider, emitter, vignette), `DirList` 60, snapshot items and canvas texts as before. The only things that allocate are the loaders
+and `StartRun` (strings of the resource lookups), never a tick.
+
+### UpdateFloors and the event files
+
+`update_floors.cpp` is `UpdateFloors` (game.bb:2885-5339): part A (2889-4378) loops `For i = 0 To flooramount-1`, and for every
+floor whose `FloorTimer(i) > 0` builds the locals `FloorX#, FloorY#, FloorZ#, StartX, EndX` (`events/floor_env.cpp`) and dispatches
+on `FloorActions(i)`; part B (4381-5338) does the same once for `PlayerFloor`. Each `Case` calls one handler, in the original's
+order, with the original line numbers in its comment; `tests/test_update_floors.py` parses `game.bb` and checks cases, order and
+line ranges. **The event steps never edit a shared file:**
+
+- one pair per event, `events/act_<name>.h` and `.cpp` (47 of them: 21 have a part A, 36 a part B), each holding `Act<Name>All`
+  (part A) and/or `Act<Name>Player` (part B) as empty stubs, and `struct Act<Name>State {}` for whatever the event keeps between
+  ticks (embedded in `GameState` through `events/event_state.h`, generated once);
+- every `.cpp` is already in `CMakeLists.txt` (`GAME_SOURCES`);
+- a handler gets `GameContext &g` (the Globals `g.s`, the scene, the collision world, the floors, the RNG `g.rng`, the audio
+  `g.audio` with the sound handles `g.snd`, the loaded resources `g.res`) and `const FloorEnv &env`. A handler reads like the
+  original: `g.s.FloorTimer(i)`, `g.audio.PlaySound(g.snd.StoneSFX)`, `g.s.collider`, `CreateObject(g)`, `TeleportToFloor(g, n)`.
+  `StartX` and `EndX` are the Ints 8 and 0 (even floors) or 0 and 8 (odd), as in the original (a Blitz trap, `floor_env.h`).
+- **Before porting a line with two or more calls that draw random numbers, read "Order of evaluation" in
+  [PORTING_GUIDE.md](PORTING_GUIDE.md)**: the draws are not in the order they are written.
+
+Sizes (original lines) and a proposed split for the parallel steps; the maintainer assigns:
+
+| Step | Events |
+|---|---|
+| 5.3 small events | PROCEED, RADIO2, RADIO3, RADIO4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN, RUN_2, RUN_3, RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1, TRICK2, TRICK3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP, SUDDEN_ATTACK (all under about 75 lines per part) |
+| 5.4 set pieces | ELEVATOR_START (96), ELEVATOR (72), 173_2 (46 + 61), BIGSTAIRSROOM (50), TRANSITION (84), ILLUSIONS (75), ILLUSIONS_2 (75), ENDING (258), ENDING_2 (294) and the intro, the endings' sequences |
+
+## Input (M5 step 5.1, D-105, D-142)
+
+`platform/stick.h` is the one place that reads the stick bytes: both sticks go through `ApplyStickDeadZone`, fixed and not
+configurable: a radial **inner dead zone of 0.12** (below it the stick reads zero), an **outer one of 0.05** (from 0.95 of the
+travel on it reads full), linear between. The movement keys have a third fixed number, the **press threshold 0.40** of the dead-zoned
+magnitude (raw travel 0.45): a direction is a pressed key only from there, so a stick that rests a little off the centre never walks
+the player (console finding, D-142 item 5). The look stick does not use it. `main.cpp` turns the pad into `game::GameInput` (the original's keys and mouse):
+
+| Original | Vita |
+|---|---|
+| `KeyDown` W A S D (17, 30, 31, 32) | the left stick, from a dead-zoned magnitude of 0.40 (press threshold), in eight sectors of 45 degrees centred on the axes and the diagonals (within 22.5 degrees of an axis only that direction, in a diagonal sector two), or the D-pad; the arrows are never set |
+| `KeyDown(42)` | L, or L3 on a PS TV |
+| `MouseDown(1)` | R or Cross (held) |
+| `KeyHit(1)` | Start |
+| `KeyDown(12)`, `KeyDown(13)` (pause screen) | D-pad left, right (held) |
+| `KeyDown(57)` (pause screen: quit) | the system's enter button, see D-142 item 10 |
+| `MouseXSpeed()`, `MouseYSpeed()` | the right stick: `16 * s * |s|` counts per tick (a signed square, D-142 item 8), then the original's five-sample average x 0.3 x sensitivity |
+
+Speed never scales with the tilt. The sensitivity is the original's `0.75` and its pause steps (0.01 per pass, 0.05 after a
+second of holding, 0.1 to 10); it is not saved before M6.
+
+**Debug chords** (RUN mode; the player stands still while Select is held): Select + Up / Down jump to floor -1 / +1 (Up = up the stairs, to a lower floor number; Down = deeper; `TeleportToFloor`), Select + Right / Left -10 (up) / +10 (deeper), Select + Cross restart (same section and seed policy), Select + Circle next seed preset
+(random, 1, 2, 3, 12345, 87087, 20261203) and restart, Select + Square next section (upper, lower, second) and restart, Select +
+Triangle the debug lines on / off. **L + R + Triangle** switches to the render test (TEST mode) and back. TEST mode keeps its
+chords: sign view R + Select, WALK R + Triangle, animation view L + Triangle, the 2D page L + Select, the sound page L + R + Square,
+profile switch Start, overlay Select, fly-through Up. No chord is shared: the run's need Select held, the test's use one of L or R
+with one face button, and L + R + Triangle is tested before any of them.
 
 ## Mapping from the original
 

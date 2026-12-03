@@ -51,10 +51,11 @@ Blitz3D facts that the port must reproduce, all verified in the reference source
 | Floats | Runtime sets the x87 FPU to **24-bit precision**, round-to-nearest, all exceptions masked (`bbruntime_dll.cpp:103`; the compiler folds constants the same way, `exprnode.cpp:240`) | Use `float` (never `double`) for every Blitz float. Build `core/`, `engine/`, `game/` with `-ffp-contract=off`, no `-ffast-math`, IEEE denormals. Float division by zero gives ±inf, not a crash. |
 | Float → int | `FISTP`: round to nearest, ties to even | `lrintf()` under the default rounding mode, in one helper `bb::toInt()` |
 | Int division | x86 `idiv` traps on zero (runtime error) | Helper that reports an error in debug builds (ARM `sdiv` silently returns 0) |
-| `And` / `Or` / `Xor` | Bitwise, **no short-circuit**, all three at the same precedence, left to right (`parser.cpp:543`) | Evaluate every operand, in source order. Matters for RNG: `(floornum > 70 And Rand(6) = 1) Or (floornum > 100 And Rand(3) = 1)` calls **both** `Rand`s on every floor (`game.bb:2090`). Line 1042 mixes `Xor` and `Or` without brackets; keep the left-to-right meaning. |
+| `And` / `Or` / `Xor` | Bitwise, **no short-circuit**, all three at the same precedence, left to right (`parser.cpp:543`) | Evaluate every operand. Matters for RNG: `(floornum > 70 And Rand(6) = 1) Or (floornum > 100 And Rand(3) = 1)` calls **both** `Rand`s on every floor (`game.bb:2091`). Line 1042 mixes `Xor` and `Or` without brackets; keep the left-to-right meaning. **But the ORDER in which two operands that both draw random numbers are evaluated is not the written order** (next row; found in M5 step 5.1). |
 | `Not` | Applies to the whole rest of the expression (`parseExpr`) | Bracket accordingly when translating |
 | RNG | Park–Miller minimal standard (A=48271, Q=44488, R=3399), `Rand(from,to=1)`, `Rnd(from,to=0)`, `SeedRnd` | Port `bbmath.cpp` exactly into `core/random`; keep every call in the original order |
-| `For … To` | Upper bound evaluated once | `For n = 1 To Rand(4)` calls `Rand` once (`game.bb:2092`) |
+| `For … To` | The upper bound is part of the loop condition and is **evaluated before every pass** (`compiler/stmtnode.cpp:329-355`; corrected in M5 step 5.1, this row said "once") | `For n = 1 To Rand(4)` calls `Rand(4)` before each pass and once more to leave (`game.bb:2093`): `for (n = 1; n <= rng.Rand(4); ++n)` |
+| Order of evaluation of operands | **Not left to right in general**: the x86 back end evaluates the right child first when its register need is larger (`codegen_x86/tile.cpp:92-135`), and a call's arguments are a right-nested chain (`exprnode.cpp:83-110`). It matters only where two operands draw random numbers or have other effects | `CreateGlimpse(...)` (2177) draws z, texture, x; `PositionEntity(SoundEmitter, EntityX(collider)+Rand(-1,1), EntityY(collider)+Rand(-1,-5), EntityZ(collider)+Rand(-1,1))` (1229) draws y, z, x. Use `tests/bb_interp.py` (`order_log`) for every such site |
 | Arrays | `Dim A(n)` has n+1 elements | Size arrays n+1 |
 | Types | `New`/`Delete`/`Each` lists, deleted objects skipped by `Each` | Intrusive lists with the same insertion order |
 | Strings | `number = 7` converts an int to "7"; `Chr`, `Str`, `Int("…")` rules | `core/bbstring` helpers |
@@ -647,7 +648,7 @@ Replaces the launcher's Area/Sector buttons (lines 96–190):
 | The First — Lower sector | After the transition (floor 50) | (7.7, −98.5, −13.0) | No |
 | The Second | Second area (floor 140) | (0.5, −280.5, −0.5) | No |
 
-Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
+**Built in M5 step 5.1** (`Run::StartRun`; the debug chord Select + Square cycles the sections, the menu with locks is M6). Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
 first area records "The Second" (line 4041). The original launcher lets anyone pick any section
 freely. Decided: sections not reached yet show as locked ("???") with an **Unlock all
 sections** option in Settings for players who already finished the PC version. (P-06, approved 2026-12-01, D-119)
@@ -744,7 +745,7 @@ The first playthrough shows control hints for the first few seconds only (flag i
 
 ## 18. Core mechanics to port
 
-All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md).
+All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md). **M5 step 5.1 has ported (not yet run on a Vita):** map generation, player movement, sprint and stamina, mouse look, atmosphere (fog breathing, match flicker, ambient sounds), zoom, music selection, the input history, pause, and the dispatcher of the floor events (empty handlers). The rest of the table is steps 5.2 to 5.4.
 
 | Mechanic | Lines | Key details |
 |---|---|---|
@@ -859,6 +860,11 @@ Compared with the original PC game:
 button three times with a countdown prompt, and saving between floors with a save icon, two alternating
 files and deletion on death. Details and open questions: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later).
 
+**Blur must not build up during the pause (owner, 2026-12-03).** In the original the pause loop (`game.bb:887-934`) calls `UpdateBlur(0.97)`
+on every pass (891) and sets `BlurTimer = 250` (892), so the longer the pause lasts the stronger the blur, and on resume it is very heavy and
+fades back over time (1285-1302). The port copies that. A post-port improvement: hold or reset the blur power on pause and resume. Presentation
+only; to be decided and tested by the owner. Details: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later) item 4.
+
 **Mipmaps for the floor signs (owner, 2026-12-03).** The original's sign canvas is `CreateTexture` with no mip
 chain (`game.bb:2098`, D-138 item 2), so signs shimmer at a distance; the port copies that. A post-port
 improvement: sample the sign texture and the glyph atlas trilinear (both already have mips; the atlas is
@@ -899,7 +905,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 | M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13  **Done 2026-12-02** (steps 1-7; packs checked on a Vita Slim, D-132). |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
 | M4 | Engine physics, animation, audio | Ported collisions, picks, `EntityInView`, animation + GPU skinning, engine audio (SoLoud). **Done 2026-12-03** (steps 4.1-4.3, all passed on a Vita Slim; D-139, D-140, D-141). |
-| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo |
+| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below; none done |
 | M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
 | M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
 | M8 | Release candidate | Full playthroughs EN/RU on hardware in both power modes; credits and licences complete |
@@ -938,6 +944,19 @@ is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so
 | 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** passed on the Vita (2026-12-03), merged; D-139 accepted. Step 4.1b (hidden floors in picks, two debug-walker respawn bugs, D-139 follow-up) is built and waits for the owner's console test |
 | 4.2 | Animation and GPU skinning: the Blitz animator (`SetAnimTime`, `AnimTime`, the game's `Animate2`, key interpolation as Blitz), bone matrices built on the simulation thread and passed in the snapshot, the `world_skinned` shader (full 32-bit float; one bake round on the owner's Vita, D-101), `mental.b3d` loaded once and instanced, culling box = rest-pose box plus a margin measured over the animation, the hierarchy of `spider.x`; also the approved shared logo with the `scp.jpg` label as text (`TODO.md`). **Status:** passed on the Vita (2026-12-03), merged (PR 36); D-140 accepted |
 | 4.3 | Engine audio (SoLoud, `engine/audio` only): `LoadSound`/`Load3DSound`, `PlaySound`/`EmitSound`, `StopChannel`, `ChannelPlaying`/`Volume`/`Pan`/`Pitch`, `CreateListener` with Blitz's 3D rolloff (`bbaudio.cpp`), the command queue from the simulation and the mirrored channel state, Ogg streaming for music, silence on pause and sleep; a sound test page. **Status:** passed on the Vita (2026-12-03), merged (PR 33); D-141 accepted |
+
+### M5 worker steps (proposed by the maintainer 2026-12-03)
+
+One worker session and one pull request per step; all are critical (game logic, input, boot flow, audio use), so the owner tests
+each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only their own event files (docs/ARCHITECTURE.md
+"UpdateFloors and the event files"). Nothing below is done.
+
+| Step | Content |
+|---|---|
+| 5.1 | The run: map generation in the original's exact Rand order (`CreateMap`, the sign texts, `CreateGlimpses`, proven against the original text for hundreds of seeds), the three section starts, the main loop in the original's order (pause, framelimit rhythm, music, fog breathing, sprint, stamina, head bob, zoom, gravity, ambient sounds, fall-death call site, blur, MouseLook, camera), the input layer (fixed stick dead zone, eight-sector directions, right stick as mouse speed), the `UpdateFloors` dispatcher with empty event files, debug tools (floor jump, seed, section). **Status:** implemented, syntax-checked, host-tested; not built, not run on a Vita; D-142 Proposed |
+| 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `Animate2` call sites. Not started |
+| 5.3 | The small floor events (about 38 files in `game/events/`, listed in ARCHITECTURE). Not started |
+| 5.4 | The set pieces: elevators, transition, illusions, the two endings, the intro sequence. Not started |
 
 ## 23. Verification
 
