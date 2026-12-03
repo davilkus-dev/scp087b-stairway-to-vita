@@ -73,6 +73,21 @@ void SoundTest::PlaySelected(scene::Scene &scene, bool loop, LogQueue &queue) {
     if (info == nullptr) {
         return;
     }
+    // A copy slot of this entry that is free (never used, or its channel has ended). All of them playing: no new copy,
+    // so that no handle of a playing channel is ever overwritten and lost (Circle must reach every copy).
+    unsigned slot = kCopies;
+    for (unsigned k = 0; k < kCopies; ++k) {
+        if (!engine_->ChannelPlaying(copies_[selected_][k])) {
+            slot = k;
+            break;
+        }
+    }
+    if (slot == kCopies) {
+        std::snprintf(lastAction_, sizeof lastAction_, "%u copies of %.63s are playing: Circle stops them", kCopies,
+                      info->name);
+        queue.Push("SOUNDTEST: %u copies of %s are already playing, none added", kCopies, info->name);
+        return;
+    }
     if (loop) {
         engine_->LoopSound(sound);
     }
@@ -85,22 +100,38 @@ void SoundTest::PlaySelected(scene::Scene &scene, bool loop, LogQueue &queue) {
                              cam.v.z + cam.m.k.z * kFixedAhead, true);
         channel = sounds_->EmitSound(sound, scene, fixed_);
     }
-    last_[selected_] = channel;
-    std::snprintf(lastAction_, sizeof lastAction_, "%s %.63s: channel %d%s", loop ? "loop+play" : "play", info->name,
-                  channel, channel == 0 ? " (REFUSED)" : "");
-    queue.Push("SOUNDTEST: %s %s via %s channel=%d playing=%d", loop ? "LoopSound+play" : "play", info->name,
-               info->is3d ? "EmitSound" : "PlaySound", channel, engine_->ChannelPlaying(channel) ? 1 : 0);
+    copies_[selected_][slot] = channel;
+    std::snprintf(lastAction_, sizeof lastAction_, "%s %.63s: channel %d%s (copies playing %u)",
+                  loop ? "loop+play" : "play", info->name, channel, channel == 0 ? " (REFUSED)" : "",
+                  PlayingCopies(selected_));
+    queue.Push("SOUNDTEST: %s %s via %s channel=%d playing=%d copies_playing=%u", loop ? "LoopSound+play" : "play",
+               info->name, info->is3d ? "EmitSound" : "PlaySound", channel, engine_->ChannelPlaying(channel) ? 1 : 0,
+               PlayingCopies(selected_));
+}
+
+unsigned SoundTest::PlayingCopies(int id) const {
+    unsigned n = 0;
+    for (unsigned k = 0; k < kCopies; ++k) {
+        n += engine_->ChannelPlaying(copies_[id][k]) ? 1u : 0u;
+    }
+    return n;
 }
 
 void SoundTest::StopSelected(LogQueue &queue) {
-    const audio::ChannelId channel = last_[selected_];
-    const bool wasPlaying = engine_->ChannelPlaying(channel);
-    engine_->StopChannel(channel);
-    stale_ = channel;
-    std::snprintf(lastAction_, sizeof lastAction_, "StopChannel %d (was playing %d, now %d)", channel,
-                  wasPlaying ? 1 : 0, engine_->ChannelPlaying(channel) ? 1 : 0);
-    queue.Push("SOUNDTEST: StopChannel %d was_playing=%d playing_now=%d (same tick)", channel, wasPlaying ? 1 : 0,
-               engine_->ChannelPlaying(channel) ? 1 : 0);
+    // Blitz's StopChannel stops one channel; the page started several, so it stops every copy that is still playing.
+    unsigned stopped = 0;
+    for (unsigned k = 0; k < kCopies; ++k) {
+        const audio::ChannelId channel = copies_[selected_][k];
+        if (engine_->ChannelPlaying(channel)) {
+            engine_->StopChannel(channel);
+            stale_ = channel;
+            ++stopped;
+        }
+    }
+    const unsigned left = PlayingCopies(selected_);
+    std::snprintf(lastAction_, sizeof lastAction_, "StopChannel on %u cop%s (playing now %u)", stopped,
+                  stopped == 1 ? "y" : "ies", left);
+    queue.Push("SOUNDTEST: StopChannel on %u copies of entry %d, playing_now=%u (same tick)", stopped, selected_, left);
 }
 
 void SoundTest::StepCircle(scene::Scene &scene, LogQueue &queue) {
@@ -340,12 +371,18 @@ void SoundTest::BuildHud(scene::Scene &scene) {
         } else {
             std::snprintf(length, sizeof length, "   ogg");
         }
-        const bool playing = engine_->ChannelPlaying(last_[id]);
+        const unsigned copies = PlayingCopies(id);
+        const bool playing = copies != 0;
+        char tag[32] = "";
+        if (playing) {
+            std::snprintf(tag, sizeof tag, " PLAYING x%u", copies);
+        }
         line(playing ? kGreen : (id == selected_ ? kYellow : kWhite), "%c%3d %-34.34s %s %s %u>%u %uHz %4uKiB%s",
              id == selected_ ? '>' : ' ', id, info->name, info->pcm ? "pcm" : "ogg", length, info->sourceChannels,
-             info->playChannels, info->rate, (info->ramBytes + 1023) / 1024, playing ? " PLAYING" : "");
+             info->playChannels, info->rate, (info->ramBytes + 1023) / 1024, tag);
     }
-    plain(kWhite, "Up/Down select  Left/Right page  Cross play (2d PlaySound / 3d EmitSound)  Circle StopChannel");
+    plain(kWhite,
+          "Up/Down select  Left/Right page  Cross play (2d PlaySound / 3d EmitSound)  Circle StopChannel (all copies)");
     plain(kWhite, "R+Cross LoopSound+play  Square circle emitter  Triangle ring  L+Square music fade  Select stale");
     plain(kWhite, "R+Left/Right SoundVolume  R+Down SetGamePaused  sticks move and turn the listener  Start profile");
     line(kGreen, "last: %.100s", lastAction_);
