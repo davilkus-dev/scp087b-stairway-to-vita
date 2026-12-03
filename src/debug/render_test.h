@@ -31,6 +31,7 @@
 //   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
 //   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; nothing is written to options.ini
 //   R + Triangle  the WALK mode (M4 step 4.1; debug/walk_mode.h)
+//   L + R + Square  the engine audio test page (M4 step 4.3; debug/sound_test.h)
 //   R + Select  the sign view (M3 step 3.6): the camera in front of one face of a floor's sign, see the controls below
 //   Up     start / cancel the fixed fly-through (walking speed; hold R while pressing Up for 4x). A run first puts the
 //   fog,
@@ -38,6 +39,7 @@
 
 #include "debug/log_queue.h"
 #include "debug/overlay_test.h"
+#include "debug/sound_test.h"
 #include "debug/test_input.h"
 #include "debug/walk_mode.h"
 #include "engine/render/mesh.h"
@@ -86,6 +88,8 @@ struct HudState {
     char signText[16] = {};
     // The WALK mode (R + Triangle, M4 step 4.1)
     WalkHud walk;
+    // The engine audio page (L + R + Square, M4 step 4.3)
+    SoundHud sound;
 };
 
 class RenderTest {
@@ -99,6 +103,8 @@ class RenderTest {
     bool Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
               platform::EnterButton enterButton);
     bool Ready() const { return ready_; }
+    // M4 step 4.3: the audio engine the sound page plays through (null: audio did not start). Main thread, before Init.
+    void SetAudio(audio::Engine *engine);
 
     // Simulation thread, once per 60 Hz tick.
     void Tick(const TestInput &input);

@@ -19,7 +19,7 @@ same generation, events, timings, sounds and endings, adapted to 960×544 and Vi
 src/
   main.cpp      Boot sequence, Vita thread setup and render loop.
   platform/     Raw controls, app lifecycle, Vita time, clock profiles, logging, file reads
-                (sceIoRead) and free-memory queries.
+                (sceIoRead), free-memory queries and threads with a fixed core (`thread.h`, M4 step 4.3).
   core/         Plain C++ fixed 60 Hz scheduler. Future Blitz maths, RNG and strings.
   engine/assets Pack reader (opens and validates the four .pak files, looks entries up, reads
                 them, CRC-32) and the decoders of texture, mesh and font entries. Plain C++17 over
@@ -30,7 +30,7 @@ src/
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
   debug/        Temporary: the M3 renderer test scene (`render_test`, `log_queue`; step 3.4 added `test_layout.h` and
-                `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`). The step 3.2 screens and the read-speed
+                `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`; step 4.3 the sound page, `sound_test`). The step 3.2 screens and the read-speed
                 comparison are gone.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
@@ -509,6 +509,52 @@ added=62 of 62`, no `FAIL`. In WALK mode `WALK: entered floor=<n> collider at x,
 rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the floor surface
 (floor 0: -1.2764), `drop=0.000`, `lim=0`. `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
 handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
+
+## Engine audio (M4 step 4.3, D-141 Proposed)
+
+**Not built, not run on a Vita.** Syntax-checked with the host clang against hand-written SoLoud declarations
+(`tests/syntax_stubs/`, not the package headers); the rules are tested on the host through a Python twin
+(`tests/audio_engine_port.py`, `tests/test_audio_engine.py`). Decision and assumptions: [D-141](DECISIONS.md#d-141-engine-audio-on-soloud-commands-threads-channels-and-the-3d-model-m4-step-43);
+Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud).
+
+- `engine/audio/types.h`, `path.h`, `pcm_entry.h`, `model3d.h`, `command_queue.h`, `channel_table.h`: plain C++ (no SoLoud, no Vita):
+  the handle (23-bit serial + 8-bit slot), the sound path rule, the `pcm` entry parser, the 3D model (inverse-distance gain
+  and a "balance" pan from the listener pose), the 512-command ring and the channel table with its mirror.
+- `engine/audio/mixer.h` + `mixer_soloud.cpp`: the only code that includes SoLoud (rule 8). `Mixer` starts SoLoud
+  (VITA_HOMEBREW, 44.1 kHz, 1024 frames, stereo, as S-4), owns one `PcmSource` (int16) or `WavStream` per sound and one silent
+  keep-alive voice, and exposes `Play / Stop / SetGains / SetPause / LoopSource`. Compiled with `-fno-rtti`.
+- `engine/audio/sound_bank.{h,cpp}`: loads every `pcm` and `ogg` entry of the opened packs (menu, game, language) into RAM and
+  the mixer, by entry name (`<path>.2d` / `.3d`); `Find(path, use3d)` is `LoadSound` / `Load3DSound`. One `AUDIO: FAIL` line and
+  no placeholder when an entry is bad (D-015).
+- `engine/audio/audio.{h,cpp}`: `Engine`, the facade of the Blitz commands (`LoadSound`, `Load3DSound`, `SoundVolume`, `LoopSound`,
+  `PlaySound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`) and the control thread.
+- `engine/audio/sound_scene.{h,cpp}`: `EmitSound(sound, scene, entity)`, `CreateListener(scene, parent, ...)`, `RenderWorld`
+  (positions of the emitted channels and the listener, once per rendered frame as Blitz does), `EntityFreed` (before `FreeEntity`).
+- `platform/thread.{h,cpp}`: a thread on a chosen core, `CurrentThreadId`, `PinThreadToCore`.
+- `debug/sound_test.{h,cpp}`: the sound page (**L + R + Square**), hooked into `debug/render_test.cpp` with three calls.
+
+Threads (D-116):
+
+| Thread | Core | What it does |
+|---|---|---|
+| simulation | 1 | Calls the Blitz commands; never SoLoud, never blocks. Each command is a slot of the ring; `EndTick()` publishes the tick. `ChannelPlaying` reads the simulation's own channel table plus the mirror. |
+| audio control (`audio_control`) | 2 | Every 4 ms: if a tick is published, applies its commands (play, stop, volume, positions, listener), recomputes the gains of every positioned channel (`setVolume`, `setPanAbsolute`), and every 16 ms ends the voices SoLoud has finished (writes their serial into the mirror), applies pause and master volume. Pins SoLoud's mixer thread to core 2 once it is known. |
+| SoLoud mixer | 2 (pinned) | SoLoud's own thread: mixes 32 voices, decodes Ogg (`WavStream`), reads the int16 sources, outputs through the Vita backend. |
+
+Main-thread start-up (`main.cpp`): `Engine::Start` (SoLoud, control thread) before the simulation thread, `LoadSounds` on the loading
+screen after the GPU resources, `RenderTest::SetAudio`. The lifecycle in `RunSimulation` calls `SetSystemPaused(true)` on every pause
+reason and at the start of a resume, `false` when ticking restarts.
+
+Game hook-up for M5 (not done here): call `SoundScene::RenderWorld(scene)` wherever the game calls `RenderWorld`, `EndTick()` at the end of
+every tick, `EntityFreed(scene, e)` before `Scene::FreeEntity(e)`, `Engine::SetGamePaused` from the pause screen.
+
+Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
+result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
+`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=63 (20.66 MiB RAM) read=<ms> total=<ms>`, then
+`SOUNDTEST: ready, 112 sounds; circle sound=sfx/radio/radiomusic.ogg.3d music sound=sfx/music/ice_demon.ogg.2d; open with L + R + Square`.
+With the page open, one line per action and every second `SOUNDTEST: t=<n>s voices=<active>/<all> live=<n> queue_hw=<n> overflows=0
+pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drains=<n> paused=0` (about 43 mixer callbacks a second:
+44100 / 1024), and once `SOUNDTEST: mixer thread 0x<id> affinity mask 0x00040000 pinned_to_core2=1 (S-4)`. No `FAIL`.
 
 ## Mapping from the original
 

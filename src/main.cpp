@@ -1,5 +1,7 @@
 #include "core/fixed_tick.h"
 #include "debug/render_test.h"
+#include "engine/assets/pack.h"
+#include "engine/audio/audio.h"
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/painter.h"
@@ -17,6 +19,7 @@
 #include <atomic>
 #include <cinttypes>
 #include <cstdint>
+#include <memory>
 
 namespace {
 
@@ -63,6 +66,9 @@ struct Simulation {
     // order; the simulation thread uses it only after it has seen the flag (D-116).
     debug::RenderTest *scene = nullptr;
     std::atomic<bool> sceneReady{false};
+    // M4 step 4.3: the engine audio, set before the simulation thread starts (null if SoLoud did not start). The
+    // lifecycle below pauses and resumes every voice through it (D-141 item 7).
+    audio::Engine *audio = nullptr;
 };
 
 struct TickStats {
@@ -108,6 +114,10 @@ int RunSimulation(SceSize, void *args) {
         }
         if (app.pauseReason != nullptr) {
             simulation.activity.store(Activity::Paused);
+            if (simulation.audio != nullptr) {
+                simulation.audio->SetSystemPaused(
+                    true); // PS button, LiveArea overlay, sleep: every voice pauses (D-141)
+            }
             if (!reapplyClocks) {
                 log.Write("pause reason=%s status=%d\n", app.pauseReason, app.error);
                 WriteStats(log, "pause", platform::MonotonicMicros(), stats);
@@ -120,6 +130,11 @@ int RunSimulation(SceSize, void *args) {
         if (paused || app.resumed) {
             if (reapplyClocks || app.resumed) {
                 simulation.activity.store(Activity::Paused);
+                if (simulation.audio != nullptr) {
+                    // After sleep the process is frozen before it can poll (M1), so the first thing it sees is the
+                    // resume: hold the voices silent while the clocks are applied again.
+                    simulation.audio->SetSystemPaused(true);
+                }
                 platform::ApplyClockProfileWithRetry(simulation.profile.load(), "resume", log);
                 WriteStats(log, "resume", platform::MonotonicMicros(), stats);
                 firstTickAfterResume = true;
@@ -128,6 +143,9 @@ int RunSimulation(SceSize, void *args) {
             timer.Reset(now);
             nextSampleUs = now + kLogIntervalUs;
             simulation.activity.store(simulation.rendererReady ? Activity::Active : Activity::Failed);
+            if (simulation.audio != nullptr) {
+                simulation.audio->SetSystemPaused(false); // the voices go on where they were
+            }
             paused = false;
             reapplyClocks = false;
             // Poll again before ticking: a system transition can occur during clock readback.
@@ -238,7 +256,13 @@ int main() {
     // boot, so the game still runs and the owner can read the log.
     const bool shadersOk = error == nullptr && shader_registry::Load(bootLog);
 
+    // M4 step 4.3: SoLoud and the audio control thread (core 2). A failure is logged and the game boots without sound;
+    // the sound page then says why.
+    std::unique_ptr<audio::Engine> audioEngine(new audio::Engine);
+    const bool audioStarted = audioEngine->Start(bootLog);
+
     Simulation simulation{profile, error == nullptr, platformLog};
+    simulation.audio = audioStarted ? audioEngine.get() : nullptr;
     Simulation *arg = &simulation;
     // Same thread priority and stack size as the VitaSDK power sample, on user core 1. It starts before the
     // loading below so that the app keeps answering the system (pause, resume, quit) while files are read.
@@ -265,6 +289,7 @@ int main() {
     // --- M3 step 3.3 debug: load the whole English game set into GPU memory, then build the test scene ---------------
     render::ResourceSet resources;
     debug::RenderTest test;
+    test.SetAudio(audioStarted ? audioEngine.get() : nullptr);
     bool sceneOk = false;
     if (error == nullptr) {
         LoadingProgress progress{&simulation};
@@ -273,6 +298,26 @@ int main() {
         }
         const bool loaded = shadersOk && painter::Ready() &&
                             resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
+        // M4 step 4.3: every sound of the English game set (menu, game and en packs) into RAM, as the original loads
+        // them before the first frame (game.bb:525-611); the loading screen stays up. A failure is logged only.
+        if (loaded && audioStarted) {
+            assets::Pack soundPacks[3];
+            const char *const soundPackFiles[3] = {"app0:assets/menu.pak", "app0:assets/game.pak",
+                                                   "app0:assets/en.pak"};
+            assets::Pack *soundPackList[3] = {&soundPacks[0], &soundPacks[1], &soundPacks[2]};
+            bool opened = true;
+            for (unsigned i = 0; i < 3 && opened; ++i) {
+                const assets::Status status = soundPacks[i].Open(soundPackFiles[i], i); // pack ids 0 menu, 1 game, 2 en
+                if (status != assets::Status::Ok) {
+                    bootLog.Write("AUDIO: FAIL %s: %s\n", soundPackFiles[i], assets::StatusText(status));
+                    bootLog.Flush();
+                    opened = false;
+                }
+            }
+            if (opened) {
+                audioEngine->LoadSounds(soundPackList, 3, bootLog, LoadingFrame, &progress);
+            }
+        }
         loading_screen::Shutdown(); // game.bb:387 FreeImage
         sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button);
         if (sceneOk) {

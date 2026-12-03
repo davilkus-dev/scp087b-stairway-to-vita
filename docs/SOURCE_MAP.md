@@ -52,12 +52,12 @@ chat, `UpdateLights`) is MP-only.
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
-| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (listener, later) |
+| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (`SoundScene::CreateListener`, built M4 step 4.3, D-141 Proposed, not built or run) |
 | 479–481 | Includes; `CreateBlurImage()` | yes | `Scene::CreateBlurImage` + `SceneRenderer::CreateBlurImage` (history target, shader `fx_blur`, D-133; ported M3 step 3.5, D-137) |
 | 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
 | 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
 | 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
-| 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` |
+| 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` (M5) over `engine/audio` `Engine::LoadSound` / `Load3DSound` / `SoundVolume` (M4 step 4.3; the pack entries are loaded by `SoundBank`) |
 | 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
 | 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14); M3 step 3.5: the sprite is built by `scene/vignette.h` `CreateVignette` (ORIGINAL-BUG(OB-003) kept, horizontal Hor+ widening DEVIATION(D-137)) |
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
@@ -248,3 +248,23 @@ What the game reaches, so that nothing unused is ported (grep over `game.bb`, li
   4313, 5475.
 - Port targets: `engine/collision/` (`collision`, `mesh_collider`, `world`), `engine/scene/object_data.h` + the `Scene`
   commands, `engine/render/mesh` (the collider of a mesh), `game/collision_types.h`, `game/floor_placement`, `debug/walk_mode`.
+
+## Audio (M4 step 4.3, D-141 Proposed; built and syntax-checked, **not built or run**)
+
+Every audio call of the original, from a grep over `game.bb`, `server.bb` and `dreamfilter.bb` (line numbers as above), and where the
+port has it. Which sound plays when is M5 (`game/`); the engine only offers the commands.
+- `LoadSound` 48 lines (the first at 16, `Button.ogg`), `Load3DSound` 8 lines (525, 528, 529, 541, 571, 585, 586, 588): `Engine::LoadSound` / `Load3DSound` (path rule of
+  `engine/audio/path.h`; entry `<path>.2d` / `.3d`; 0 when the entry is absent, e.g. `act_radio6.ogg` 556 and `transision.ogg` 593).
+- `SoundVolume` 530-531 (`StepSFX`, `RunSFX` 0.6): `Engine::SoundVolume` (`gxsound.cpp:41-44`: affects the next plays only).
+- `LoopSound` 1012, 1016, 2983, 4054, 4131: `Engine::LoopSound` (`gxsound.cpp:32-34`: the sample's loop mode; always called right before `PlaySound`).
+- `PlaySound` 107 lines, `StopChannel` 5, `ChannelPlaying` 14 (775, 795, 1008, 1025, 3371-3372, 3417-3418, 3729, 3804, 4064-4065, 4197, 5169),
+  `ChannelVolume` 29 lines (713, 1030, 2937, 3098 ...; 3877 is commented out): `Engine::PlaySound` / `StopChannel` / `ChannelPlaying` / `ChannelVolume`.
+  `PlaySound(0)` at 539 returns 0. The `While ChannelPlaying(...)` loops at 775 and 795 become sequence states in M5 (plan 5).
+  3D-loaded sounds started with `PlaySound` (4165, 4863, 4869, 4872): OB-014, D-141 A6.
+- `EmitSound` 38 lines: `SoundScene::EmitSound(sound, scene, entity)` (follows its entity at each `RenderWorld`). Eight 2D-loaded sounds
+  are emitted (D-128: no positioning). `SoundEmitter` (504) is a plain pivot.
+- `CreateListener(camera)` 478: `SoundScene::CreateListener(scene, camera)`; `RenderWorld` sends its pose.
+- Never called (not ported): `FreeSound`, `SoundPitch`, `SoundPan`, `ChannelPitch`, `ChannelPan`, `PauseChannel`, `ResumeChannel`, `PlayMusic`,
+  `PlayCDTrack`. There is no master-volume option in `options.ini` (the settings screen of M6 uses `Engine::SetMasterVolume`).
+- Port targets: `engine/audio/` (`audio`, `sound_bank`, `sound_scene`, `mixer_soloud`, `model3d.h`, `command_queue.h`, `channel_table.h`),
+  `platform/thread`, `debug/sound_test`.

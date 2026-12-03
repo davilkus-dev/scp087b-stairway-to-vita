@@ -1,0 +1,427 @@
+#include "engine/audio/audio.h"
+
+#include <cmath>
+#include <cstring>
+
+namespace audio {
+namespace {
+
+constexpr std::uint32_t kWorkerPeriodUs = 4000; // the control thread looks for a published tick every 4 ms
+constexpr unsigned kReapEvery = 4;              // and for finished voices every 16 ms
+constexpr float kGainEpsilon = 1.0e-4f;
+// A6 in D-141: a 3D-loaded sound started with PlaySound has no position; FMOD 3 is assumed to put such a channel at the
+// world origin (so it is attenuated by the listener's distance to the origin). If the owner's ear says the PC game
+// plays those sounds at full volume next to the listener (game.bb:4165, 4863, 4869, 4872), set this to false: they are
+// then placed at the listener (no attenuation, centred). A compile-time choice of the decision, not a runtime switch
+// (D-015).
+constexpr bool kPlain3dAtOrigin = true;
+constexpr float kOrigin[3] = {0.0f, 0.0f, 0.0f};
+
+} // namespace
+
+Engine::Engine() = default;
+
+Engine::~Engine() {
+    Shutdown();
+}
+
+bool Engine::Start(platform::Log &log) {
+    if (running_.load(std::memory_order_acquire)) {
+        return true;
+    }
+    if (!mixer_.Init(kMaxActiveVoices, log)) {
+        return false;
+    }
+    stop_.store(false, std::memory_order_release);
+    if (!thread_.Start("audio_control", 2, &Engine::WorkerEntry, this)) {
+        log.Write("AUDIO: FAIL the control thread did not start\n");
+        log.Flush();
+        mixer_.Shutdown();
+        return false;
+    }
+    running_.store(true, std::memory_order_release);
+    log.Write("AUDIO: control thread started on core 2 (poll %u ms, queue %u commands of %u bytes, %u channel slots)\n",
+              kWorkerPeriodUs / 1000, CommandQueue::kCapacity, static_cast<unsigned>(sizeof(Command)), kChannelSlots);
+    log.Flush();
+    return true;
+}
+
+bool Engine::LoadSounds(assets::Pack *const *packs, unsigned packCount, platform::Log &log, ProgressHook hook,
+                        void *user) {
+    return bank_.Load(packs, packCount, mixer_, log, hook, user);
+}
+
+void Engine::Shutdown() {
+    if (!running_.exchange(false, std::memory_order_acq_rel)) {
+        return;
+    }
+    stop_.store(true, std::memory_order_release);
+    thread_.Join();
+    mixer_.Shutdown();
+}
+
+// --- simulation thread ---------------------------------------------------------------------------------------------
+
+void Engine::SoundVolume(SoundId sound, float volume) {
+    if (SoundInfo *info = bank_.Mutable(sound)) {
+        info->defaultVolume255 = ToVolume255(volume);
+    }
+}
+
+void Engine::LoopSound(SoundId sound) {
+    SoundInfo *info = bank_.Mutable(sound);
+    if (info == nullptr) {
+        return; // bbaudio.cpp:34 `if( !sound ) return`
+    }
+    info->loop = true;
+    Command c;
+    c.op = Op::LoopSound;
+    c.sound = sound;
+    if (!queue_.Push(c)) {
+        // The control thread would not learn about the loop: the same counter as every refused control command.
+        ++refused_;
+    }
+}
+
+ChannelId Engine::StartChannel(SoundId sound, const float *position) {
+    const SoundInfo *info = bank_.Info(sound);
+    if (info == nullptr) {
+        return 0; // bbaudio.cpp:58
+    }
+    const ChannelId channel = table_.Allocate(sound);
+    if (channel == 0) {
+        return 0; // gxaudio.cpp:197: FMOD had no free channel
+    }
+    Command c;
+    c.op = Op::Play;
+    c.slot = static_cast<std::uint16_t>(SlotOf(channel));
+    c.serial = SerialOf(channel);
+    c.sound = sound;
+    c.volume255 = info->defaultVolume255;
+    if (position != nullptr) {
+        c.flags = kPlayHasPosition;
+        c.v[0] = position[0];
+        c.v[1] = position[1];
+        c.v[2] = position[2];
+    }
+    if (!queue_.Push(c)) {
+        table_.Release(channel);
+        ++refused_;
+        return 0;
+    }
+    return channel;
+}
+
+ChannelId Engine::PlaySound(SoundId sound) {
+    return StartChannel(sound, nullptr);
+}
+
+ChannelId Engine::PlaySoundAt(SoundId sound, const float position[3]) {
+    return StartChannel(sound, position);
+}
+
+void Engine::StopChannel(ChannelId channel) {
+    ChannelTable::Resolved r;
+    if (!table_.Resolve(channel, r)) {
+        if (channel != 0) {
+            ++staleCalls_;
+        }
+        return;
+    }
+    table_.MarkStopped(channel);
+    Command c;
+    c.op = Op::Stop;
+    c.slot = static_cast<std::uint16_t>(r.slot);
+    c.serial = r.serial;
+    if (!queue_.Push(c)) {
+        ++refused_;
+    }
+}
+
+bool Engine::ChannelPlaying(ChannelId channel) {
+    return table_.IsPlaying(channel);
+}
+
+void Engine::ChannelVolume(ChannelId channel, float volume) {
+    ChannelTable::Resolved r;
+    if (!table_.Resolve(channel, r)) {
+        if (channel != 0) {
+            ++staleCalls_;
+        }
+        return;
+    }
+    Command c;
+    c.op = Op::Volume;
+    c.slot = static_cast<std::uint16_t>(r.slot);
+    c.serial = r.serial;
+    c.volume255 = ToVolume255(volume);
+    if (!queue_.Push(c)) {
+        ++refused_;
+    }
+}
+
+bool Engine::SetChannelPosition(ChannelId channel, const float position[3]) {
+    ChannelTable::Resolved r;
+    if (!table_.Resolve(channel, r)) {
+        return false;
+    }
+    Command c;
+    c.op = Op::Position;
+    c.slot = static_cast<std::uint16_t>(r.slot);
+    c.serial = r.serial;
+    c.v[0] = position[0];
+    c.v[1] = position[1];
+    c.v[2] = position[2];
+    queue_.PushPosition(c); // dropped (and counted) when the ring is nearly full: the next tick repeats it
+    return true;
+}
+
+void Engine::SetListener(const ListenerPose &pose) {
+    Command c;
+    c.op = Op::Listener;
+    for (int i = 0; i < 3; ++i) {
+        c.v[i] = pose.pos[i];
+        c.v[3 + i] = pose.forward[i];
+        c.v[6 + i] = pose.up[i];
+    }
+    queue_.PushPosition(c);
+}
+
+void Engine::SetListenerOptions(float rolloff, float doppler, float distance) {
+    Command c;
+    c.op = Op::Options;
+    c.v[0] = rolloff;
+    c.v[1] = doppler;
+    c.v[2] = distance;
+    if (!queue_.Push(c)) {
+        ++refused_;
+    }
+}
+
+EngineStats Engine::Stats() const {
+    EngineStats s;
+    s.liveChannels = table_.LiveCount();
+    s.noSlot = table_.NoSlotCount();
+    s.refused = refused_;
+    s.staleCalls = staleCalls_;
+    s.queue = queue_.Stats();
+    s.drains = drains_.load(std::memory_order_relaxed);
+    s.commands = commands_.load(std::memory_order_relaxed);
+    s.playFailed = playFailed_.load(std::memory_order_relaxed);
+    s.activeVoices = activeVoices_.load(std::memory_order_relaxed);
+    s.voices = voiceCount_.load(std::memory_order_relaxed);
+    s.pauseChanges = pauseChanges_.load(std::memory_order_relaxed);
+    s.paused = pausedFlag_.load(std::memory_order_relaxed);
+    const MixerShared &m = mixer_.Shared();
+    s.mixerCallbacks = m.callbacks.load(std::memory_order_relaxed);
+    s.mixerMaxGapUs = m.maxGapUs.load(std::memory_order_relaxed);
+    s.mixerLateGaps = m.lateGaps.load(std::memory_order_relaxed);
+    s.mixerThread = m.mixerThread.load(std::memory_order_acquire);
+    s.mixerMask = mixerMask_.load(std::memory_order_relaxed);
+    s.mixerPinned = mixerPinnedFlag_.load(std::memory_order_relaxed);
+    return s;
+}
+
+// --- audio control thread (core 2) ----------------------------------------------------------------------------------
+
+void Engine::WorkerEntry(void *self) {
+    static_cast<Engine *>(self)->WorkerMain();
+}
+
+void Engine::WorkerMain() {
+    unsigned loop = 0;
+    while (!stop_.load(std::memory_order_acquire)) {
+        MaintainPin();
+        MaintainPause();
+        if (queue_.HasPublished()) {
+            Drain();
+        }
+        if (++loop % kReapEvery == 0) {
+            Reap();
+            activeVoices_.store(mixer_.ActiveVoices(), std::memory_order_relaxed);
+            voiceCount_.store(mixer_.VoiceCount(), std::memory_order_relaxed);
+        }
+        platform::SleepMicros(kWorkerPeriodUs);
+    }
+    for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
+        if (channels_[slot].active) {
+            mixer_.Stop(channels_[slot].voice);
+            channels_[slot].active = false;
+        }
+    }
+}
+
+void Engine::MaintainPin() {
+    if (pinned_) {
+        return;
+    }
+    const int thread = mixer_.Shared().mixerThread.load(std::memory_order_acquire);
+    if (thread == 0) {
+        return;
+    }
+    // S-4 (D-102): SoLoud's mixer thread is moved to core 2 after its first callback, as the probe did.
+    const int mask = platform::PinThreadToCore(thread, 2);
+    mixerMask_.store(mask, std::memory_order_relaxed);
+    mixerPinnedFlag_.store(platform::MaskIsCore(mask, 2), std::memory_order_release);
+    pinned_ = true;
+}
+
+void Engine::MaintainPause() {
+    const bool want = systemPaused_.load(std::memory_order_acquire) || gamePaused_.load(std::memory_order_acquire);
+    if (want != paused_) {
+        // Voice by voice, not SoLoud's pause-all: the keep-alive voice keeps ticking so that the mixer's callbacks stay
+        // measurable while the game is silent, and a voice started while paused starts paused (Play).
+        for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
+            if (channels_[slot].active) {
+                mixer_.SetPause(channels_[slot].voice, want);
+            }
+        }
+        paused_ = want;
+        pausedFlag_.store(want, std::memory_order_relaxed);
+        pauseChanges_.fetch_add(1, std::memory_order_relaxed);
+    }
+    const float master = masterVolume_.load(std::memory_order_acquire);
+    if (master != appliedMaster_) {
+        mixer_.SetGlobalVolume(master < 0.0f ? 0.0f : master);
+        appliedMaster_ = master;
+    }
+}
+
+void Engine::Drain() {
+    Command command;
+    while (queue_.Pop(command)) {
+        Apply(command);
+        commands_.fetch_add(1, std::memory_order_relaxed);
+    }
+    // update3dAudio's place (gxaudio.cpp:250 FSOUND_Update): after a whole tick of commands, every positioned channel
+    // gets its gains from the listener and its position of that tick.
+    for (AudioChannel &channel : channels_) {
+        if (channel.active) {
+            ApplyGains(channel);
+        }
+    }
+    drains_.fetch_add(1, std::memory_order_relaxed);
+}
+
+void Engine::Apply(const Command &c) {
+    switch (c.op) {
+    case Op::Play:
+        Play(c);
+        break;
+    case Op::Stop:
+        if (c.slot < kChannelSlots && channels_[c.slot].active && channels_[c.slot].serial == c.serial) {
+            mixer_.Stop(channels_[c.slot].voice);
+            EndChannel(c.slot);
+        }
+        break;
+    case Op::Volume:
+        if (c.slot < kChannelSlots && channels_[c.slot].active && channels_[c.slot].serial == c.serial) {
+            channels_[c.slot].volume = static_cast<float>(c.volume255) / 255.0f;
+        }
+        break;
+    case Op::Position:
+        if (c.slot < kChannelSlots && channels_[c.slot].active && channels_[c.slot].serial == c.serial) {
+            std::memcpy(channels_[c.slot].position, c.v, sizeof(float) * 3);
+        }
+        break;
+    case Op::Listener:
+        std::memcpy(listener_.pos, c.v, sizeof(float) * 3);
+        std::memcpy(listener_.forward, c.v + 3, sizeof(float) * 3);
+        std::memcpy(listener_.up, c.v + 6, sizeof(float) * 3);
+        break;
+    case Op::LoopSound: {
+        const SoundInfo *info = bank_.Info(c.sound);
+        if (info != nullptr) {
+            mixer_.LoopSource(info->source);
+            for (const AudioChannel &channel : channels_) {
+                if (channel.active && channel.sound == c.sound) {
+                    mixer_.LoopVoice(info->source, channel.voice);
+                }
+            }
+        }
+        break;
+    }
+    case Op::Options:
+        options_.rolloff = c.v[0];
+        options_.distanceScale = c.v[2] > 0.0f ? c.v[2] : 1.0f;
+        // c.v[1], the doppler scale, is accepted and not applied (A5 in model3d.h)
+        break;
+    }
+}
+
+void Engine::Play(const Command &c) {
+    const SoundInfo *info = bank_.Info(c.sound);
+    if (c.slot >= kChannelSlots) {
+        return;
+    }
+    if (channels_[c.slot].active) {
+        // The simulation thread reuses a slot only after its channel is over, so this means a lost end mark: stop the
+        // old voice rather than leak it.
+        mixer_.Stop(channels_[c.slot].voice);
+        channels_[c.slot].active = false;
+    }
+    if (info == nullptr) {
+        mirror_.MarkEnded(c.slot, c.serial);
+        return;
+    }
+    AudioChannel &channel = channels_[c.slot];
+    channel = AudioChannel{};
+    channel.serial = c.serial;
+    channel.sound = c.sound;
+    channel.source = info->source;
+    channel.is3d = info->is3d;
+    channel.volume = static_cast<float>(c.volume255) / 255.0f;
+    const float *position = (c.flags & kPlayHasPosition) != 0 ? c.v : (kPlain3dAtOrigin ? kOrigin : listener_.pos);
+    std::memcpy(channel.position, position, sizeof(float) * 3);
+
+    float volume = channel.volume, left = 1.0f, right = 1.0f;
+    if (channel.is3d) {
+        const Gains3d g = Compute3d(listener_, channel.position, options_);
+        volume *= g.attenuation;
+        left = g.left;
+        right = g.right;
+    }
+    channel.voice = mixer_.Play(channel.source, volume, left, right, paused_);
+    if (channel.voice == 0) {
+        playFailed_.fetch_add(1, std::memory_order_relaxed);
+        mirror_.MarkEnded(c.slot, c.serial);
+        return;
+    }
+    channel.active = true;
+    channel.appliedVolume = volume;
+    channel.appliedLeft = left;
+    channel.appliedRight = right;
+}
+
+void Engine::ApplyGains(AudioChannel &channel) {
+    float volume = channel.volume, left = 1.0f, right = 1.0f;
+    if (channel.is3d) {
+        const Gains3d g = Compute3d(listener_, channel.position, options_);
+        volume *= g.attenuation;
+        left = g.left;
+        right = g.right;
+    }
+    if (std::fabs(volume - channel.appliedVolume) > kGainEpsilon ||
+        std::fabs(left - channel.appliedLeft) > kGainEpsilon ||
+        std::fabs(right - channel.appliedRight) > kGainEpsilon) {
+        mixer_.SetGains(channel.voice, volume, left, right);
+        channel.appliedVolume = volume;
+        channel.appliedLeft = left;
+        channel.appliedRight = right;
+    }
+}
+
+void Engine::EndChannel(unsigned slot) {
+    mirror_.MarkEnded(slot, channels_[slot].serial);
+    channels_[slot].active = false;
+}
+
+void Engine::Reap() {
+    for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
+        if (channels_[slot].active && !mixer_.IsPlaying(channels_[slot].voice)) {
+            EndChannel(slot);
+        }
+    }
+}
+
+} // namespace audio

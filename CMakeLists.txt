@@ -98,6 +98,13 @@ set(GAME_SOURCES
   src/platform/memory_info.cpp
   src/platform/runtime.cpp
   src/platform/system_settings.cpp
+  # M4 step 4.3, engine audio (D-141): SoLoud only in mixer_soloud.cpp; the debug page is src/debug/sound_test.cpp
+  src/debug/sound_test.cpp
+  src/engine/audio/audio.cpp
+  src/engine/audio/mixer_soloud.cpp
+  src/engine/audio/sound_bank.cpp
+  src/engine/audio/sound_scene.cpp
+  src/platform/thread.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -108,6 +115,9 @@ foreach(src IN LISTS GAME_SOURCES)
     set_source_files_properties(${src} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   endif()
 endforeach()
+# The VitaSDK soloud archive is built without RTTI; the one file that derives SoLoud classes matches it (as the S-4
+# probe does, tools/platform_probe/CMakeLists.txt).
+set_source_files_properties(src/engine/audio/mixer_soloud.cpp PROPERTIES COMPILE_OPTIONS -fno-rtti)
 target_include_directories(game.elf PRIVATE src)
 target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
@@ -116,8 +126,10 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 # SceIofilemgr_stub: platform/file_reader.cpp (sceIoOpen / sceIoRead); SceSysmem_stub: platform/memory_info.cpp
 # (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/system_settings.cpp (the enter button, M3 step 3.5). All are
 # VitaSDK stubs, as the other Sce*_stub libraries.
+# M4 step 4.3: soloud and SceAudio_stub, the VitaSDK package named in docs/STACK.md (nothing vendored); m for SoLoud's maths.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl pthread SceKernelThreadMgr_stub
-  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub)
+  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub
+  soloud SceAudio_stub m)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
