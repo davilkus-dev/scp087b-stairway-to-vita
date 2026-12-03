@@ -64,23 +64,23 @@ long-term target. SCP-087-B is the first game on it.
   decoding (built-in stb_vorbis) and streaming (`WavStream`), with an official VitaSDK sample.
   The packaged OpenAL Soft is 1.19.1 (2018) plus an out-of-tree Vita patch and would still need
   a separate Vorbis decoder and our own streaming.
-- Mapping of the Blitz/FMOD 3 features the game uses:
+- Mapping of the Blitz/FMOD 3 features the game uses (as built in M4 step 4.3, D-141 Proposed; **not built or run yet**):
 
-| Blitz3D | SoLoud |
+| Blitz3D | SoLoud / engine |
 |---|---|
-| `LoadSound(f)` | `SoLoud::Wav` (`load`), played with `play` |
-| `Load3DSound(f)` (FMOD forces mono, `gxruntime/gxaudio.cpp:217`) | `SoLoud::Wav`, played with `play3d`; source attenuation `INVERSE_DISTANCE` |
-| Long music | `SoLoud::WavStream`, `setLooping` as the original does |
-| `PlaySound` → channel | `play` → voice handle |
-| `EmitSound snd, entity` | `play3d` at the entity position; `set3dSourcePosition` while it moves |
-| `CreateListener(camera)` (rolloff 1, doppler 1, distance 1) | `set3dListenerParameters` from the camera each tick, then one `update3dAudio()` |
-| `ChannelVolume ch, v` | `setVolume(handle, v)` |
-| `ChannelPlaying(ch)` | `isValidVoiceHandle(handle)` |
-| `StopChannel ch` | `stop(handle)` |
+| `LoadSound(f)` | entry `<path>.2d` of the packs; `pcm` entries are our own int16 `AudioSource`, Ogg entries `SoLoud::WavStream::loadMem` (compressed in RAM) |
+| `Load3DSound(f)` (FMOD forces mono, `gxruntime/gxaudio.cpp:217`) | entry `<path>.3d`; positioned by the engine's own model (`engine/audio/model3d.h`: inverse-distance gain, constant-power pan); a stereo Ogg is averaged to mono while it plays |
+| Long music | `WavStream` from memory, `LoopSound` loops it as in the original |
+| `PlaySound` → channel | `play` (created paused, gains set, released) → voice; the game gets an engine channel handle, never a SoLoud handle |
+| `EmitSound snd, entity` | `play` with gains computed from the entity position and the listener (SoLoud's `play3d` is not used); position refreshed once per `RenderWorld` |
+| `CreateListener(camera)` (rolloff 1, doppler 1, distance 1) | the listener pose is sent once per `RenderWorld`; rolloff and distance feed the engine's model, doppler is ignored (D-141 A5) |
+| `ChannelVolume ch, v` | `setVolume(voice, v x distance gain)`; `v x 255.0f` is truncated as FMOD's int parameter |
+| `ChannelPlaying(ch)` | the simulation thread's channel table and the mirror the audio thread writes (never SoLoud's `isValidVoiceHandle` from the simulation thread) |
+| `StopChannel ch` | `stop(voice)` |
 
 - The engine sound API mirrors the Blitz calls above; game code never includes SoLoud headers.
-- Raise the active-voice limit with `setMaxActiveVoiceCount` to what the game needs (ambient,
-  steps, events, music); measure on hardware.
+- The active-voice limit is raised with `setMaxActiveVoiceCount` to 32 plus the engine's silent keep-alive voice (ambient,
+  steps, events, music); the sound page shows the count; measure on hardware.
 - Original Ogg files can be loaded as they are. Re-encoding is only done if measurements demand
   it (D-107).
 

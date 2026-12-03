@@ -1,0 +1,177 @@
+#pragma once
+
+// Engine audio: the Blitz sound commands the game uses, over SoLoud (M4 step 4.3, D-141 Proposed; plan section 4
+// "Audio commands", D-102, D-116). The facade of this module: game and debug code include this header, never SoLoud.
+//
+// THREADS (D-116)
+//   core 1 simulation   calls the Blitz commands below. Never calls SoLoud, never waits: a command is a few bytes in a
+//                       lock-free ring (command_queue.h) published once per tick with EndTick(). ChannelPlaying is
+//                       answered from the simulation thread's own channel table plus the mirror the audio thread
+//                       writes (channel_table.h): a channel started in this tick reads as playing in this tick.
+//   core 2 control      a thread of this module that drains the ring (every published tick, polled every 4 ms), plays,
+//                       stops and sets gains through the Mixer, recomputes the 3D gains of every positioned channel
+//                       from the listener (model3d.h) and reports ended channels. It allocates only inside SoLoud (one
+//                       voice instance per play; an Ogg voice also opens its decoder), never in the simulation thread.
+//   core 2 mixer       SoLoud's own thread, pinned to core 2 (S-4); calls back into the sources.
+//
+// BLITZ COMMANDS PORTED (everything game.bb calls; bbaudio.cpp, bbblitz3d.cpp:1322-1337)
+//   LoadSound, Load3DSound, SoundVolume, LoopSound, PlaySound, EmitSound (sound_scene.h), StopChannel, ChannelPlaying,
+//   ChannelVolume, CreateListener (sound_scene.h).
+// REFUSED (not used by game.bb, server.bb or dreamfilter.bb; no stub that pretends): FreeSound, SoundPitch, SoundPan,
+//   ChannelPitch, ChannelPan, PauseChannel, ResumeChannel, PlayMusic, PlayCDTrack.
+
+#include "engine/audio/channel_table.h"
+#include "engine/audio/command_queue.h"
+#include "engine/audio/mixer.h"
+#include "engine/audio/model3d.h"
+#include "engine/audio/sound_bank.h"
+#include "engine/audio/types.h"
+#include "platform/log.h"
+#include "platform/thread.h"
+
+#include <atomic>
+#include <cstdint>
+
+namespace audio {
+
+constexpr unsigned kMaxActiveVoices =
+    32; // plan 12.2: raised from SoLoud's 16; the game's voices at one time are measured by the page
+
+struct EngineStats {
+    // simulation side
+    unsigned liveChannels = 0;
+    std::uint32_t noSlot = 0;     // PlaySound found every channel slot live
+    std::uint32_t refused = 0;    // a control command could not be queued (ring full)
+    std::uint32_t staleCalls = 0; // StopChannel / ChannelVolume on a finished or unknown channel (harmless)
+    QueueStats queue;
+    // audio control thread
+    std::uint32_t drains = 0; // published ticks applied
+    std::uint32_t commands = 0;
+    std::uint32_t playFailed = 0;   // SoLoud gave no voice (Ogg could not open, or no free voice)
+    std::uint32_t activeVoices = 0; // SoLoud's mixed voices (the keep-alive voice is one)
+    std::uint32_t voices = 0;       // SoLoud's voices, paused and inaudible ones included
+    std::uint32_t pauseChanges = 0;
+    bool paused = false;
+    // mixer thread
+    std::uint32_t mixerCallbacks = 0;
+    std::uint32_t mixerMaxGapUs = 0;
+    std::uint32_t mixerLateGaps = 0;
+    int mixerThread = 0;
+    int mixerMask = 0; // affinity mask read back after pinning, or a negative error, or 0 before the first callback
+    bool mixerPinned = false;
+};
+
+class Engine {
+  public:
+    Engine();
+    ~Engine();
+    Engine(const Engine &) = delete;
+    Engine &operator=(const Engine &) = delete;
+
+    // --- start-up, main thread ---------------------------------------------------------------------------------------
+    // Starts SoLoud and the control thread (on core 2). False (logged) on failure.
+    bool Start(platform::Log &log);
+    // Loads every sound entry of the opened packs (menu, game, language) into RAM and the mixer. Call before the first
+    // Play. `hook` may be null.
+    bool LoadSounds(assets::Pack *const *packs, unsigned packCount, platform::Log &log, ProgressHook hook, void *user);
+    void Shutdown();
+    bool Running() const { return running_.load(std::memory_order_acquire); }
+
+    // --- Blitz commands: the simulation thread only
+    // -------------------------------------------------------------------- bbaudio.cpp:13-25, 105-109: the file is a
+    // pack entry name (`<normalised path>.2d` / `.3d`, D-128). 0 if absent.
+    SoundId LoadSound(const char *path) const { return bank_.Find(path, false); }
+    SoundId Load3DSound(const char *path) const { return bank_.Find(path, true); }
+    // bbaudio.cpp:45-49, gxsound.cpp:41-44: the volume of the NEXT plays of the sound (0..1, truncated to 1/255 steps).
+    void SoundVolume(SoundId sound, float volume);
+    // bbaudio.cpp:33-37, gxsound.cpp:32-34: the loop mode of the sample; its later channels loop, and so do the ones
+    // playing now (assumption A8: FMOD reads the mode from the sample while mixing).
+    void LoopSound(SoundId sound);
+    // bbaudio.cpp:57-61, gxsound.cpp:22-25: starts the sound at its default volume; 0 for sound 0 or no free channel.
+    ChannelId PlaySound(SoundId sound);
+    // bbaudio.cpp:71-74: nothing for 0, a stale or a finished channel.
+    void StopChannel(ChannelId channel);
+    // bbaudio.cpp:101-103; false for 0 and for a stale handle.
+    bool ChannelPlaying(ChannelId channel);
+    // bbaudio.cpp:91-94, gxaudio.cpp:24-26: 0..1 (truncated to 1/255, clamped).
+    void ChannelVolume(ChannelId channel, float volume);
+
+    // --- what sound_scene.h builds on (EmitSound, CreateListener) ----------------------------------------------------
+    // gxSound::play3d (gxsound.cpp:27-30): starts the sound positioned at `position`. A 2D-loaded sound ignores the
+    // position (D-128: FMOD leaves FSOUND_2D samples out of 3D processing).
+    ChannelId PlaySoundAt(SoundId sound, const float position[3]);
+    // gxChannel::set3d (gxaudio.cpp:30-32); false if the channel is not live.
+    bool SetChannelPosition(ChannelId channel, const float position[3]);
+    // gxAudio::set3dListener (gxaudio.cpp:248-251) and set3dOptions (242-246).
+    void SetListener(const ListenerPose &pose);
+    void SetListenerOptions(float rolloff, float doppler, float distance);
+
+    // Publishes this tick's commands to the audio thread. Once per tick, after the last audio call of the tick.
+    void EndTick() { queue_.Publish(); }
+
+    // --- pause (any thread)
+    // ------------------------------------------------------------------------------------------- The platform
+    // lifecycle (PS button, LiveArea overlay, sleep): every voice pauses and resumes where it was. The game's own pause
+    // screen uses the same call through SetGamePaused (M5 decides when).
+    void SetSystemPaused(bool paused) { systemPaused_.store(paused, std::memory_order_release); }
+    void SetGamePaused(bool paused) { gamePaused_.store(paused, std::memory_order_release); }
+    // The player's volume setting (plan 15.3, M6): a master gain over every voice. 1.0 is neutral.
+    void SetMasterVolume(float volume) { masterVolume_.store(volume, std::memory_order_release); }
+
+    EngineStats Stats() const;
+    const SoundBank &Bank() const { return bank_; }
+
+  private:
+    struct AudioChannel {
+        bool active = false;
+        std::uint32_t serial = 0;
+        SoundId sound = 0;
+        Voice voice = 0;
+        int source = -1;
+        bool is3d = false;
+        float volume = 1.0f;    // ChannelVolume as 0..1
+        float position[3] = {}; // 3D sounds
+        float appliedVolume = -1.0f, appliedLeft = -1.0f, appliedRight = -1.0f;
+    };
+
+    ChannelId StartChannel(SoundId sound, const float *position);
+    static void WorkerEntry(void *self);
+    void WorkerMain();
+    void Drain();
+    void Apply(const Command &command);
+    void Play(const Command &command);
+    void ApplyGains(AudioChannel &channel);
+    void EndChannel(unsigned slot);
+    void Reap();
+    void MaintainPause();
+    void MaintainPin();
+
+    Mixer mixer_;
+    SoundBank bank_;
+    Mirror mirror_;
+    ChannelTable table_{mirror_};
+    CommandQueue queue_;
+    platform::Thread thread_;
+    std::atomic<bool> running_{false};
+    std::atomic<bool> stop_{false};
+    std::atomic<bool> systemPaused_{false}, gamePaused_{false};
+    std::atomic<float> masterVolume_{1.0f};
+
+    // simulation-thread counters
+    std::uint32_t refused_ = 0, staleCalls_ = 0;
+
+    // audio-control-thread state (written by the worker only)
+    AudioChannel channels_[kChannelSlots];
+    ListenerPose listener_;
+    Model3dOptions options_;
+    bool paused_ = false;
+    float appliedMaster_ = 1.0f;
+    bool pinned_ = false;
+    std::atomic<std::uint32_t> drains_{0}, commands_{0}, playFailed_{0}, activeVoices_{0}, voiceCount_{0},
+        pauseChanges_{0};
+    std::atomic<bool> pausedFlag_{false};
+    std::atomic<int> mixerMask_{0};
+    std::atomic<bool> mixerPinnedFlag_{false};
+};
+
+} // namespace audio

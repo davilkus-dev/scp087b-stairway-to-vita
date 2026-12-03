@@ -1,0 +1,89 @@
+#pragma once
+
+// The mixer: the one pair of files (mixer.h, mixer_soloud.cpp) that includes SoLoud (layering rule 8, D-102, D-015).
+// All calls except Init, Shutdown and CreateSource come from the audio control thread (core 2) only; SoLoud's own mixer
+// thread (created by its Vita backend) calls back into the sources.
+//
+// What SoLoud is used for: mixing the voices, the Vita output backend, decoding Ogg (WavStream, stb_vorbis inside) and
+// the 16-bit PCM sources of short sounds (our own AudioSource, plan 12.2, proven in the S-4 spike). What it is NOT used
+// for: 3D. SoLoud's own 3D (play3d, set3dListenerParameters, update3dAudio) and its pan law are not called; the engine
+// computes distance gain and panning itself (model3d.h, D-141 item 6) and gives SoLoud the per-channel volumes.
+
+#include "platform/log.h"
+
+#include <atomic>
+#include <cstdint>
+#include <memory>
+
+namespace audio {
+
+// What the bank hands the mixer for one sound.
+struct SoundData {
+    bool pcm = false; // true: int16 interleaved samples; false: the bytes of an Ogg Vorbis file
+    const std::uint8_t *data =
+        nullptr; // pcm: the samples (after the entry header); ogg: the whole file. Must outlive the mixer.
+    std::uint32_t bytes = 0;
+    std::uint32_t frames = 0;  // pcm only
+    std::uint32_t rate = 0;    // pcm only
+    std::uint8_t channels = 0; // pcm only
+    bool forceMono = false;    // Ogg only: a stereo file is mixed down to mono while it plays (D-128)
+};
+
+struct SourceInfo {
+    std::uint32_t rate = 0;    // Hz of the source
+    std::uint8_t channels = 0; // channels as the mixer plays it (1 after forceMono)
+    std::uint32_t frames = 0;  // pcm: exact; ogg: 0 (not read ahead)
+};
+
+// Measured on the mixer's own thread by a silent voice that never ends.
+struct MixerShared {
+    std::atomic<int> mixerThread{0};         // kernel id of SoLoud's mixer thread (0 until the first callback)
+    std::atomic<std::uint32_t> callbacks{0}; // buffers the mixer has asked for
+    std::atomic<std::uint32_t> maxGapUs{0};  // longest time between two callbacks
+    std::atomic<std::uint32_t> lateGaps{0};  // callbacks later than kLateGapUs after the previous
+};
+constexpr std::uint32_t kMixerBufferFrames = 1024; // S-4 settings: 44.1 kHz, 1024 frames (23.2 ms), stereo
+constexpr std::uint32_t kMixerRate = 44100;
+constexpr std::uint32_t kLateGapUs = 35000; // 1.5 buffers
+
+using Voice = std::uint32_t; // SoLoud's voice handle; 0 = none
+
+class Mixer {
+  public:
+    Mixer();
+    ~Mixer();
+    Mixer(const Mixer &) = delete;
+    Mixer &operator=(const Mixer &) = delete;
+
+    // Main thread, once. Starts SoLoud on the Vita backend (44.1 kHz, 1024-frame buffer, stereo, CLIP_ROUNDOFF as in
+    // S-4), allows `maxActiveVoices` mixed voices and starts the silent keep-alive voice. False (logged) on failure.
+    bool Init(unsigned maxActiveVoices, platform::Log &log);
+    void Shutdown();
+    bool Ready() const;
+
+    // Main thread, at load. Returns the source number (0..), or -1 with `error` set.
+    int CreateSource(const SoundData &sound, SourceInfo &info, const char *&error);
+
+    // Audio control thread. Play starts the voice with the given gains (volume x left, volume x right per channel);
+    // `startPaused` leaves it paused (the engine is paused). Returns 0 if SoLoud has no voice or the stream cannot
+    // open.
+    Voice Play(int source, float volume, float left, float right, bool startPaused);
+    void Stop(Voice voice);
+    bool IsPlaying(Voice voice);
+    void SetGains(Voice voice, float volume, float left, float right);
+    void SetPause(Voice voice, bool paused);
+    // LoopSound: later voices of the source loop (and the ones playing now, through LoopVoice).
+    void LoopSource(int source);
+    void LoopVoice(int source, Voice voice);
+    void SetGlobalVolume(float volume);
+    unsigned ActiveVoices();
+    unsigned VoiceCount();
+
+    const MixerShared &Shared() const;
+
+  private:
+    struct Impl;
+    std::unique_ptr<Impl> impl_;
+};
+
+} // namespace audio

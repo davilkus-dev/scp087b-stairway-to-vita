@@ -1,0 +1,80 @@
+#pragma once
+
+// Every sound of the game set, loaded at Play (plan section 14: no lazy loading) from the opened packs, by pack entry
+// name (D-128: `<path>.2d` for LoadSound, `<path>.3d` for Load3DSound; the load command decides, as in
+// gxaudio.cpp:217). `pcm` entries (short sounds, decoded offline) are kept as int16 and played by our own SoLoud
+// source; `ogg` entries (the original bytes) are kept compressed and decoded while they play. Plain C++ apart from the
+// Mixer.
+//
+// Failure rule (D-015): an entry that is malformed, a duplicate name across the packs or a mixer that cannot open an
+// Ogg stops loading with one "AUDIO: FAIL ..." line; there is no placeholder sound.
+//
+// THREADING: Load runs once on the main thread, before the control thread plays anything. Afterwards the arrays are
+// read by both threads; the fields marked "simulation thread" (SoundVolume, LoopSound) are written and read by the
+// simulation thread only, the audio thread reads only the immutable ones.
+
+#include "engine/assets/pack.h"
+#include "engine/audio/mixer.h"
+#include "engine/audio/types.h"
+#include "platform/log.h"
+
+#include <cstdint>
+#include <memory>
+
+namespace audio {
+
+using ProgressHook = void (*)(void *user, float fraction);
+
+struct SoundInfo {
+    char name[64] = {};                  // the pack entry name, e.g. "sfx/button.ogg.2d"
+    bool is3d = false;                   // loaded with Load3DSound
+    bool pcm = false;                    // decoded offline (else Ogg bytes)
+    std::uint8_t sourceChannels = 0;     // channels of the original Ogg
+    std::uint8_t playChannels = 0;       // channels the mixer plays (1 for a 3D sound)
+    std::uint32_t rate = 0;              // Hz as the mixer plays it
+    std::uint32_t frames = 0;            // pcm only
+    std::uint32_t ramBytes = 0;          // bytes kept in RAM
+    int source = -1;                     // mixer source
+    std::uint8_t defaultVolume255 = 255; // SoundVolume, simulation thread (gxsound.cpp:41-44)
+    bool loop = false;                   // LoopSound, simulation thread (gxsound.cpp:32-34)
+};
+
+struct BankStats {
+    unsigned sounds = 0;
+    unsigned pcm = 0, ogg = 0, sounds2d = 0, sounds3d = 0;
+    std::uint64_t pcmBytes = 0, oggBytes = 0;
+    std::uint64_t readMicros = 0;  // Pack::Read
+    std::uint64_t totalMicros = 0; // wall time of Load
+};
+
+class SoundBank {
+  public:
+    SoundBank() = default;
+    SoundBank(const SoundBank &) = delete;
+    SoundBank &operator=(const SoundBank &) = delete;
+
+    bool Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixer, platform::Log &log, ProgressHook hook,
+              void *hookUser);
+    bool Loaded() const { return count_ != 0; }
+
+    // `path` is the Blitz string ("SFX\\Button.ogg") or an already normalised one. 0 if there is no such entry (Blitz:
+    // the file could not be loaded).
+    SoundId Find(const char *path, bool use3d) const;
+    const SoundInfo *Info(SoundId id) const {
+        return id >= 1 && static_cast<unsigned>(id) <= count_ ? &sounds_[id - 1] : nullptr;
+    }
+    SoundInfo *Mutable(SoundId id) {
+        return id >= 1 && static_cast<unsigned>(id) <= count_ ? &sounds_[id - 1] : nullptr;
+    }
+    unsigned Count() const { return count_; }
+    const BankStats &Stats() const { return stats_; }
+
+  private:
+    SoundInfo sounds_[kMaxSounds];
+    std::unique_ptr<std::uint8_t[]> blobs_[kMaxSounds];
+    std::uint16_t order_[kMaxSounds] = {}; // sound indices sorted by name, for Find
+    unsigned count_ = 0;
+    BankStats stats_;
+};
+
+} // namespace audio

@@ -212,6 +212,8 @@ struct RenderTest::Impl {
     LogQueue logQueue;
     render::SceneRenderer renderer;
     OverlayTest overlay; // the 2D layer test page (L + Select), M3 step 3.5
+    SoundTest sound;     // the engine audio test page (L + R + Square), M4 step 4.3
+    audio::Engine *audioEngine = nullptr;
     render::Mesh cube;
     bool cubeBuilt = false;
     const render::Font *font = nullptr;
@@ -679,6 +681,7 @@ void RenderTest::Impl::CullAndPublish() {
     h.ambientPacked = scene->Ambient();
     h.visible = hudShown;
     h.overlay = overlay.State();
+    h.sound = sound.Hud();
     h.ticks = ticks;
     h.playerFloor = playerFloor;
     h.floors = floors.Stats();
@@ -935,6 +938,9 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
         log.Flush();
         return false;
     }
+    if (!d.sound.Init(d.audioEngine, *d.scene, d.camera, log)) { // M4 step 4.3: the listener and the sound page
+        return false;
+    }
     // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
     // this function returns (the caller hands over with a release store).
     d.CullAndPublish();
@@ -959,12 +965,15 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
     return true;
 }
 
-void RenderTest::Tick(const TestInput &in) {
+void RenderTest::Tick(const TestInput &rawInput) {
     Impl &d = *impl_;
     if (!ready_) {
         return;
     }
     ++d.ticks;
+    // M4 step 4.3: the engine audio page (L + R + Square) takes the pad while it is open; `in` is what is left.
+    TestInput in = rawInput;
+    d.sound.Tick(in, *d.scene, d.logQueue);
     bool changed = false;
     const char *what = nullptr;
     const bool flying = d.flyState == FlyState::Running;
@@ -1106,6 +1115,7 @@ void RenderTest::Tick(const TestInput &in) {
     for (unsigned i = 0; i < d.spinningCount; ++i) {
         d.scene->TurnEntity(d.spinning[i], 0.0f, kRowSpinDegrees, 0.0f);
     }
+    d.sound.EndTick(*d.scene); // RenderWorld's audio side and the end of the tick for the audio thread (M4 step 4.3)
     if (changed) {
         d.LogState(what);
     }
@@ -1137,9 +1147,15 @@ void RenderTest::ClocksApplied(platform::ClockProfile profile, bool verified) {
     d.reconfigSeq.fetch_add(1, std::memory_order_acq_rel);
 }
 
+void RenderTest::SetAudio(audio::Engine *engine) {
+    impl_->audioEngine = engine;
+}
+
 void RenderTest::Impl::DrawOverlay() {
+    // M4 step 4.3: the engine audio page (draws nothing while it is closed; while it is open it has the screen)
+    SoundTest::Draw(font, shownHud.sound);
     overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
-    if (!shownHud.visible || font == nullptr) {
+    if (!shownHud.visible || shownHud.sound.open || font == nullptr) {
         return;
     }
     painter::Begin2d();
