@@ -1,5 +1,6 @@
 #include "debug/render_test.h"
 
+#include "core/blitz_cube.h"
 #include "debug/fly_path.h"
 #include "debug/test_layout.h"
 #include "engine/render/draw2d.h"
@@ -10,6 +11,7 @@
 #include "engine/scene/view_cull.h"
 #include "engine/scene/vignette.h"
 #include "game/floor_placement.h"
+#include "game/floor_sign.h"
 #include "platform/runtime.h"
 
 #include <atomic>
@@ -48,9 +50,14 @@ struct FogPreset {
 // game.bb:476-477 and 3166 (default, near 1, far 2.8, black), 3163 (wide), 4010 + 3998 (white ending fog),
 // 881 (start == end).
 constexpr FogPreset kFogPresets[] = {
-    {"game 1..2.8 black (3166)", 1.0f, 2.8f, 0.0f},  {"wide 1..15 black (3163)", 1.0f, 15.0f, 0.0f},
-    {"intro 1..6 black (872)", 1.0f, 6.0f, 0.0f},    {"white ending 0..4.8 (3998,4010)", 0.0f, 4.8f, 255.0f},
+    {"game 1..2.8 black (3166)", 1.0f, 2.8f, 0.0f},
+    {"wide 1..15 black (3163)", 1.0f, 15.0f, 0.0f},
+    {"intro 1..6 black (872)", 1.0f, 6.0f, 0.0f},
+    {"white ending 0..4.8 (3998,4010)", 0.0f, 4.8f, 255.0f},
     {"start==end 0.1..0.1 (881)", 0.1f, 0.1f, 0.0f},
+    // DEBUG (sign view, M3 step 3.6): the white fog of the ending with a wide range, to see a sign in white fog from
+    // afar.
+    {"DEBUG white wide 0..15", 0.0f, 15.0f, 255.0f},
 };
 constexpr unsigned kFogPresetCount = sizeof(kFogPresets) / sizeof(kFogPresets[0]);
 
@@ -91,6 +98,36 @@ const char *const kRowNames[kRowCount] = {"alpha sprite", "add sprite",   "multi
 
 constexpr std::uint64_t kStatsIntervalUs = 1000000; // boot.log statistics interval
 
+// --- the sign view (M3 step 3.6; R + Select). DEBUG ONLY: the texts are not the game's (which text a floor shows,
+// game.bb:2058-2096, is M5); they exercise the glyph layout: a number, one glyph, blanks inside, a trailing blank, a
+// lone blank, ten characters (wider than the canvas), 4-5 characters of random looking ASCII 33..122 (Pretext
+// has 32..122). Index 0 is the floor number + 1, as the original shows (game.bb:2107 draws the number of the floor).
+constexpr const char *kSignTexts[] = {nullptr,      "!",     "662", "LEFT", "D AT ", "stop", "CA T ON", "pro l m",
+                                      "b hin  y  ", "ifrfk", " ",   "2347", "r#Z8",  "Xy?7", "u!G["};
+constexpr unsigned kSignTextCount = sizeof(kSignTexts) / sizeof(kSignTexts[0]);
+// Floors of the 62-floor layout (debug/test_layout.h; 70/71, 100 and 139 do not exist in it): both parities, and the
+// top.
+constexpr int kSignViewFloors[] = {1, 2, 41, 59, 60};
+constexpr unsigned kSignViewFloorCount = sizeof(kSignViewFloors) / sizeof(kSignViewFloors[0]);
+constexpr float kSignDistMin = 0.25f, kSignDistMax = 9.0f, kSignDistStep = 0.25f, kSignDistStart = 1.0f;
+constexpr float kSignWalkPerTick = 0.8f / 60.0f; // 0.8 units/s: from 0.25 to 9 in about 11 s
+constexpr const char *kFaceNames[core::blitz_cube::kFaceCount] = {"-Z", "+X", "+Z",
+                                                                  "-X", "+Y", "-Y"}; // blitz_cube.h kNormals
+
+// The text of the floor sign at start: the number, or one of the fixed strings on floors 3.. (index 1..).
+unsigned InitialSignTextIndex(int floornum) {
+    return floornum >= 3 && floornum < 3 + static_cast<int>(kSignTextCount) - 1 ? static_cast<unsigned>(floornum - 2)
+                                                                                : 0;
+}
+// `buf` holds the number for index 0.
+const char *SignTextFor(unsigned index, int floornum, char *buf, std::size_t size) {
+    if (kSignTexts[index] != nullptr) {
+        return kSignTexts[index];
+    }
+    std::snprintf(buf, size, "%d", floornum + 1);
+    return buf;
+}
+
 float Deadzone(float v) {
     constexpr float kDead = 0.2f;
     const float a = v < 0 ? -v : v;
@@ -122,6 +159,7 @@ struct Accumulator {
     std::uint64_t draws = 0, triangles = 0, itemsDrawn = 0, culledFrustum = 0, culledFog = 0;
     std::uint64_t floorsActive = 0, floorsDrawn = 0, floorsWindow = 0, floorsSpan = 0, floorsFrustum = 0, floorsFog = 0;
     std::uint64_t floorsReach = 0;
+    std::uint64_t signsDrawn = 0, glyphQuads = 0;
 
     void Add(std::uint64_t frameUs, const render::FrameStats &st, const game::FloorStats &fl) {
         ++frames;
@@ -150,6 +188,8 @@ struct Accumulator {
         floorsFrustum += static_cast<unsigned>(fl.culledFrustum);
         floorsFog += static_cast<unsigned>(fl.culledFog);
         floorsReach += static_cast<unsigned>(fl.keptByReach);
+        signsDrawn += st.canvasTextsDrawn;
+        glyphQuads += st.glyphQuads;
     }
     double Avg(std::uint64_t sum) const {
         return frames != 0 ? static_cast<double>(sum) / static_cast<double>(frames) : 0.0;
@@ -170,6 +210,8 @@ struct RenderTest::Impl {
     render::Mesh cube;
     bool cubeBuilt = false;
     const render::Font *font = nullptr;
+    const render::Font *signFont = nullptr; // gfx/pretext.ttf.f128 (the atlas of the sign glyphs)
+    scene::TextureId signTexture = kNoTexture;
 
     // entities
     EntityId camera = kNoEntity, vignette = kNoEntity;
@@ -191,6 +233,12 @@ struct RenderTest::Impl {
     std::uint32_t flyRun = 0;
     int flySpeed = 1, flyFloor = 0;
     float flyDistance = 0;
+    // the sign view (R + Select): the camera stands in front of one face of one floor's sign
+    bool signView = false, signWalk = false;
+    unsigned signFloorIndex = 0, signFace = 0, signTextIndex = 0;
+    float signDist = kSignDistStart;
+    float savedPose[5] = {}; // x, y, z, yaw, pitch before the view
+    char signTextBuf[16] = {};
 
     // simulation thread <-> render thread: the profile switch (D-136)
     std::atomic<int> clockRequest{-1};         // a platform::ClockProfile asked for by Start, taken by TakeClockRequest
@@ -271,6 +319,13 @@ struct RenderTest::Impl {
 
     void BuildScene(bool &ok);
     void LogState(const char *what);
+    int SignFloor() const { return kSignViewFloors[signFloorIndex]; }
+    const char *SignText() { return SignTextFor(signTextIndex, SignFloor(), signTextBuf, sizeof signTextBuf); }
+    void EnterSignView();
+    void LeaveSignView();
+    void PlaceSignCamera();
+    void LogSign(const char *what);
+    void StepSignView(std::uint32_t pressed);
     void CullAndPublish();
     void StartFly(bool fast);
     void StopFly(FlyState end);
@@ -305,8 +360,28 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         log->Write("RENDER_TEST: FAIL font gfx/courier.ttf.f18 is not in the loaded set\n");
         ok = false;
     }
+    // The floor signs (M3 step 3.6): the shared sign.jpg texture with the flags of a never-mipmapped canvas, and the
+    // Pretext atlas of the glyphs.
+    {
+        const render::Texture *signGpu = resources->FindTexture("gfx/sign.jpg.t9");
+        signFont = resources->FindFont("gfx/pretext.ttf.f128");
+        if (signGpu == nullptr || signFont == nullptr) {
+            log->Write("RENDER_TEST: FAIL %s is not in the loaded set\n",
+                       signGpu == nullptr ? "gfx/sign.jpg.t9" : "gfx/pretext.ttf.f128");
+            ok = false;
+        } else {
+            signTexture = s.AddTexture(signGpu, game::kSignTextureFlags);
+        }
+    }
     if (!ok) {
         return;
+    }
+    {
+        game::SignResources sr;
+        sr.cube = &cube;
+        sr.texture = signTexture;
+        sr.font = signFont;
+        floors.SetSignResources(sr, &signFont->view);
     }
 
     // Camera (game.bb:473-477): CreateCamera, CameraRange 0.001 10, CameraFogMode 1, CameraFogRange 1 2.8, black.
@@ -327,7 +402,9 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         room.bounds.a = core::b3d::Vec3(mesh->boundsMin[0], mesh->boundsMin[1], mesh->boundsMin[2]);
         room.bounds.b = core::b3d::Vec3(mesh->boundsMax[0], mesh->boundsMax[1], mesh->boundsMax[2]);
         room.noFog = (mesh->fxUnion & scene::kFxNoFog) != 0;
-        if (floors.AddFloor(s, room, floornum)) {
+        char numberText[16];
+        const char *signText = SignTextFor(InitialSignTextIndex(floornum), floornum, numberText, sizeof numberText);
+        if (floors.AddFloor(s, room, floornum, signText)) {
             ++added;
         } else {
             log->Write("RENDER_TEST: FAIL floor %d was not added\n", floornum);
@@ -420,6 +497,114 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     ApplyCamera();
 }
 
+// --- the sign view (DEBUG ONLY, R + Select) ---------------------------------------------------------------------
+
+// The camera is put on the normal of the chosen face of the sign's cube, `signDist` away from its centre, looking at
+// the centre (PlaceSign is the centre, game.bb:2113-2117; the cube is not rotated). Blitz forward = (-sin yaw cos
+// pitch, -sin pitch, cos yaw cos pitch), a positive pitch looks down.
+void RenderTest::Impl::PlaceSignCamera() {
+    const game::SignPlacement p = game::PlaceSign(SignFloor());
+    const float *n = core::blitz_cube::kNormals[signFace];
+    posX = p.x + n[0] * signDist;
+    posY = p.y + n[1] * signDist;
+    posZ = p.z + n[2] * signDist;
+    const float dx = -n[0], dy = -n[1], dz = -n[2];
+    constexpr float kRadToDeg = 57.29577951308232f;
+    yaw = (dx == 0.0f && dz == 0.0f) ? 0.0f : std::atan2(-dx, dz) * kRadToDeg;
+    pitch = std::asin(-dy) * kRadToDeg;
+    ApplyCamera();
+}
+
+void RenderTest::Impl::LogSign(const char *what) {
+    logQueue.Push("SIGN: %s floor=%d face=%s dist=%.2f text=\"%s\" glyphs=%u fog=\"%s\" ambient=\"%s\" walk=%d", what,
+                  SignFloor(), kFaceNames[signFace], static_cast<double>(signDist), SignText(),
+                  floors.SignTextOf(SignFloor()) != nullptr ? floors.SignTextOf(SignFloor())->count : 0u,
+                  kFogPresets[fogIndex].name, kAmbientPresets[ambientIndex].name, signWalk ? 1 : 0);
+}
+
+void RenderTest::Impl::EnterSignView() {
+    signView = true;
+    signWalk = false;
+    savedPose[0] = posX;
+    savedPose[1] = posY;
+    savedPose[2] = posZ;
+    savedPose[3] = yaw;
+    savedPose[4] = pitch;
+    signDist = kSignDistStart;
+    signTextIndex = InitialSignTextIndex(SignFloor());
+    PlaceSignCamera();
+    LogSign("view on");
+}
+
+void RenderTest::Impl::LeaveSignView() {
+    signView = false;
+    signWalk = false;
+    posX = savedPose[0];
+    posY = savedPose[1];
+    posZ = savedPose[2];
+    yaw = savedPose[3];
+    pitch = savedPose[4];
+    ApplyCamera();
+    logQueue.Push("SIGN: view off (camera back at %.2f,%.2f,%.2f)", static_cast<double>(posX),
+                  static_cast<double>(posY), static_cast<double>(posZ));
+}
+
+void RenderTest::Impl::StepSignView(std::uint32_t pressed) {
+    const char *what = nullptr;
+    if ((pressed & kButtonCross) != 0) {
+        signTextIndex = (signTextIndex + 1) % kSignTextCount;
+        floors.SetSignText(SignFloor(), SignText());
+        what = "text";
+    }
+    if ((pressed & kButtonCircle) != 0) {
+        fogIndex = (fogIndex + 1) % kFogPresetCount;
+        ApplyFog();
+        what = "fog";
+    }
+    if ((pressed & kButtonTriangle) != 0) {
+        signFace = (signFace + 1) % core::blitz_cube::kFaceCount;
+        what = "face";
+    }
+    if ((pressed & kButtonSquare) != 0) {
+        signWalk = !signWalk;
+        if (signWalk) {
+            signDist = kSignDistMin;
+        }
+        what = signWalk ? "walk away start" : "walk away stop";
+    }
+    if ((pressed & (kButtonLeft | kButtonRight)) != 0) {
+        signFloorIndex =
+            (signFloorIndex + ((pressed & kButtonRight) != 0 ? 1 : kSignViewFloorCount - 1)) % kSignViewFloorCount;
+        signTextIndex = InitialSignTextIndex(SignFloor());
+        what = "floor";
+    }
+    if ((pressed & kButtonUp) != 0 && signDist > kSignDistMin) {
+        signDist -= kSignDistStep;
+        signWalk = false;
+        what = "distance";
+    }
+    if ((pressed & kButtonDown) != 0 && signDist < kSignDistMax) {
+        signDist += kSignDistStep;
+        signWalk = false;
+        what = "distance";
+    }
+    if (signDist < kSignDistMin) {
+        signDist = kSignDistMin;
+    }
+    if (signWalk) {
+        signDist += kSignWalkPerTick;
+        if (signDist >= kSignDistMax) {
+            signDist = kSignDistMax;
+            signWalk = false;
+            what = "walk away end";
+        }
+    }
+    PlaceSignCamera();
+    if (what != nullptr) {
+        LogSign(what);
+    }
+}
+
 void RenderTest::Impl::LogState(const char *what) {
     logQueue.Push("RENDER_TEST: %s pos=%.3f,%.3f,%.3f yaw=%.1f pitch=%.1f floor=%d place=%s fog=\"%s\" amb=\"%s\" "
                   "zoom=%.1f far=%.0f",
@@ -466,6 +651,16 @@ void RenderTest::Impl::CullAndPublish() {
     h.flyFloor = flyFloor;
     h.flyDistance = flyDistance;
     h.flyTotal = path.TotalLength();
+    h.signView = signView;
+    h.signWalk = signWalk;
+    if (signView) {
+        h.signFloor = SignFloor();
+        h.signFace = kFaceNames[signFace];
+        h.signDist = signDist;
+        const draw2d::CanvasText *t = floors.SignTextOf(SignFloor());
+        h.signGlyphs = t != nullptr ? t->count : 0u;
+        std::snprintf(h.signText, sizeof h.signText, "%s", SignText());
+    }
     hud.Publish();
 }
 
@@ -624,12 +819,37 @@ void RenderTest::Tick(const TestInput &in) {
         d.scene->UpdateBlur(blurPower); // dreamfilter.bb UpdateBlur, once per tick
     }
     const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? (in.pressed & kButtonStart) : in.pressed;
-    if ((pressed & kButtonSelect) != 0) {
+    bool signToggled = false;
+    if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld) {
+        // R + Select: the sign view on / off (M3 step 3.6)
+        if (d.signView) {
+            d.LeaveSignView();
+        } else {
+            d.EnterSignView();
+        }
+        signToggled = true;
+    } else if ((pressed & kButtonSelect) != 0) {
         d.hudShown = !d.hudShown;
         what = "overlay";
         changed = true;
     }
-    if ((pressed & kButtonUp) != 0) {
+    if (d.signView && !signToggled) {
+        // The sign view takes the pad (but not Start, the profile switch): the camera follows the sign, not the sticks.
+        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
+            const int current = d.appliedProfile.load(std::memory_order_acquire);
+            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
+                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
+                                 : static_cast<int>(platform::ClockProfile::Performance);
+            d.switchBusy.store(true, std::memory_order_release);
+            d.clockRequest.store(next, std::memory_order_release);
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
+        }
+        d.StepSignView(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart));
+    } else if (signToggled) {
+        // nothing else this tick
+    } else if ((pressed & kButtonUp) != 0) {
         if (flying) {
             d.StopFly(FlyState::Cancelled);
         } else {
@@ -777,6 +997,14 @@ void RenderTest::Impl::DrawOverlay() {
                       shownHud.flyFloor);
     }
     put(green);
+    if (shownHud.signView) {
+        std::snprintf(line, sizeof line,
+                      "SIGN VIEW floor %d face %s dist %.2f%s text \"%s\" glyphs %u | quads %u signs %u",
+                      shownHud.signFloor, shownHud.signFace, static_cast<double>(shownHud.signDist),
+                      shownHud.signWalk ? " (walking away)" : "", shownHud.signText, shownHud.signGlyphs, st.glyphQuads,
+                      st.canvasTextsDrawn);
+        put(yellow);
+    }
     // The test row, left to right from the start view.
     int x = 8;
     painter::DrawText(*font, "row L>R:", x, y, white);
@@ -789,8 +1017,14 @@ void RenderTest::Impl::DrawOverlay() {
             y += step;
         }
     }
-    std::snprintf(line, sizeof line,
-                  "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide");
+    if (shownHud.signView) {
+        std::snprintf(line, sizeof line,
+                      "SIGN VIEW: X text O fog /\\ face [] walk away L/R floor Up/Down dist R+Select leave");
+    } else {
+        std::snprintf(
+            line, sizeof line,
+            "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide R+Select signs");
+    }
     painter::DrawText(*font, line, 8, painter::kScreenHeight - step - 4, white);
 }
 
@@ -807,7 +1041,7 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         "draws=%.0f tris=%.0f | floors active=%.1f drawn=%.1f window_hidden=%.1f span=%.1f frustum=%.1f fog=%.1f "
         "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
         "skipped=%u dropped=%u log_dropped=%u | 2d page=%d blur=%.2f gamma=%.2f picture=%d text=%d lang=%s fade=%.2f "
-        "blur_drawn=%d history_copied=%d\n",
+        "blur_drawn=%d history_copied=%d | signs drawn=%.1f glyph_quads=%.1f sign_view=%d floor=%d face=%s dist=%.2f\n",
         platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
         static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0, static_cast<double>(a.maxUs) / 1000.0,
         a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive), a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow),
@@ -816,7 +1050,9 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         st.surfacesSkipped, st.itemsDropped, logQueue.Dropped(), shownHud.overlay.open ? 1 : 0,
         static_cast<double>(kBlurPresets[shownHud.overlay.blur]), static_cast<double>(renderer.DisplayGamma()),
         shownHud.overlay.picture, shownHud.overlay.text, shownHud.overlay.russian ? "ru" : "en",
-        static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0, st.historyCopied ? 1 : 0);
+        static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0, st.historyCopied ? 1 : 0,
+        a.Avg(a.signsDrawn), a.Avg(a.glyphQuads), shownHud.signView ? 1 : 0, shownHud.signFloor, shownHud.signFace,
+        static_cast<double>(shownHud.signDist));
     log->Flush();
 }
 

@@ -66,6 +66,7 @@ VIGNETTE_WIDEN = (960.0 / 544.0) / (800.0 / 600.0)
 KEY_CHARS = set('abcdefghijklmnopqrstuvwxyz0123456789_.')
 SYMBOL_CROSS = ''
 SYMBOL_CIRCLE = ''
+SYMBOL_START = ''
 
 
 class StringTableError(Exception):
@@ -75,8 +76,8 @@ class StringTableError(Exception):
         self.line = line
 
 
-def parse_table(data, enter=SYMBOL_CROSS):
-    """Returns {key: text} with {enter} replaced; raises StringTableError with the status names of the C++ enum."""
+def parse_table(data, enter=SYMBOL_CROSS, start=SYMBOL_START):
+    """Returns {key: text} with {enter} and {start} replaced; raises StringTableError with the status names of the C++ enum."""
     if data.startswith(b'\xef\xbb\xbf'):
         data = data[3:]
     entries = {}
@@ -102,11 +103,14 @@ def parse_table(data, enter=SYMBOL_CROSS):
             i = value.find('{', i)
             if i < 0:
                 break
-            if not value.startswith('{enter}', i):
+            if value.startswith('{enter}', i):
+                i += len('{enter}')
+            elif value.startswith('{start}', i):
+                i += len('{start}')
+            else:
                 raise StringTableError('BadPlaceholder', number)
-            i += len('{enter}')
         if key in entries:
             raise StringTableError('DuplicateKey', max(number, lines[key]))
         entries[key] = value
         lines[key] = number
-    return {k: v.replace('{enter}', enter) for k, v in entries.items()}
+    return {k: v.replace('{enter}', enter).replace('{start}', start) for k, v in entries.items()}

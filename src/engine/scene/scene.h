@@ -58,6 +58,11 @@ class Scene {
     // layer's way to say "not drawn this frame". Set it only on an entity whose whole subtree lies inside the bounds
     // that were tested.
     void SetRenderCulled(EntityId e, bool culled);
+    // Text drawn as glyph quads on the faces of a CreateCube model (the floor sign, M3 step 3.6, D-138): `text` is kept
+    // by pointer, owned by the caller (the game), and copied into the snapshot at every Publish(), so the caller
+    // changes it on the simulation thread only, like the scene itself. nullptr removes it. Not a Blitz command: it
+    // stands for the Text / CopyRect pair that bakes the text into the sign's texture (game.bb:2104-2109).
+    void SetCanvasText(EntityId e, const draw2d::CanvasText *text);
     // bbblitz3d.cpp:1374-1397. `global` keeps the world transform (the command default).
     void EntityParent(EntityId e, EntityId parent, bool global = true);
     EntityId GetParent(EntityId e) const;
@@ -151,6 +156,7 @@ class Scene {
         BrushData brush;
         TextureId texture[kBrushTextures] = {kNoTexture, kNoTexture};
         const render::Mesh *mesh = nullptr;
+        const draw2d::CanvasText *canvasText = nullptr;
         SpriteData sprite;
         CameraSettings camera;
     };

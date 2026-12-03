@@ -62,10 +62,13 @@ BASE_CHARS = {'gfx/pretext.ttf': range(32, 123), 'gfx/courier.ttf': range(32, 12
 CYRILLIC = ''.join(chr(c) for c in [0x401] + list(range(0x410, 0x450)) + [0x451])   # Ё, А-я, ё
 ICON_CROSS = 0xE000      # the Cross button symbol (the enter button of the default Western setting)
 ICON_CIRCLE = 0xE001     # the Circle button symbol (the enter button when the system uses Circle)
-ICON_CODES = (ICON_CROSS, ICON_CIRCLE)
-ICON_SIZE = 10           # ink is ICON_SIZE x ICON_SIZE pixels, sitting on the baseline
+ICON_START = 0xE002      # the Start button symbol (M3 step 3.6, D-138: pause and restart prompts, D-105)
+ICON_CODES = (ICON_CROSS, ICON_CIRCLE, ICON_START)
+ICON_SIZE = 10           # Cross and Circle: ink is ICON_SIZE x ICON_SIZE pixels, sitting on the baseline
 ICON_ADVANCE = 12        # pen advance: one pixel of space each side of the ink (the glyphs of the font
                          # are 9 px advance with their own bearings)
+START_WIDTH, START_HEIGHT = 14, 8   # Start: the Vita's small rounded bar, outline, on the baseline
+START_ADVANCE = 16                  # the same one pixel of space each side
 EXTRA_CHARS = {'gfx/courier.ttf': CYRILLIC + ''.join(chr(c) for c in ICON_CODES)}
 # Pretext is drawn with font smoothing off (gxgraphics.cpp:250-253): 1-bit coverage, with a mip
 # chain because the sign texture it replaces was mipmapped. Liberation Mono is antialiased
@@ -257,32 +260,44 @@ Glyph = namedtuple('Glyph', 'code advance xoff yoff w h pixels ink_left ink_top'
 # the top of the line (Text's x, y); pixels: w*h bytes, 0..255 coverage
 
 
-def icon_pixels(code, size=ICON_SIZE, scale=16):
-    """Coverage (size * size bytes, 0..255) of a button symbol, drawn at ``scale`` times the size and
+def icon_shape(code):
+    """(ink width, ink height, advance) of a generated symbol."""
+    if code == ICON_START:
+        return START_WIDTH, START_HEIGHT, START_ADVANCE
+    if code in (ICON_CROSS, ICON_CIRCLE):
+        return ICON_SIZE, ICON_SIZE, ICON_ADVANCE
+    raise FontError(f'no generated symbol for U+{code:04X}')
+
+
+def icon_pixels(code, scale=16):
+    """Coverage (width * height bytes, 0..255) of a button symbol, drawn at ``scale`` times the size and
     averaged down (area average, antialiased like the HUD font). Cross: two diagonal strokes; Circle:
-    a ring. The stroke is 2 pixels wide."""
+    a ring; Start: a rounded bar (a pill outline). The stroke is 2 pixels wide."""
     from PIL import Image, ImageDraw
+    width, height, _ = icon_shape(code)
+    size = ICON_SIZE
     big = size * scale
-    im = Image.new('L', (big, big), 0)
+    im = Image.new('L', (width * scale, height * scale), 0)
     draw = ImageDraw.Draw(im)
     stroke = 2 * scale
-    if code == ICON_CROSS:
+    if code == ICON_START:
+        draw.rounded_rectangle([0, 0, width * scale - 1, height * scale - 1], radius=height * scale // 2,
+                               outline=255, width=stroke)
+    elif code == ICON_CROSS:
         inset = int(1.2 * scale)
         far = big - 1 - inset                      # pixel centres: symmetric about (big - 1) / 2
         draw.line([(inset, inset), (far, far)], fill=255, width=stroke)
         draw.line([(far, inset), (inset, far)], fill=255, width=stroke)
     elif code == ICON_CIRCLE:
         draw.ellipse([0, 0, big - 1, big - 1], outline=255, width=stroke)
-    else:
-        raise FontError(f'no generated symbol for U+{code:04X}')
-    return im.resize((size, size), Image.Resampling.BOX).tobytes()
+    return im.resize((width, height), Image.Resampling.BOX).tobytes()
 
 
 def icon_glyph(code, gdi):
     """A generated symbol as a glyph: ink on the baseline, centred in its advance."""
+    width, height, advance = icon_shape(code)
     pixels = icon_pixels(code)
-    xoff = (ICON_ADVANCE - ICON_SIZE) // 2
-    return Glyph(code, ICON_ADVANCE, xoff, gdi.ascent - ICON_SIZE, ICON_SIZE, ICON_SIZE, pixels, 0, 0)
+    return Glyph(code, advance, (advance - width) // 2, gdi.ascent - height, width, height, pixels, 0, 0)
 
 
 def rasterise(font_bytes, gdi, codes, aliased):

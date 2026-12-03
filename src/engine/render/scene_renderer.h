@@ -39,10 +39,12 @@ struct FrameStats {
     unsigned culledFog = 0;       // inside the range but deeper than fog end + 0.5 (rule 2)
     unsigned surfacesSkipped = 0; // a surface that the baked programs cannot draw
     unsigned transparentQueued = 0;
-    unsigned itemsDropped = 0;  // snapshot overflow (scene::kMaxItems)
-    bool reconfiguring = false; // this frame was a black frame of a profile switch: nothing was drawn
-    bool blurDrawn = false;     // the history was drawn over the world (power > 0)
-    bool historyCopied = false; // UpdateBlur was seen: the frame was copied to the history
+    unsigned canvasTextsDrawn = 0; // floor signs whose glyph quads were drawn (M3 step 3.6; one draw call each)
+    unsigned glyphQuads = 0;       // glyph quads drawn over all faces of those signs
+    unsigned itemsDropped = 0;     // snapshot overflow (scene::kMaxItems)
+    bool reconfiguring = false;    // this frame was a black frame of a profile switch: nothing was drawn
+    bool blurDrawn = false;        // the history was drawn over the world (power > 0)
+    bool historyCopied = false;    // UpdateBlur was seen: the frame was copied to the history
 };
 
 struct FrameHooks {

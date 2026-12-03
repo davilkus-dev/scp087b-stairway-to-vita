@@ -382,9 +382,9 @@ player's floor:
 ## 10. Floor-number signs: font rendering proposal
 
 **Original** (`CreateFloor`, lines 2042–2119): for every floor except 0 and 140 it creates a
-512×512 texture, draws `sign.jpg`, writes the floor text centred in black with `pretext.ttf`
-at 128 px (font smoothing off, so hard-edged glyphs), copies it into the texture (mipmapped) and
-puts it on a cube scaled 0.25 next to the stairs. 208 × 512×512 × 4 bytes ≈ **208 MiB** of
+512×512 texture (`CreateTexture(512, 512)`, flags 0: **no mip chain**), draws `sign.jpg`, writes
+the floor text centred in black with `pretext.ttf` at 128 px (font smoothing off, so hard-edged
+glyphs), copies it into the texture and puts it on a cube scaled 0.25 next to the stairs. 208 × 512×512 × 4 bytes ≈ **208 MiB** of
 textures (plus mips) — impossible on the Vita.
 
 Floor text rules to keep 1:1, including RNG order per floor:
@@ -410,15 +410,23 @@ once for the length and `Rand(33,122)` per character. Otherwise the text is `flo
    cell row; glyph *i* is drawn at pen + `xoff`, row top + `yoff`, pen += `advance`. For `152`
    the row starts at (127, 192) and the baked ink spans x 147–371, y 215–298. Store per floor: a
    short glyph list (≤ 11 characters).
-3. **Rendering:** the sign cube uses the shared `sign.jpg` (DXT1 with mips). For each visible
-   face, glyph quads are drawn coplanar with depth bias, mapped with that face's Blitz
-   `CreateCube` UVs (all six faces show the texture, some mirrored, as in the original).
+3. **Rendering:** the sign cube uses the shared `sign.jpg` (DXT1), sampled at level 0 only (the
+   original's canvas has no mips, so the port shows the same shimmer at a distance). For each
+   visible face, glyph quads are drawn coplanar with a clip-space depth bias, mapped with that
+   face's Blitz `CreateCube` UVs (all six faces show the texture; none is mirrored, the faces
+   differ by a quarter turn; the first draft of this section said "some mirrored", which the
+   `meshutil.cpp` tables do not support, D-138).
    Shader `sign_text`: colour = (0, 0, 16) with fog applied (Blitz draws black text as RGB (0, 0, 16),
    `gxfont.cpp:34-36`), alpha = glyph coverage. With alpha
    blending this gives `f·sign·(1−c) + (1−f)·fogColour`, the same as fogging the original
    baked texture, for black **and** white fog.
-4. Cost: 1 shared texture + 1 atlas instead of 208 textures; ~60 quads per visible sign; only
-   signs on active floors exist.
+4. Cost: 1 shared texture + 1 atlas instead of 208 textures; at most 12 glyphs per sign and
+   one draw call per visible sign (1 to 3 faces); only signs on active floors exist.
+
+**As built (M3 step 3.6, D-138 Proposed, not yet run on a Vita):** `game/floor_sign.*` makes the
+cube and the glyph list, `engine/draw2d/canvas_text.*` lays the text out and builds the quads,
+`FloorStack` keeps a sign with its floor (D-136), `SceneRenderer::DrawCanvasText` draws them.
+Which text a floor shows is M5. See [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-proposed).
 
 Rejected alternatives: per-floor render-to-texture at Play (13–52 MiB of CDRAM depending on
 resolution, and slower load); signed-distance-field text (softer edges than the hard GDI
@@ -895,7 +903,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 | 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room. **Status:** implemented and syntax-checked, not yet run on a Vita; proposal D-135 |
 | 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence, the D-108 render profiles with a live switch. **Status:** implemented and syntax-checked, host tests of the rules, not built, not run on a Vita; proposal D-136 |
 | 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma. **Status:** implemented and syntax-checked, not built or run (D-137 Proposed); also D-123 option A (covered prompt, string table, Cyrillic HUD font, enter button) and the MSAA diagnostics |
-| 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog |
+| 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog; also the Vita pause / death prompts (Start symbol) and the logo check. **Status:** implemented and syntax-checked, host tests, not built, not run on a Vita; proposal D-138. M3 is **not** marked done: the owner's console test comes first |
 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);
 menus and settings (M6). The M3 test camera is a debug free camera, removed later.

@@ -2,6 +2,7 @@
 
 #include "core/mat4.h"
 #include "engine/draw2d/layout.h"
+#include "engine/render/font.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
 #include "engine/render/shader_registry.h"
@@ -65,6 +66,7 @@ enum WorldLmUniform {
     kLFogColor = 13,
     kLFogParams = 14
 };
+enum SignUniform { kSMvp = 0, kSAmbient = 1, kSBrush = 2, kSTex0 = 3, kSFogColor = 4, kSFogParams = 5 };
 enum PostUniform { kPUvMap = 0, kPTex0 = 1, kPInvGamma = 2 };
 enum BlurUniform { kBUvMap = 0, kBTex0 = 1, kBPower = 2 };
 #define UNIFORM_IS(id, index, name) static_assert(Same(shader_programs::Info(id).uniforms[index], name), name)
@@ -93,6 +95,12 @@ UNIFORM_IS(Id::WorldFfpLm, kLMode1, "stage1Mode");
 UNIFORM_IS(Id::WorldFfpLm, kLAlpha1, "stage1Alpha");
 UNIFORM_IS(Id::WorldFfpLm, kLFogColor, "fogColor");
 UNIFORM_IS(Id::WorldFfpLm, kLFogParams, "fogParams");
+UNIFORM_IS(Id::SignText, kSMvp, "mvp");
+UNIFORM_IS(Id::SignText, kSAmbient, "ambient");
+UNIFORM_IS(Id::SignText, kSBrush, "brushColor");
+UNIFORM_IS(Id::SignText, kSTex0, "tex0");
+UNIFORM_IS(Id::SignText, kSFogColor, "fogColor");
+UNIFORM_IS(Id::SignText, kSFogParams, "fogParams");
 UNIFORM_IS(Id::PostFinal, kPUvMap, "uvMap");
 UNIFORM_IS(Id::PostFinal, kPTex0, "tex0");
 UNIFORM_IS(Id::PostFinal, kPInvGamma, "invGamma");
@@ -124,6 +132,14 @@ constexpr std::uint32_t kTargetDepthBytes1x = static_cast<std::uint32_t>(kWidth)
 constexpr float kSceneUvMap[4] = {1.0f, 1.0f, 0.0f, 0.0f};
 
 enum ZMode { kZNormal, kZDisable, kZCmpOnly }; // gxscene.h:53-55
+
+// Depth bias of the floor-sign glyph quads (M3 step 3.6, D-138): the normalised depth (0 near, 1 far, a 32-bit float in
+// vitaGL's depth buffer) is made this much smaller, so that quads that lie in the plane of the sign's face pass the
+// depth test LEQUAL against it. Applied to the clip z (core::DepthBias) as 2 * 2^-20, i.e. 2^-20 of the 0..1 depth
+// range: 16 ulps of a float near 1.0, where all depths of a camera with near range 0.001 are. At eye depth z it moves
+// the quad towards the camera by about z^2 * 2^-20 / near = 0.001 z^2 world units (1 mm at 1 unit, 6 mm at the default
+// fog end, 10 cm at the far plane of 10).
+constexpr float kSignDepthBias = 2.0f * 9.5367431640625e-07f;
 
 Mat4 ToMat4(const Transform &t) {
     // Column-major: column 0 is the image of x (matrix column i), then j, k, and the translation.
@@ -253,7 +269,8 @@ struct SceneRenderer::Impl {
     unsigned short orderedNegative[scene::kMaxItems];
     unsigned short unordered[scene::kMaxItems];
     unsigned positiveCount = 0, negativeCount = 0, unorderedCount = 0;
-    unsigned fxLogged = 0; // fx bits already reported as not implemented
+    draw2d::GlyphVertex glyphVertices[draw2d::kMaxGlyphVertices]; // the glyph quads of one sign (M3 step 3.6)
+    unsigned fxLogged = 0;                                        // fx bits already reported as not implemented
     bool maskLogged = false;
 
     // --- per camera ---
@@ -286,6 +303,7 @@ struct SceneRenderer::Impl {
     void BeginTargetCheck(const char *why);
     void FinishTargetCheck(int samples);
     void RenderItem(unsigned itemIndex);
+    void DrawCanvasText(const DrawItem &item, const BrushData &brush);
     void FlushTransparent();
     bool DrawUnit(const DrawItem &item, const BrushData &brush, int blend, const MeshSurface *surface,
                   const SpriteQuad *quad);
@@ -747,6 +765,13 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
 
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, tex0 != nullptr ? tex0->gpu->id : whiteTexture);
+    // A texture made without the Blitz MIPMAP flag samples level 0 only, whatever the shared GPU texture stores (the
+    // floor sign's canvas, CreateTexture(512, 512) has flags 0, game.bb:2098; D-138). Restored after the draw.
+    const bool baseLevelOnly =
+        tex0 != nullptr && !tex0->mipmapped && !tex0->gpu->Is2dImage() && tex0->gpu->mipCount > 1;
+    if (baseLevelOnly) {
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    }
     if (lightmap) {
         glActiveTexture(GL_TEXTURE1);
         glBindTexture(GL_TEXTURE_2D, tex1->gpu->id);
@@ -770,7 +795,79 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
         stats->triangles += surface->triangleCount;
     }
     ++stats->drawCalls;
+    if (baseLevelOnly) {
+        glActiveTexture(GL_TEXTURE0);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); // texture.cpp: the entry's own
+    }
     return true;
+}
+
+// The floor-sign text (M3 step 3.6, D-138, plan section 10): glyph quads on the faces of the cube model that face the
+// camera, drawn right after the cube. Blended over the face with SRCALPHA / INVSRCALPHA (the glyph coverage is the
+// alpha), depth test LEQUAL without writing depth, the clip depth biased towards the camera, the same ambient and
+// linear fog as the face:
+//   face   F = f * (lit * sign) + (1 - f) * fog                       world_ffp
+//   glyph  out = c * G + (1 - c) * F, G = f * (lit * (0, 0, 16/255)) + (1 - f) * fog    sign_text
+//        = f * lit * (c * (0, 0, 16/255) + (1 - c) * sign) + (1 - f) * fog
+// which is the original's baked texel (the text in RGB (0, 0, 16) over the sign picture) lit and fogged, for black and
+// for white fog. The atlas is sampled at level 0 with linear filtering, as the original's canvas texture (no MIPMAP
+// flag).
+void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &brush) {
+    const draw2d::CanvasText &text = snap->canvasTexts[item.canvasText];
+    const Font *font = text.font;
+    const shader_registry::Program &prog = shader_registry::Get(Id::SignText);
+    if (font == nullptr || !font->Valid() || prog.handle == 0 || text.count == 0) {
+        return;
+    }
+    const Vec3 local = item.tform.inverse() * camera.tform.v; // the camera in the cube's model space
+    const float cameraLocal[3] = {local.x, local.y, local.z};
+    const unsigned vertexCount = draw2d::BuildCubeGlyphQuads(text, font->view.atlasWidth, font->view.atlasHeight,
+                                                             cameraLocal, glyphVertices, draw2d::kMaxGlyphVertices);
+    if (vertexCount == 0) {
+        return;
+    }
+    const Mat4 mvp = core::DepthBias(core::Multiply(projectionView, ToMat4(item.tform)), kSignDepthBias);
+    const bool fullbright = (brush.fx & scene::kFxFullbright) != 0;
+    const float ambient[3] = {fullbright ? 1.0f : ambientRgb[0], fullbright ? 1.0f : ambientRgb[1],
+                              fullbright ? 1.0f : ambientRgb[2]};
+    const bool fog = fogOn && (brush.fx & scene::kFxNoFog) == 0;
+    const float fogP[2] = {fog ? fogParams[0] : 1.0f, fog ? fogParams[1] : 0.0f};
+
+    UseProgram(prog.handle);
+    glUniformMatrix4fv(prog.uniform[kSMvp], 1, GL_FALSE, mvp.m);
+    glUniform3f(prog.uniform[kSAmbient], ambient[0], ambient[1], ambient[2]);
+    glUniform4f(prog.uniform[kSBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+    glUniform1i(prog.uniform[kSTex0], 0);
+    glUniform3f(prog.uniform[kSFogColor], fogRgb[0], fogRgb[1], fogRgb[2]);
+    glUniform2f(prog.uniform[kSFogParams], fogP[0], fogP[1]);
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, font->texture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); // level 0 only, bilinear both ways
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    const int previousZ = zmode;
+    SetZMode(kZCmpOnly);
+    SetBlend(scene::kBlendAlpha);
+    SetCull(false); // back faces are not drawn: the quads wind like their face
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, sizeof(draw2d::GlyphVertex), &glyphVertices[0].x);
+    glEnableVertexAttribArray(0);
+    glVertexAttribPointer(1, 2, GL_FLOAT, GL_FALSE, sizeof(draw2d::GlyphVertex), &glyphVertices[0].u);
+    glEnableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertexCount));
+    // The atlas keeps the sampler the 2D text wants (font.cpp): level chain for the minified 1-bit Pretext, NEAREST
+    // magnified.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
+                    font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    if (previousZ >= 0) {
+        SetZMode(previousZ);
+    }
+    ++stats->drawCalls;
+    ++stats->canvasTextsDrawn;
+    stats->glyphQuads += vertexCount / 6;
+    stats->triangles += vertexCount / 3;
 }
 
 // sprite.cpp:100-121 with the camera transform of this pass (world.cpp:606 cam_tform).
@@ -914,8 +1011,12 @@ void SceneRenderer::Impl::RenderItem(unsigned itemIndex) {
         }
         const BrushData combined = scene::CombineBrushes(SurfaceBrush(surface), item.brush);
         const int blendMode = scene::EffectiveBlend(combined);
-        if (blendMode == scene::kBlendReplace && !DrawUnit(item, combined, blendMode, &surface, nullptr)) {
-            ++stats->surfacesSkipped;
+        if (blendMode == scene::kBlendReplace) {
+            if (!DrawUnit(item, combined, blendMode, &surface, nullptr)) {
+                ++stats->surfacesSkipped;
+            } else if (item.canvasText >= 0 && s == 0) { // the sign's text goes over the face it belongs to (D-138)
+                DrawCanvasText(item, combined);
+            }
         }
     }
     if (unitCount > firstUnit && pendingCount < scene::kMaxItems) {

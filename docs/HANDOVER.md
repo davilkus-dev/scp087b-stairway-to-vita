@@ -103,8 +103,10 @@ critical (live test before merge).
 resources, D-134) passed on the Vita and are merged. Step 3.3 (Blitz scene graph, camera, render states, D-135
 Proposed) passed on the Vita (start view 1:1 with the PC, 59.9 fps at 4x MSAA) and is merged; 3.4 (stacked floors,
 culling, the live D-108 profile switch; D-136, accepted) passed on the Vita and is merged; 3.5 (2D layer and effects,
-D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs) is next and
-finishes M3. Small fixes queued for the next batch are in TODO (pause prompt, scp.jpg label). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs, the Start
+prompts, the logo check; D-138 Proposed) is implemented and syntax-checked, **not built, not run on a Vita**, and finishes
+M3 once the owner's console test passes. Left in TODO: the scp.jpg label (the logos are not pixel-identical, waiting for the
+owner). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,

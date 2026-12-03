@@ -48,6 +48,7 @@ struct TexState {
     bool mask = false;                    // CANVAS_TEX_MASK: Blitz would switch the alpha test on (not baked)
     bool uv1 = false;                     // the stage reads UV set 1 (mesh surface records only)
     bool hasMatrix = false;               // texture.cpp:170 (mat_used): a matrix is applied
+    bool mipmapped = true;                // CANVAS_TEX_MIPMAP: false samples level 0 only (M3 step 3.6, D-138)
     float uvU[3] = {1, 0, 0};
     float uvV[3] = {0, 1, 0};
 };

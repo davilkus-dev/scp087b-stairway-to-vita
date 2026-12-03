@@ -9,7 +9,7 @@ the D-108 profile switch on Start and a fly-through on Up, is a proposal, D-136,
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
 scene graph with the baked shaders (MSAA 4x, linear fog, ambient light, brush and blend rules). Left stick moves,
 right stick looks, L/R go down/up, and the face buttons and D-pad cycle fog, ambient, zoom and range presets
-(`src/debug/render_test.h` lists them). Statistics and every preset change go to `ux0:data/DAVG00087/boot.log`. The
+(`src/debug/render_test.h` lists them; R + Select opens the sign view of step 3.6, D-138 Proposed, not yet run on a Vita). Statistics and every preset change go to `ux0:data/DAVG00087/boot.log`. The
 fixed 60 Hz simulation, pause and resume and the clock profiles are unchanged.
 
 PS Vita port by **Davilkus Games**.

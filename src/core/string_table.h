@@ -8,8 +8,9 @@
 //     prompt.continue = Press {enter} to continue
 // A key is [a-z0-9_.]+; the value is the rest of the line without the spaces around it. {enter} stands for the
 // symbol of the system's enter button (Cross or Circle, platform/system_settings.h): Get() returns the text with the
-// symbol already put in, so nothing is built while a frame is drawn. Any other '{' is an error. Strict: an empty
-// key, a line without '=', a duplicate key or a bad placeholder makes Parse fail and name the line.
+// symbol already put in, so nothing is built while a frame is drawn. {start} stands for the Start symbol (D-105: the
+// pause button, which is also the Esc of the original's "Press ESC to ..." lines). Any other '{' is an error. Strict:
+// an empty key, a line without '=', a duplicate key or a bad placeholder makes Parse fail and name the line.
 
 #include <cstddef>
 #include <string>
@@ -17,10 +18,11 @@
 
 namespace core {
 
-// The two symbols of the baked HUD font (tools/assets/fonts.py ICON_CROSS / ICON_CIRCLE, U+E000 / U+E001, private use
-// area), as UTF-8.
+// The three symbols of the baked HUD font (tools/assets/fonts.py ICON_CROSS / ICON_CIRCLE / ICON_START, U+E000 /
+// U+E001 / U+E002, private use area), as UTF-8.
 constexpr const char *kSymbolCross = "\xEE\x80\x80";
 constexpr const char *kSymbolCircle = "\xEE\x80\x81";
+constexpr const char *kSymbolStart = "\xEE\x80\x82";
 
 class StringTable {
   public:

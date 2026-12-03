@@ -1144,11 +1144,118 @@ numbers are as item 16 expects.
 measured 10,200 KiB after its first frame, equal to the estimate (colour 2,040 + 4x depth 8,160); 1x targets
 4,080 KiB. The 3.4 reading was taken before vitaGL made the 4x depth buffer. The owner also confirmed that
 pause/resume keeps the profile's MSAA state. Noted for the next batch: the pause line "Press ESC to continue"
-(`game.bb:901-903`) looks wrong on the Vita (TODO).
+(`game.bb:901-903`) looks wrong on the Vita; handled in [D-138](#d-138-floor-signs-the-vita-prompts-and-the-logo-check-m3-step-36).
 
 ## Proposed
 
-None at the moment (2026-12-03).
+### D-138 Floor signs, the Vita prompts and the logo check (M3 step 3.6)
+Proposed by the M3 worker on 2026-12-03. **Nothing here has been built or run**: the code is syntax-checked against the
+Vita headers and the vitaGL sources with the host clang, the rules are tested on the host (`tests/test_signs.py`,
+`tests/test_fonts.py`, `tests/test_draw2d.py`) and `canvas_text.cpp` was compared with its Python twin by a throwaway C++
+harness that is not in the repository (D-110). It applies D-015, D-101, D-123, D-126, D-127, D-131, D-133, D-135, D-136 and
+D-137. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#floor-signs-m3-step-36-d-138-proposed).
+No shader changed (the eight baked programs stay valid: `sign_text` was baked in step 3.1), so this step costs no bake round.
+
+**Floor signs (plan section 10)**
+1. **What is drawn.** Per floor with a sign (all except 0 and 140, `game.bb:2056`) one cube entity exactly as the game builds
+   it: `CreateCube` (the vertex and UV tables of `core/blitz_cube.h`, read from `meshutil.cpp:4-33` and compared with it by
+   the tests), `ScaleEntity 0.25`, position from `PlaceSign` (`game.bb:2113-2117`), not rotated. One shared texture
+   (`gfx/sign.jpg.t9`) and one glyph atlas (`gfx/pretext.ttf.f128`) for all signs.
+2. **The plan said two things that are not true of the original.** (a) *"All six faces show the texture, some mirrored."*
+   None is mirrored: every face's four vertices run (u, v) = (0,0), (1,0), (1,1), (0,1) and every triangle is clockwise
+   seen from outside, so the six faces differ by a quarter turn only (front face -Z: u to +x, v down; +X face: u to +z;
+   +Z face: u to -x; -X face: u to -z; +Y face: u to +x, v to -z; -Y face: u to +x, v to +z). (b) *"Copies it into the
+   texture (mipmapped)".* The canvas is `CreateTexture(512, 512)` with flags 0 (`game.bb:2098`): no mip chain
+   (`bbblitz3d.cpp:1987`, `texture.cpp:91-95`; the RGB|MIPMAP default filter applies to texture files only,
+   `texture.cpp:21-30, 79-91`). Plan section 10 is corrected.
+3. **Sampling and distance.** Because the original has no mips, the port samples the sign texture **and** the glyph atlas
+   at level 0 with bilinear filtering and no mip filter (`kSignTextureFlags = 1`, `TexState::mipmapped`; the sampler is
+   overridden for the draw and restored). At a distance the sign minifies without averaging, so it shimmers exactly as
+   the original's did; the mips in `sign.jpg.t9` and in the atlas are not used for signs (they stay: other users of
+   the file need them, and the pack format is unchanged). **Option for the owner:** allow trilinear sampling (the
+   atlas is bleed-free to level 3) if the shimmer looks worse on the Vita screen than on the PC; not built.
+4. **Text layout.** `Text(256, 256, text, True, True)` as `bbText` does it (`bbgraphics.cpp:596-601`): origin x = 256 -
+   StringWidth / 2, y = 256 - FontHeight / 2, C integer division; the pen advances by each glyph's advance, ink at pen +
+   xoff, row top + yoff. Worked values (tested): "152": width 258, row starts at (127, 192), pens 127 / 213 / 299, ink
+   x 147..371, y 215..298; "!": width 30, origin (241, 192), ink (242, 235) 29 x 58; "LEFT": width 257, x = 128 (odd
+   width, integer division), glyphs at x 129 / 190 / 255 / 317; "r#Z8": width 260, x = 126.
+   A text wider than the canvas (the 10-character "b hin  y  " is 524 wide) starts left of it and is clipped like
+   `CopyRect` clips; glyphs wholly outside are dropped.
+5. **Per-floor data.** A fixed-size `draw2d::CanvasText`: at most **12** glyphs (the longest game text has 10 characters;
+   blanks have no glyph), 6 bytes of header and 12 bytes per glyph, no allocation, owned by the `FloorStack` floor (the
+   scene copies the list into the snapshot at every `Publish`, `kMaxCanvasTexts = 32` signs per snapshot). A text with
+   more than 12 drawable glyphs is cut and flagged (`truncated`); no game text does that.
+6. **Glyph quads.** For each face whose plane has the camera in front of it (`dot(normal, camera) > 1` in model space,
+   so 1 to 3 faces) one quad per glyph is built in the cube's model space **in the plane of the face**, with vertices
+   `v0 + u (v1 - v0) + v (v3 - v0)` of the face and the canvas coordinate (px / 512, py / 512) as (u, v), i.e. mapped
+   through the cube's own UVs; the atlas coordinates move with it. All quads of a sign are drawn in **one draw call**
+   with `sign_text`, right after the cube, in the opaque pass only (a sign is never alpha-blended in the game).
+   **Quad margin:** each quad is grown by 1 canvas texel (`kGlyphQuadMargin`) and clipped to the canvas, because the
+   original samples a baked canvas with bilinear filtering and so shows the half texel next to the ink; the atlas keeps
+   at least 8 empty texels around every glyph (tested), so the grown quad reads zero coverage there.
+7. **Colour and fog.** Black text is RGB (0, 0, 16) in Blitz (`gxfont.cpp:34-36`); `sign_text` multiplies it by the same
+   lit vertex colour as the sign texel and fogs it with the same linear W-fog as `world_ffp`; alpha = coverage with
+   SRCALPHA / INVSRCALPHA. The pixel is `f * lit * (c * T + (1 - c) * S) + (1 - f) * fog`, the original's baked texel lit
+   and fogged, for black **and** white fog (tested on a grid, `tests/test_signs.py`). Sampling differs only by the DXT1
+   compression of `sign.jpg` (D-126).
+8. **Depth bias (the way, and why).** The quads lie exactly in the plane of the face, so they would z-fight. The bias is
+   applied **in clip space**: `core::DepthBias` subtracts `bias * w` from the clip z of the matrix, so the normalised depth
+   is smaller by `2 * 2^-20` of clip z (`2^-20` of the 0..1 depth, 16 float ulps near 1.0, where a camera with near range
+   0.001 puts everything) and `w` (the eye depth the fog uses) is unchanged. In world units that is about `0.001 * z^2`:
+   1 mm at 1 unit, 6 mm at the fog end of 2.8, 10 cm at the far plane of 10; at the ranges a sign is read at, that is
+   invisible. Not chosen: `glPolygonOffset` (vitaGL passes integers to `sceGxmSetFrontDepthBias`; its units on the GXM
+   are not verified), and a geometric lift of the quads (it grows with nothing and z-fights at a distance, or floats off the
+   face when close). The constant is `kSignDepthBias` in `scene_renderer.cpp`; **the owner checks on the console**
+   that no glyph flickers or vanishes close up and far away.
+9. **Culling and floors (D-136).** The sign is a separate entity (as in the original) and follows its floor: `Show` /
+   `Hide` / `SetRenderCulled` are applied to both, so a hidden or culled floor draws no sign and no glyphs (the glyph list
+   rides on the sign entity). The floor's world box is the room's box united with the sign's cube box (centre `PlaceSign`,
+   half side 0.25), so a sign that sticks out of the room's box is not frustum-culled while visible.
+10. **Texts of the debug scene** (not the game's; which text a floor shows, with its `Rand` calls, is M5): floor + 1
+    on most floors; floors 3..16 show "!", "662", "LEFT", "D AT ", "stop", "CA T ON", "pro l m", "b hin  y  ", "ifrfk",
+    " ", "2347", "r#Z8", "Xy?7", "u!G[" (blanks inside and at the end, one glyph, a lone blank, ten characters,
+    random-looking ASCII 33..122 as `Rand(33,122)` would give).
+
+**The Vita prompts (task item 7)**
+11. **Strings.** `prompt.resume` and `prompt.restart` in `assets/strings/{en,ru}.txt`: EN "Press {start} to continue" /
+    "Press {start} to restart"; RU "Нажмите {start}, чтобы продолжить" / "Нажмите {start}, чтобы начать заново".
+    `{start}` is a new placeholder of the string table like `{enter}`; it becomes the generated Start symbol.
+12. **Buttons.** Pause and restart both use **Start**: the death loop leaves on the same key as the pause loop
+    (`KeyHit(1)` at `game.bb:5521`; the pause loop leaves with `KeyHit(1)` at `game.bb:952`) and D-105 maps that key to Start. **Option:** the system's
+    enter button for restart (it already confirms elsewhere); not chosen, because the original uses one key for both.
+13. **Position.** y unchanged (`game.bb:901-903`, `5497-5499`); x: the line is centred on the middle of the quit line
+    below it (-12 from the screen centre), as the "Press SPACEBAR to quit" prompt of D-137, so the three lines stay aligned.
+    Original middles were -17 and -21 (189 and 180 px wide strings starting at -111); the new lines have other widths in
+    each language anyway.
+14. **The symbol.** U+E002 in the HUD atlas, a 14 x 8 outline pill with a 16 px advance (Cross and Circle are
+    unchanged, tested by hash); the converter version of `gfx/courier.ttf.f18` is 3 (manifest), 164 glyphs. The ASCII glyph
+    metrics and bitmaps are byte-identical to before (tested). It is the Start look of the Vita (a pill with a small
+    triangle is not drawn: at 8 px high it is unreadable). The owner may prefer another shape.
+
+**The logo check (task item 8) - stopped, nothing shipped**
+15. `GFX/scp.jpg` and `GFX/scpdone.jpg` are **not pixel-identical outside the label lines** in either language. In rows
+    0..343 (above the rectangle the converter covers, `d123_report.py`): English 23,290 of 220,160 pixels differ, at most 10
+    levels, PSNR 51.0 dB; Russian 23,920 pixels, at most 15 levels, PSNR 49.8 dB. The differences are JPEG noise (the two
+    files are separate JPEG encodes of the same art), only in the rows of the logo itself (EN rows 166..311, RU 168..311;
+    the black rows above are identical; the label rows 360..399 differ as expected). The DXT1 error of `scp.jpg` itself is
+    38.7 dB (EN) / 38.6 dB (RU), i.e. the noise is far below the compression error and the owner would not see it, but it
+    is not zero, so per the task this step is **not done**: no logo was merged, no converter changed, the loading screen
+    still shows the baked "Creating stairwell . . ." label. Pictures (not committed, `build/` is ignored):
+    `python3 tests/logo_report.py` writes `build/d138/side_en.png`, `side_ru.png` (the two logos next to each other) and
+    `diff_en_x25.png`, `diff_ru_x25.png` (the difference x 25) and prints these numbers; `tests/test_signs.py`
+    (`TestLogoCheck`) fails the day the originals turn out identical.
+16. **Proposal for the owner** (D-126 allows it, D-127 does not apply): decide that the noise does not matter, then ship
+    one logo (`scpdone.jpg`'s with the label blacked out, as D-123), draw both labels with the HUD font, bump the converter
+    versions and record the `DEVIATION(D-123)`. The Russian label text would be read from the RU overlay image. Needs one word from
+    the owner; until then `TODO.md` keeps the item with this result.
+
+**The sign view (debug scene, task item 9)**
+17. R + Select opens it (the free camera stands still): Cross next test text of this sign, Circle next fog preset (black game
+    1..2.8, wide 1..15, white 0..4.8, white wide 0..15, ...), Triangle next face (six), Square walk away (the camera backs
+    off from 0.25 to 9 units in about 11 s: the distance / minification check), Left / Right sign floor (1, 2, 41, 59, 60;
+    70/71, 100 and 139 are not in the 62-floor layout), Up / Down closer / farther by 0.25. One `SIGN:` log line per change;
+    the per-second `RENDER_TEST: stats` line gets `signs drawn`, `glyph_quads` and the view state. The pause / death screens
+    in both languages, the loading screen and the done screen are on the 2D page (L + Select, Square / Triangle).
 
 ## Open — owner decides
 

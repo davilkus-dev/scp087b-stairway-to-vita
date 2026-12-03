@@ -1,5 +1,6 @@
 #include "mesh.h"
 
+#include "core/blitz_cube.h"
 #include "engine/assets/bytes.h"
 
 #include <cstring>
@@ -185,22 +186,21 @@ namespace render {
 bool CreateCubeMesh(Mesh &out, const char *&error) {
     DestroyMesh(out);
     error = nullptr;
-    // meshutil.cpp:6-20: face normals are not needed (no lights); texture coordinates and vertex order are.
-    static const float kUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}};
-    static const int kCorners[24] = {2, 3, 1, 0, 3, 7, 5, 1, 7, 6, 4, 5, 6, 2, 0, 4, 6, 7, 3, 2, 0, 1, 5, 4};
+    // meshutil.cpp:4-33 (core/blitz_cube.h holds the tables): face normals are not needed (no lights); texture
+    // coordinates and vertex order are.
     MeshSurface s;
-    s.vertexCount = 24;
-    s.triangleCount = 12;
+    s.vertexCount = core::blitz_cube::kVertexCount;
+    s.triangleCount = core::blitz_cube::kTriangleCount;
     s.stride = 20; // position (3 x f32) and uv0 (2 x f32)
     s.color[0] = s.color[1] = s.color[2] = s.color[3] = 255;
     std::vector<float> vertices(24 * 5);
     for (int k = 0; k < 24; ++k) {
-        const int corner = kCorners[k]; // Box::corner (geom.h:361-363): bit 0 x, bit 1 y, bit 2 z
-        vertices[k * 5 + 0] = (corner & 1) ? 1.0f : -1.0f;
-        vertices[k * 5 + 1] = (corner & 2) ? 1.0f : -1.0f;
-        vertices[k * 5 + 2] = (corner & 4) ? 1.0f : -1.0f;
-        vertices[k * 5 + 3] = kUv[k % 4][0];
-        vertices[k * 5 + 4] = kUv[k % 4][1];
+        // Box::corner (geom.h:361-363): bit 0 x, bit 1 y, bit 2 z
+        vertices[k * 5 + 0] = core::blitz_cube::VertexCoord(k, 0);
+        vertices[k * 5 + 1] = core::blitz_cube::VertexCoord(k, 1);
+        vertices[k * 5 + 2] = core::blitz_cube::VertexCoord(k, 2);
+        vertices[k * 5 + 3] = core::blitz_cube::kUv[k % 4][0];
+        vertices[k * 5 + 4] = core::blitz_cube::kUv[k % 4][1];
     }
     std::vector<std::uint16_t> indices;
     for (int k = 0; k < 24; k += 4) { // meshutil.cpp:28-29

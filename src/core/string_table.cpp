@@ -10,6 +10,8 @@ namespace {
 
 constexpr char kEnterPlaceholder[] = "{enter}";
 constexpr std::size_t kEnterLength = sizeof(kEnterPlaceholder) - 1;
+constexpr char kStartPlaceholder[] = "{start}"; // M3 step 3.6 (D-138): the Start button symbol
+constexpr std::size_t kStartLength = sizeof(kStartPlaceholder) - 1;
 
 bool IsKeyChar(char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
@@ -43,7 +45,7 @@ const char *StringTable::StatusText(Status status) {
     case Status::DuplicateKey:
         return "duplicate key";
     case Status::BadPlaceholder:
-        return "'{' that is not {enter}";
+        return "'{' that is not {enter} or {start}";
     case Status::NotUtf8:
         return "not valid UTF-8";
     }
@@ -111,7 +113,8 @@ StringTable::Status StringTable::Parse(const char *data, std::size_t size, unsig
         entry.key.assign(data + begin, keyEnd - begin);
         entry.raw.assign(data + valueBegin, stop - valueBegin);
         for (std::size_t i = 0; i < entry.raw.size(); ++i) {
-            if (entry.raw[i] == '{' && entry.raw.compare(i, kEnterLength, kEnterPlaceholder) != 0) {
+            if (entry.raw[i] == '{' && entry.raw.compare(i, kEnterLength, kEnterPlaceholder) != 0 &&
+                entry.raw.compare(i, kStartLength, kStartPlaceholder) != 0) {
                 return fail(Status::BadPlaceholder);
             }
         }
@@ -140,6 +143,9 @@ void StringTable::Expand() {
             if (e.raw.compare(i, kEnterLength, kEnterPlaceholder) == 0) {
                 e.text += enter_;
                 i += kEnterLength;
+            } else if (e.raw.compare(i, kStartLength, kStartPlaceholder) == 0) {
+                e.text += kSymbolStart;
+                i += kStartLength;
             } else {
                 e.text += e.raw[i++];
             }

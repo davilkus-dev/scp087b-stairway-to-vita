@@ -3,12 +3,14 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Next batch: Vita wording and the loading-screen label (owner, 2026-12-03)
-1. **Pause and death prompts.** "Press ESC to continue" on the pause screen (`game.bb:901-903`) looks wrong on the
-   Vita; "Press ESC to restart" after death (`game.bb:5497-5499`) is the same case. Apply the D-123 rule: name the
-   Vita button that does it (Start for pause, per D-105) in the active language, with the generated button symbols
-   of D-137 option B.
-2. **`scp.jpg` label as text.** Black out the baked "Creating stairwell . . ." line of `GFX/scp.jpg` (EN and RU) in
+## Next batch: the loading-screen label (owner, 2026-12-03)
+(The pause and death prompts of this batch are done in M3 step 3.6, D-138 Proposed: "Press {start} to continue /
+restart" with the generated Start symbol, EN and RU.)
+
+1. **`scp.jpg` label as text. Checked in step 3.6: NOT pixel-identical, waiting for the owner.** The logos of `scp.jpg`
+   and `scpdone.jpg` differ outside the labels by JPEG noise (EN: 10.6% of the pixels above the covered rectangle, at most 10
+   levels, PSNR 51.0 dB; RU: at most 15 levels, 49.8 dB; the DXT1 error alone is 38.7 dB), so nothing was changed. Pictures:
+   `python3 tests/logo_report.py` (writes `build/d138/`). If the owner accepts the noise: black out the baked "Creating stairwell . . ." line of `GFX/scp.jpg` (EN and RU) in
    the converter, as D-123 does for `scpdone.jpg`, and draw the label with the same HUD font as the other texts,
    in the active language. Then `scp.jpg` and `scpdone.jpg` show the same logo, so ship **one** logo image and
    draw only the label (loading: "Creating stairwell . . .", done: the continue prompt). Check first that the two

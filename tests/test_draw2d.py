@@ -154,6 +154,13 @@ class TestUtf8Twin(unittest.TestCase):
 
 
 class TestStringTable(unittest.TestCase):
+    def test_start_placeholder(self):
+        data = b'a = Press {start} or {enter}\n'
+        self.assertEqual(d2.parse_table(data)['a'], 'Press \ue002 or \ue000')
+        self.assertEqual(d2.parse_table(data, d2.SYMBOL_CIRCLE)['a'], 'Press \ue002 or \ue001')    # Start never changes
+        with self.assertRaises(d2.StringTableError):
+            d2.parse_table(b'a = {Start}\n')
+
     def test_parse_and_enter(self):
         data = b'# comment\n\nprompt.continue = Press {enter} to continue  \r\nx=1\n'
         self.assertEqual(d2.parse_table(data), {'prompt.continue': 'Press  to continue', 'x': '1'})
@@ -173,10 +180,12 @@ class TestStringTable(unittest.TestCase):
         for lang in ('en', 'ru'):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
-        self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit'})
+        self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart'})
         for lang, table in tables.items():
             for key, text in table.items():
-                self.assertEqual(text.count(d2.SYMBOL_CROSS), 1, (lang, key))        # exactly one {enter}
+                symbol = d2.SYMBOL_START if key in ('prompt.resume', 'prompt.restart') else d2.SYMBOL_CROSS
+                self.assertEqual(text.count(symbol), 1, (lang, key))                 # exactly one {enter} or {start}
+                self.assertEqual(text.count(d2.SYMBOL_CIRCLE), 0, (lang, key))
         _, hud = hud_font()
         for lang, table in tables.items():
             for key, text in table.items():
@@ -188,6 +197,13 @@ class TestStringTable(unittest.TestCase):
         en = d2.parse_table((STRINGS / 'en.txt').read_bytes())
         ru = d2.parse_table((STRINGS / 'ru.txt').read_bytes())
         self.assertEqual(hud.string_width(en['prompt.continue']), 6 * 9 + 12 + 12 * 9)
+        self.assertEqual(hud.string_width(en['prompt.resume']), 6 * 9 + 16 + 12 * 9)       # 178
+        self.assertEqual(hud.string_width(en['prompt.restart']), 6 * 9 + 16 + 11 * 9)      # 169
+        # they fit where the original lines were (x -111...), centred on the quit line's middle -12: the Russian
+        # ones are the widest and stay well inside the 960 px screen and clear of the left half of the PAUSED title
+        for key in ('prompt.resume', 'prompt.restart'):
+            for table in (en, ru):
+                self.assertLess(abs(-12) + hud.string_width(table[key]) // 2, 960 // 2 - 100, key)
         self.assertLess(hud.string_width(ru['prompt.continue']), 960)
         self.assertLess(hud.string_width(ru['prompt.quit']), 640)
 
