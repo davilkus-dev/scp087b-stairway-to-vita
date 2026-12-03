@@ -48,7 +48,7 @@ chat, `UpdateLights`) is MP-only.
 | 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
 | 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load) |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources`; fonts are baked entries `gfx/pretext.ttf.f128`, `gfx/courier.ttf.f18` (M2 step 6, D-131) |
-| 395–400 | Collision type constants `hit_*` | yes | `game/collision_types` |
+| 395–400 | Collision type constants `hit_*` | yes | `game/collision_types.h`. **Ported (M4 step 4.1, D-139)**, with `SetupCollisions` for the `Collisions` table at 644–652 (the duplicate `hit_monster, hit_map` at 651 is a no-op: the first rule of a pair stays, `world.cpp:66-69`) |
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
@@ -84,13 +84,13 @@ chat, `UpdateLights`) is MP-only.
 | 1114–1122 | Match/lighter flicker (`MatchTimer`) | yes | `game/atmosphere` |
 | 1124–1208 | Movement (WASD/arrows), head bob/shake, strafe, zoom | yes | `game/player` |
 | 1209–1214 | `UpdateEnemies()` | yes | `game/enemies` |
-| 1216–1226 | Gravity, collision count/floor contact | yes | `game/player` |
+| 1216–1226 | Gravity, collision count/floor contact | yes | `game/player` (M5). The same lines run in the debug WALK mode (`debug/walk_mode`, M4 step 4.1) on `engine/collision` `World::UpdateWorld`, `CountCollisions`, `CollisionY` |
 | 1227–1232 | Random ambient sounds (`AmbientTimer`) | yes | `game/atmosphere` |
 | 1233–1262 | Fall death, landing/step sounds, MP input history | mostly yes | `game/player` |
 | 1264–1267 | `UpdateFloors()`, `UpdateGlimpses()` | yes | `game/events`, `game/glimpses` |
 | 1269 | `Kill()` while `KillTimer > 0` | yes | `game/death` |
 | 1271–1282 | Frame limiter (`WaitTimer(frameTimer)`) | yes | `core/fixed_tick`, called by the simulation thread |
-| 1283 | `UpdateWorld : RenderWorld` | yes | `engine/` |
+| 1283 | `UpdateWorld : RenderWorld` | yes | `collision::World::UpdateWorld` (**ported, M4 step 4.1, D-139**); the frame-limit rhythm of 986–995 is `render::ProfileSettings::updateWorldEveryNthTick` (1 at 60 fps, 2 at 30 fps), read by the debug walker; the game loop is M5 |
 | 1285–1302 | Blur strength by state (death / not started / `BlurTimer`) | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
 | 1304–1347 | Chat, client timeout | MP | — |
 | 1349–1842 | MP pause, admin "spook" menu, AFK, player list | MP | — |
@@ -107,7 +107,7 @@ chat, `UpdateLights`) is MP-only.
 | 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
 | 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
 | 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
-| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. EntityPickMode/EntityType (2046–2047) and `FloorActions` setup are M4/M5. |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. `EntityPickMode` / `EntityType` (2046–2047) **ported (M4 step 4.1)** in `CreateFloorRoom`, before the turn and the position as in the original; the door and label types (2275, 2283) in `CreateDoorAndLabel`. `FloorActions` setup is M5. |
 | 2121–2126 | `CreateObject` | events | yes | `game/events` |
 | 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
 | 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |
@@ -227,3 +227,24 @@ Facts the placement code and the debug fly-through rely on, checked against `gam
   walls on the path. The path is a camera path with no collision, for comparable measurements only.
 - Port targets: `game/floor_placement` (placement), `game/floor_window.h` and `game/floor_stack` (window and culling, the
   plan §9 layers), `engine/scene/view_cull` (the culling rules), `debug/test_layout.h` (rooms per floor until M5).
+
+## Collision (M4 step 4.1, D-139 Proposed)
+
+What the game reaches, so that nothing unused is ported (grep over `game.bb`, line numbers as above):
+- `Collisions`: only the eight calls at 644-652 (the one at 516 is commented out). Methods 1 and 2, responses 2 and 3. Never method 3, response 1.
+- `EntityType`: `hit_player` on the player (490, 807, 2964, 4035, 5379, 5560) and on every enemy collider (2024, then
+  4755 ... 4799 toggle it with `hit_map`); the enemy radii are 0.2 / 0.5 (2025), so the sphere-against-sphere rule
+  `hit_player, hit_player, 1, 3` IS reached (enemy against player). `hit_map` on the player when it is switched (803, 1522,
+  2962), doors, buttons, walls, platforms and the floors (2047, 2275, 2283, 2915 ... 5241), `hit_invisible` (1524),
+  `hit_friendly` (1597, multiplayer), `hit_map2` (2194, no rule uses it), 0 to switch the collider off (4033, 5376).
+  No entity is ever given `hit_monster`: the three rules with it can never fire.
+- `EntityPickMode room\mesh, 2` at 2046 only. `LinePick` at 5467 only (the respawn: 40 units straight down, radius 0, then
+  `PickedY()` at 5468); no `PickedX/Z/Entity/N*`.
+- `EntityVisible` at 1963-1985, 2146-2147, 3029 ..., 5049 (monster to camera); `EntityInView` at 2147, 3349 ... 5253 (a
+  mesh entity against the camera: the rest-pose box); `EntityCollided` at 1992; `CountCollisions` and `CollisionY` at 1223-1224
+  (the floor contact test). `CollisionX/Z/N*/Entity`, `EntityPick`, `CameraPick` are never used (ported anyway where the
+  command is trivial: the first group; the picks are not).
+- `ResetEntity` at 5466, 5469 (both commented out in the file). `UpdateWorld` at 1220 (multiplayer), 1283 (the loop), 4014,
+  4313, 5475.
+- Port targets: `engine/collision/` (`collision`, `mesh_collider`, `world`), `engine/scene/object_data.h` + the `Scene`
+  commands, `engine/render/mesh` (the collider of a mesh), `game/collision_types.h`, `game/floor_placement`, `debug/walk_mode`.

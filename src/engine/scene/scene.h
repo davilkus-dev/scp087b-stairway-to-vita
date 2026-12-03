@@ -23,6 +23,7 @@
 #include "core/b3d_geom.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
+#include "engine/scene/object_data.h"
 #include "engine/scene/snapshot.h"
 
 #include <cstdint>
@@ -85,6 +86,30 @@ class Scene {
     float EntityRoll(EntityId e, bool global = false);
     // The world transform (entity.cpp:87-93), for tests and for M4 collision.
     const core::b3d::Transform &WorldTransform(EntityId e);
+
+    // --- collision attributes (M4 step 4.1, D-139 Proposed): the Object fields of object.h, set by the commands of
+    // bbblitz3d.cpp:1680-1725 and read by collision::World. The scene only stores them. -----------------------------
+    // ResetEntity (bbblitz3d.cpp:1680-1683, object.cpp:48-52): forget this entity's collisions and velocity and take
+    // its current world transform as its "old position".
+    void ResetEntity(EntityId e);
+    // EntityType (bbblitz3d.cpp:1693-1703): `type` 0..999 (others are ignored, Blitz stops with an error in debug
+    // mode), then ResetEntity; with `recursive` the children too (bbblitz3d.cpp:1686-1691).
+    void EntityType(EntityId e, int type, bool recursive = false);
+    int GetEntityType(EntityId e) const;
+    // EntityRadius (bbblitz3d.cpp:1721-1725): radii (x, y or x when y is 0, x).
+    void EntityRadius(EntityId e, float xRadius, float yRadius = 0);
+    // EntityPickMode (bbblitz3d.cpp:1705-1709).
+    void EntityPickMode(EntityId e, int mode, bool obscurer = true);
+    // What a mesh entity collides and is tested with; see object_data.h. A copy of an entity keeps it.
+    void SetModelGeometry(EntityId e, const ModelGeometry &geometry);
+    ObjectData *Object(EntityId e);
+    const ObjectData *Object(EntityId e) const;
+    // True for entities made by CreateModel (a MeshModel: EntityInView tests its box, not just its position).
+    bool IsMeshModel(EntityId e) const;
+    bool Enabled(EntityId e) const;
+    // World::enumEnabled (world.cpp:12-17, entity.cpp:127-133): every enabled entity, orphans in creation order, each
+    // one before its children; a hidden entity hides its subtree. Writes at most `capacity` ids, returns how many.
+    int EnumEnabled(EntityId *out, int capacity) const;
 
     // --- brush (bbblitz3d.cpp:1524-1565) ----------------------------------------------------------------------
     void EntityColor(EntityId e, float r, float g, float b); // 0..255
@@ -159,6 +184,7 @@ class Scene {
         const draw2d::CanvasText *canvasText = nullptr;
         SpriteData sprite;
         CameraSettings camera;
+        ObjectData object; // collision fields (M4 step 4.1)
     };
 
     struct TextureObject {
@@ -192,6 +218,7 @@ class Scene {
     void SetWorldTform(EntityId e, const core::b3d::Transform &t);
     EntityId CopyRecursive(EntityId e);
     void FreeRecursive(EntityId e);
+    void EnumEnabledWalk(EntityId e, EntityId *out, int capacity, int &count) const;
     void RefreshTexState(const Entity &e, int slot, TexState &out) const;
     void PublishWalk(EntityId e, Snapshot &out, std::uint32_t &sequence);
 

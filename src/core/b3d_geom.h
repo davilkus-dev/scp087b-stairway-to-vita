@@ -11,7 +11,9 @@
 //    (geom.h:486-496), rotationQuat = yaw * pitch * roll (geom.cpp:8-10).
 //  - Pitch, yaw and roll are read back with atan2f / asin through Vector::pitch / yaw (geom.h:108-113).
 //
-// Not ported (nothing in M3 uses them): Line, Box helpers beyond what the culling needs, Plane::intersect.
+// M4 step 4.1 added what the collision system needs (geom.h:48-129 Line, 130-185 Plane::t_intersect / intersect /
+// nearest, 349-407 Box, 421-435 Transform * Line and * Box). Not ported: Quat::slerpTo, Matrix(angle, axis), the
+// Matrix::operator~ / cofactor temporaries.
 
 #include <cmath>
 
@@ -22,6 +24,7 @@ constexpr float kEpsilon = 0.000001f;                              // geom.h:17
 constexpr float kDegToRad = 0.0174532925199432957692369076848861f; // bbblitz3d.cpp:45 (dtor)
 constexpr float kRadToDeg = 1 / kDegToRad;                         // bbblitz3d.cpp:46 (rtod)
 constexpr float kColorToFloat = 1.0f / 255.0f;                     // bbblitz3d.cpp:42 (ctof)
+constexpr float kBlitzInfinity = 10000000.0f;                      // geom.h:18 (INFINITY, a big value, not IEEE inf)
 
 struct Vec3 {
     float x = 0, y = 0, z = 0;
@@ -59,6 +62,72 @@ struct Vec3 {
     float pitch() const { return -atan2f(y, sqrtf(x * x + z * z)); } // geom.h:111-113
 };
 
+// geom.h:88-104.
+struct Line {
+    Vec3 o, d;
+
+    Line() = default;
+    Line(const Vec3 &oo, const Vec3 &dd) : o(oo), d(dd) {}
+    Vec3 operator*(float q) const { return o + d * q; } // the point at time q
+    // The point of the infinite line nearest to q.
+    Vec3 nearest(const Vec3 &q) const { return o + d * (d.dot(q - o) / d.dot(d)); }
+};
+
+// Axis-aligned box, geom.h:349-407. The default box is empty (a at +kBlitzInfinity, b at -kBlitzInfinity), so the
+// first update() makes it a point.
+struct Box {
+    Vec3 a{kBlitzInfinity, kBlitzInfinity, kBlitzInfinity}, b{-kBlitzInfinity, -kBlitzInfinity, -kBlitzInfinity};
+
+    Box() = default;
+    explicit Box(const Vec3 &q) : a(q), b(q) {}
+    Box(const Vec3 &aa, const Vec3 &bb) : a(aa), b(bb) {}
+    explicit Box(const Line &l) : a(l.o), b(l.o) { update(l.o + l.d); }
+    void clear() {
+        a = Vec3(kBlitzInfinity, kBlitzInfinity, kBlitzInfinity);
+        b = Vec3(-kBlitzInfinity, -kBlitzInfinity, -kBlitzInfinity);
+    }
+    bool empty() const { return b.x < a.x || b.y < a.y || b.z < a.z; }
+    // Corner n has x from b if bit 0 is set, y from b if bit 1, z from b if bit 2 (geom.h:361-363).
+    Vec3 corner(int n) const { return Vec3(((n & 1) ? b : a).x, ((n & 2) ? b : a).y, ((n & 4) ? b : a).z); }
+    void update(const Vec3 &q) {
+        if (q.x < a.x) {
+            a.x = q.x;
+        }
+        if (q.y < a.y) {
+            a.y = q.y;
+        }
+        if (q.z < a.z) {
+            a.z = q.z;
+        }
+        if (q.x > b.x) {
+            b.x = q.x;
+        }
+        if (q.y > b.y) {
+            b.y = q.y;
+        }
+        if (q.z > b.z) {
+            b.z = q.z;
+        }
+    }
+    // geom.h:381-386: touching boxes overlap (>=).
+    bool overlaps(const Box &q) const {
+        return (b.x < q.b.x ? b.x : q.b.x) >= (a.x > q.a.x ? a.x : q.a.x) &&
+               (b.y < q.b.y ? b.y : q.b.y) >= (a.y > q.a.y ? a.y : q.a.y) &&
+               (b.z < q.b.z ? b.z : q.b.z) >= (a.z > q.a.z ? a.z : q.a.z);
+    }
+    void expand(float n) {
+        a.x -= n;
+        a.y -= n;
+        a.z -= n;
+        b.x += n;
+        b.y += n;
+        b.z += n;
+    }
+    float width() const { return b.x - a.x; }
+    float height() const { return b.y - a.y; }
+    float depth() const { return b.z - a.z; }
+};
+
 struct Plane {
     Vec3 n;
     float d = 0;
@@ -70,8 +139,21 @@ struct Plane {
         n = (v1 - v0).cross(v2 - v0).normalized();
         d = -n.dot(v0);
     }
+    // Point / normal form (geom.h:150-152).
+    Plane(const Vec3 &p, const Vec3 &nn) : n(nn), d(-nn.dot(p)) {}
     Plane operator-() const { return Plane(-n, -d); }
     float distance(const Vec3 &q) const { return n.dot(q) + d; } // geom.h:176-178
+    // geom.h:162-164: the time at which the line meets the plane (infinite or NaN when parallel).
+    float t_intersect(const Line &q) const { return -distance(q.o) / n.dot(q.d); }
+    // geom.h:165-167.
+    Vec3 intersect(const Line &q) const { return q * t_intersect(q); }
+    // geom.h:168-171: the line where the two planes meet.
+    Line intersect(const Plane &q) const {
+        const Vec3 lv = n.cross(q.n).normalized();
+        return Line(q.intersect(Line(nearest(n * -d), n.cross(lv))), lv);
+    }
+    // geom.h:172-174: the point of the plane nearest to q.
+    Vec3 nearest(const Vec3 &q) const { return q - n * distance(q); }
 };
 
 struct Quat {
@@ -199,6 +281,19 @@ struct Transform {
         return t;
     }
     Vec3 operator*(const Vec3 &q) const { return m * q + v; }
+    // geom.h:421-424.
+    Line operator*(const Line &q) const {
+        const Vec3 t = (*this) * q.o;
+        return Line(t, (*this) * (q.o + q.d) - t);
+    }
+    // geom.h:425-428: the box of the eight transformed corners.
+    Box operator*(const Box &q) const {
+        Box t(*this * q.corner(0));
+        for (int k = 1; k < 8; ++k) {
+            t.update(*this * q.corner(k));
+        }
+        return t;
+    }
     Transform operator*(const Transform &q) const { return Transform(m * q.m, m * q.v + v); }
 };
 

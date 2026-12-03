@@ -16,13 +16,17 @@
 // Indices are u16 triangle lists in Blitz order (clockwise seen from the front; the renderer uses
 // glFrontFace(GL_CW)).
 //
-// CPU copies kept for M4 collision (D-134 item 3): per surface the positions (3 x f32 per vertex,
-// de-interleaved) and the u16 index list. Nothing else of the vertex block stays in RAM. The mental.b3d
-// skin section is kept byte for byte (`skin`), unused until M4.
+// CPU copy kept for M4 collision (D-134 item 3, D-139): the collision::MeshCollider built at load time from the
+// de-interleaved positions (3 x f32 per vertex) and the u16 index lists. It owns the one RAM copy (the surfaces' own
+// `positions` / `indices` are released once it is built, so the geometry is not held twice). Nothing else of the vertex
+// block stays in RAM. The mental.b3d skin section is kept byte for byte (`skin`), unused until M4 step 4.2.
 
 #include "engine/assets/mesh_entry.h"
+#include "engine/collision/mesh_collider.h"
+#include "engine/scene/object_data.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 #include <vitaGL.h>
@@ -66,7 +70,8 @@ struct MeshSurface {
     // The GPU textures of `textures`, set by ResourceSet::Load once every texture exists (null for a procedural mesh
     // and until then). Drawing uses these, never the names.
     const Texture *resolved[assets::kMeshMaxTextures] = {};
-    // CPU copies for collision (M4).
+    // CPU copies for collision (M4): only kept while the mesh has no collider (CreateMesh and CreateCubeMesh release
+    // them when MeshCollider::Build has taken them over).
     std::vector<float> positions;       // 3 per vertex
     std::vector<std::uint16_t> indices; // 3 per triangle
 };
@@ -76,6 +81,10 @@ struct Mesh {
     std::vector<MeshNode> nodes;
     std::vector<MeshSurface> surfaces;
     std::vector<std::uint8_t> skin; // raw skin section (empty when the mesh has none)
+    // The collision tree of a collapsed mesh (loadKind 0), built at load; null for a hierarchy (mental.b3d: M4
+    // step 4.2) or when the build failed. Shared so that a scene entity can point at it for as long as the resource set
+    // lives.
+    std::shared_ptr<const collision::MeshCollider> collider;
     assets::MeshSkinSummary skinSummary;
     // Axis-aligned box of every surface vertex (Blitz MeshModel cull box, meshmodel.cpp:213), model space.
     float boundsMin[3] = {};
@@ -85,7 +94,7 @@ struct Mesh {
     std::uint32_t triangleCount = 0;
     std::uint32_t diskBytes = 0;
     std::uint32_t gpuBytes = 0; // vertex + index blocks
-    std::uint32_t cpuBytes = 0; // collision copies + skin section (the vectors' payload)
+    std::uint32_t cpuBytes = 0; // collider + skin section (the vectors' payload)
 
     bool Valid() const { return !surfaces.empty(); }
 };
@@ -97,6 +106,10 @@ void DestroyMesh(Mesh &mesh);
 // Blitz CreateCube (meshutil.cpp:5-35): a cube from -1 to 1, 24 vertices, one surface, no brush (white, no texture).
 // The only procedural mesh; EntityTexture / ScaleEntity give it its look, as game.bb does for doors and signs.
 bool CreateCubeMesh(Mesh &out, const char *&error);
+
+// What a scene entity needs of this mesh for collision and EntityInView (scene::Scene::SetModelGeometry): its collider
+// and the box of every vertex as loaded (MeshModel::getBox). A mesh without a collider gives an empty geometry.
+scene::ModelGeometry MeshGeometry(const Mesh &mesh);
 
 // Binds the surface's buffers and sets the attribute pointers: position at 0, uv0 at 1 and, when
 // `withUv1` and the surface has a second UV set, uv1 at 2. Attribute locations are those of the

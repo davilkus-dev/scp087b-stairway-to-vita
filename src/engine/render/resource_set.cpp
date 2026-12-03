@@ -331,6 +331,30 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
         }
     }
 
+    // One line for the collision trees built while the meshes were created (M4 step 4.1; the build time is part of the
+    // mesh upload_ms above).
+    {
+        std::uint32_t colliders = 0, triangles = 0, nodes = 0, noCollider = 0, biggestTriangles = 0;
+        std::uint64_t bytes = 0;
+        for (const NamedMesh &mesh : meshes_) {
+            if (mesh.value.collider == nullptr) {
+                ++noCollider;
+                continue;
+            }
+            ++colliders;
+            triangles += mesh.value.collider->TriangleCount();
+            nodes += mesh.value.collider->NodeCount();
+            bytes += mesh.value.collider->Bytes();
+            if (mesh.value.collider->TriangleCount() > biggestTriangles) {
+                biggestTriangles = mesh.value.collider->TriangleCount();
+            }
+        }
+        log.Write("COLLIDER: meshes=%" PRIu32 " without=%" PRIu32 " triangles=%" PRIu32 " nodes=%" PRIu32
+                  " biggest_triangles=%" PRIu32 " bytes=%" PRIu64 "\n",
+                  colliders, noCollider, triangles, nodes, biggestTriangles, bytes);
+        log.Flush();
+    }
+
     totalMicros_ = platform::MonotonicMicros() - startUs;
     std::uint64_t disk = 0;
     std::uint64_t gpu = 0;

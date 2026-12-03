@@ -48,9 +48,12 @@ SignPlacement PlaceSign(int floornum);
 // game.bb:827, 1032: PlayerFloor = (-EntityY(collider) - 0.3) / 2 + 0.1, an Int variable (nearest-even rounding).
 int PlayerFloorAtY(float colliderY);
 
-// CreateFloor without the sign (game.bb:2044, 2049-2054): CopyMesh, TurnEntity, PositionEntity. The EntityPickMode and
-// EntityType lines (2046-2047) are collision setup for M4. Returns the new entity (kNoEntity if the pool is full).
-scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, int floornum);
+// CreateFloor without the sign (game.bb:2044-2054): CopyMesh, EntityPickMode 2, EntityType hit_map, then TurnEntity and
+// PositionEntity, in that order (the first UpdateWorld therefore sweeps against the identity placement of a new floor,
+// docs/DECISIONS.md D-139). `geometry` is the collider and rest box of the room mesh (render::MeshGeometry). Returns
+// the new entity (kNoEntity if the pool is full).
+scene::EntityId CreateFloorRoom(scene::Scene &scene, const render::Mesh *room, const scene::ModelGeometry &geometry,
+                                int floornum);
 
 struct DoorAndLabel {
     scene::EntityId door = scene::kNoEntity, label = scene::kNoEntity;
@@ -58,8 +61,9 @@ struct DoorAndLabel {
 // The door and the label cube of CreateMap (game.bb:2272-2287), made once, before the floors, at the world origin:
 // door: CreateCube, ScaleEntity 0.5, 1, 0.5, PositionEntity -3.5, -1, -0.5 and its texture;
 // label: CreateCube, ScaleEntity 0.35 on each axis, PositionEntity 0.34, -0.7, -1.49 and its texture.
-// `cube` is the Blitz CreateCube mesh (render::CreateCubeMesh). EntityType hit_map (2275, 2283) is M4.
-DoorAndLabel CreateDoorAndLabel(scene::Scene &scene, const render::Mesh *cube, scene::TextureId doorTexture,
-                                scene::TextureId labelTexture);
+// `cube` is the Blitz CreateCube mesh (render::CreateCubeMesh), `cubeGeometry` its collider (render::MeshGeometry).
+// Both get EntityType hit_map (2275, 2283) right after ScaleEntity and before PositionEntity, as in the original.
+DoorAndLabel CreateDoorAndLabel(scene::Scene &scene, const render::Mesh *cube, const scene::ModelGeometry &cubeGeometry,
+                                scene::TextureId doorTexture, scene::TextureId labelTexture);
 
 } // namespace game

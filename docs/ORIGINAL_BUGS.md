@@ -38,7 +38,10 @@ Multiplayer (`server.bb`) is not ported (D-104); listed so the record is complet
 ## Harmless leftovers (no fix planned)
 
 Not bugs in play; recorded so nobody mistakes them for missing features.
-- `CheckHit()` (`game.bb:2871-2882`) tests the undeclared `playerweapon`; the function is never called.
+- `CheckHit()` (`game.bb:2871-2882`) tests the undeclared `playerweapon`, calls `EntityCollided` with the undeclared
+  `Righthand` / `RightHand` (the same name in two spellings, an entity that was never created: 0) and the undeclared
+  `hit_head` (0, no such constant in `game.bb:395-400`); the function is never called, so it is not ported and
+  `EntityCollided` is only ported for the use at `game.bb:1992`.
 - `FreeEntity testmap` (`game.bb:2785`): `testmap` is never created, and Blitz ignores a null entity.
 - `DrawFloorMarkers()` (`game.bb:2799-2868`) is an older copy of the floor-sign code in `CreateFloor`
   (other literals: `"665"`, `"DED"`, `"pr  l m"`, other conditions) and is never called; the signs

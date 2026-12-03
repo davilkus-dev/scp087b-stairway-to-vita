@@ -20,12 +20,17 @@
 //   Triangle  next face of the cube (six)     Square  walk away: the camera backs off from 0.25 to 9 units in about 11
 //   s Left / Right  previous / next sign floor (1, 2, 41, 59, 60)       Up / Down  closer / farther by 0.25
 //
+// WALK mode (M4 step 4.1, debug/walk_mode.h): R + Triangle puts the player's collider (game.bb:489-491) where the
+// camera is, under the real collision world, and walks it with the left stick on the real floors; R + Triangle again
+// leaves. Its buttons are listed in walk_mode.h and in the overlay while it runs.
+//
 // Controls (the caller maps the Vita buttons):
 //   left stick move (squared response), right stick look, L down, R up (they speed up while held: about 6 floors/s)
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
 //   Square floor 0 / endingScene      Down   next CameraZoom           Left / Right CameraRange far 10 / 20 / 5
 //   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
 //   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; nothing is written to options.ini
+//   R + Triangle  the WALK mode (M4 step 4.1; debug/walk_mode.h)
 //   R + Select  the sign view (M3 step 3.6): the camera in front of one face of a floor's sign, see the controls below
 //   Up     start / cancel the fixed fly-through (walking speed; hold R while pressing Up for 4x). A run first puts the
 //   fog,
@@ -34,6 +39,7 @@
 #include "debug/log_queue.h"
 #include "debug/overlay_test.h"
 #include "debug/test_input.h"
+#include "debug/walk_mode.h"
 #include "engine/render/mesh.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/scene_renderer.h"
@@ -78,6 +84,8 @@ struct HudState {
     float signDist = 0;
     unsigned signGlyphs = 0;
     char signText[16] = {};
+    // The WALK mode (R + Triangle, M4 step 4.1)
+    WalkHud walk;
 };
 
 class RenderTest {

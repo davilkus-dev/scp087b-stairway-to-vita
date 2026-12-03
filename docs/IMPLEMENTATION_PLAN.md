@@ -201,7 +201,7 @@ calls SoLoud (AGENTS.md).
 |---|---|---|
 | `engine/entity` | `CreatePivot`, `CopyMesh`/`CopyEntity`, `FreeEntity`, `EntityParent`, `Position/Move/Turn/Rotate/ScaleEntity`, `EntityX/Y/Z/Pitch/Yaw/Roll`, `PointEntity`, `TFormPoint`, `EntityDistance`, `GetChild`, `HideEntity`/`ShowEntity`, `EntityOrder` | `blitz3d/entity.cpp`, `object.cpp`, `geom.h` |
 | `engine/camera` | `CreateCamera`, `CameraRange`, `CameraZoom`, `CameraFogMode/Range/Color`, `CameraClsMode/Color`, `CameraViewport`, `EntityInView`, `CameraProject` | `camera.cpp`, `frustum.cpp` |
-| `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityPick`, `EntityVisible`, `PickedX…` | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
+| `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityVisible`, `PickedX…` (`EntityPick`, `CameraPick`, `EntityBox` and method 3 are not used by the game and not ported). **M4 step 4.1: implemented, not yet run on a Vita (D-139 Proposed).** `EntityInView` lives here too (rest-pose box against the 4:3 logic frustum) | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
 | `engine/mesh` | Static meshes, `CreateCube`, `CreateSprite`, `CreateMesh`/`AddVertex`/`AddTriangle` (blur quad), `EntityTexture`, `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityBlend`, `ScaleTexture`, `TextureBlend` | `mesh*.cpp`, `brush.cpp`, `sprite.cpp` |
 | `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
 | `engine/audio` | `LoadSound`, `Load3DSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `ChannelPan`, `ChannelPitch`, `SoundVolume`, `CreateListener` | Semantics from `bbaudio.cpp`; engine is SoLoud |
@@ -234,10 +234,14 @@ every frame (up to 4 bones per vertex). The port:
 **Collision performance without changing results.** Blitz tests the player's swept ellipsoid
 against every `hit_map` entity in the world (210 floor copies). A sweep over one tick spans a few
 centimetres, so only geometry overlapping the swept volume can produce a hit. The port adds a
-broad phase (floor index window ± 1 floor plus an AABB test) **in front of** the ported narrow
-phase, keeping candidates in original creation order. Same results, ~100× fewer triangle tests.
-The same applies to `LinePick`/`EntityVisible`: the ray is finite, so only floors it crosses are
-tested.
+broad phase **in front of** the ported narrow phase, keeping candidates in original creation
+order. Same results, ~100× fewer triangle tests. As built in M4 step 4.1 (D-139 item 5): the
+floor window (§9) takes a floor out of the world with `HideEntity`, and per sweep a box test of
+the sweep against the box of each remaining mesh leaves out exactly the meshes that Blitz's own
+root box test would reject (measured on the host: about 97% of the candidates, 0 differences in
+20000 random sweeps). The same box test is applied to `LinePick`/`EntityVisible`, where the ray is
+finite. (The "floor index window ± 1" of the first plan is not needed: the window already
+removes distant floors and the box test removes the rest.)
 
 ---
 
@@ -914,6 +918,18 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);
 menus and settings (M6). The M3 test camera is a debug free camera, removed later.
+
+### M4 worker steps (proposed 2026-12-03)
+
+One worker session and one pull request per step. Steps 4.1 and 4.3 are critical (they change what runs on the console, 4.3
+changes a shader), so the owner tests them on the Vita before they are merged; 4.2 has no console-visible change by itself.
+Nothing below is done yet.
+
+| Step | Content |
+|---|---|
+| 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** implemented and syntax-checked, host tests of the rules and the broad phase, not built, not run on a Vita; proposal D-139 |
+| 4.2 | Animation on the simulation thread: the B3D animator (`SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used), bone matrices in the snapshot, the hierarchy meshes (`mental.b3d`, `spider.x`): their entities and colliders. **Status:** not started |
+| 4.3 | GPU skinning: the `world_skinned` shader (a bake round on the owner's Vita, D-101), drawing skinned entities, a test scene with `mental.b3d`. **Status:** not started |
 
 ## 23. Verification
 
