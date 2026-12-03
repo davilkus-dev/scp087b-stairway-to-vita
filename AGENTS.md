@@ -5,7 +5,8 @@ SCP-087-B Extended Edition v4.1 by Davilkus Games. Goal: behave like the origina
 meant to be reused later for SCP – Containment Breach. PS Vita only, tested in Vita3K and accepted
 on hardware. Stack (docs/STACK.md): vitaGL, SoLoud, direct Vita APIs, offline-converted assets
 (DXT textures, own mesh format, baked bitmap fonts, original Ogg audio). Current stage: M1 done (boot, fixed 60 Hz tick, input, pause/resume, clock profiles,
-Blitz primitives); M2 done (asset pipeline, packs in the VPK, tested on hardware); engine rendering (M3) next.
+Blitz primitives); M2 done (asset pipeline, packs in the VPK, tested on hardware); M3 done (engine rendering, tested on
+hardware); engine physics (M4) next.
 
 ## HARD RULES — never break these. If a task seems to need one broken, STOP and ask the owner.
 
@@ -112,7 +113,8 @@ Applies to the agent that reviews and merges pull requests for the owner. Worker
 - **Critical changes** (boot, rendering and shaders, input, pause/resume, clocks, audio, save data,
   packaging, build, deploy): remind the owner **once** to test live on the PS Vita. Give the exact
   build and deploy commands, the pass criteria and the logs to send back. **Do not merge until the
-  owner reports a pass.**
+  owner reports a pass.** Never ask the owner for screenshots: the owner judges the look by eye against
+  the original, and "it looks good" is the verdict. Ask only for logs.
 - **Cosmetic changes** (docs, text, manual and LiveArea images, comments, formatting, tooling that
   does not touch the game package): no reminder. Merge after review and list the change in
   `docs/PENDING_REVIEW.md` as pending review. Remove an entry only after the owner confirms it.

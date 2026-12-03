@@ -136,7 +136,7 @@ with no desktop build (D-110).
   the uniform locations (in the order of the table) for the renderer that M3 steps 3.2 to 3.6 build. No
   `glCompileShader` exists in the game, and none of vitaGL's fixed-function paths is used.
 
-## Scene graph, camera and renderer (M3 step 3.3, D-135 Proposed)
+## Scene graph, camera and renderer (M3 step 3.3, D-135 accepted)
 
 Everything below is ported from `reference/blitz3d/` (file:line comments in the code) and has been **syntax-checked
 only** against the Vita headers; nothing of it ran on a Vita. D-126 applies: 32-bit floats, the original operation
@@ -260,7 +260,7 @@ texture on this vitaGL, the frame rate with 4 samples, and that no transcendenta
 than an ulp (the Vita's `sinf`/`cosf` are not x87's; the effect is below visible, and the logic of the game does not
 take its decisions from these results except through comparisons that M4 will test).
 
-## Stacked floors, culling and the render profiles (M3 step 3.4, D-136 Proposed)
+## Stacked floors, culling and the render profiles (M3 step 3.4, D-136 accepted)
 
 **Status:** implemented and syntax-checked (`clang++ -fsyntax-only` against the Vita headers) and its rules checked on the
 host (`tests/test_floors.py`, `tests/floors_port.py`); **not built, not run on a Vita**. Anything about speed, memory or how
@@ -334,7 +334,7 @@ floors total=62 active=7 window=-3..6 ...`, one `RENDER_TEST: stats ...` per sec
 requested ...`, `MEM profile switch: ...` (four lines), `PROFILE: render switch to ...`, `SCENE: reconfigured ...`,
 `PROFILE: render switch done ...` plus `clocks event=profile-switch ... verified=yes` in `platform.log`.
 
-## The 2D layer and screen effects (M3 step 3.5, D-137 Proposed)
+## The 2D layer and screen effects (M3 step 3.5, D-137 accepted)
 
 Nothing here has been built or run on a Vita: syntax-checked with the host clang, rules tested on the host (D-110).
 Decisions and open points: [D-137](DECISIONS.md#d-137-the-2d-layer-screen-effects-and-the-vita-prompts-m3-step-35).
@@ -406,7 +406,7 @@ without the history), then per change `OVERLAY: blur preset ...` / `display gamm
 picture=... text=... lang=... fade=... blur_drawn=... history_copied=...`. After a live switch: `SCENE: creating the scene
 target with Nx MSAA after a profile switch`, `SCENE: reconfigured ...`, `SCENE: target check (profile switch): ...`.
 
-## Floor signs (M3 step 3.6, D-138 Proposed)
+## Floor signs (M3 step 3.6, D-138 accepted)
 
 Nothing here has been built or run on a Vita: syntax-checked with the host clang, rules tested on the host
 (`tests/test_signs.py`, `tests/signs_port.py`), `canvas_text.cpp` compared with its Python twin by a throwaway C++

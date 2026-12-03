@@ -4,12 +4,12 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** the game VPK contains the M3 renderer test scene (step 3.3 passed on the Vita; step 3.4, 62 stacked floors, culling,
-the D-108 profile switch on Start and a fly-through on Up, is a proposal, D-136, not yet run on a Vita). At start it loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
+**Current stage:** M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
+(62 stacked floors with culling and floor signs, the D-108 profile switch on Start and a fly-through on Up). At start it loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
 scene graph with the baked shaders (MSAA 4x, linear fog, ambient light, brush and blend rules). Left stick moves,
 right stick looks, L/R go down/up, and the face buttons and D-pad cycle fog, ambient, zoom and range presets
-(`src/debug/render_test.h` lists them; R + Select opens the sign view of step 3.6, D-138 Proposed, not yet run on a Vita). Statistics and every preset change go to `ux0:data/DAVG00087/boot.log`. The
+(`src/debug/render_test.h` lists them; R + Select opens the sign view of step 3.6, D-138). Statistics and every preset change go to `ux0:data/DAVG00087/boot.log`. The
 fixed 60 Hz simulation, pause and resume and the clock profiles are unchanged.
 
 PS Vita port by **Davilkus Games**.
