@@ -456,10 +456,11 @@ harness that is not in the repository (D-110). Decisions: [D-139](DECISIONS.md#d
   `Collide` allocates nothing and never writes to the collider. Plain C++17, no GL.
 - `engine/collision/world.{h,cpp}`: `World` over a `scene::Scene` (simulation thread only, D-116): the collision table,
   `UpdateWorld`, the collision results, `LinePick` / `Picked*`, `EntityVisible`, `EntityInView`, the broad phase and `Stats`.
-  Fixed pools: 32 rules, 512 collision records, the scene's 1024 entities (`sizeof(World)` 125,480 bytes).
+  Fixed pools: 32 rules, 512 collision records, the scene's 1024 entities (`sizeof(World)` 131,632 bytes since step 4.1b; 125,480 before).
 - `engine/scene/object_data.h`: the collision part of a Blitz `Object` that every entity carries (`collisionType`, `radii`,
   pick mode and obscurer flag, `prevTform`, velocity, the collision list, the mesh's `ModelGeometry`). `Scene` got
-  `EntityType`, `EntityRadius`, `EntityPickMode`, `ResetEntity`, `SetModelGeometry`, `EnumEnabled`; `ShowEntity` and
+  `EntityType`, `EntityRadius`, `EntityPickMode`, `ResetEntity`, `SetModelGeometry`, `EnumEnabled`, `EnumAll` (step 4.1b);
+  `ShowEntity` and
   `CopyEntity` reset the collision state as Blitz does.
 - `engine/render/mesh.{h,cpp}`: `Mesh::collider` (a `shared_ptr<const MeshCollider>`, built by `CreateMesh` and
   `CreateCubeMesh` for collapsed meshes; the surfaces' CPU copies are released after it), `MeshGeometry(mesh)`. The mesh
@@ -480,6 +481,12 @@ Per pass the candidates are the entities of the destination types in creation or
 equal hit times, so the order is part of the result. The broad phase only removes meshes that the root box test of
 `MeshCollider::collide` would remove (D-139 item 5).
 
+**Picks see hidden floors (step 4.1b, D-139 item 6).** The floor window hides far floors with `HideEntity`, which takes them
+out of every sweep (D-136, unchanged). `LinePick` and `EntityVisible` instead walk `Scene::EnumAll` and test every entity
+that is enabled or marked with `World::SetPickWhenHidden`, in creation order, box test first: the result is the one a scan
+over all floors gives, like the original's. The debug scene marks floors 0..60. Cost: one box test per pickable mesh
+(`Stats::pickBoxTests`; 61 per pick on the test layout, 51 of them `pickHiddenBoxTests`).
+
 **The walker** (`debug/walk_mode`, R + Triangle in the render test; R + Triangle again leaves). It puts the player's collider
 (`game.bb:489-491`) under the camera, runs the movement and gravity of the main loop and `World::UpdateWorld` per the frame
 limit, and writes the camera at the collider + 0.58. The free camera, the fly-through and the sign view are off while it
@@ -490,11 +497,11 @@ runs; Start (profile switch), Select (overlay) and L + Select (the 2D page) work
 | left stick | walk: forward 0.02, back 0.016, sideways 0.012 per tick at full deflection (dead zone 0.2) |
 | right stick | look |
 | L (hold) | sprint x1.7 |
-| Cross | respawn at the start of this floor (`game.bb:489`, in the floor's own frame) |
+| Cross | respawn at the start of this floor: floor 0 the game's start (`game.bb:805`, -2.5, -1.0, -0.5), every other floor the stair landing (0.5, -1.0 of the floor) settled on the floor under it (`LinePick` 40 down, `game.bb:5466`); dropspeed 0, `ResetEntity` |
 | Left / Right | previous / next floor of the layout (0..60), respawn there |
 | Square | put the test pivot (an enemy collider, radii 0.2 / 0.5) 1.5 units in front, at the walker's height |
 | Down | take the test pivot away |
-| Circle | probes: `LinePick` straight down 4 units, `EntityVisible` camera to pivot, `EntityInView` of the pivot and the door; one `WALK: probe` line |
+| Circle | probes: `LinePick` straight down 4 units, `EntityVisible` camera to pivot, `EntityInView` of the pivot and the door; one `WALK: probe` line (with `boxes=` and `hidden=`, the box tests of the pick) |
 | R + Triangle | leave WALK mode (the free camera continues at the walker's eye) |
 | Start / Select / L + Select | as in the free camera |
 
@@ -507,9 +514,13 @@ biggest_triangles=2813 bytes=1501028` after the `RESOURCES:` lines (the 47 colla
 their hierarchy and have none; these numbers are from the host's conversion of the same files and should match),
 `WALK: init collisions_table=ok refused=0 radii=0.20/0.72 enemy_radii=0.20/0.50 (game.bb:431-432, 2025)`, `RENDER_TEST: floors
 added=62 of 62`, no `FAIL`. In WALK mode `WALK: entered floor=<n> collider at x,y,z radii 0.20/0.72`, then every second
-`WALK: floor=<n> y=<y> drop=<d> ground=<0|1> coll=<n> | upd=<n>/<N>tick avg=<us>us max=<us>us | sweeps=<n> passes=<n> cand=<n>
-rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the floor surface
-(floor 0: -1.2764), `drop=0.000`, `lim=0`. `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
+`WALK: floor=<n> at=<PlayerFloor> y=<y> drop=<d> ground=<0|1> coll=<n> | upd=<n>/<N>tick avg=<us>us max=<us>us | sweeps=<n>
+passes=<n> cand=<n> rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the
+floor surface (floor 0: -1.2764), `drop=0.000`, `lim=0`, and `at=<floor+1>` (the original's `PlayerFloor` rounds up while standing).
+Every respawn (Cross, Left, Right) pushes `WALK: respawn floor=<n> room=<mesh> game start x,y,z` (floor 0) or `... landing
+x,y,z floor under it at y=<y>`; on floors 38 and 41 of the test layout (`mapnothing`, `map_elevator_end`) instead `WALK: respawn
+floor=<n> room=<mesh> no floor under the landing (pick down 40 from y=<y> hit floor <m> at y=<y>)` and the walker falls on to
+that other floor (`at` then differs from `floor+1`). `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
 handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
 
 ## Animation and skinned drawing (M4 step 4.2, D-140 Proposed)

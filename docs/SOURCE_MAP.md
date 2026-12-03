@@ -239,7 +239,10 @@ What the game reaches, so that nothing unused is ported (grep over `game.bb`, li
   `hit_friendly` (1597, multiplayer), `hit_map2` (2194, no rule uses it), 0 to switch the collider off (4033, 5376).
   No entity is ever given `hit_monster`: the three rules with it can never fire.
 - `EntityPickMode room\mesh, 2` at 2046 only. `LinePick` at 5467 only (the respawn: 40 units straight down, radius 0, then
-  `PickedY()` at 5468); no `PickedX/Z/Entity/N*`.
+  `PickedY()` at 5468); no `PickedX/Z/Entity/N*`. Ported with the floors the floor window hides included (step 4.1b, D-139
+  item 6); the debug walker's respawn (`debug/walk_mode`) uses the same pick for floors other than 0 and settles 1.0 above
+  the floor, not `+0.5` (DEVIATION(D-139 step 4.1b), see D-139). The game's own start is `game.bb:805` (`ColliderDefaultY`,
+  435), not 489.
 - `EntityVisible` at 1963-1985, 2146-2147, 3029 ..., 5049 (monster to camera); `EntityInView` at 2147, 3349 ... 5253 (a
   mesh entity against the camera: the rest-pose box); `EntityCollided` at 1992; `CountCollisions` and `CollisionY` at 1223-1224
   (the floor contact test). `CollisionX/Z/N*/Entity`, `EntityPick`, `CameraPick` are never used (ported anyway where the

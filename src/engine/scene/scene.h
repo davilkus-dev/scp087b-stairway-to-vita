@@ -136,6 +136,10 @@ class Scene {
     // World::enumEnabled (world.cpp:12-17, entity.cpp:127-133): every enabled entity, orphans in creation order, each
     // one before its children; a hidden entity hides its subtree. Writes at most `capacity` ids, returns how many.
     int EnumEnabled(EntityId *out, int capacity) const;
+    // The same walk with the enabled flags ignored: every entity of the scene, in the order EnumEnabled would give if
+    // nothing were hidden (M4 step 4.1b, D-139 item 6: picks also test the floors the floor window hides, in creation
+    // order). Not a Blitz function; the caller decides what a hidden entity means.
+    int EnumAll(EntityId *out, int capacity) const;
 
     // --- brush (bbblitz3d.cpp:1524-1565) ----------------------------------------------------------------------
     void EntityColor(EntityId e, float r, float g, float b); // 0..255
@@ -247,6 +251,7 @@ class Scene {
     void FreeRecursive(EntityId e);
     int AllocateAnim(const anim::SkinModel *model);
     void EnumEnabledWalk(EntityId e, EntityId *out, int capacity, int &count) const;
+    void EnumAllWalk(EntityId e, EntityId *out, int capacity, int &count) const;
     void RefreshTexState(const Entity &e, int slot, TexState &out) const;
     void PublishWalk(EntityId e, Snapshot &out, std::uint32_t &sequence);
 

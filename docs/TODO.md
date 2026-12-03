@@ -3,22 +3,6 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Step 4.1 follow-up (owner, 2026-12-03; for the worker, critical: test on the Vita)
-1. **Hidden floors in picks (D-139 item 6, owner chose exactness).** `LinePick` and `EntityVisible` also test the floors
-   the floor window hides (one box test each, then the narrow phase as usual), in creation order, so long rays see all
-   floors as in the original. Sweeps keep the window (D-136).
-2. **Walker bug: respawn falls through the floor (Cross on floor 0).** Traced by the maintainer: `walk_mode.cpp`
-   respawns at `kStartY = -1.3` (`game.bb:489`, the pivot's position before the intro). The game starts the player at
-   `ColliderDefaultY = -1.0` (`game.bb:435, 805`). The floor of `map0` under (-2.5, -0.5) is at y = -2.0, so with the
-   y radius 0.72 the ellipsoid starts 0.02 inside the floor; Blitz ignores a plane the sphere starts more than 0.001
-   behind (`collision.cpp:205`, `Collision::update`), so the walker falls. The engine is right (faithful); the walker
-   must use -1.0 (and `ResetEntity` and `dropspeed = 0` on respawn).
-3. **Walker bug: switching floors spawns in mid-air.** The walker uses map0's start point (local -2.5, -0.5) on every
-   floor, but only `map0` has a floor there: `map`, `map1`, `map2` (and the other rooms) are empty at that point
-   (checked with the converter's own loader). The landing at local (0.5, -1.0) has a floor at y = -2.0 in 34 of the 36
-   first-area rooms (not `mapnothing`, `map_elevator_end`). Respawn there on floors other than 0 (odd floors mapped as
-   now), at floor base + 1.0 (y = -1.0 local), then settle with the drop-to-floor `LinePick`; log rooms without a floor
-   there. Also log the floor the collider is actually on (`PlayerFloorAtY`) next to the chosen one.
 
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured

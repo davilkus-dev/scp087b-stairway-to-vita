@@ -62,15 +62,17 @@ struct Stats {
     std::uint32_t candidates = 0; // destination meshes that passed the broad phase and were sent to MeshCollider
     std::uint32_t broadRejected =
         0; // meshes the broad phase left out (each is a mesh Blitz's own root test also rejects)
-    std::uint32_t meshQueries = 0;      // = candidates for polygon rules; MeshCollider::Collide calls
-    std::uint32_t leafTriangles = 0;    // stats3d[0] of Blitz: triangles of the leaves reached
-    std::uint32_t trianglesTested = 0;  // triangles that reached Collision::TriangleCollide
-    std::uint32_t collisions = 0;       // registered hits (Collided() calls)
-    std::uint32_t hitLimit = 0;         // sweeps ended by MAX_HITS or "squished": position restored (world.cpp:277-281)
-    std::uint32_t picks = 0;            // LinePick calls
-    std::uint32_t visibilityTests = 0;  // EntityVisible calls
-    std::uint32_t inViewTests = 0;      // EntityInView calls
-    std::uint32_t pickCandidates = 0;   // meshes that passed the broad phase in picks and visibility tests
+    std::uint32_t meshQueries = 0;     // = candidates for polygon rules; MeshCollider::Collide calls
+    std::uint32_t leafTriangles = 0;   // stats3d[0] of Blitz: triangles of the leaves reached
+    std::uint32_t trianglesTested = 0; // triangles that reached Collision::TriangleCollide
+    std::uint32_t collisions = 0;      // registered hits (Collided() calls)
+    std::uint32_t hitLimit = 0;        // sweeps ended by MAX_HITS or "squished": position restored (world.cpp:277-281)
+    std::uint32_t picks = 0;           // LinePick calls
+    std::uint32_t visibilityTests = 0; // EntityVisible calls
+    std::uint32_t inViewTests = 0;     // EntityInView calls
+    std::uint32_t pickCandidates = 0;  // meshes that passed the broad phase in picks and visibility tests
+    std::uint32_t pickBoxTests = 0;    // box tests of picks and visibility tests (one per pickable mesh, hidden or not)
+    std::uint32_t pickHiddenBoxTests = 0; // of those, the tests of hidden entities marked SetPickWhenHidden
     std::uint32_t recordOverflow = 0;   // collisions not recorded because the record pool was full (never in the game)
     std::uint32_t rejectedRules = 0;    // Collisions() calls for a method or response that is not ported
     std::uint32_t unsupportedPicks = 0; // entities skipped by a pick because their pick mode is not ported
@@ -107,6 +109,14 @@ class World {
     scene::EntityId EntityCollided(scene::EntityId e, int type) const;
 
     // --- picks (bbblitz3d.cpp:955-1065, world.cpp:121-139) ----------------------------------------------------------
+    // The floor window (D-136) hides the floors far from the player with HideEntity, which takes them out of every
+    // sweep. The original has no window: its picks and line-of-sight tests see all floors. SetPickWhenHidden(e, true)
+    // tells LinePick and EntityVisible to test the entity even while it is hidden (box test first, then the narrow
+    // phase), at its place in the creation order, so the result is the one a scan over every floor gives (D-139
+    // item 6, step 4.1b). Sweeps (UpdateWorld) are not affected and keep the window. The mark is for a top-level floor
+    // that the window hides, not for anything the game hides itself; clear it before FreeEntity.
+    void SetPickWhenHidden(scene::EntityId e, bool on);
+    bool PickWhenHidden(scene::EntityId e) const;
     // The nearest entity with a pick mode that the segment (x, y, z) + (dx, dy, dz) hits with a sphere of `radius`, or
     // kNoEntity. Like Blitz, a miss leaves PickedX/Y/Z and the normal at their earlier values.
     scene::EntityId LinePick(float x, float y, float z, float dx, float dy, float dz, float radius = 0);
@@ -161,6 +171,9 @@ class World {
     };
 
     void Collide(scene::EntityId src);
+    // The entities a pick tests, in creation order, written to enabled_: the enabled ones and the marked hidden ones
+    // (a parent that is hidden and not marked takes its subtree with it, as in enumEnabled). Returns how many.
+    int EnumPickable();
     bool HitTest(const core::b3d::Line &line, float radius, scene::EntityId obj, const core::b3d::Transform &tf,
                  int method, Collision &curr);
     const BoxCache &CacheFor(scene::EntityId obj, const core::b3d::Transform &tf, const MeshCollider *collider);
@@ -180,6 +193,9 @@ class World {
     int recordCount_ = 0;
     std::uint32_t epoch_ = 1; // bumped by every UpdateWorld; a collision list of an older epoch is empty
     scene::EntityId enabled_[scene::kMaxEntities];
+    scene::EntityId all_[scene::kMaxEntities]; // EnumPickable's scratch: every entity
+    bool pickWhenHidden_[scene::kMaxEntities] = {};
+    bool pickable_[scene::kMaxEntities] = {}; // EnumPickable's scratch: this entity and all its parents are tested
     scene::EntityId
         byType_[scene::kMaxEntities]; // enabled entities with a collision type, grouped by type, creation order
     int typeStart_[kMaxCollisionTypes + 1];

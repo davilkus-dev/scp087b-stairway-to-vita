@@ -14,7 +14,7 @@ namespace debug {
 class LogQueue {
   public:
     static constexpr unsigned kSlots = 64;
-    static constexpr std::size_t kLineBytes = 160;
+    static constexpr std::size_t kLineBytes = 192; // the WALK line of step 4.1b is up to about 160 characters
 
     // Producer (simulation thread).
     void Push(const char *format, ...) __attribute__((format(printf, 2, 3))) {

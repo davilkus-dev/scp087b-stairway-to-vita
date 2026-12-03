@@ -266,6 +266,27 @@ GOLDEN_SWEEPS = [
 RADII_SETS = [(0.2, 0.72, 0.2), (0.2, 0.5, 0.2), (0.3, 0.3, 0.3)]
 GOLDEN_REST_Y = H('-0x1.46c226p+0')  # the player dropped from y = -1 onto floor 0 with the gravity of game.bb:1216, at rest
 
+# Step 4.1b (D-139 item 6): picks through the floors the floor window hides. Printed by the C++ harness for the real
+# World with the 61 floors of the layout: the pick starts at the local point (lx, lz) of `from_floor` 1.0 above its floor
+# base, straight along dy (dy < 0 down); the floor window is [player_floor - 3, player_floor + 6], everything else hidden.
+# Columns: from_floor, lx, lz, dy, player_floor, floor the full scan hits (-1 a miss), floor the window alone hits, the point
+# and the time (fraction of dy). The C++ result with the hidden floors marked equalled the full scan in all of them.
+GOLDEN_HIDDEN_PICKS = [
+    (30, 0.5, -1.0, -40.0, 10, 30, -1, ('0x1p-1', '-0x1.fp+5', '-0x1p+0'), '0x1.99999ap-6'),
+    (30, 3.0, -3.0, -40.0, 10, -1, -1, None, None),
+    (45, 1.0, -2.0, -20.0, 12, 44, -1, ('0x1.cp+2', '-0x1.7p+6', '-0x1.4p+2'), '0x1.99999ap-5'),
+    (20, 2.5, -0.5, 40.0, 40, 10, -1, ('0x1.4p+1', '-0x1.4p+4', '-0x1p-1'), '0x1.0cccccp-1'),
+    (5, 0.5, -1.0, -40.0, 25, 5, 23, ('0x1.ep+2', '-0x1.8p+3', '-0x1.8p+2'), '0x1.99999ap-6'),
+    (33, 0.5, -1.0, -40.0, 33, 33, 33, ('0x1.ep+2', '-0x1.1p+6', '-0x1.8p+2'), '0x1.99999ap-6'),
+]
+# What the C++ harness counted per pick on these 61 floors (Stats::pickBoxTests / pickHiddenBoxTests): one box test for
+# every pickable mesh, 10 floors in the window and 51 hidden ones. 3000 random picks (random start, any direction up to 60
+# long): 0 differences between "hidden floors marked" and the full scan, 1871 where the window alone gives another answer.
+GOLDEN_PICK_BOX_TESTS = (61, 51)
+# Where the real respawn rule found the floor under the stair landing (0.5, -1.0): at floor base - 2.0 on 59 of the 61
+# floors; mapnothing (floor 38) and map_elevator_end (floor 41) are empty there, the pick falls on the floor below (40, 43).
+GOLDEN_NO_LANDING_FLOOR = {38: (40, -82.0), 41: (43, -88.0)}
+
 
 def floor_transform(n):
     y = float(-n * 2)
@@ -384,11 +405,142 @@ class TestLayout(unittest.TestCase):
         self.assertGreater(rejected['rejected'], 120 * 40)    # about 60 of 61 floors are left out per pass
         self.assertGreater(with_hits, 10)
 
+    # --- step 4.1b: hidden floors in picks, and the walker's respawn --------------------------------------------------
+
+    @staticmethod
+    def landing_point(floor, lx, lz):
+        """The world position of the local point (lx, lz) of a floor, 1.0 above its base (CreateFloor, game.bb:2049-2054)."""
+        y = f(-2.0 * floor - 1.0)
+        if floor % 2 == 0:
+            return (f(lx), y, f(lz))
+        return (f(8.0 - lx), y, f(-7.0 - lz))
+
+    def test_picks_through_hidden_floors_equal_the_full_scan(self):
+        # D-139 item 6, the owner's choice: LinePick also tests the floors the floor window hides, in creation order, so it
+        # returns what a scan over every floor returns. The C++ (World::SetPickWhenHidden) did, bit for bit, for the rows
+        # of GOLDEN_HIDDEN_PICKS; the twin's full scan (collision_port.line_pick, no window, no broad phase) gives the same
+        # numbers, and the window alone (the old behaviour) gives another answer in 4 of the 6 rows.
+        changed = 0
+        for from_floor, lx, lz, dy, player, want_floor, window_floor, point, time in GOLDEN_HIDDEN_PICKS:
+            start = self.landing_point(from_floor, lx, lz)
+            direction = (0.0, f(dy), 0.0)
+            n, got_point, normal, got_time = cp.line_pick(self.objs, start, direction)
+            self.assertEqual(n, want_floor, from_floor)
+            if point is not None:
+                self.assertEqual(got_point, tuple(H(x) for x in point), from_floor)
+                self.assertEqual(got_time, H(time), from_floor)
+            lo, hi = player - 3, player + 6
+            visible = [k for k in range(61) if lo <= k <= hi]
+            w, _, _, _ = cp.line_pick([self.objs[k] for k in visible], start, direction)
+            got_window = visible[w] if w >= 0 else -1
+            self.assertEqual(got_window, window_floor, from_floor)
+            changed += 1 if got_window != n else 0
+            # the cost: a box test for each of the 61 floors (the 10 of the window and the 51 hidden ones)
+            self.assertEqual((len(self.objs), len(self.objs) - len(visible)), GOLDEN_PICK_BOX_TESTS)
+        self.assertEqual(changed, 4)
+
+    def test_hidden_floors_come_in_creation_order(self):
+        # Equal hit times resolve to the LAST entity of the scan (Collision::update keeps the last of equal times). Two
+        # copies of one floor on the same place: the full scan returns the later one. The C++ harness did the same with
+        # the window hiding the earlier copy, the later one, or neither (both marked), and left a hidden copy that was
+        # NOT marked out: the marked floors keep their place in the creation order.
+        a = (FLAT, self.colliders[room_path(0)])
+        b = (FLAT, self.colliders[room_path(0)])
+        n, _, _, _ = cp.line_pick([a, b], (-2.5, -1.0, -0.5), (0.0, -4.0, 0.0))
+        self.assertEqual(n, 1)
+
+    def drop(self, objs, start_y, ticks):
+        """The walker's loop of game.bb:1216-1225 from (-2.5, start_y, -0.5): (final y, collisions registered)."""
+        y, drop, hits_total = f(start_y), 0.0, 0
+        for _ in range(ticks):
+            drop = f(drop - f(0.004))
+            end, hits, records = collide((-2.5, y, -0.5), (-2.5, f(y + drop), -0.5), (f(0.2), f(0.72), f(0.2)), SLIDE, objs,
+                                         broad=True)
+            hits_total += hits
+            if end is not None:
+                y = end[1]
+                if any(r[1] < y - f(0.1) for r in records):
+                    drop = 0.0
+            else:
+                y = f(y + drop)
+        return y, hits_total
+
+    def test_respawn_height_of_the_game_lands_and_the_pivot_height_falls_through(self):
+        # The start of the game is ColliderDefaultY = -1.0 (game.bb:435, 805), not -1.3 (game.bb:489, where the pivot is
+        # made). The floor of map0 is at y = -2.0 and the ellipsoid reaches 0.72 below its centre: at -1.3 it starts 0.02
+        # inside the floor, and Blitz ignores a plane that the sphere starts more than 0.001 behind (collision.cpp:205,
+        # Collision::update), so the collider falls through without one collision. The engine does the same: it is
+        # faithful, the walker's start was wrong. At -1.0 it lands at y = -2.0 + 0.7236. PickedY + 0.5 (game.bb:5467) is
+        # y = -1.5, 0.22 inside the floor: it falls through too when the collider is reset there.
+        objs = [self.objs[0]]
+        y, hits = self.drop(objs, -1.0, 60)
+        self.assertEqual(y, GOLDEN_REST_Y)
+        self.assertGreater(hits, 0)
+        for start in (-1.3, -1.5):
+            y, hits = self.drop(objs, start, 60)
+            self.assertEqual(hits, 0, start)
+            self.assertLess(y, -2.72, start)
+
+    def test_the_landing_has_a_floor_in_34_of_36_rooms(self):
+        # The walker respawns on floors other than 0 at the stair landing (0.5, -1.0): map0's start point has a floor
+        # only in map0. A pick down 40 from the landing meets a floor at y = -2.0 (local) in 34 of the 36 rooms of the
+        # first area (map0 and the 35 of the layout); mapnothing and map_elevator_end are empty there.
+        from floors_port import first_area_rooms
+        names = ['gfx/map0.x.m'] + list(first_area_rooms())
+        self.assertEqual(len(names), 36)
+        without = []
+        for name in names:
+            collider = self.colliders[name[:-2]]
+            n, point, _, _ = cp.line_pick([(FLAT, collider)], (0.5, -1.0, -1.0), (0.0, -40.0, 0.0))
+            if n < 0 or point[1] != -2.0:
+                without.append(name)
+        self.assertEqual(sorted(without), ['gfx/map_elevator_end.x.m', 'gfx/mapnothing.x.m'])
+
+    def test_the_respawn_pick_finds_the_floor_under_the_landing_on_every_floor(self):
+        # The same pick with the real placement of all 61 floors: the floor's own plane at base - 2.0, except the two
+        # empty rooms, where the pick lands on the floor below (what the C++ reported and the walker logs as "no floor
+        # under the landing").
+        for floor in range(1, 61):
+            start = self.landing_point(floor, 0.5, -1.0)
+            n, point, _, _ = cp.line_pick(self.objs, start, (0.0, -40.0, 0.0))
+            if floor in GOLDEN_NO_LANDING_FLOOR:
+                self.assertEqual((n, point[1]), GOLDEN_NO_LANDING_FLOOR[floor], floor)
+            else:
+                self.assertEqual((n, point[1]), (floor, f(-2.0 * floor - 2.0)), floor)
+
     def test_odd_floors_count_as_axis_aligned(self):
         # The half turn of an odd floor has sinf(pi) = 8.7e-8 in its matrix; the broad phase must still treat it as a box.
         self.assertFalse(not cp.axis_aligned(floor_transform(1)))
         tilted = ((0.9, 0.0, 0.4), (0.0, 1.0, 0.0), (-0.4, 0.0, 0.9), (0.0, 0.0, 0.0))
         self.assertFalse(cp.axis_aligned(tilted))
+
+
+class TestWalkerRoom(unittest.TestCase):
+    """The room that WALK mode enters with (render_test.cpp, the walk toggle): PlayerFloor - 1 of the collider Enter
+    places (pose.y - 0.58), clamped to 0..60. WalkMode's floor_ is a ROOM index (floor 0 is the start,
+    Left / Right step rooms), and PlayerFloor is room + 1 on a floor, so entering in room 0 must give 0, not 1 (the owner's
+    boot.log: 'WALK: entered floor=1 collider at 3.953,-1.198,-0.208'). Host arithmetic only; the C++ is not built here."""
+
+    @staticmethod
+    def room_entered(collider_y):
+        from floors_port import player_floor_at_y
+        return min(max(player_floor_at_y(collider_y) - 1, 0), 60)
+
+    def test_room_0_as_the_owner_entered_it_is_room_0(self):
+        self.assertEqual(self.room_entered(-1.198), 0)      # the boot.log case: PlayerFloor 1 before the fix
+        self.assertEqual(self.room_entered(f(-1.0)), 0)      # the game start (ColliderDefaultY): PlayerFloor 0, clamped
+
+    def test_a_collider_standing_in_room_n_is_room_n(self):
+        rest = float.fromhex('-0x1.46c226p+0')               # the rest height on floor 0 (test_player_rests_on_floor_0)
+        for n in range(61):
+            self.assertEqual(self.room_entered(f(-2.0 * n + rest)), n, n)
+
+    def test_mid_air_counts_as_the_room_whose_band_it_is_in(self):
+        # room n covers y from -2n - 3.1 to -2n - 1.1. Room 1 stands at -3.2764 and its band ends at -3.1, so 0.18 above
+        # a standing collider in room 1 is already room 0; just below the edge it is still room 1.
+        self.assertEqual(self.room_entered(-3.09), 0)
+        self.assertEqual(self.room_entered(-3.11), 1)
+        self.assertEqual(self.room_entered(-3.2764), 1)
 
 
 # --- EntityInView and EntityVisible ----------------------------------------------------------------------------------------
