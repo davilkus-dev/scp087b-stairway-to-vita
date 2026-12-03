@@ -53,6 +53,20 @@ NOT_BAKED = {('gfx/courier.ttf', 16): 'game.bb:39 MenuFont2 (launcher only, D-10
 # what the random sign text draws (game.bb:2094, 2837) plus the space. Courier:
 # printable ASCII.
 BASE_CHARS = {'gfx/pretext.ttf': range(32, 123), 'gfx/courier.ttf': range(32, 127)}
+
+# M3 step 3.5 (D-123 option A, D-137): the HUD font also bakes the Russian alphabet (the prompts of the
+# Russian build, ``assets/strings/ru.txt``) and two generated button symbols at Private Use Area
+# code points, so one atlas and one draw path serve the whole text. Text is UTF-8 at run time; the
+# original's ASCII glyphs are unchanged (their metrics are the same bytes, tests/test_fonts.py).
+# Liberation Mono has every Russian letter (checked by the tests) but no cross symbol.
+CYRILLIC = ''.join(chr(c) for c in [0x401] + list(range(0x410, 0x450)) + [0x451])   # Ё, А-я, ё
+ICON_CROSS = 0xE000      # the Cross button symbol (the enter button of the default Western setting)
+ICON_CIRCLE = 0xE001     # the Circle button symbol (the enter button when the system uses Circle)
+ICON_CODES = (ICON_CROSS, ICON_CIRCLE)
+ICON_SIZE = 10           # ink is ICON_SIZE x ICON_SIZE pixels, sitting on the baseline
+ICON_ADVANCE = 12        # pen advance: one pixel of space each side of the ink (the glyphs of the font
+                         # are 9 px advance with their own bearings)
+EXTRA_CHARS = {'gfx/courier.ttf': CYRILLIC + ''.join(chr(c) for c in ICON_CODES)}
 # Pretext is drawn with font smoothing off (gxgraphics.cpp:250-253): 1-bit coverage, with a mip
 # chain because the sign texture it replaces was mipmapped. Liberation Mono is antialiased
 # (D-103) and has no mips (2D text).
@@ -220,7 +234,7 @@ def char_set(key, derived):
     if extra:
         raise FontError(f'{key}: game.bb draws {sorted(extra)!r}, which the baked range '
                         f'{min(base)!r}-{max(base)!r} does not contain')
-    return sorted(base | need, key=ord)
+    return sorted(base | need | set(EXTRA_CHARS.get(key, '')), key=ord)
 
 
 def ranges(codes):
@@ -243,6 +257,34 @@ Glyph = namedtuple('Glyph', 'code advance xoff yoff w h pixels ink_left ink_top'
 # the top of the line (Text's x, y); pixels: w*h bytes, 0..255 coverage
 
 
+def icon_pixels(code, size=ICON_SIZE, scale=16):
+    """Coverage (size * size bytes, 0..255) of a button symbol, drawn at ``scale`` times the size and
+    averaged down (area average, antialiased like the HUD font). Cross: two diagonal strokes; Circle:
+    a ring. The stroke is 2 pixels wide."""
+    from PIL import Image, ImageDraw
+    big = size * scale
+    im = Image.new('L', (big, big), 0)
+    draw = ImageDraw.Draw(im)
+    stroke = 2 * scale
+    if code == ICON_CROSS:
+        inset = int(1.2 * scale)
+        far = big - 1 - inset                      # pixel centres: symmetric about (big - 1) / 2
+        draw.line([(inset, inset), (far, far)], fill=255, width=stroke)
+        draw.line([(far, inset), (inset, far)], fill=255, width=stroke)
+    elif code == ICON_CIRCLE:
+        draw.ellipse([0, 0, big - 1, big - 1], outline=255, width=stroke)
+    else:
+        raise FontError(f'no generated symbol for U+{code:04X}')
+    return im.resize((size, size), Image.Resampling.BOX).tobytes()
+
+
+def icon_glyph(code, gdi):
+    """A generated symbol as a glyph: ink on the baseline, centred in its advance."""
+    pixels = icon_pixels(code)
+    xoff = (ICON_ADVANCE - ICON_SIZE) // 2
+    return Glyph(code, ICON_ADVANCE, xoff, gdi.ascent - ICON_SIZE, ICON_SIZE, ICON_SIZE, pixels, 0, 0)
+
+
 def rasterise(font_bytes, gdi, codes, aliased):
     """Glyph bitmaps of ``codes`` at ``gdi.ppem``. The bitmap is cropped to its ink; where it is
     drawn follows Blitz: the pen advances by the Blitz width, the glyph origin sits ``shift``
@@ -259,6 +301,9 @@ def rasterise(font_bytes, gdi, codes, aliased):
     ox, oy = 2 * gdi.ppem, 2 * gdi.ppem + 32
     out = []
     for code in codes:
+        if code in ICON_CODES:
+            out.append(icon_glyph(code, gdi))
+            continue
         width, shift = gdi.blitz_width(code)
         im = Image.new('L', (side, side), 0)
         draw = ImageDraw.Draw(im)
@@ -388,7 +433,7 @@ def convert(font_bytes, size, key, chars):
     face = ttf.TTF(font_bytes)
     gdi = ttf.gdi_font(face, size)
     codes = [ord(c) for c in chars]
-    missing = [chr(c) for c in codes if not face.has_char(c)]
+    missing = [chr(c) for c in codes if c not in ICON_CODES and not face.has_char(c)]
     if missing:
         raise FontError(f'{key}: the font has no glyph for {missing!r}')
     aliased = ALIASED[key]
@@ -413,7 +458,8 @@ def convert(font_bytes, size, key, chars):
                       'max_advance': max(g.advance for g in glyphs),
                       'ink_beyond_blitz_cell': len(beyond),
                       'widened_by_negative_bearing':
-                          sum(1 for c in codes if gdi.blitz_width(c)[0] != gdi.advance(c))}}
+                          sum(1 for c in codes
+                              if c not in ICON_CODES and gdi.blitz_width(c)[0] != gdi.advance(c))}}
 
 
 def entry_path(key, size):

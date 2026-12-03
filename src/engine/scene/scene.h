@@ -116,6 +116,16 @@ class Scene {
     void AmbientLight(float r, float g, float b);
     std::uint32_t Ambient() const { return ambient_; }
 
+    // dreamfilter.bb:3-39. CreateBlurImage makes the history blur exist (the renderer owns the history texture);
+    // UpdateBlur(power) is called once after RenderWorld with the strength of the next frame's trail: the power goes
+    // into EntityAlpha unchanged (ORIGINAL-BUG(OB-006): game.bb:4312 passes a camera handle, so 1.0 or more must give a
+    // fully opaque history; the renderer clamps, draw2d::BlurShaderPower). Simulation thread.
+    void CreateBlurImage() { blurCreated_ = true; }
+    void UpdateBlur(float power) {
+        blurPower_ = power;
+        ++blurUpdates_;
+    }
+
     // Copies the visible models and cameras into `out` in the order of World::enumVisible (world.cpp:12-26,
     // entity.cpp:119-125), skipping models with alpha <= 0 (model.cpp:81). The render transform is the world
     // transform (tween 1). No allocation.
@@ -186,6 +196,9 @@ class Scene {
     int cameras_ = 0;
     std::uint32_t ambient_ = 0;
     std::uint32_t publishCount_ = 0;
+    bool blurCreated_ = false;
+    std::uint32_t blurUpdates_ = 0;
+    float blurPower_ = 1.0f;
 };
 
 } // namespace scene

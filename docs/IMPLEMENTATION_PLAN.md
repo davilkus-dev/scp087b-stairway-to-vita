@@ -258,6 +258,11 @@ tested.
    new menus.
 7. Final pass to the display buffer with display gamma (§8, `post_final`).
 
+**As built in M3 step 3.5 (D-137 Proposed):** steps 6 and 7 are swapped: `post_final` (with the display gamma) first,
+then the 2D layer on the display, so the gamma does not touch text and fades; the blur copy is a
+`glBlitNamedFramebuffer` into a non-MSAA history target and is the last use of the scene target. The history is drawn
+and copied per rendered frame, `UpdateBlur` marks which frames copy. Not run on a Vita yet.
+
 Spike first (**S-1**): confirm vitaGL supports an MSAA framebuffer object and a cheap copy into
 the history texture. If MSAA FBOs are not supported, render the world into the display buffer
 with MSAA and use a copy for the history; pick one approach after measuring and record it.
@@ -453,7 +458,7 @@ enforces the rule itself:
 |---|---:|
 | Display buffers, triple buffered, 960×544 RGBA8 | 6.0 MiB |
 | Depth/stencil, 4× MSAA | 8.0 MiB |
-| Scene target + 2 blur-history targets, 960×544 RGBA8 | 6.0 MiB |
+| Scene target + blur-history target, 960×544 RGBA8 | 6.0 MiB (step 3.5 builds one non-MSAA history: 2,040 KiB texture + 2,040 KiB depth that vitaGL makes at the first copy; the table keeps the earlier total until measured) |
 | 3D textures (DXT, with mips, §12.1) | ≈ 15 MiB |
 | 2D images, menu background, fonts (§12.1) | ≈ 8 MiB |
 | Vertex and index buffers (52k vertices, measured 1.2 MiB; was ≈ 128k, ≈ 6 MiB) | ≈ 1.2 MiB |
@@ -483,7 +488,7 @@ the converter will print exact figures.
 | 2D full-screen images (`intro1–5` 1920×1080, `scplogo.png` 1280×720) | DXT1 / DXT5 at **screen size** (960×540) | Downscaled offline; padded to POT if NPOT compressed textures prove unsupported (S-2), padding cost included | ≈ 3.5 MiB |
 | Loading/ending images (`scp.jpg`, `scpdone.jpg` 640×480) | DXT1, native size | `scp.jpg` is the original's loading screen; kept as ours | ≈ 0.5 MiB |
 | Main-menu background (new, pre-rendered later by owner) | DXT1, 960×544 | Static image, one per language only if it contains text | ≈ 0.5 MiB |
-| Fonts | A8 atlases + metrics (entry type `font`, D-131) | Pretext 128 (signs, "PAUSED", "YOU DIED"): **1.335 MiB measured**, 1024×1024 with 11 mips; Liberation Mono 18 (HUD): **0.017 MiB measured**; menu font with Cyrillic (2 sizes): not chosen yet | 1.35 MiB measured + the menu font |
+| Fonts | A8 atlases + metrics (entry type `font`, D-131) | Pretext 128 (signs, "PAUSED", "YOU DIED"): **1.335 MiB measured**, 1024×1024 with 11 mips; Liberation Mono 18 (HUD): **0.017 MiB measured**, **0.034 MiB** since step 3.5 (Russian alphabet and two button symbols, 163 glyphs, 128×256); menu font with Cyrillic (2 sizes): not chosen yet | 1.35 MiB measured + the menu font |
 | LiveArea, manual | PNG (system formats) | Already in `sce_sys/` | — |
 
 For comparison, the same 30 textures uploaded as RGBA8 at Blitz's POT sizes would need about
@@ -577,7 +582,8 @@ No lazy loading and no LRU cache. Two fixed resident sets:
 | **Game set** | When the player presses **Play** (after choosing a section) | Every texture, mesh, collision mesh and sound the game can use, for the active language; then map generation (`CreateMap` → 210 floors, RNG) | First gameplay frame < 5 s |
 
 Play loading screen: the original shows `GFX/scp.jpg` while it loads (line 376); the port shows
-the same image with a thin progress bar. All three cores work (§4): about 75 MiB of sequential
+the same image with a thin progress bar (as built in step 3.5: `scp.jpg` centred, a 3 px grey bar at the bottom of the
+picture's width, redrawn between loading steps). All three cores work (§4): about 75 MiB of sequential
 reads, GPU uploads on core 0.
 
 After returning to the menu, the game set stays resident, so the next Play only regenerates the
@@ -884,7 +890,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 | 3.2 | GPU resources from the packs: DXT textures with mips and Blitz sampler state, mesh buffers, font atlases; large direct reads measured against `fread` (TODO "Asset loading speed"); test screen |
 | 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room. **Status:** implemented and syntax-checked, not yet run on a Vita; proposal D-135 |
 | 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence, the D-108 render profiles with a live switch. **Status:** implemented and syntax-checked, host tests of the rules, not built, not run on a Vita; proposal D-136 |
-| 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma |
+| 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma. **Status:** implemented and syntax-checked, not built or run (D-137 Proposed); also D-123 option A (covered prompt, string table, Cyrillic HUD font, enter button) and the MSAA diagnostics |
 | 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog |
 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);

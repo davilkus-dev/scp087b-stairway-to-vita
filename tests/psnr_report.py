@@ -38,7 +38,7 @@ def measure(job):
         if res['kind'] == 'texture':
             ref, rw, rh = textures.prepare_texture(decoded, head['flags'])
         else:
-            ref, rw, rh = textures.prepare_image(decoded, (w, h),
+            ref, rw, rh = textures.prepare_image(textures.cover_prompt(decoded, base), (w, h),
                                                  bool(head['flags'] & uses.TEX_MASK))
         assert (rw, rh) == (w, h)
         level0 = dxt_decode.decode_level(body[:dxt.level_size(w, h, head['format'])], w, h, fmt)

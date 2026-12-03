@@ -1,6 +1,7 @@
 #include "engine/render/scene_renderer.h"
 
 #include "core/mat4.h"
+#include "engine/draw2d/layout.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
 #include "engine/render/shader_registry.h"
@@ -65,6 +66,7 @@ enum WorldLmUniform {
     kLFogParams = 14
 };
 enum PostUniform { kPUvMap = 0, kPTex0 = 1, kPInvGamma = 2 };
+enum BlurUniform { kBUvMap = 0, kBTex0 = 1, kBPower = 2 };
 #define UNIFORM_IS(id, index, name) static_assert(Same(shader_programs::Info(id).uniforms[index], name), name)
 UNIFORM_IS(Id::WorldFfp, kWMvp, "mvp");
 UNIFORM_IS(Id::WorldFfp, kWAmbient, "ambient");
@@ -94,6 +96,9 @@ UNIFORM_IS(Id::WorldFfpLm, kLFogParams, "fogParams");
 UNIFORM_IS(Id::PostFinal, kPUvMap, "uvMap");
 UNIFORM_IS(Id::PostFinal, kPTex0, "tex0");
 UNIFORM_IS(Id::PostFinal, kPInvGamma, "invGamma");
+UNIFORM_IS(Id::FxBlur, kBUvMap, "uvMap");
+UNIFORM_IS(Id::FxBlur, kBTex0, "tex0");
+UNIFORM_IS(Id::FxBlur, kBPower, "power");
 #undef UNIFORM_IS
 
 constexpr int kWidth = scene::kScreenWidth;
@@ -107,6 +112,10 @@ constexpr unsigned short kSpriteUnit = 0xFFFF; // PendingUnit::surface of a spri
 // swaps, so the new target is created one swap after that (D-136). HAVE_GC_ON_FINISH, which would drain at glFinish, is
 // not set in this vitaGL build.
 constexpr unsigned kSettleFrames = 8;
+// Estimates for the memory check: the scene target's colour texture and the depth/stencil buffer of a 1x framebuffer
+// object (vitaGL: 4 bytes per pixel each), the multisampled depth buffer is that times the sample count.
+constexpr std::uint32_t kTargetColourBytes = static_cast<std::uint32_t>(kWidth) * kHeight * 4;
+constexpr std::uint32_t kTargetDepthBytes1x = static_cast<std::uint32_t>(kWidth) * kHeight * 4;
 
 // The scene target was rendered through an FBO. vitaGL flips the viewport of an FBO (misc.c glViewport, no
 // HAVE_UNFLIPPED_FBOS), so its texture is in OpenGL orientation: row 0 is the bottom. fullscreen.vert maps clip y +1
@@ -212,8 +221,21 @@ struct SceneRenderer::Impl {
     GLuint sceneFramebuffer = 0;
     GLuint whiteTexture = 0;
     GLuint quadBuffer = 0;
+    // The feedback blur's history (CreateBlurImage): an RGBA8 960 x 544 texture behind its own framebuffer object, not
+    // multisampled; the frame is copied into it with a blit (glBlitNamedFramebuffer, NEAREST: a copy of the pixels).
+    GLuint historyTexture = 0;
+    GLuint historyFramebuffer = 0;
+    float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
+    std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
     platform::Log *log = nullptr;
     int swapInterval = 1;
+
+    // --- MSAA check (docs/TODO.md "MSAA after a live profile switch"): the memory the target took, logged once the
+    // first frame has been drawn on it (vitaGL allocates the depth buffer of a framebuffer object at its first scene)
+    bool memCheckPending = false;
+    bool historyInCheck = false; // the blur history was created while the check was pending
+    MemorySnapshot memBeforeTarget;
+    const char *memCheckWhy = "";
 
     // --- profile switch (RequestReconfigure) ---
     bool reconfigPending = false, reconfiguring = false, failed = false;
@@ -258,6 +280,11 @@ struct SceneRenderer::Impl {
     void UseProgram(GLuint p);
 
     void DrawCamera(const scene::CameraItem &cam);
+    void DrawBlurAndCopy(const scene::Snapshot &snapshot);
+    bool CreateHistory();
+    void DestroyHistory();
+    void BeginTargetCheck(const char *why);
+    void FinishTargetCheck(int samples);
     void RenderItem(unsigned itemIndex);
     void FlushTransparent();
     bool DrawUnit(const DrawItem &item, const BrushData &brush, int blend, const MeshSurface *surface,
@@ -274,6 +301,7 @@ SceneRenderer::SceneRenderer() = default;
 SceneRenderer::~SceneRenderer() {
     if (impl_ != nullptr) {
         impl_->DestroyTarget();
+        impl_->DestroyHistory();
         if (impl_->whiteTexture != 0) {
             glDeleteTextures(1, &impl_->whiteTexture);
         }
@@ -322,6 +350,106 @@ bool SceneRenderer::Impl::CreateTarget(int samples) {
     return complete;
 }
 
+// The history of the feedback blur (dreamfilter.bb CreateBlurImage): a non-multisampled RGBA8 target of the screen's
+// size, black at the start (a new Blitz texture is black). NEAREST sampling and a NEAREST blit make it a pixel copy.
+bool SceneRenderer::Impl::CreateHistory() {
+    glGenTextures(1, &historyTexture);
+    glBindTexture(GL_TEXTURE_2D, historyTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &historyFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, historyFramebuffer);
+    glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, historyTexture, 0);
+    const bool complete = historyTexture != 0 && historyFramebuffer != 0 &&
+                          glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    if (complete) {
+        glViewport(0, 0, kWidth, kHeight);
+        glDisable(GL_SCISSOR_TEST);
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (!complete) {
+        DestroyHistory();
+    }
+    return complete;
+}
+
+void SceneRenderer::Impl::DestroyHistory() {
+    if (historyFramebuffer != 0) {
+        glDeleteFramebuffers(1, &historyFramebuffer);
+        historyFramebuffer = 0;
+    }
+    if (historyTexture != 0) {
+        glDeleteTextures(1, &historyTexture);
+        historyTexture = 0;
+    }
+}
+
+bool SceneRenderer::CreateBlurImage() {
+    if (impl_ == nullptr || !ready_) {
+        return false;
+    }
+    Impl &d = *impl_;
+    if (d.historyTexture != 0) {
+        return true;
+    }
+    const MemorySnapshot before = TakeMemorySnapshot();
+    if (!d.CreateHistory()) {
+        d.log->Write("SCENE: FAIL the blur history target (%dx%d) is incomplete.\n", kWidth, kHeight);
+        d.log->Flush();
+        return false;
+    }
+    const MemorySnapshot after = TakeMemorySnapshot();
+    d.log->Write(
+        "SCENE: blur history created %dx%d RGBA8 1x (estimate %lu KiB texture + %lu KiB depth at its first copy; "
+        "measured now %lu KiB of vitaGL memory, the depth buffer is made by vitaGL at the first scene on it)\n",
+        kWidth, kHeight, static_cast<unsigned long>(kTargetColourBytes / 1024),
+        static_cast<unsigned long>(kTargetDepthBytes1x / 1024),
+        static_cast<unsigned long>(VitaGlBytesUsed(before, after) / 1024));
+    d.log->Flush();
+    if (d.memCheckPending) {
+        d.historyInCheck = true;
+    }
+    return true;
+}
+
+void SceneRenderer::SetDisplayGamma(float gamma) {
+    gamma_ = gamma < draw2d::kGammaMin ? draw2d::kGammaMin : (gamma > draw2d::kGammaMax ? draw2d::kGammaMax : gamma);
+}
+
+// MSAA check (TODO "MSAA after a live profile switch"). vitaGL has no query for the sample count of a framebuffer
+// (no GL_SAMPLES), and it makes the depth buffer of a framebuffer object at the first scene drawn on it, so the memory
+// right after glFramebufferTexture2DMultisample cannot show the multisampled depth buffer. The check takes the free
+// memory before the target is created and logs the difference after the first frame drawn on it, next to what the
+// sample count should cost: colour texture 960 x 544 x 4 bytes, depth/stencil that times the sample count.
+void SceneRenderer::Impl::BeginTargetCheck(const char *why) {
+    memCheckPending = true;
+    memBeforeTarget = TakeMemorySnapshot();
+    memCheckWhy = why;
+    historyInCheck = false;
+}
+
+void SceneRenderer::Impl::FinishTargetCheck(int samples) {
+    memCheckPending = false;
+    const MemorySnapshot after = TakeMemorySnapshot();
+    const unsigned long measured = static_cast<unsigned long>(VitaGlBytesUsed(memBeforeTarget, after) / 1024);
+    unsigned long expected = static_cast<unsigned long>((kTargetColourBytes + kTargetDepthBytes1x * samples) / 1024);
+    if (historyInCheck) {
+        expected += static_cast<unsigned long>((kTargetColourBytes + kTargetDepthBytes1x) / 1024);
+    }
+    log->Write(
+        "SCENE: target check (%s): requested %dx, framebuffer complete, vitaGL has no GL_SAMPLES query; memory taken "
+        "since before the target was created, measured %lu KiB, estimated %lu KiB (colour %lu + depth %lu%s)\n",
+        memCheckWhy, samples, measured, expected, static_cast<unsigned long>(kTargetColourBytes / 1024),
+        static_cast<unsigned long>(kTargetDepthBytes1x * samples / 1024), historyInCheck ? " + blur history 4080" : "");
+    LogMemory(*log, "after the first frame on the new target", after);
+    log->Flush();
+}
+
 bool SceneRenderer::Init(int msaaSamples, int vsyncInterval, platform::Log &log) {
     ready_ = false;
     if (impl_ == nullptr) {
@@ -348,6 +476,7 @@ bool SceneRenderer::Init(int msaaSamples, int vsyncInterval, platform::Log &log)
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
 
+    d.BeginTargetCheck("start");
     if (!d.CreateTarget(samples_)) {
         log.Write("SCENE: FAIL scene target (%dx MSAA) incomplete.\n", samples_);
         log.Flush();
@@ -416,6 +545,8 @@ bool SceneRenderer::StepReconfigure() {
     const MemorySnapshot settled = TakeMemorySnapshot();
     LogMemory(*d.log, "profile switch: old target freed", settled);
     const int samples = d.nextSamples;
+    d.BeginTargetCheck("profile switch"); // `settled` was taken just above, after the old target was freed
+    d.log->Write("SCENE: creating the scene target with %dx MSAA after a profile switch\n", samples);
     if (!d.CreateTarget(samples)) {
         d.log->Write("SCENE: FAIL scene target (%dx MSAA) incomplete after a profile switch; the renderer stops.\n",
                      samples);
@@ -920,6 +1051,46 @@ void SceneRenderer::Impl::DrawCamera(const scene::CameraItem &cam) {
     }
 }
 
+// dreamfilter.bb:35-38 and the second camera's sprite: the history is drawn over the finished world with alpha = the
+// power of the previous UpdateBlur, then, when UpdateBlur was called since the last frame, the picture is copied to the
+// history and the new power is taken for the next frame. The copy is the last thing done on the scene target: the blit
+// ends the scene of that framebuffer object, and vitaGL's scenes on a multisampled target are not continued after it.
+void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
+    if (!snap.blurCreated || historyTexture == 0) {
+        return;
+    }
+    const float power = draw2d::BlurShaderPower(blurAppliedPower);
+    if (power > 0.0f) { // alpha <= 0: the sprite is skipped (model.cpp:81)
+        const shader_registry::Program &blur = shader_registry::Get(Id::FxBlur);
+        if (blur.handle != 0) {
+            SetZMode(kZDisable); // EntityOrder -100000 and fx 17 (dreamfilter.bb:27, 29): no depth, double sided
+            SetBlend(scene::kBlendAlpha);
+            SetCull(true);
+            UseProgram(blur.handle);
+            glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2], kSceneUvMap[3]);
+            glUniform1i(blur.uniform[kBTex0], 0);
+            glUniform1f(blur.uniform[kBPower], power);
+            glActiveTexture(GL_TEXTURE0);
+            glBindTexture(GL_TEXTURE_2D, historyTexture);
+            glBindBuffer(GL_ARRAY_BUFFER, quadBuffer);
+            glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
+            glEnableVertexAttribArray(0);
+            glDisableVertexAttribArray(1);
+            glDisableVertexAttribArray(2);
+            glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+            glBindBuffer(GL_ARRAY_BUFFER, 0);
+            stats->blurDrawn = true;
+        }
+    }
+    if (snap.blurUpdates != blurSeenUpdates) {
+        blurSeenUpdates = snap.blurUpdates;
+        blurAppliedPower = snap.blurPower;
+        glBlitNamedFramebuffer(sceneFramebuffer, historyFramebuffer, 0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight,
+                               GL_COLOR_BUFFER_BIT, GL_NEAREST);
+        stats->historyCopied = true;
+    }
+}
+
 // --- the frame
 // ------------------------------------------------------------------------------------------------------------
 
@@ -968,8 +1139,9 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     if (hooks.afterWorld != nullptr) {
         hooks.afterWorld(hooks.user);
     }
+    d.DrawBlurAndCopy(snapshot);
 
-    // post_final: the scene texture to the display, display gamma 1.0 (plan 8, item 8).
+    // post_final: the scene texture to the display, with the display gamma (plan 8, item 8; 1.0 is the identity).
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     glViewport(0, 0, kWidth, kHeight);
     glDisable(GL_DEPTH_TEST);
@@ -980,7 +1152,7 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     glUseProgram(post.handle);
     glUniform4f(post.uniform[kPUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2], kSceneUvMap[3]);
     glUniform1i(post.uniform[kPTex0], 0);
-    glUniform1f(post.uniform[kPInvGamma], 1.0f); // gamma 1.0 is the identity
+    glUniform1f(post.uniform[kPInvGamma], draw2d::InverseGamma(gamma_));
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, d.sceneTexture);
     glBindBuffer(GL_ARRAY_BUFFER, d.quadBuffer);
@@ -995,6 +1167,9 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
         hooks.overlay(hooks.user);
     }
     vglSwapBuffers(GL_FALSE);
+    if (d.memCheckPending) {
+        d.FinishTargetCheck(samples_);
+    }
 }
 
 } // namespace render

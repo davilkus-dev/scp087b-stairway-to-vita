@@ -334,6 +334,78 @@ floors total=62 active=7 window=-3..6 ...`, one `RENDER_TEST: stats ...` per sec
 requested ...`, `MEM profile switch: ...` (four lines), `PROFILE: render switch to ...`, `SCENE: reconfigured ...`,
 `PROFILE: render switch done ...` plus `clocks event=profile-switch ... verified=yes` in `platform.log`.
 
+## The 2D layer and screen effects (M3 step 3.5, D-137 Proposed)
+
+Nothing here has been built or run on a Vita: syntax-checked with the host clang, rules tested on the host (D-110).
+Decisions and open points: [D-137](DECISIONS.md#d-137-the-2d-layer-screen-effects-and-the-vita-prompts-m3-step-35).
+
+**Frame order** (`SceneRenderer::DrawFrame`, `scene_renderer.h`): cameras on the scene target (the vignette is a
+camera-child sprite, order -1000) -> `FrameHooks::afterWorld` -> feedback blur (`fx_blur` draws the history with alpha =
+power, then the scene is blitted into the history if `UpdateBlur` was called) -> `post_final` scene -> display with the
+display gamma -> `FrameHooks::overlay` on the display (2D layer) -> swap. The blit is the last use of the scene target.
+Deviation from the literal step order: the 2D layer follows `post_final` (D-137 item 4).
+
+**Files**
+
+| File | Role |
+|---|---|
+| `engine/draw2d/layout.h` | Plain C++: 960 x 544, `TextOrigin`, `ImageOrigin`, `MidHandle`, `PackColor`, `InverseGamma`, `BlurShaderPower`, vignette constants. Tested. |
+| `engine/render/draw2d.*` | The Blitz 2D API over the painter: `Color`, `ClsColor`, `Cls`, `SetFont`, `Text`, `StringWidth/Height`, `FontHeight`, `DrawImage`, `Rect`, `Fade`. |
+| `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
+| `engine/render/loading_screen.*` | `scp.jpg` centred and a thin bar, before the packs are loaded. |
+| `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
+| `engine/scene/vignette.h` | `CreateVignette` (OB-003, Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
+| `core/utf8.h`, `core/string_table.*` | UTF-8 decoding; `key=value` string tables with `{enter}`. |
+| `engine/assets/string_file.*` | Reads a table through `platform::FileReader`. |
+| `platform/system_settings.*` | Enter button (the only `<psp2/...>` code of this step). |
+| `debug/overlay_test.*`, `debug/test_input.h` | The 2D test page over the floor scene (L + Select). |
+
+**2D coordinate rule.** `GraphicsWidth()` = 960, `GraphicsHeight()` = 544, origin top left, y down, integer pixels,
+Blitz integer division. A position written as `GW/2 + k` is `k` pixels from the screen centre, so an original
+`GraphicsWidth()/2 - 197` (800 wide) lands 197 px left of the centre of the Vita screen, not of the PC window.
+Corner-anchored and full-screen things are not scaled. Hand values from `game.bb`:
+
+| Original | Vita position | Source |
+|---|---|---|
+| `Text GW/2-197, GH/2-115` (PAUSED shadow, colour 10; text `-194/-118` in `PauseTimer` grey, Pretext) | 283, 157 (text 286, 154) | `game.bb:895-897` |
+| `Text GW/2-227, GH/2-115` (YOU DIED shadow; text `-224/-118`) | 253, 157 (text 256, 154) | `game.bb:5491-5493` |
+| "Press SPACEBAR to quit", left-aligned at `GW/2-114` (shadow) and `GW/2-111`, y +21 / +19; the Vita line is centred at `GW/2-15` / `GW/2-12` (the original's 198 px width / 2 added) | 465 / 468 | `game.bb:906-908`, `5502-5504` |
+| `DrawImage img, GW/2-ImageWidth/2, GH/2-ImageHeight/2` (640 x 480) | 160, 32 | `game.bb:385`, `747` |
+| "Can't pause on this floor" at `GW/2-151, GH-150` | 329, 394 | `game.bb:1846` |
+| scpdone prompt `Text GW/2, GH/2+140, True, True` | centre (480, 412) | D-123 |
+
+**Blitz commands ported** (`draw2d.cpp` carries the same references): `Text` `bbgraphics.cpp:596-601`, `DrawImage`
+`806-810`, `MidHandle` `877-881`, `Color` `547-549`, `Cls` `576`, `Rect` `gxcanvas.cpp:365-390`, `StringWidth` `635`, `StringHeight` `640`,
+`FontHeight` `631`, `SetFont` `571`, `ClsColor` `567`, `GraphicsWidth/Height` `527/531`. The
+font and picture files are the packs'.
+
+**Feedback blur.** `dreamfilter.bb`: `CreateBlurImage` once (renderer: `CreateBlurImage()`), `UpdateBlur(power)` once
+per game tick while the effect is on. The renderer draws with the power of the previous copy; after the copy it takes
+the new power. Power >= 1 is clamped (fully opaque history); OB-006 `UpdateBlur(camera)` is therefore the original's
+frozen picture. The history is 960 x 544 RGBA8 without MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that
+vitaGL allocates at the first copy.
+
+**Display gamma.** `post_final` `invGamma` = `InverseGamma(gamma)`; default 1.0 identity; clamp 0.5..2.5; render thread
+only; not saved. The 2D layer is drawn after it and is not affected.
+
+**Text and strings.** UTF-8 everywhere. Russian texts come from `assets/strings/{en,ru}.txt` (loose files, not packed);
+`{enter}` becomes U+E000 (Cross) or U+E001 (Circle), glyphs of the HUD font. The HUD font holds the Russian alphabet and
+the symbols (163 glyphs, 128 x 256 atlas, 35,424 bytes).
+
+**MSAA diagnostics.** After a target is created (start-up and each profile switch) the renderer logs
+`SCENE: target check (...)` once the first frame on it was drawn, because vitaGL makes the multisampled depth buffer at
+the first scene, not at creation (D-137 item 16).
+
+**Expected `boot.log` lines** (a boot into the floor test; wording as in the source):
+`SYSTEM: enter button cross (...)`, `STRINGS: app0:assets/strings/en.txt ok, 2 entries` (and `ru.txt`), `LOADING: screen
+ready (gfx/scp.jpg.img 640x480, bar 3 px high)`, `SCENE: ok target=960x544 msaa=4x ...`, `SCENE: blur history created
+960x544 RGBA8 1x (...)`, `OVERLAY: 2D test page ready (L+Select), enter button ...`, `SCENE: target check (start):
+requested 4x ... measured N KiB, estimated 14280 KiB (colour 2040 + depth 8160 + blur history 4080)` (about 10,200 KiB
+without the history), then per change `OVERLAY: blur preset ...` / `display gamma ...` / `picture ...` / `text screen ...` /
+`language ...` / `fade ...` / `white flash ...`, and every second `RENDER_TEST: stats ... | 2d page=... blur=... gamma=...
+picture=... text=... lang=... fade=... blur_drawn=... history_copied=...`. After a live switch: `SCENE: creating the scene
+target with Nx MSAA after a profile switch`, `SCENE: reconfigured ...`, `SCENE: target check (profile switch): ...`.
+
 ## Mapping from the original
 
 See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.

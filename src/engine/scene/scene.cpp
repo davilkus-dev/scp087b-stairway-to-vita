@@ -674,6 +674,9 @@ void Scene::PublishWalk(EntityId id, Snapshot &out, std::uint32_t &sequence) {
 void Scene::Publish(Snapshot &out) {
     out.frame = ++publishCount_;
     out.ambient = ambient_;
+    out.blurCreated = blurCreated_;
+    out.blurUpdates = blurUpdates_;
+    out.blurPower = blurPower_;
     out.itemCount = 0;
     out.cameraCount = 0;
     out.itemsDropped = 0;

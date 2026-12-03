@@ -1,12 +1,14 @@
 #include "core/fixed_tick.h"
 #include "debug/render_test.h"
 #include "engine/render/boot_renderer.h"
+#include "engine/render/loading_screen.h"
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/shader_registry.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
+#include "platform/system_settings.h"
 
 #include <psp2/ctrl.h>
 #include <psp2/kernel/cpu.h>
@@ -203,7 +205,11 @@ void LoadingFrame(void *user, float fraction) {
     while (simulation.activity.load() == Activity::Paused) {
         sceKernelDelayThread(kIdlePollUs);
     }
-    boot_renderer::PresentProgress(fraction);
+    if (loading_screen::Active()) {
+        loading_screen::Present(fraction); // scp.jpg and the thin bar (M3 step 3.5)
+    } else {
+        boot_renderer::PresentProgress(fraction);
+    }
 }
 
 } // namespace
@@ -250,15 +256,25 @@ int main() {
         }
     }
 
+    // M3 step 3.5: the system's enter button (Cross or Circle) names the button in the Vita prompts (D-105, D-123).
+    const platform::EnterButtonResult enter = platform::ReadEnterButton();
+    bootLog.Write("SYSTEM: enter button %s (%s, status %d)\n", platform::EnterButtonName(enter.button),
+                  enter.fromSystem ? "read from the system" : "default: the query failed", enter.status);
+    bootLog.Flush();
+
     // --- M3 step 3.3 debug: load the whole English game set into GPU memory, then build the test scene ---------------
     render::ResourceSet resources;
     debug::RenderTest test;
     bool sceneOk = false;
     if (error == nullptr) {
         LoadingProgress progress{&simulation};
+        if (shadersOk && loading_screen::Init(render::Language::English, bootLog)) {
+            loading_screen::Present(0.0f); // game.bb:379-387: scp.jpg first, then the loading
+        }
         const bool loaded = shadersOk && painter::Ready() &&
                             resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
-        sceneOk = loaded && test.Init(resources, bootLog, profile);
+        loading_screen::Shutdown(); // game.bb:387 FreeImage
+        sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button);
         if (sceneOk) {
             simulation.scene = &test;
             simulation.sceneReady.store(true, std::memory_order_release);

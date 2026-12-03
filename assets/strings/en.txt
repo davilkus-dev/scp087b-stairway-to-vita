@@ -1,0 +1,6 @@
+# SCP-087-B Extended Edition, Vita port: texts of the port itself (M3 step 3.5, D-106, D-123, D-137).
+# UTF-8. One "key = text" per line. {enter} becomes the symbol of the system's enter button (Cross or Circle).
+# The line the original draws as "Press SPACEBAR to continue" on the end pictures (scpdone.jpg), and the
+# "Press SPACEBAR to quit" of game.bb:906-908 and 5502-5504, in the language of the game.
+prompt.continue = Press {enter} to continue
+prompt.quit = Press {enter} to quit

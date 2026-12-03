@@ -1,5 +1,6 @@
 #include "font_entry.h"
 
+#include "core/utf8.h"
 #include "engine/assets/bytes.h"
 #include "engine/assets/texture_entry.h"
 
@@ -29,6 +30,9 @@ FontGlyph FontView::Glyph(unsigned index) const {
 }
 
 FontGlyph FontView::Find(unsigned code) const {
+    if (code > 0xFFFF) { // glyph codes are 16 bit: a code point above U+FFFF is a character the font does not have
+        return Find(defaultChar);
+    }
     unsigned low = 0;
     unsigned high = glyphCount;
     while (low < high) {
@@ -48,8 +52,8 @@ FontGlyph FontView::Find(unsigned code) const {
 
 int FontView::StringWidth(const char *text, std::size_t length) const {
     int width = 0;
-    for (std::size_t i = 0; i < length; ++i) {
-        width += Find(static_cast<std::uint8_t>(text[i])).advance;
+    for (std::size_t i = 0; i < length;) {
+        width += Find(core::DecodeUtf8(text, length, i)).advance;
     }
     return width;
 }

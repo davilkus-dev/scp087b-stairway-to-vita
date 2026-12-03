@@ -137,10 +137,11 @@ class TestPortMatchesCpp(unittest.TestCase):
             self.assertNotIn('glCompileShader', text, path)
             self.assertNotIn('glBegin', text, path)
             # Asset textures go up compressed (texture.cpp) and the font atlas as A8; the scene renderer makes two
-            # textures that are not assets: the 1 x 1 white texture and the empty scene render target (M3 step 3.3).
+            # textures that are not assets: the 1 x 1 white texture, the empty scene render target (M3 step 3.3) and the
+            # blur history target (M3 step 3.5).
             stripped = text.replace('glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA', '')
             if path.name == 'scene_renderer.cpp':
-                self.assertEqual(stripped.count('glTexImage2D('), 2, path)
+                self.assertEqual(stripped.count('glTexImage2D('), 3, path)
             else:
                 self.assertNotIn('glTexImage2D', stripped, path)
 
@@ -413,6 +414,9 @@ class TestRealPacks(unittest.TestCase):
             self.assertEqual(info['table_bytes'], truth.atlas_offset, path)
             for text in (b'SCP-087', b'The quick brown fox 0123456789', bytes(range(32, 127)), b'\xe9\x01\xff'):
                 self.assertEqual(lp.font_string_width(info, text), truth.string_width(text), (path, text))
+            # UTF-8 texts (M3 step 3.5): the reader is written per character, the loader decodes the bytes
+            for text in ('Press \ue000 to continue', '\u041d\u0430\u0436\u043c\u0438\u0442\u0435 \ue001', '\u00e9\U0001f600'):
+                self.assertEqual(lp.font_string_width(info, text.encode()), truth.string_width(text), (path, text))
 
     def test_load_numbers(self):
         """The expected per-type numbers of the loader's log lines (counts, bytes on disk, estimated GPU

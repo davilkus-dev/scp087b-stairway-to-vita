@@ -308,6 +308,46 @@ def font_find(info, code):
     return table.get(code) or table[info['default_char']]
 
 
+def decode_utf8(text):
+    """core::DecodeUtf8 over a bytes object: the list of character codes. A byte that does not start a valid
+    UTF-8 sequence (lone 0x80..0xFF, truncated, overlong, surrogate, above U+10FFFF) is one character with the byte
+    value as its code."""
+    codes = []
+    i = 0
+    n = len(text)
+    while i < n:
+        b0 = text[i]
+        if b0 < 0x80:
+            codes.append(b0)
+            i += 1
+            continue
+        if 0xC2 <= b0 <= 0xDF:
+            extra, code, minimum = 1, b0 & 0x1F, 0x80
+        elif 0xE0 <= b0 <= 0xEF:
+            extra, code, minimum = 2, b0 & 0x0F, 0x800
+        elif 0xF0 <= b0 <= 0xF4:
+            extra, code, minimum = 3, b0 & 0x07, 0x10000
+        else:
+            codes.append(b0)
+            i += 1
+            continue
+        ok = i + extra < n
+        if ok:
+            for k in range(1, extra + 1):
+                b = text[i + k]
+                if b & 0xC0 != 0x80:
+                    ok = False
+                    break
+                code = (code << 6) | (b & 0x3F)
+        if not ok or code < minimum or code > 0x10FFFF or 0xD800 <= code <= 0xDFFF:
+            codes.append(b0)
+            i += 1
+            continue
+        codes.append(code)
+        i += extra + 1
+    return codes
+
+
 def font_string_width(info, text):
-    """FontView::StringWidth: the sum of the advances, one per byte."""
-    return sum(font_find(info, b)[7] for b in text)
+    """FontView::StringWidth: the sum of the advances, one per UTF-8 character (core/utf8.h)."""
+    return sum(font_find(info, 0xFFFFFFFF if c > 0xFFFF else c)[7] for c in decode_utf8(text))

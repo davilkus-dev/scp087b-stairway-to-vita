@@ -59,6 +59,12 @@ struct NamedFont {
     Font value;
 };
 
+// Loads one texture entry of a language pack (en.pak or ru.pak) on its own, for screens that need a picture before
+// ResourceSet::Load is done (the loading screen's scp.jpg, M3 step 3.5) or the other language's version of a picture
+// (the debug test screen's EN / RU switch). The caller owns the texture (DestroyTexture). On failure `error` says why
+// (and the cause is logged by the caller).
+bool LoadLanguageTexture(Language language, const char *name, Texture &out, const char *&error);
+
 class ResourceSet {
   public:
     enum Type : unsigned { kTexture, kMesh, kFont, kTypeCount };

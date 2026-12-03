@@ -649,3 +649,74 @@ class TestRealTreeConversion(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+GAME_SCPDONE = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/scpdone.jpg'
+RU_SCPDONE = ROOT / 'reference/original/scp087b-ee-v4.1-ru-overlay/GFX/scpdone.jpg'
+
+
+@unittest.skipUnless(GAME_SCPDONE.is_file() and RU_SCPDONE.is_file(), 'reference/original not present')
+class TestPromptCover(unittest.TestCase):
+    """D-123 option A: the "Press SPACEBAR to continue" line of scpdone.jpg is covered with black."""
+
+    def covered(self, path):
+        decoded = textures.decode(path)
+        return decoded, textures.cover_prompt(decoded, 'gfx/scpdone.jpg')
+
+    def test_rectangle_is_black_and_everything_else_is_unchanged(self):
+        (size, (x0, y0, x1, y1)) = textures.PROMPT_COVERS['gfx/scpdone.jpg']
+        self.assertEqual((x0 % 4, y0 % 4, x1 % 4, y1 % 4), (0, 0, 0, 0))     # whole DXT blocks
+        for path in (GAME_SCPDONE, RU_SCPDONE):               # English and the Russian overlay
+            before, after = self.covered(path)
+            self.assertEqual(after[1:], before[1:])
+            self.assertEqual((before[1], before[2]), size)
+            w = before[1]
+            inside = outside = 0
+            for y in range(before[2]):
+                for x in range(w):
+                    o = (y * w + x) * 4
+                    px_before, px_after = before[0][o:o + 4], after[0][o:o + 4]
+                    if x0 <= x < x1 and y0 <= y < y1:
+                        self.assertEqual(px_after, b'\x00\x00\x00\xff', (path.name, x, y))
+                        inside += 1
+                    else:
+                        self.assertEqual(px_after, px_before, (path.name, x, y))
+                        outside += 1
+            self.assertEqual(inside, (x1 - x0) * (y1 - y0))
+            self.assertEqual(inside + outside, 640 * 480)
+
+    def test_it_covers_every_inked_pixel_of_the_prompt_and_nothing_of_the_logo(self):
+        (_, (x0, y0, x1, y1)) = textures.PROMPT_COVERS['gfx/scpdone.jpg']
+        for path in (GAME_SCPDONE, RU_SCPDONE):
+            rgba_, w, h, _ = textures.decode(path)
+            inked = [(x, y) for y in range(h) for x in range(w)
+                     if max(rgba_[(y * w + x) * 4:(y * w + x) * 4 + 3]) > 8]
+            prompt = [(x, y) for x, y in inked if y >= 330]              # below the logo and its tagline
+            logo = [(x, y) for x, y in inked if y < 330]
+            self.assertTrue(prompt and logo)
+            self.assertTrue(all(x0 <= x < x1 and y0 <= y < y1 for x, y in prompt), path.name)
+            self.assertLess(max(y for _, y in logo), y0)                 # the tagline stays whole
+            self.assertEqual(min(y for _, y in prompt) >= 340, True)
+
+    def test_the_stored_image_has_a_black_rectangle(self):
+        (_, (x0, y0, x1, y1)) = textures.PROMPT_COVERS['gfx/scpdone.jpg']
+        for path in (GAME_SCPDONE, RU_SCPDONE):
+            res = textures.convert_file((str(path), 'gfx/scpdone.jpg', [('image', 0, None)]))[0]
+            head, body = textures.parse_entry(res['data'])
+            fmt = dxt.FORMAT_NAMES[head['format']]
+            level0 = dxt_decode.decode_level(body[:dxt.level_size(640, 480, head['format'])], 640, 480, fmt)
+            rows = {bytes(level0[(y * 640 + x0) * 4:(y * 640 + x1) * 4]) for y in range(y0, y1)}
+            self.assertEqual(rows, {b'\x00\x00\x00\xff' * (x1 - x0)})
+            self.assertEqual((res['width'], res['height']), (640, 480))
+
+    def test_other_images_are_untouched_and_a_wrong_size_stops(self):
+        decoded = (b'\x01\x02\x03\xff' * 4, 2, 2, False)
+        self.assertIs(textures.cover_prompt(decoded, 'gfx/scp.jpg'), decoded)
+        with self.assertRaises(textures.ConversionError):
+            textures.cover_prompt(decoded, 'gfx/scpdone.jpg')
+
+    def test_converter_versions_were_bumped(self):
+        from assets import manifest
+        converters = manifest.tool_versions()['converters']
+        self.assertGreaterEqual(converters['texture'], 3)
+        self.assertGreaterEqual(converters['font'], 2)
