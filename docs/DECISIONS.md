@@ -1350,7 +1350,7 @@ No shader changed, so this step costs no bake round.
    lists of the last update stay readable until the next one.
 10. **Pools (nothing allocated after construction).** 32 collision rules (the game registers 7), 512 collision records (two
     per registered hit, at most 9 hits per mover and update: 28 movers fit), the scene's 1024 entities for the enabled and
-    per-type lists and for the box cache. `sizeof(World)` is 125,480 bytes, on the heap (the debug scene owns it with
+    per-type lists and for the box cache. `sizeof(World)` was 125,480 bytes (131,632 since step 4.1b), on the heap (the debug scene owns it with
     `unique_ptr`). Counters (`Stats`) are logged once a second by the walker; `recordOverflow` must stay 0.
 11. **EntityPickMode, `LinePick`, `EntityVisible`.** Mode 2 (polygon, `game.bb:2046`) as Blitz: every enabled entity with a pick
     mode, in creation order, tested at its CURRENT transform (not `prev_tform`); a hit keeps the nearest, the `picked` result
@@ -1382,6 +1382,44 @@ picks and line-of-sight tests also test the floors the window hides (one box tes
 original does; to be built in the step 4.1 follow-up (`TODO.md`). Items 7 (zero-area triangles) and 8 (float arithmetic)
 are accepted as proposed. Two bugs of the debug walker (not of the engine) were found and traced; they are in the same
 follow-up.
+
+**Follow-up (step 4.1b, built 2026-12-03; syntax-checked and host-tested, not built for the Vita, not run on it; the owner
+tests it).** Stays Accepted.
+- **Item 6 as the owner chose it.** `World::SetPickWhenHidden(e, true)` marks a floor entity; `LinePick` and `EntityVisible`
+  then test it even while the floor window has hidden it (`HideEntity`), with the box test first and the narrow phase as
+  usual, at its place in the creation order (`Scene::EnumAll` walks every entity in `enumEnabled`'s order, ignoring the
+  enabled flags; the pick keeps an entity that is enabled or marked, and the children of such entities only). A hidden
+  entity that is NOT marked (anything the game hides itself) stays out, as in the original. Sweeps (`UpdateWorld`) still use
+  `EnumEnabled`, so the floor window (D-136) keeps limiting them. Without marks the pick list is exactly `EnumEnabled`.
+  The debug scene marks floors 0..60 (`WalkMode::MarkFloor`). Cost: one box test per pickable mesh, counted in `Stats`
+  (`pickBoxTests`, `pickHiddenBoxTests`): **61 per pick on the 61 floors of the test layout, 51 of them for hidden floors**
+  (window of 10; measured by the host harness, an average of 61.0 and 51.4 over 3000 random picks), about 210 with all
+  210 floors of the game; a floor's world box is cached per transform, so a hidden floor costs one box overlap.
+  **Equality with the full scan** (`tests/test_collision.py`, `test_picks_through_hidden_floors_equal_the_full_scan`): the
+  twin's scan over all 61 floors gives the entity, the point and the time that the real C++ gave with the floors marked,
+  bit for bit, in six rays that start far outside the window (the window alone gives another answer in four of them); the
+  throwaway harness repeated it on 3000 random picks: 0 differences with the marks, 1871 without them. Ties of hit time
+  resolve to the later entity also when it is a hidden marked one. `sizeof(World)` is now 131,632 bytes.
+- **Walker bug 1 (Cross respawn falls through the floor): the walker started at -1.3 (`game.bb:489`, where the pivot is
+  made), the game starts at `ColliderDefaultY` = -1.0 (`game.bb:435, 805`).** At -1.3 the ellipsoid (y radius 0.72) starts
+  0.02 inside map0's floor (y = -2.0) and the engine, like Blitz (`collision.cpp:205`), ignores a plane the sphere starts more
+  than 0.001 behind. The engine was right. The walker now respawns at -1.0 and resets dropspeed and the collider. Host
+  test: -1.3 registers no collision and falls through, -1.0 rests at y = -1.2764 (the golden of `test_player_rests_on_floor_0`).
+- **Walker bug 2 (floor switch spawns in mid-air): only `map0` has a floor under its start point.** Floor 0 keeps the game's
+  start (-2.5, -1.0, -0.5). Every other floor respawns on the stair landing at local (0.5, -1.0), `y` = floor base - 1.0, odd
+  floors mapped x -> 8 - x, z -> -7 - z, then settles by the drop-to-floor `LinePick` (40 down, `game.bb:5466`) on the
+  floor found under it. The landing has a floor at y = -2.0 (local) in 34 of the 36 first-area rooms; `mapnothing` (floor 38
+  of the test layout) and `map_elevator_end` (floor 41) are empty there: the pick falls on the floor below (floors 40 and 43),
+  the walker stays at base - 1.0, falls, and logs `WALK: respawn floor=<n> room=<name> no floor under the landing (...)`.
+  **DEVIATION(D-139 step 4.1b), debug walker only:** the settle puts the collider 1.0 above the picked floor
+  (`PickedY + 1.0`, the start's height above a floor at -2.0), not `PickedY + 0.5` (`game.bb:5468`): +0.5 is 0.22 inside the
+  floor for this ellipsoid and the walker's `ResetEntity` (the original's is commented out, `game.bb:5466, 5469`, so it
+  sweeps in from the old position) makes the engine let it fall through, as at -1.3; the host test shows -1.5 falls. On the 59
+  standard floors the result is the same height as without the pick (base - 1.0).
+- **Log.** Every respawn pushes one `WALK: respawn ...` line; the per-second `WALK:` line has `at=` (`PlayerFloorAtY` of the
+  collider, `game.bb:1032`) next to `floor=`: a walker standing on floor n shows `at=n+1` (y = -2n - 1.276 rounds to
+  n + 1 in the original's `PlayerFloor`), so `at` differing from `floor+1` means the collider is not on the chosen floor.
+  `LogQueue` lines grew from 160 to 192 bytes (the line was at 155).
 
 ## Proposed
 
