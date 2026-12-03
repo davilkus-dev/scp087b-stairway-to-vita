@@ -1697,15 +1697,14 @@ sounds=112 ... read=2971 ms total=4226 ms` (measured: loading all sounds adds ab
 `overflows=0` in every sample, no `FAIL`. One finding of the debug page only (Circle stopped only the newest copy of a
 sound played several times; the engine's `StopChannel` is right): fixed in a separate small pull request.
 
-## Proposed
-
 ### D-142 The run: generation, the main loop, the player, the input layer and the event files (M5 step 5.1)
-Proposed by the M5 worker on 2026-12-03. **Nothing here was built or run**: the C++ is syntax-checked with the host clang against the
+**Accepted by the owner on 2026-12-03** after two console runs (result at the end of this entry). Proposed by the M5 worker on
+2026-12-03. As proposed, before the console runs: the C++ is syntax-checked with the host clang against the
 Vita headers, the vitaGL sources and the SoLoud stubs; the logic that can be proven on the host is: generation against the original text
 (`tests/test_generation.py`, 254 seeds x 3 sections, bit-identical), the player's loop against a transcription of game.bb
 (`tests/test_player_loop.py`, thousands of ticks, every call and every Rand), the stick maths (`tests/test_stick.py`), the dispatcher
 against `game.bb` (`tests/test_update_floors.py`). It applies D-010, D-012, D-015, D-104, D-105, D-108, D-116, D-117, D-119, D-123,
-D-126, D-127, D-135 to D-141. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#the-run-the-generation-and-the-main-loop-m5-step-51-d-142-proposed).
+D-126, D-127, D-135 to D-141. The owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#the-run-the-generation-and-the-main-loop-m5-step-51-d-142-accepted).
 
 **1. Facts the compiler settles (corrections to the plan and the porting guide)**
 - `For n = 1 To Rand(4)` evaluates its bound **before every pass** (`reference/blitz3d/compiler/stmtnode.cpp:329-355`), not once.
@@ -1834,6 +1833,17 @@ where they were made (they should vanish when seen), no intro pictures, no menu.
 `GAME: acts ...` lines, `RENDER_TEST: stats mode=run ...` every second; a black screen for 70 ticks, then the light fades in over 80
 (game.bb:870-885); the walk, sprint with the stamina fading out, the head bob, the fog breathing, the match going out now and then,
 ambient sounds, the music of the section.
+
+**Hardware result (2026-12-03, Vita Slim, owner):** the first run built, booted into the generated run and played well ("I like
+it a lot"); it showed two findings (the debug floor jump went the wrong way; the player walked forward by itself from the
+first frame). After the fixes above (floor jump direction, the movement press threshold 0.40, a never-read stick counted as
+centred, the Select-chord D-pad latch, the `INPUT:` diagnostics) the owner verified the second run: no drift, everything as
+intended. The owner's choices on items 5, 8 and 9 are recorded above; everything else is accepted as proposed. Not yet tested
+on the console: anything of 5.2-5.4 (enemies, death and restart, floor events, intro and endings), whose call sites are stubs.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 
