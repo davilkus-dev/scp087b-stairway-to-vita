@@ -836,6 +836,10 @@ Compared with the original PC game:
 
 ## 21. Future improvements (not in scope now)
 
+**Post-port improvements decided in principle by the owner (2026-12-03):** skip the intro by pressing a
+button three times with a countdown prompt, and saving between floors with a save icon, two alternating
+files and deletion on death. Details and open questions: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later).
+
 **Anisotropic filtering (owner, 2026-12-02).** The original samples every texture trilinear without
 anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors and walls seen at
 grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
