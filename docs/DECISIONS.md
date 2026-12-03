@@ -1420,6 +1420,9 @@ tests it).** Stays Accepted.
   collider, `game.bb:1032`) next to `floor=`: a walker standing on floor n shows `at=n+1` (y = -2n - 1.276 rounds to
   n + 1 in the original's `PlayerFloor`), so `at` differing from `floor+1` means the collider is not on the chosen floor.
   `LogQueue` lines grew from 160 to 192 bytes (the line was at 155).
+- **Walk mode entry (owner's boot.log, fixed after it).** Entering walk mode passes the ROOM index to `WalkMode::Enter`
+  (`PlayerFloorAtY` of the collider minus 1, clamped to 0..60), not `PlayerFloor` (room + 1 on a floor), so entering in room
+  0 logs `floor=0` and Cross respawns at the game start instead of floor 1's landing.
 
 ## Proposed
 

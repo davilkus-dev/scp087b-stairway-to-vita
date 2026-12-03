@@ -515,6 +515,34 @@ class TestLayout(unittest.TestCase):
         self.assertFalse(cp.axis_aligned(tilted))
 
 
+class TestWalkerRoom(unittest.TestCase):
+    """The room that WALK mode enters with (render_test.cpp, the walk toggle): PlayerFloor - 1 of the collider Enter
+    places (pose.y - 0.58), clamped to 0..60. WalkMode's floor_ is a ROOM index (floor 0 is the start,
+    Left / Right step rooms), and PlayerFloor is room + 1 on a floor, so entering in room 0 must give 0, not 1 (the owner's
+    boot.log: 'WALK: entered floor=1 collider at 3.953,-1.198,-0.208'). Host arithmetic only; the C++ is not built here."""
+
+    @staticmethod
+    def room_entered(collider_y):
+        from floors_port import player_floor_at_y
+        return min(max(player_floor_at_y(collider_y) - 1, 0), 60)
+
+    def test_room_0_as_the_owner_entered_it_is_room_0(self):
+        self.assertEqual(self.room_entered(-1.198), 0)      # the boot.log case: PlayerFloor 1 before the fix
+        self.assertEqual(self.room_entered(f(-1.0)), 0)      # the game start (ColliderDefaultY): PlayerFloor 0, clamped
+
+    def test_a_collider_standing_in_room_n_is_room_n(self):
+        rest = float.fromhex('-0x1.46c226p+0')               # the rest height on floor 0 (test_player_rests_on_floor_0)
+        for n in range(61):
+            self.assertEqual(self.room_entered(f(-2.0 * n + rest)), n, n)
+
+    def test_mid_air_counts_as_the_room_whose_band_it_is_in(self):
+        # room n covers y from -2n - 3.1 to -2n - 1.1. Room 1 stands at -3.2764 and its band ends at -3.1, so 0.18 above
+        # a standing collider in room 1 is already room 0; just below the edge it is still room 1.
+        self.assertEqual(self.room_entered(-3.09), 0)
+        self.assertEqual(self.room_entered(-3.11), 1)
+        self.assertEqual(self.room_entered(-3.2764), 1)
+
+
 # --- EntityInView and EntityVisible ----------------------------------------------------------------------------------------
 
 def box_at(cx, cy, cz, half=0.5):

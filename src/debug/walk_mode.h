@@ -74,7 +74,8 @@ class WalkMode {
 
     bool Active() const { return active_; }
     // R + Triangle. Enter puts the collider under the pose's eye (game.bb:1859: eye = collider + 0.58); Leave sets the
-    // type 0 so nothing sweeps any more.
+    // type 0 so nothing sweeps any more. `floornum` is the ROOM index (0..the last floor), not PlayerFloor, which is
+    // room + 1 on a floor; the caller converts it (render_test.cpp).
     void Enter(const WalkPose &pose, int floornum);
     void Leave(WalkPose &pose);
 
