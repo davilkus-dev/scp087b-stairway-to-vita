@@ -10,16 +10,6 @@ The debug read comparison is gone (M3 step 3.3): `platform::FileReader` reads in
 `requestBytes` parameter of `ReadAt` is removed. Left to do: read on cores 1-2 while core 0 draws the
 loading screen (plan §4) once audio is loaded too; record load times in D-108.
 
-## Deploy: clean error when the Vita drive is not there (reported 2026-12-02)
-`./deploy.sh --no-build --drive E:` with the Vita not connected (or USB mode off) prints the raw `sudo mount -t
-drvfs E: ...` failure (`special device E: does not exist`, `UtilCreateProcessAndWait ... status 0x2000`,
-`returned non-zero exit status 32`) instead of a clean message. Cause in `tools/deploy.py`: with `--drive` the
-PowerShell discovery (`discover_drive`), which gives "Vita USB storage not found. Close your game, open
-VitaShell ...", is skipped, so nothing checks that the drive exists before `mounted()` calls `sudo mount`.
-Fix: with `--drive`, test the drive root in Windows first (`Test-Path E:\`, plus the VitaShell marker files the
-discovery checks) and raise the same clean `DeployError`; also turn a failed `mount` into a `DeployError` naming
-the drive. Host test in `tests/test_deploy.py`. Deploy is critical: the owner tests a deploy after the fix.
-
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
 When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
@@ -93,6 +83,15 @@ from a VPK, so this is not expected in production, but it is not proven either. 
 game fully (LiveArea, hold and drag the page off) before deploying; if C1-2755-9 appears with no data folder,
 restart the Vita first. If it ever happens after a restart, collect the build log, `arm-vita-eabi-nm -u` of
 `game.elf` and a Vita3K log before changing code.
+
+## MSAA after a live profile switch (found 2026-12-03, M3 step 3.4 logs)
+In the owner's run, the first Performance scene target (4x MSAA) used about 10,200 KiB of vitaGL VRAM, but each target
+re-created by a live switch Battery saver -> Performance used about 4,080 KiB, the same as the 1x Battery saver
+target, although the log said `msaa=4x`. So after switching back, Performance probably renders without MSAA until the
+game restarts. Start-up in Performance is fine. Check in M3 step 3.5: how `SceneRenderer` re-creates the target and
+whether vitaGL can make a multisampled FBO after `vglInitExtended` with a different setting; log the real sample count
+(`GL_SAMPLES`) after creation; the owner compares edges before and after a switch. The setting only changes from the
+Settings menu (M6), so this is not urgent but must be fixed before release.
 
 ## Maintenance reminders
 

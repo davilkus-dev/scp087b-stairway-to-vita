@@ -107,12 +107,12 @@ chat, `UpdateLights`) is MP-only.
 | 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
 | 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
 | 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
-| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation` (the placement of floors 0, 1 and 200, lines 2043–2047, is repeated in `debug/render_test`) |
+| 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117, data only; the sign is step 3.6), `PlayerFloorAtY` (827, 1032). M5 calls it with the room it chose. EntityPickMode/EntityType (2046–2047) and `FloorActions` setup are M4/M5. |
 | 2121–2126 | `CreateObject` | events | yes | `game/events` |
 | 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
 | 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |
 | 2192–2217 | `GetMentalRoomMesh` | only a commented-out call | dead | — |
-| 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288; assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | `game/generation` |
+| 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288 (**ported**: `game::CreateDoorAndLabel`); assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | `game/generation` |
 | 2799–2868 | `DrawFloorMarkers` | nowhere | dead | — |
 | 2871–2883 | `CheckHit` | nowhere | dead | — |
 | 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | `game/events` |
@@ -206,3 +206,17 @@ handlers are reachable; trust this table and the source over it when they differ
 
 MP-only: `KeyHit(28)` Enter (chat), `KeyDown(15)` Tab (player list). Scancode reference:
 `reference/blitz3d/_release/help/commands/scancodes.htm`.
+
+
+## Stacked floors (M3 step 3.4)
+
+Facts the placement code and the debug fly-through rely on, checked against `game.bb` and `reference/original/.../GFX`:
+- A floor is 2 units below the previous one (`-floornum * 2`, 2050, 2053); even floors at x 0, z 0, odd floors turned 180
+  degrees at (8, -7), i.e. x -> 8 - x, z -> -7 - z about the point (4, -3.5). A room mesh spans local y -4..0 (the debug
+  scene's floor boxes are the mesh's own bounds, `Mesh::boundsMin/Max`).
+- `debug/fly_path` assumes the stair centreline of the standard hallway `map.x` (corridor along +x at z -0.5, then the
+  stair along x 7.5, z -1 down to -5, two units down) mirrored on odd floors. This is read from the mesh by eye and
+  **not verified against the geometry** (the waypoints are constants in `fly_path.cpp`); rooms other than `map` may have
+  walls on the path. The path is a camera path with no collision, for comparable measurements only.
+- Port targets: `game/floor_placement` (placement), `game/floor_window.h` and `game/floor_stack` (window and culling, the
+  plan §9 layers), `engine/scene/view_cull` (the culling rules), `debug/test_layout.h` (rooms per floor until M5).

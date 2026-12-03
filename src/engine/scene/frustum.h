@@ -31,6 +31,11 @@ class Frustum {
     bool cull(const core::b3d::Vec3 *v, int cnt) const;
     bool cull(const Box &b) const; // frustum.cpp:38-42
 
+    // The eight corners (near plane first, then the far plane: top-left, top-right, bottom-right, bottom-left each),
+    // in the space the frustum was built in. M3 step 3.4 uses them for the vertical reach of a camera (view_cull.h).
+    static constexpr int kCornerCount = 8;
+    const core::b3d::Vec3 &Corner(int n) const { return verts_[n]; }
+
   private:
     enum {
         kVertTlNear,

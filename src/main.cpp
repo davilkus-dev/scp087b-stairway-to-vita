@@ -21,9 +21,6 @@ namespace {
 enum class Activity { Paused, Active, Failed, Quit };
 constexpr std::uint32_t kIdlePollUs = 10000;
 constexpr std::uint64_t kLogIntervalUs = 5000000;
-// MSAA samples of the scene target (1, 2 or 4). A parameter of the renderer, not tied to a clock profile (D-108 is
-// Open).
-constexpr int kMsaaSamples = 4;
 constexpr float kStickCenter = 128.0f;
 
 float StickAxis(std::uint8_t raw) {
@@ -42,7 +39,8 @@ std::uint32_t TestButtons(std::uint32_t buttons) {
                {SCE_CTRL_DOWN, debug::kButtonDown},
                {SCE_CTRL_LEFT, debug::kButtonLeft},
                {SCE_CTRL_RIGHT, debug::kButtonRight},
-               {SCE_CTRL_SELECT, debug::kButtonSelect}};
+               {SCE_CTRL_SELECT, debug::kButtonSelect},
+               {SCE_CTRL_START, debug::kButtonStart}};
     for (const auto &entry : map) {
         if ((buttons & entry.vita) != 0) {
             out |= entry.test;
@@ -52,7 +50,9 @@ std::uint32_t TestButtons(std::uint32_t buttons) {
 }
 
 struct Simulation {
-    const platform::ClockProfile profile;
+    // The clock profile in force. Changed only by the simulation thread (resume applies it again; the debug scene's
+    // profile switch of M3 step 3.4 stores the new one), read at resume.
+    std::atomic<platform::ClockProfile> profile;
     const bool rendererReady;
     platform::Log &log;
     std::atomic<Activity> activity{Activity::Paused};
@@ -74,17 +74,6 @@ void WriteStats(platform::Log &log, const char *event, std::uint64_t now, const 
     log.Write("tick event=%s time_us=%" PRIu64 " ticks=%" PRIu64 " late_ticks=%" PRIu64 " dropped_ticks=%" PRIu64
               " dropped_us=%" PRIu64 "\n",
               event, now, stats.ticks, stats.lateTicks, stats.droppedTicks, droppedUs);
-    log.Flush();
-}
-
-void ApplyClockProfileWithRetry(platform::ClockProfile profile, const char *event, platform::Log &log) {
-    constexpr unsigned kMaxAttempts = 4; // Initial application plus up to three retries.
-    for (unsigned attempt = 1; attempt <= kMaxAttempts; ++attempt) {
-        if (platform::ApplyClockProfile(profile, event, attempt, log)) {
-            return;
-        }
-    }
-    log.Write("clock verification exhausted event=%s attempts=%u verified=no; continuing.\n", event, kMaxAttempts);
     log.Flush();
 }
 
@@ -129,7 +118,7 @@ int RunSimulation(SceSize, void *args) {
         if (paused || app.resumed) {
             if (reapplyClocks || app.resumed) {
                 simulation.activity.store(Activity::Paused);
-                ApplyClockProfileWithRetry(simulation.profile, "resume", log);
+                platform::ApplyClockProfileWithRetry(simulation.profile.load(), "resume", log);
                 WriteStats(log, "resume", platform::MonotonicMicros(), stats);
                 firstTickAfterResume = true;
             }
@@ -170,6 +159,16 @@ int RunSimulation(SceSize, void *args) {
                 simulation.scene->Publish();
             }
             platform::KeepScreenAwake();
+        }
+        // D-108 profile switch of the debug scene (M3 step 3.4): the clocks are set here, on the thread that owns
+        // platform.log, as at resume; the render thread follows by itself once ClocksApplied is called. The 100 ms
+        // readback waits must not count as late ticks, so the tick clock starts again afterwards.
+        platform::ClockProfile requested;
+        if (sceneReady && simulation.scene->TakeClockRequest(requested)) {
+            const bool verified = platform::ApplyClockProfileWithRetry(requested, "profile-switch", log);
+            simulation.profile.store(requested);
+            simulation.scene->ClocksApplied(requested, verified);
+            timer.Reset(platform::MonotonicMicros());
         }
         stats.ticks += batch.ticks;
         stats.lateTicks += batch.lateTicks;
@@ -221,7 +220,7 @@ int main() {
         bootLog.Flush();
     }
     const auto profile = platform::LoadAndLogClockProfile(platformLog);
-    ApplyClockProfileWithRetry(profile, "startup", platformLog);
+    platform::ApplyClockProfileWithRetry(profile, "startup", platformLog);
 
     const char *error = boot_renderer::Init();
     if (error != nullptr) {
@@ -259,7 +258,7 @@ int main() {
         LoadingProgress progress{&simulation};
         const bool loaded = shadersOk && painter::Ready() &&
                             resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
-        sceneOk = loaded && test.Init(resources, bootLog, kMsaaSamples);
+        sceneOk = loaded && test.Init(resources, bootLog, profile);
         if (sceneOk) {
             simulation.scene = &test;
             simulation.sceneReady.store(true, std::memory_order_release);

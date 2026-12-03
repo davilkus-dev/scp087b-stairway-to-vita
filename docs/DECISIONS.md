@@ -925,7 +925,8 @@ saver** (setting): ARM 333 / BUS 222 / GPU 111 / XBAR 111 MHz, 30 fps, no MSAA. 
 60 ticks a second (D-010); every profile is applied explicitly, read back and re-applied after resume. Tuning
 rule (plan §3): in M7 a mode's clocks may be lowered to the lowest step that still holds its target with at
 least 20 % headroom; clocks are never raised above stock. Render resolution 960x544. Measurements keep being
-recorded here (M3 step 3.3: 59.9 fps at 4x MSAA in the test room, D-135).
+recorded here (M3 step 3.3: 59.9 fps at 4x MSAA in the test room, D-135; M3 step 3.4: 59.9 fps at 4x MSAA over
+floors 0-60 with up to 5,436 triangles, Battery saver 30.0 fps, D-136).
 
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
@@ -966,7 +967,69 @@ S-3 restore: PASS
 
 ## Proposed
 
-None at the moment (2026-12-02).
+### D-136 Stacked floors, culling and the live render profiles (M3 step 3.4)
+Proposed by the M3 worker. Nothing of it has run: the code is syntax-checked against the Vita headers and vitaGL sources,
+and its rules are checked on the host by `tests/test_floors.py` (a Python twin plus counts printed by the real C++ compiled
+on the build machine by a throwaway harness that is not in the repository, D-110). It applies D-010, D-012, D-015, D-101,
+D-108 (accepted), D-116, D-117, D-126, D-127 and D-135. The owner may change any item.
+Details: [ARCHITECTURE.md](ARCHITECTURE.md#stacked-floors-culling-and-the-render-profiles-m3-step-34-d-136-proposed).
+
+1. **Placement is game code** (`game/floor_placement`), a function of the floor number and the room mesh with no random
+   numbers; engine code knows no floors (D-012). It is ported with game.bb line numbers; M5 calls it unchanged.
+2. **The sign cube is placement data only** (`PlaceSign`); its texture and glyph quads are step 3.6. Floors 0 and 140 have none.
+3. **Test layout** (`debug/test_layout.h`): floor 0 `map0`, floors 1-6 `map`, floors 7-60 the 35 other first-area meshes in
+   `LoadMesh` order then repeating, floor 200 `endingScene`. The `FloorTestMode` branches are not ported. `mapnothing` is an
+   empty mesh and is included. Floor 200 is reused from 3.3.
+4. **Active window 3 above / 6 below the player floor, one floor of hysteresis** as the plan says, but the window is a
+   *minimum*: a floor outside it is kept while the camera frustum can reach it ("kept by reach"). The first update has no
+   slack; growth is immediate, shrinking waits until the floor is one past the wanted edge.
+5. **The vertical reach test uses the real y extent of the frustum's corners**, not plan 9's `camY +- far`. For a camera that
+   looks up or down the frustum's corners lie farther from `camY` than `far` vertically only when tilted, but a symmetric
+   band is not exact either way; the corner extent is exact for the frustum and costs the same two compares.
+6. **Fog-distance culling conditions** (all must hold): linear fog, `end > start`, fog colour == clear colour in 8 bits, one
+   camera that clears colour and depth, `fog end + 0.5` strictly inside the camera range. Entities with `EntityOrder` != 0 and
+   entities or meshes with any `EntityFX 8` surface are excluded. `start == end` is excluded because what Direct3D does there
+   is unknown (D-135). The margin 0.5 is plan 9's, the test is exact in eye depth (a frustum plane at that depth).
+7. **`Scene::SetRenderCulled`** (render-only skip) next to `HideEntity`. A floor outside the window is hidden
+   (`HideEntity`, so M4 can also drop it from collision); a floor merely off screen is only render-culled so its collision
+   and logic stay on.
+8. **Profile switch order and settling.** Clocks first (simulation thread, which owns `platform.log`; also stored so a
+   resume re-applies the current profile), then the render thread frees the old scene target, logs memory, presents
+   `kSettleFrames = 8` black frames (vitaGL frees GPU objects a few swaps later; the number is a guess, the memory lines
+   show whether it was enough), creates the new target, sets `eglSwapInterval`, logs memory. During the switch the screen is
+   black for about 8 frames. If the new target cannot be created the renderer stops with a red frame (D-015: no fallback).
+   `ApplyClockProfileWithRetry` moved from `main.cpp` to `platform/clock_profile` for this.
+9. **Debug controls.** Start switches the profile (ignored while a switch or a fly-through is running); Up starts or
+   cancels the fly-through (R + Up = 4x); the 3.3 vignette toggle was dropped to free Up. Free camera: left stick squared,
+   up to 0.12 per tick; L / R ramp from 0.025 to 0.2 per tick over 1.5 s (6 floors/s). The player floor of the debug camera
+   is `PlayerFloorAtY(camY - 0.58)`.
+10. **Fly-through.** Down an assumed stair centreline of `map.x` from the start view to the corridor of floor 40 and back
+    (about 1084 units), at the original's walking speed (0.02 per tick), 4x on request; it resets fog, ambient, zoom and range
+    to the game's defaults first; Start is ignored during a run. About 15 minutes at 1x. Not verified against the
+    meshes of rooms other than `map`.
+11. **`updateWorldEveryNthTick`** (1 at 60 fps, 2 at 30 fps; game.bb:986-995) is a documented hook in
+    `render/render_profile.h` that nothing reads. M4 decides how collisions use it.
+12. **Measurements** are averages per second and per run on the render thread; black frames of a switch are not counted.
+    Frame time is the time between two `Frame()` calls, so it includes the vsync wait. Numbers in plan 9 stay estimates.
+13. **Deploy fix** (`tools/deploy.py`): with `--drive` a PowerShell check of the drive's `app\VITASHELL\eboot.bin` and `data`
+    runs before any `sudo mount`; a missing drive gives the same clean error as discovery; a failed mount is a `DeployError`
+    naming the drive. Ownership checks and what is written where are unchanged.
+
+**Open about this proposal:** whether 8 settle frames suffice and whether the black frames are acceptable (the owner sees
+it); whether the flicker noted in S-3 occurs during a switch; frame times in both profiles (none measured yet).
+
+**Hardware result (2026-12-03, Vita Slim, owner):** floors 0-60 and 200 placed and stable, nothing pops, door and
+label cubes in place; the test layout ends at floor 60 (expected: room choice and the transition and ending floors
+are M5). Both profiles, the live switch in both directions (four times) and pause/resume in both profiles work;
+`platform.log` shows every `profile-switch` and `resume` with `verified=yes`. The deploy check gives the clean
+"Vita USB storage not found" message with the Vita disconnected. Measured: Performance (4x MSAA, vsync 1) 59.9 fps in
+99 of 105 one-second samples while flying through the floors, up to 24 draws and 5,436 triangles with at most about
+9 floors drawn, worst second 53.9 fps (one 6.4 fps sample is the suspend); Battery saver (no MSAA, vsync 2) 30.0 fps
+in all 16 samples. The fly-through path was not run (no `FLY:` lines); the owner flew by hand.
+**Open finding:** the `MEM profile switch` lines suggest that MSAA does not come back after a live switch from Battery
+saver to Performance: the first 4x scene target took about 10,200 KiB of vitaGL VRAM, but every re-created "4x" target
+takes the same 4,080 KiB as the 1x target (TODO "MSAA after a live profile switch"). Start-up in Performance is not
+affected.
 
 ## Open — owner decides
 

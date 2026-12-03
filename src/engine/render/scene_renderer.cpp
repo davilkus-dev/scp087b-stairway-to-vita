@@ -1,12 +1,14 @@
 #include "engine/render/scene_renderer.h"
 
 #include "core/mat4.h"
+#include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
 #include "engine/render/shader_registry.h"
 #include "engine/render/texture.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
+#include "engine/scene/view_cull.h"
 
 #include <algorithm>
 #include <cmath>
@@ -100,6 +102,11 @@ constexpr unsigned kMaxSprites = 64;           // sprite quads per frame (D-135)
 constexpr unsigned kMaxPendingUnits = 1024;    // queued transparent surfaces per camera pass (D-135)
 constexpr float kMinFogSpan = 1e-6f;           // see FogParams
 constexpr unsigned short kSpriteUnit = 0xFFFF; // PendingUnit::surface of a sprite
+// Frames to present while a retired scene target is freed. vitaGL frees GPU memory through purge lists that are emptied
+// as frames are swapped: an object deleted in frame N is gone after at most FRAME_PURGE_SLOTS (4 + 3, shared.h) further
+// swaps, so the new target is created one swap after that (D-136). HAVE_GC_ON_FINISH, which would drain at glFinish, is
+// not set in this vitaGL build.
+constexpr unsigned kSettleFrames = 8;
 
 // The scene target was rendered through an FBO. vitaGL flips the viewport of an FBO (misc.c glViewport, no
 // HAVE_UNFLIPPED_FBOS), so its texture is in OpenGL orientation: row 0 is the bottom. fullscreen.vert maps clip y +1
@@ -206,6 +213,12 @@ struct SceneRenderer::Impl {
     GLuint whiteTexture = 0;
     GLuint quadBuffer = 0;
     platform::Log *log = nullptr;
+    int swapInterval = 1;
+
+    // --- profile switch (RequestReconfigure) ---
+    bool reconfigPending = false, reconfiguring = false, failed = false;
+    int nextSamples = 1, nextInterval = 1;
+    unsigned settleLeft = 0;
 
     // --- per frame, preallocated ---
     SpriteQuad spriteQuads[kMaxSprites];
@@ -226,7 +239,7 @@ struct SceneRenderer::Impl {
     FrameStats *stats = nullptr;
     scene::CameraItem camera;
     Mat4 projectionView;
-    scene::Frustum worldFrustum;
+    scene::ViewCull view; // the render frustum and the fog-limited one (M3 step 3.4)
     float ambientRgb[3] = {};
     bool fogOn = false;
     float fogRgb[3] = {};
@@ -249,7 +262,10 @@ struct SceneRenderer::Impl {
     void FlushTransparent();
     bool DrawUnit(const DrawItem &item, const BrushData &brush, int blend, const MeshSurface *surface,
                   const SpriteQuad *quad);
-    bool BuildSprite(const DrawItem &item, SpriteQuad &quad) const;
+    scene::CullResult BuildSprite(const DrawItem &item, SpriteQuad &quad) const;
+    void CountCulled(scene::CullResult why);
+    bool CreateTarget(int samples);
+    void DestroyTarget();
     void LogFx(int fx);
 };
 
@@ -257,12 +273,7 @@ SceneRenderer::SceneRenderer() = default;
 
 SceneRenderer::~SceneRenderer() {
     if (impl_ != nullptr) {
-        if (impl_->sceneFramebuffer != 0) {
-            glDeleteFramebuffers(1, &impl_->sceneFramebuffer);
-        }
-        if (impl_->sceneTexture != 0) {
-            glDeleteTextures(1, &impl_->sceneTexture);
-        }
+        impl_->DestroyTarget();
         if (impl_->whiteTexture != 0) {
             glDeleteTextures(1, &impl_->whiteTexture);
         }
@@ -273,7 +284,45 @@ SceneRenderer::~SceneRenderer() {
     }
 }
 
-bool SceneRenderer::Init(int msaaSamples, platform::Log &log) {
+void SceneRenderer::Impl::DestroyTarget() {
+    if (sceneFramebuffer != 0) {
+        glDeleteFramebuffers(1, &sceneFramebuffer);
+        sceneFramebuffer = 0;
+    }
+    if (sceneTexture != 0) {
+        glDeleteTextures(1, &sceneTexture);
+        sceneTexture = 0;
+    }
+}
+
+// The scene target, as tools/graphics_probe (S-1) made it: an RGBA8 texture behind an FBO, multisampled when
+// `samples` > 1. False (logged by the caller) if the framebuffer is incomplete; nothing stays created then.
+bool SceneRenderer::Impl::CreateTarget(int samples) {
+    glGenTextures(1, &sceneTexture);
+    glBindTexture(GL_TEXTURE_2D, sceneTexture);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+    glGenFramebuffers(1, &sceneFramebuffer);
+    glBindFramebuffer(GL_FRAMEBUFFER, sceneFramebuffer);
+    if (samples > 1) {
+        glFramebufferTexture2DMultisample(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0,
+                                          samples);
+    } else {
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, sceneTexture, 0);
+    }
+    const bool complete = sceneTexture != 0 && sceneFramebuffer != 0 &&
+                          glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    if (!complete) {
+        DestroyTarget();
+    }
+    return complete;
+}
+
+bool SceneRenderer::Init(int msaaSamples, int vsyncInterval, platform::Log &log) {
     ready_ = false;
     if (impl_ == nullptr) {
         impl_ = new Impl();
@@ -281,6 +330,7 @@ bool SceneRenderer::Init(int msaaSamples, platform::Log &log) {
     Impl &d = *impl_;
     d.log = &log;
     samples_ = msaaSamples >= 4 ? 4 : (msaaSamples >= 2 ? 2 : 1);
+    d.swapInterval = vsyncInterval >= 2 ? 2 : 1;
 
     if (shader_registry::Get(Id::WorldFfp).handle == 0 || shader_registry::Get(Id::WorldFfpLm).handle == 0 ||
         shader_registry::Get(Id::PostFinal).handle == 0) {
@@ -298,26 +348,7 @@ bool SceneRenderer::Init(int msaaSamples, platform::Log &log) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 1, 1, 0, GL_RGBA, GL_UNSIGNED_BYTE, white);
 
-    // The scene target, as tools/graphics_probe (S-1) made it.
-    glGenTextures(1, &d.sceneTexture);
-    glBindTexture(GL_TEXTURE_2D, d.sceneTexture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
-    glGenFramebuffers(1, &d.sceneFramebuffer);
-    glBindFramebuffer(GL_FRAMEBUFFER, d.sceneFramebuffer);
-    if (samples_ > 1) {
-        glFramebufferTexture2DMultisample(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, d.sceneTexture, 0,
-                                          samples_);
-    } else {
-        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, d.sceneTexture, 0);
-    }
-    const bool complete = d.sceneTexture != 0 && d.sceneFramebuffer != 0 &&
-                          glCheckFramebufferStatus(GL_FRAMEBUFFER) == GL_FRAMEBUFFER_COMPLETE;
-    glBindFramebuffer(GL_FRAMEBUFFER, 0);
-    if (!complete) {
+    if (!d.CreateTarget(samples_)) {
         log.Write("SCENE: FAIL scene target (%dx MSAA) incomplete.\n", samples_);
         log.Flush();
         return false;
@@ -329,10 +360,78 @@ bool SceneRenderer::Init(int msaaSamples, platform::Log &log) {
     glBufferData(GL_ARRAY_BUFFER, sizeof(kQuad), kQuad, GL_STATIC_DRAW);
     glBindBuffer(GL_ARRAY_BUFFER, 0);
 
-    log.Write("SCENE: ok target=%dx%d msaa=%dx items<=%u sprites<=%u transparent_units<=%u\n", kWidth, kHeight,
-              samples_, scene::kMaxItems, kMaxSprites, kMaxPendingUnits);
+    eglSwapInterval(EGL_NO_DISPLAY, d.swapInterval); // vitaGL egl.c: sets its vsync_interval, the display is ignored
+    log.Write("SCENE: ok target=%dx%d msaa=%dx vsync_interval=%d items<=%u sprites<=%u transparent_units<=%u\n", kWidth,
+              kHeight, samples_, d.swapInterval, scene::kMaxItems, kMaxSprites, kMaxPendingUnits);
     log.Flush();
     ready_ = true;
+    return true;
+}
+
+// Profile switch (D-108, D-136), run by DrawFrame on the render thread so that no frame is half drawn: the old target
+// is freed first and its memory logged, a few black frames let vitaGL's purge lists release it, then the new target is
+// made.
+void SceneRenderer::RequestReconfigure(int msaaSamples, int vsyncInterval) {
+    if (impl_ == nullptr || !ready_) {
+        return;
+    }
+    impl_->nextSamples = msaaSamples >= 4 ? 4 : (msaaSamples >= 2 ? 2 : 1);
+    impl_->nextInterval = vsyncInterval >= 2 ? 2 : 1;
+    impl_->reconfigPending = true;
+}
+
+bool SceneRenderer::Reconfiguring() const {
+    return impl_ != nullptr && (impl_->reconfigPending || impl_->reconfiguring);
+}
+
+int SceneRenderer::VsyncInterval() const {
+    return impl_ != nullptr ? impl_->swapInterval : 1;
+}
+
+// One step of the switch; true while the frame was used for it (black frame presented).
+bool SceneRenderer::StepReconfigure() {
+    Impl &d = *impl_;
+    if (d.reconfigPending) {
+        d.reconfigPending = false;
+        const MemorySnapshot before = TakeMemorySnapshot();
+        LogMemory(*d.log, "profile switch: old target still allocated", before);
+        d.DestroyTarget();
+        const MemorySnapshot freed = TakeMemorySnapshot();
+        LogMemory(*d.log, "profile switch: target deleted (vitaGL frees it a few frames later)", freed);
+        d.reconfiguring = true;
+        d.settleLeft = kSettleFrames;
+    }
+    if (!d.reconfiguring) {
+        return false;
+    }
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, kWidth, kHeight);
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    vglSwapBuffers(GL_FALSE);
+    if (--d.settleLeft > 0) {
+        return true;
+    }
+    const MemorySnapshot settled = TakeMemorySnapshot();
+    LogMemory(*d.log, "profile switch: old target freed", settled);
+    const int samples = d.nextSamples;
+    if (!d.CreateTarget(samples)) {
+        d.log->Write("SCENE: FAIL scene target (%dx MSAA) incomplete after a profile switch; the renderer stops.\n",
+                     samples);
+        d.log->Flush();
+        d.reconfiguring = false;
+        d.failed = true; // DrawFrame shows a red frame from now on (D-015: no fallback)
+        return true;
+    }
+    samples_ = samples;
+    d.swapInterval = d.nextInterval;
+    eglSwapInterval(EGL_NO_DISPLAY, d.swapInterval);
+    LogMemory(*d.log, "profile switch: new target created", TakeMemorySnapshot());
+    d.log->Write("SCENE: reconfigured target=%dx%d msaa=%dx vsync_interval=%d\n", kWidth, kHeight, samples_,
+                 d.swapInterval);
+    d.log->Flush();
+    d.reconfiguring = false;
     return true;
 }
 
@@ -544,7 +643,7 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
 }
 
 // sprite.cpp:100-121 with the camera transform of this pass (world.cpp:606 cam_tform).
-bool SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQuad &quad) const {
+scene::CullResult SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQuad &quad) const {
     using core::b3d::Matrix;
     Transform t = item.tform;
     const Matrix &cam = camera.tform.m;
@@ -571,8 +670,12 @@ bool SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQuad &quad) co
     verts[1] = t * Vec3(1 - xh, 1 - yh, 0);
     verts[2] = t * Vec3(1 - xh, -1 - yh, 0);
     verts[3] = t * Vec3(-1 - xh, -1 - yh, 0);
-    if (!worldFrustum.cull(verts, 4)) {
-        return false;
+    scene::CullTarget target;
+    target.depthTested = item.order == 0;
+    target.noFog = (item.brush.fx & scene::kFxNoFog) != 0;
+    const scene::CullResult seen = view.TestPoints(verts, 4, target);
+    if (seen != scene::CullResult::Visible) {
+        return seen;
     }
     static const float kUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}}; // sprite.cpp:9-12
     static const int kTriangles[6] = {0, 1, 2, 0, 2, 3};             // sprite.cpp:132-133 (not reflected)
@@ -584,7 +687,16 @@ bool SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQuad &quad) co
         quad.v[k][3] = kUv[v][0];
         quad.v[k][4] = kUv[v][1];
     }
-    return true;
+    return scene::CullResult::Visible;
+}
+
+void SceneRenderer::Impl::CountCulled(scene::CullResult why) {
+    ++stats->itemsCulled;
+    if (why == scene::CullResult::BeyondFog) {
+        ++stats->culledFog;
+    } else {
+        ++stats->culledFrustum;
+    }
 }
 
 // --- one model (World::render( Model*, rc ), world.cpp:644-660) ------------------------------------------------------
@@ -597,8 +709,9 @@ void SceneRenderer::Impl::RenderItem(unsigned itemIndex) {
             return;
         }
         SpriteQuad &quad = spriteQuads[spriteCount];
-        if (!BuildSprite(item, quad)) {
-            ++stats->itemsCulled;
+        const scene::CullResult seen = BuildSprite(item, quad);
+        if (seen != scene::CullResult::Visible) {
+            CountCulled(seen);
             return;
         }
         ++stats->itemsDrawn;
@@ -637,9 +750,14 @@ void SceneRenderer::Impl::RenderItem(unsigned itemIndex) {
     if (box.empty()) {
         return;
     }
-    const scene::Frustum modelFrustum(worldFrustum, item.tform.inverse());
-    if (!modelFrustum.cull(box)) {
-        ++stats->itemsCulled;
+    // Frustum and fog-distance culling (view_cull.h): an entity with EntityFX 8 on it or on any of its surfaces, or one
+    // drawn without depth (EntityOrder), is culled by the camera range only.
+    scene::CullTarget target;
+    target.depthTested = item.order == 0;
+    target.noFog = ((item.brush.fx | mesh.fxUnion) & scene::kFxNoFog) != 0;
+    const scene::CullResult seen = view.TestModel(item.tform, box, target);
+    if (seen != scene::CullResult::Visible) {
+        CountCulled(seen);
         return;
     }
     ++stats->itemsDrawn;
@@ -749,7 +867,7 @@ void SceneRenderer::Impl::DrawCamera(const scene::CameraItem &cam) {
     const scene::FrustumSize size = scene::RenderFrustumSize(cs);
     const Mat4 projection = scene::PerspectiveProjection(cs.nearRange, cs.farRange, size.w, size.h);
     projectionView = core::Multiply(projection, ToMat4(cam.tform.inverse())); // world.cpp:611 view = -cam_tform
-    worldFrustum = scene::Frustum(scene::RenderFrustum(cs), cam.tform);       // RenderContext, rendercontext.h:11
+    view.Begin(cam.tform, cs, static_cast<int>(snap->cameraCount)); // RenderContext frustum, rendercontext.h:11
 
     scene::UnpackRgb(snap->ambient, ambientRgb);
     fogOn = cs.fogMode == scene::FogMode::Linear;
@@ -811,6 +929,18 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
         return;
     }
     Impl &d = *impl_;
+    if (d.failed) {
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glClearColor(0.65f, 0.0f, 0.0f, 1.0f);
+        glClear(GL_COLOR_BUFFER_BIT);
+        vglSwapBuffers(GL_FALSE);
+        return;
+    }
+    if (d.reconfigPending || d.reconfiguring) {
+        stats_.reconfiguring = true;
+        StepReconfigure();
+        return;
+    }
     stats_.itemsDropped = snapshot.itemsDropped;
     d.snap = &snapshot;
     d.stats = &stats_;

@@ -156,15 +156,26 @@ def deploy(vpk,root,force_install=False):
         print('[OK] Safely eject from Windows, exit USB mode, launch the same bubble.')
         return 'update'
 
+NOT_FOUND='Vita USB storage not found. Close your game, open VitaShell, select SD2Vita / USB, press SELECT, and try again.'
+
+def check_drive(drive):
+    """With --drive: the Windows drive must exist and look like VitaShell's ux0 (the checks of discover_drive) before any mount."""
+    letter=drive[0].upper()  # already validated as one letter; it is the only text put into the script
+    ps=f"$r='{letter}:\\'; if ((Test-Path -LiteralPath ($r + 'app\\VITASHELL\\eboot.bin') -PathType Leaf) -and (Test-Path -LiteralPath ($r + 'data') -PathType Container)) {{ 'VITA-OK' }}"
+    try: result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,text=True,check=True,timeout=20)
+    except (OSError,subprocess.SubprocessError) as e: raise DeployError(f'Windows check of drive {letter}: failed. Use --root /mnt/{letter.lower()} instead.') from e
+    if 'VITA-OK' not in result.stdout.split(): raise DeployError(NOT_FOUND)
+    return letter+':'
+
 def discover_drive(explicit):
     if explicit:
         if not re.fullmatch(r'[A-Za-z]:?',explicit): raise DeployError('Use --drive E: (one drive letter).')
-        return explicit[0].upper()+':'
+        return check_drive(explicit)
     ps="Get-PSDrive -PSProvider FileSystem | Where-Object { $_.Name -match '^[A-Z]$' -and (Test-Path -LiteralPath ($_.Root + 'app\\VITASHELL\\eboot.bin') -PathType Leaf) -and (Test-Path -LiteralPath ($_.Root + 'data') -PathType Container) } | ForEach-Object { $_.Name + ':' }"
     try: result=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-Command',ps],capture_output=True,text=True,check=True,timeout=20)
     except (OSError,subprocess.SubprocessError) as e: raise DeployError('Windows USB drive discovery failed. Use --drive E: or --root /mnt/e.') from e
     drives=[s.strip() for s in result.stdout.splitlines() if re.fullmatch(r'[A-Za-z]:',s.strip())]
-    if not drives: raise DeployError('Vita USB storage not found. Close your game, open VitaShell, select SD2Vita / USB, press SELECT, and try again.')
+    if not drives: raise DeployError(NOT_FOUND)
     if len(drives)!=1: raise DeployError('Multiple Vita-like drives found. Specify --drive E: explicitly.')
     return drives[0]
 
@@ -177,7 +188,8 @@ def mounted(drive):
     folder = tempfile.mkdtemp(prefix='vita-usb-')
     print(f'[USB] Mounting {drive} with drvfs (sudo may prompt).',flush=True)
     try:
-        subprocess.run(['sudo','mount','-t','drvfs',drive,folder],check=True)
+        try: subprocess.run(['sudo','mount','-t','drvfs',drive,folder],check=True)
+        except (OSError,subprocess.SubprocessError) as e: raise DeployError(f'Could not mount drive {drive} ({e}). Close your game, open VitaShell, select SD2Vita / USB, press SELECT, and try again.') from e
         try:
             validate_root(Path(folder)); yield Path(folder)
         finally:

@@ -1,10 +1,16 @@
 #include "debug/render_test.h"
 
+#include "debug/fly_path.h"
+#include "debug/test_layout.h"
 #include "engine/render/font.h"
 #include "engine/render/painter.h"
+#include "engine/render/render_profile.h"
 #include "engine/scene/brush.h"
+#include "engine/scene/view_cull.h"
+#include "game/floor_placement.h"
 #include "platform/runtime.h"
 
+#include <atomic>
 #include <cmath>
 #include <cstdio>
 
@@ -25,7 +31,8 @@ constexpr float kBrightness = 80.0f;
 // Start view: collider at (-2.5, ColliderDefaultY = -1.0, -0.5) (game.bb:435, 805), TurnEntity 0, -90, 0 (game.bb:806);
 // the camera sits 0.58 above the collider (game.bb:1859) with the collider's yaw and user_camera_pitch 0 (game.bb:1853,
 // 423; a Global is 0).
-constexpr float kStartX = -2.5f, kStartY = -1.0f + 0.58f, kStartZ = -0.5f;
+constexpr float kCameraAboveCollider = 0.58f;
+constexpr float kStartX = -2.5f, kStartY = -1.0f + kCameraAboveCollider, kStartZ = -0.5f;
 constexpr float kStartYaw = -90.0f, kStartPitch = 0.0f;
 // The debug preset for endingScene (floor 200 at y = -400, game.bb:2742, 2043-2046): the centre of the mesh's bounding
 // box (x -7..9.5, y -12..4, z -2..26). Not from game.bb: a place inside the mesh, looking down +Z.
@@ -63,9 +70,14 @@ constexpr float kFarPresets[] = {10.0f, 20.0f, 5.0f}; // game.bb:474 (10) and 39
 constexpr unsigned kFarPresetCount = sizeof(kFarPresets) / sizeof(kFarPresets[0]);
 constexpr float kNearRange = 0.001f; // game.bb:474
 
-constexpr float kMoveSpeed = 0.03f; // metres per tick at full deflection
-constexpr float kLookSpeed = 2.0f;  // degrees per tick at full deflection
-constexpr float kVerticalSpeed = 0.025f;
+// Free camera (D-136: quick to cross floors; the walking speed of the original is 0.02 per tick). The left stick moves
+// up to kMoveMax per tick with a squared response, so a half deflection is 0.03 (1.8 units/s, the old 3.3 speed); L / R
+// start at kVerticalMin and ramp to kVerticalMax over kVerticalRampTicks of holding: 0.2 per tick is 12 units/s, 6
+// floors/s.
+constexpr float kMoveMax = 0.12f;
+constexpr float kVerticalMin = 0.025f, kVerticalMax = 0.2f;
+constexpr unsigned kVerticalRampTicks = 90;
+constexpr float kLookSpeed = 2.0f; // degrees per tick at full deflection
 constexpr float kRowSpinDegrees = 0.6f;
 
 // The row: nine objects at x = kRowX in front of the start view, left to right as seen from it (Blitz is left handed:
@@ -75,7 +87,7 @@ constexpr unsigned kRowCount = 9;
 const char *const kRowNames[kRowCount] = {"alpha sprite", "add sprite",   "multiply cube", "fullbright", "nofog",
                                           "double-sided", "single-sided", "mirrored",      "untextured"};
 
-constexpr unsigned kHudSeconds = 1; // boot.log statistics interval
+constexpr std::uint64_t kStatsIntervalUs = 1000000; // boot.log statistics interval
 
 float Deadzone(float v) {
     constexpr float kDead = 0.2f;
@@ -86,6 +98,61 @@ float Deadzone(float v) {
     const float scaled = (a - kDead) / (1.0f - kDead);
     return v < 0 ? -scaled : scaled;
 }
+
+const char *FlyStateName(FlyState s) {
+    switch (s) {
+    case FlyState::Idle:
+        return "idle";
+    case FlyState::Running:
+        return "running";
+    case FlyState::Finished:
+        return "finished";
+    case FlyState::Cancelled:
+        return "cancelled";
+    }
+    return "?";
+}
+
+// Sums of the render thread's per-frame numbers over a window (one second, or one fly-through run).
+struct Accumulator {
+    std::uint64_t frames = 0, sumUs = 0, maxUs = 0;
+    std::uint64_t le17 = 0, le34 = 0, le51 = 0, over51 = 0; // frame time buckets (ms)
+    std::uint64_t draws = 0, triangles = 0, itemsDrawn = 0, culledFrustum = 0, culledFog = 0;
+    std::uint64_t floorsActive = 0, floorsDrawn = 0, floorsWindow = 0, floorsSpan = 0, floorsFrustum = 0, floorsFog = 0;
+    std::uint64_t floorsReach = 0;
+
+    void Add(std::uint64_t frameUs, const render::FrameStats &st, const game::FloorStats &fl) {
+        ++frames;
+        sumUs += frameUs;
+        if (frameUs > maxUs) {
+            maxUs = frameUs;
+        }
+        if (frameUs <= 17000) {
+            ++le17;
+        } else if (frameUs <= 34000) {
+            ++le34;
+        } else if (frameUs <= 51000) {
+            ++le51;
+        } else {
+            ++over51;
+        }
+        draws += st.drawCalls;
+        triangles += st.triangles;
+        itemsDrawn += st.itemsDrawn;
+        culledFrustum += st.culledFrustum;
+        culledFog += st.culledFog;
+        floorsActive += static_cast<unsigned>(fl.active);
+        floorsDrawn += static_cast<unsigned>(fl.drawn);
+        floorsWindow += static_cast<unsigned>(fl.windowHidden);
+        floorsSpan += static_cast<unsigned>(fl.culledSpan);
+        floorsFrustum += static_cast<unsigned>(fl.culledFrustum);
+        floorsFog += static_cast<unsigned>(fl.culledFog);
+        floorsReach += static_cast<unsigned>(fl.keptByReach);
+    }
+    double Avg(std::uint64_t sum) const {
+        return frames != 0 ? static_cast<double>(sum) / static_cast<double>(frames) : 0.0;
+    }
+};
 
 } // namespace
 
@@ -103,19 +170,41 @@ struct RenderTest::Impl {
 
     // entities
     EntityId camera = kNoEntity, vignette = kNoEntity;
-    EntityId floorRoot = kNoEntity, endingRoot = kNoEntity;
     EntityId spinning[kRowCount] = {};
     unsigned spinningCount = 0;
+    game::FloorStack floors;
+    scene::ViewCull view;
+    FlyPath path;
 
     // simulation-thread state
     float posX = kStartX, posY = kStartY, posZ = kStartZ;
     float yaw = kStartYaw, pitch = kStartPitch;
     unsigned fogIndex = 0, ambientIndex = 0, zoomIndex = 0, farIndex = 0;
-    bool endingShown = false, vignetteShown = true, hudShown = true;
+    bool endingShown = false, hudShown = true;
     std::uint32_t ticks = 0;
+    unsigned verticalHeld = 0;
+    int playerFloor = 0;
+    FlyState flyState = FlyState::Idle;
+    std::uint32_t flyRun = 0;
+    int flySpeed = 1, flyFloor = 0;
+    float flyDistance = 0;
+
+    // simulation thread <-> render thread: the profile switch (D-136)
+    std::atomic<int> clockRequest{-1};         // a platform::ClockProfile asked for by Start, taken by TakeClockRequest
+    std::atomic<int> appliedProfile{0};        // the profile whose clocks are set
+    std::atomic<std::uint32_t> reconfigSeq{0}; // bumped by ClocksApplied: the render thread follows
+    std::atomic<int> reconfigProfile{0};
+    std::atomic<bool> switchBusy{false}; // from the Start press until the render side is done
 
     // render-thread state
-    std::uint64_t windowStartUs = 0, lastFrameUs = 0, windowFrames = 0, windowMaxUs = 0, windowSumUs = 0;
+    std::uint64_t windowStartUs = 0, lastFrameUs = 0;
+    Accumulator second, run;
+    bool runActive = false;
+    std::uint32_t runId = 0;
+    std::uint64_t runStartUs = 0;
+    int runProfile = 0, runSpeed = 1;
+    std::uint32_t seenReconfigSeq = 0;
+    bool reconfigureStarted = false;
     HudState shownHud;
 
     ~Impl() {
@@ -160,15 +249,6 @@ struct RenderTest::Impl {
         scene->CameraZoom(camera, kZoomPresets[zoomIndex]);
         scene->CameraRange(camera, kNearRange, kFarPresets[farIndex]);
     }
-    void ShowFloor() {
-        if (endingShown) {
-            scene->HideEntity(floorRoot);
-            scene->ShowEntity(endingRoot);
-        } else {
-            scene->ShowEntity(floorRoot);
-            scene->HideEntity(endingRoot);
-        }
-    }
     void StartView() {
         if (endingShown) {
             posX = kEndingX;
@@ -187,18 +267,23 @@ struct RenderTest::Impl {
 
     void BuildScene(bool &ok);
     void LogState(const char *what);
+    void CullAndPublish();
+    void StartFly(bool fast);
+    void StopFly(FlyState end);
+    void StepFly();
+    void StepFreeCamera(const TestInput &in);
     static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
     void DrawOverlay();
-    void LogStats(std::uint64_t nowUs);
+    void LogSecond(std::uint64_t nowUs);
+    void TrackRun(std::uint64_t nowUs);
+    void FinishRun(std::uint64_t nowUs, const char *how);
+    void FollowProfileSwitch();
 };
 
 void RenderTest::Impl::BuildScene(bool &ok) {
     scene = std::make_unique<scene::Scene>();
     scene::Scene &s = *scene;
 
-    const render::Mesh *map0 = FindMesh("gfx/map0.x.m", ok);
-    const render::Mesh *map1 = FindMesh("gfx/map1.x.m", ok);
-    const render::Mesh *ending = FindMesh("gfx/endingscene.b3d.m", ok);
     const char *cubeError = nullptr;
     if (!render::CreateCubeMesh(cube, cubeError)) {
         log->Write("RENDER_TEST: FAIL CreateCube: %s\n", cubeError != nullptr ? cubeError : "?");
@@ -220,30 +305,43 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         return;
     }
 
-    // Camera (game.bb:473-477): CreateCamera, CameraRange 0.001 10, CameraFogMode 1, CameraFogRange 1 2.5, black.
+    // Camera (game.bb:473-477): CreateCamera, CameraRange 0.001 10, CameraFogMode 1, CameraFogRange 1 2.8, black.
     camera = s.CreateCamera();
 
-    // The two floors of CreateFloor (game.bb:2040-2047): even floors at (0, -2n, 0), odd ones turned 180 degrees at
-    // (8, -2n, -7). Floor 0 and floor 1 only; the rest of the level is M4.
-    floorRoot = s.CreatePivot();
-    const EntityId floor0 = s.CreateModel(map0, floorRoot);
-    s.PositionEntity(floor0, 0.0f, -0.0f * 2.0f, 0.0f);
-    const EntityId floor1 = s.CreateModel(map1, floorRoot);
-    s.TurnEntity(floor1, 0.0f, 180.0f, 0.0f);
-    s.PositionEntity(floor1, 8.0f, -1.0f * 2.0f, -7.0f);
+    // The door and the label cube of CreateMap (game.bb:2272-2287), then the floors of the test layout
+    // (debug/test_layout.h) placed by CreateFloor (game.bb:2042-2054): floor 0..60 and the ending floor 200.
+    game::CreateDoorAndLabel(s, &cube, door, label);
+    int added = 0;
+    auto addFloor = [&](int floornum) {
+        const char *name = RoomForFloor(floornum);
+        const render::Mesh *mesh = name != nullptr ? FindMesh(name, ok) : nullptr;
+        if (mesh == nullptr) {
+            return;
+        }
+        game::FloorRoom room;
+        room.mesh = mesh;
+        room.bounds.a = core::b3d::Vec3(mesh->boundsMin[0], mesh->boundsMin[1], mesh->boundsMin[2]);
+        room.bounds.b = core::b3d::Vec3(mesh->boundsMax[0], mesh->boundsMax[1], mesh->boundsMax[2]);
+        room.noFog = (mesh->fxUnion & scene::kFxNoFog) != 0;
+        if (floors.AddFloor(s, room, floornum)) {
+            ++added;
+        } else {
+            log->Write("RENDER_TEST: FAIL floor %d was not added\n", floornum);
+            ok = false;
+        }
+    };
+    for (int n = 0; n <= kLayoutLastFloor; ++n) {
+        addFloor(n);
+    }
+    addFloor(kEndingFloor);
+    log->Write("RENDER_TEST: floors added=%d of %d (0..%d and %d)\n", added, kLayoutFloorCount, kLayoutLastFloor,
+               kEndingFloor);
+    if (!ok) {
+        return;
+    }
 
-    // Door and label cubes (game.bb:2271-2285).
-    const EntityId doorEntity = s.CreateModel(&cube, floorRoot);
-    s.ScaleEntity(doorEntity, 0.5f, 1.0f, 0.5f);
-    s.PositionEntity(doorEntity, -3.5f, -1.0f, -0.5f);
-    s.EntityTexture(doorEntity, door);
-    const EntityId labelEntity = s.CreateModel(&cube, floorRoot);
-    s.ScaleEntity(labelEntity, 0.35f, 0.35f, 0.35f);
-    s.PositionEntity(labelEntity, 0.34f, -0.7f, -1.49f);
-    s.EntityTexture(labelEntity, label);
-
-    // The test row (not from game.bb; every entity command is one the game uses).
-    const EntityId row = s.CreatePivot(floorRoot);
+    // The test row (not from game.bb; every entity command is one the game uses), in front of the start view.
+    const EntityId row = s.CreatePivot();
     s.PositionEntity(row, kRowX, kRowY, kRowZ);
     auto slot = [&](unsigned i) { return (4.0f - static_cast<float>(i)) * kRowStep; };
     auto makeCube = [&](unsigned i, TextureId texture) {
@@ -302,11 +400,6 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         s.EntityColor(e, 255.0f, 0.0f, 0.0f);
     }
 
-    // endingScene as floor 200 (game.bb:2742, 2043): y = -400, even floor.
-    endingRoot = s.CreatePivot();
-    const EntityId endingMesh = s.CreateModel(ending, endingRoot);
-    s.PositionEntity(endingMesh, 0.0f, -200.0f * 2.0f, 0.0f);
-
     // Vignette (game.bb:663-668): a sprite of the camera, multiply blend, order -1000, 1 in front of it. The original's
     // 800 x 600 gives ScaleSprite(Max(800/1240, 1), Max(600/960*0.8, 0.8)) = (1, 0.8). DEVIATION(D-135): the x scale
     // is widened by the display's wider aspect ratio (960/544 over 800/600) so the vignette still reaches the sides.
@@ -321,30 +414,160 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     ApplyZoomAndRange();
     ApplyFog();
     ApplyAmbient();
-    ShowFloor();
     ApplyCamera();
 }
 
 void RenderTest::Impl::LogState(const char *what) {
-    const unsigned packed = scene->Ambient();
-    logQueue.Push("RENDER_TEST: %s pos=%.3f,%.3f,%.3f yaw=%.2f pitch=%.2f scene=%s fog=\"%s\" ambient=\"%s\" "
-                  "packed=0x%08X zoom=%.2f far=%.1f vignette=%d",
+    logQueue.Push("RENDER_TEST: %s pos=%.3f,%.3f,%.3f yaw=%.1f pitch=%.1f floor=%d place=%s fog=\"%s\" amb=\"%s\" "
+                  "zoom=%.1f far=%.0f",
                   what, static_cast<double>(posX), static_cast<double>(posY), static_cast<double>(posZ),
-                  static_cast<double>(yaw), static_cast<double>(pitch), endingShown ? "endingScene" : "floor0",
-                  kFogPresets[fogIndex].name, kAmbientPresets[ambientIndex].name, packed,
-                  static_cast<double>(kZoomPresets[zoomIndex]), static_cast<double>(kFarPresets[farIndex]),
-                  vignetteShown ? 1 : 0);
+                  static_cast<double>(yaw), static_cast<double>(pitch), playerFloor, endingShown ? "ending" : "floors",
+                  kFogPresets[fogIndex].name, kAmbientPresets[ambientIndex].name,
+                  static_cast<double>(kZoomPresets[zoomIndex]), static_cast<double>(kFarPresets[farIndex]));
+}
+
+// The culling layers, then the snapshot. Simulation thread (and Init, before it exists), once per loop pass.
+void RenderTest::Impl::CullAndPublish() {
+    // The floor the player is on: PlayerFloor = (-EntityY(collider) - 0.3) / 2 + 0.1 (game.bb:827, 1032) with the
+    // collider 0.58 below the camera (game.bb:1859). D-136: the debug camera stands in for the collider.
+    playerFloor = game::PlayerFloorAtY(posY - kCameraAboveCollider);
+    view.Begin(scene->WorldTransform(camera), *scene->Camera(camera), scene->CameraCount());
+    floors.Update(*scene, view, playerFloor);
+    scene->Publish(exchange.Back());
+    exchange.Publish();
+
+    HudState &h = hud.Back();
+    h.pos[0] = posX;
+    h.pos[1] = posY;
+    h.pos[2] = posZ;
+    h.yaw = yaw;
+    h.pitch = pitch;
+    h.zoom = kZoomPresets[zoomIndex];
+    h.nearRange = kNearRange;
+    h.farRange = kFarPresets[farIndex];
+    h.fog = kFogPresets[fogIndex].name;
+    h.ambient = kAmbientPresets[ambientIndex].name;
+    h.place = endingShown ? "endingScene (floor 200)" : "floors 0..60";
+    h.ambientPacked = scene->Ambient();
+    h.visible = hudShown;
+    h.ticks = ticks;
+    h.playerFloor = playerFloor;
+    h.floors = floors.Stats();
+    h.fogDistanceActive = view.FogDistanceActive();
+    h.fogLimitedFar = view.FogLimitedFar();
+    h.profile = static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire));
+    h.flyRun = flyRun;
+    h.flyState = flyState;
+    h.flySpeed = flySpeed;
+    h.flyFloor = flyFloor;
+    h.flyDistance = flyDistance;
+    h.flyTotal = path.TotalLength();
+    hud.Publish();
+}
+
+void RenderTest::Impl::StartFly(bool fast) {
+    // A run starts from the game's defaults so that runs are comparable: fog 1..2.8 black, ambient Brightness, zoom 1,
+    // CameraRange 0.001..10.
+    fogIndex = ambientIndex = zoomIndex = farIndex = 0;
+    ApplyFog();
+    ApplyAmbient();
+    ApplyZoomAndRange();
+    endingShown = false;
+    flySpeed = fast ? 4 : 1;
+    flyDistance = 0.0f;
+    ++flyRun;
+    flyState = FlyState::Running;
+    const FlyPose p = path.At(0.0f);
+    posX = p.x;
+    posY = p.y;
+    posZ = p.z;
+    yaw = p.yaw;
+    pitch = 0.0f;
+    flyFloor = p.floor;
+    ApplyCamera();
+    logQueue.Push("FLY: run %u start speed=x%d walking=%.2f units/s path=%.1f units (floor 0 down to %d and back) "
+                  "profile=%s",
+                  flyRun, flySpeed, static_cast<double>(kFlyWalkSpeed * 60.0f * static_cast<float>(flySpeed)),
+                  static_cast<double>(path.TotalLength()), kFlyLastFloor,
+                  platform::ClockProfileName(
+                      static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire))));
+}
+
+void RenderTest::Impl::StopFly(FlyState end) {
+    flyState = end;
+    logQueue.Push("FLY: run %u %s at %.1f of %.1f units (floor %d)", flyRun, FlyStateName(end),
+                  static_cast<double>(flyDistance), static_cast<double>(path.TotalLength()), flyFloor);
+}
+
+void RenderTest::Impl::StepFly() {
+    flyDistance += kFlyWalkSpeed * static_cast<float>(flySpeed);
+    if (flyDistance >= path.TotalLength()) {
+        flyDistance = path.TotalLength();
+    }
+    const FlyPose p = path.At(flyDistance);
+    posX = p.x;
+    posY = p.y;
+    posZ = p.z;
+    yaw = p.yaw;
+    pitch = 0.0f;
+    flyFloor = p.floor;
+    ApplyCamera();
+    if (flyDistance >= path.TotalLength()) {
+        StopFly(FlyState::Finished);
+    }
+}
+
+// Free camera: the sticks, L / R. The camera is a scene entity moved with MoveEntity as game.bb moves its camera
+// (game.bb:1859-1860) and rotated with RotateEntity (game.bb:1853).
+void RenderTest::Impl::StepFreeCamera(const TestInput &in) {
+    const float mx = Deadzone(in.moveX), my = Deadzone(in.moveY);
+    const float strafe = mx * (mx < 0 ? -mx : mx) * kMoveMax;
+    const float forward = -my * (my < 0 ? -my : my) * kMoveMax;
+    float up = 0.0f;
+    if (in.rHeld != in.lHeld) {
+        if (verticalHeld < kVerticalRampTicks) {
+            ++verticalHeld;
+        }
+        const float t = static_cast<float>(verticalHeld) / static_cast<float>(kVerticalRampTicks);
+        up = (kVerticalMin + (kVerticalMax - kVerticalMin) * t) * (in.rHeld ? 1.0f : -1.0f);
+    } else {
+        verticalHeld = 0;
+    }
+    yaw -= Deadzone(in.lookX) * kLookSpeed;
+    pitch += Deadzone(in.lookY) * kLookSpeed;
+    if (pitch > 89.0f) {
+        pitch = 89.0f;
+    }
+    if (pitch < -89.0f) {
+        pitch = -89.0f;
+    }
+    if (yaw > 180.0f) {
+        yaw -= 360.0f;
+    }
+    if (yaw < -180.0f) {
+        yaw += 360.0f;
+    }
+    scene->RotateEntity(camera, pitch, yaw, 0.0f);
+    if (strafe != 0.0f || forward != 0.0f || up != 0.0f) {
+        scene->MoveEntity(camera, strafe, up, forward);
+        posX = scene->EntityX(camera);
+        posY = scene->EntityY(camera);
+        posZ = scene->EntityZ(camera);
+    }
 }
 
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
-bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, int msaaSamples) {
+bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile) {
     Impl &d = *impl_;
     d.log = &log;
     d.resources = &resources;
+    const render::ProfileSettings settings = render::SettingsFor(profile);
+    d.appliedProfile.store(static_cast<int>(profile), std::memory_order_relaxed);
+    d.reconfigProfile.store(static_cast<int>(profile), std::memory_order_relaxed);
     bool ok = true;
-    if (!d.renderer.Init(msaaSamples, log)) {
+    if (!d.renderer.Init(settings.msaaSamples, settings.vsyncInterval, log)) {
         log.Write("RENDER_TEST: FAIL the scene renderer did not initialise\n");
         log.Flush();
         return false;
@@ -356,17 +579,23 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
     }
     // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
     // this function returns (the caller hands over with a release store).
-    d.scene->Publish(d.exchange.Back());
-    d.exchange.Publish();
-    d.hud.Publish();
-    log.Write("RENDER_TEST: init ok entities=%d msaa=%d items_in_first_snapshot=%u cameras=%u\n",
-              d.scene->EntityCount(), d.renderer.Samples(), d.exchange.Front().itemCount,
-              d.exchange.Front().cameraCount);
-    log.Write("RENDER_TEST: start view pos=%.3f,%.3f,%.3f yaw=%.1f pitch=%.1f (game.bb:805-806, 1853, 1859) "
-              "fog=1..2.8 black (3166) ambient=Brightness %.0f (3171) range=%.3f..%.1f (474) zoom=1\n",
-              static_cast<double>(kStartX), static_cast<double>(kStartY), static_cast<double>(kStartZ),
-              static_cast<double>(kStartYaw), static_cast<double>(kStartPitch), static_cast<double>(kBrightness),
-              static_cast<double>(kNearRange), static_cast<double>(kFarPresets[0]));
+    d.CullAndPublish();
+    log.Write("RENDER_TEST: init ok profile=%s msaa=%d vsync_interval=%d entities=%d items_in_first_snapshot=%u "
+              "cameras=%u\n",
+              platform::ClockProfileName(profile), d.renderer.Samples(), d.renderer.VsyncInterval(),
+              d.scene->EntityCount(), d.exchange.Front().itemCount, d.exchange.Front().cameraCount);
+    const game::FloorStats &fs = d.floors.Stats();
+    log.Write("RENDER_TEST: floors total=%d active=%d window=%d..%d hidden_by_window=%d span_culled=%d "
+              "frustum_culled=%d fog_culled=%d drawn=%d (first update, player floor %d)\n",
+              fs.total, fs.active, fs.windowLo, fs.windowHi, fs.windowHidden, fs.culledSpan, fs.culledFrustum,
+              fs.culledFog, fs.drawn, d.playerFloor);
+    log.Write(
+        "RENDER_TEST: start view pos=%.3f,%.3f,%.3f yaw=%.1f pitch=%.1f (game.bb:805-806, 1853, 1859) "
+        "fog=1..2.8 black (3166) ambient=Brightness %.0f (3171) range=%.3f..%.1f (474) zoom=1 fly_path=%.1f units\n",
+        static_cast<double>(kStartX), static_cast<double>(kStartY), static_cast<double>(kStartZ),
+        static_cast<double>(kStartYaw), static_cast<double>(kStartPitch), static_cast<double>(kBrightness),
+        static_cast<double>(kNearRange), static_cast<double>(kFarPresets[0]),
+        static_cast<double>(d.path.TotalLength()));
     log.Flush();
     ready_ = true;
     return true;
@@ -380,83 +609,72 @@ void RenderTest::Tick(const TestInput &in) {
     ++d.ticks;
     bool changed = false;
     const char *what = nullptr;
-    if ((in.pressed & kButtonCross) != 0) {
-        d.fogIndex = (d.fogIndex + 1) % kFogPresetCount;
-        d.ApplyFog();
-        what = "fog";
-        changed = true;
-    }
-    if ((in.pressed & kButtonCircle) != 0) {
-        d.ambientIndex = (d.ambientIndex + 1) % kAmbientPresetCount;
-        d.ApplyAmbient();
-        what = "ambient";
-        changed = true;
-    }
-    if ((in.pressed & kButtonTriangle) != 0) {
-        d.StartView();
-        what = "start view";
-        changed = true;
-    }
-    if ((in.pressed & kButtonSquare) != 0) {
-        d.endingShown = !d.endingShown;
-        d.ShowFloor();
-        d.StartView();
-        what = "scene";
-        changed = true;
-    }
-    if ((in.pressed & kButtonUp) != 0) {
-        d.vignetteShown = !d.vignetteShown;
-        if (d.vignetteShown) {
-            d.scene->ShowEntity(d.vignette);
-        } else {
-            d.scene->HideEntity(d.vignette);
-        }
-        what = "vignette";
-        changed = true;
-    }
-    if ((in.pressed & kButtonDown) != 0) {
-        d.zoomIndex = (d.zoomIndex + 1) % kZoomPresetCount;
-        d.ApplyZoomAndRange();
-        what = "zoom";
-        changed = true;
-    }
-    if ((in.pressed & (kButtonLeft | kButtonRight)) != 0) {
-        d.farIndex = (d.farIndex + ((in.pressed & kButtonRight) != 0 ? 1 : kFarPresetCount - 1)) % kFarPresetCount;
-        d.ApplyZoomAndRange();
-        what = "camera range";
-        changed = true;
-    }
+    const bool flying = d.flyState == FlyState::Running;
+
     if ((in.pressed & kButtonSelect) != 0) {
         d.hudShown = !d.hudShown;
         what = "overlay";
         changed = true;
     }
-
-    // Free camera: the sticks, L / R. The camera is a scene entity moved with MoveEntity as game.bb moves its camera
-    // (game.bb:1859-1860) and rotated with RotateEntity (game.bb:1853).
-    const float strafe = Deadzone(in.moveX) * kMoveSpeed;
-    const float forward = -Deadzone(in.moveY) * kMoveSpeed;
-    const float up = ((in.rHeld ? 1.0f : 0.0f) - (in.lHeld ? 1.0f : 0.0f)) * kVerticalSpeed;
-    d.yaw -= Deadzone(in.lookX) * kLookSpeed;
-    d.pitch += Deadzone(in.lookY) * kLookSpeed;
-    if (d.pitch > 89.0f) {
-        d.pitch = 89.0f;
-    }
-    if (d.pitch < -89.0f) {
-        d.pitch = -89.0f;
-    }
-    if (d.yaw > 180.0f) {
-        d.yaw -= 360.0f;
-    }
-    if (d.yaw < -180.0f) {
-        d.yaw += 360.0f;
-    }
-    d.scene->RotateEntity(d.camera, d.pitch, d.yaw, 0.0f);
-    if (strafe != 0.0f || forward != 0.0f || up != 0.0f) {
-        d.scene->MoveEntity(d.camera, strafe, up, forward);
-        d.posX = d.scene->EntityX(d.camera);
-        d.posY = d.scene->EntityY(d.camera);
-        d.posZ = d.scene->EntityZ(d.camera);
+    if ((in.pressed & kButtonUp) != 0) {
+        if (flying) {
+            d.StopFly(FlyState::Cancelled);
+        } else {
+            d.StartFly(in.rHeld);
+        }
+    } else if (flying) {
+        // A run keeps its views: only Up (cancel) and Select are read.
+        d.StepFly();
+    } else {
+        if ((in.pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
+            // D-108: switch the profile at once. The clocks are set from the simulation thread's loop (it owns
+            // platform.log, like resume), then the render thread changes the vsync interval and the MSAA target.
+            const int current = d.appliedProfile.load(std::memory_order_acquire);
+            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
+                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
+                                 : static_cast<int>(platform::ClockProfile::Performance);
+            d.switchBusy.store(true, std::memory_order_release);
+            d.clockRequest.store(next, std::memory_order_release);
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
+                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
+        }
+        if ((in.pressed & kButtonCross) != 0) {
+            d.fogIndex = (d.fogIndex + 1) % kFogPresetCount;
+            d.ApplyFog();
+            what = "fog";
+            changed = true;
+        }
+        if ((in.pressed & kButtonCircle) != 0) {
+            d.ambientIndex = (d.ambientIndex + 1) % kAmbientPresetCount;
+            d.ApplyAmbient();
+            what = "ambient";
+            changed = true;
+        }
+        if ((in.pressed & kButtonTriangle) != 0) {
+            d.StartView();
+            what = "start view";
+            changed = true;
+        }
+        if ((in.pressed & kButtonSquare) != 0) {
+            d.endingShown = !d.endingShown;
+            d.StartView();
+            what = "place";
+            changed = true;
+        }
+        if ((in.pressed & kButtonDown) != 0) {
+            d.zoomIndex = (d.zoomIndex + 1) % kZoomPresetCount;
+            d.ApplyZoomAndRange();
+            what = "zoom";
+            changed = true;
+        }
+        if ((in.pressed & (kButtonLeft | kButtonRight)) != 0) {
+            d.farIndex = (d.farIndex + ((in.pressed & kButtonRight) != 0 ? 1 : kFarPresetCount - 1)) % kFarPresetCount;
+            d.ApplyZoomAndRange();
+            what = "camera range";
+            changed = true;
+        }
+        d.StepFreeCamera(in);
     }
     for (unsigned i = 0; i < d.spinningCount; ++i) {
         d.scene->TurnEntity(d.spinning[i], 0.0f, kRowSpinDegrees, 0.0f);
@@ -471,25 +689,25 @@ void RenderTest::Publish() {
     if (!ready_) {
         return;
     }
-    d.scene->Publish(d.exchange.Back());
-    d.exchange.Publish();
-    HudState &h = d.hud.Back();
-    h.pos[0] = d.posX;
-    h.pos[1] = d.posY;
-    h.pos[2] = d.posZ;
-    h.yaw = d.yaw;
-    h.pitch = d.pitch;
-    h.zoom = kZoomPresets[d.zoomIndex];
-    h.nearRange = kNearRange;
-    h.farRange = kFarPresets[d.farIndex];
-    h.fog = kFogPresets[d.fogIndex].name;
-    h.ambient = kAmbientPresets[d.ambientIndex].name;
-    h.scene = d.endingShown ? "endingScene (floor 200)" : "floor 0 + floor 1";
-    h.ambientPacked = d.scene->Ambient();
-    h.vignette = d.vignetteShown;
-    h.visible = d.hudShown;
-    h.ticks = d.ticks;
-    d.hud.Publish();
+    d.CullAndPublish();
+}
+
+bool RenderTest::TakeClockRequest(platform::ClockProfile &out) {
+    const int v = impl_->clockRequest.exchange(-1, std::memory_order_acq_rel);
+    if (v < 0) {
+        return false;
+    }
+    out = static_cast<platform::ClockProfile>(v);
+    return true;
+}
+
+void RenderTest::ClocksApplied(platform::ClockProfile profile, bool verified) {
+    Impl &d = *impl_;
+    d.logQueue.Push("PROFILE: clocks applied profile=%s verified=%s", platform::ClockProfileName(profile),
+                    verified ? "yes" : "no");
+    d.appliedProfile.store(static_cast<int>(profile), std::memory_order_release);
+    d.reconfigProfile.store(static_cast<int>(profile), std::memory_order_release);
+    d.reconfigSeq.fetch_add(1, std::memory_order_acq_rel);
 }
 
 void RenderTest::Impl::DrawOverlay() {
@@ -498,9 +716,11 @@ void RenderTest::Impl::DrawOverlay() {
     }
     painter::Begin2d();
     const render::FrameStats &st = renderer.Stats();
+    const game::FloorStats &fl = shownHud.floors;
     const painter::Color white{1.0f, 1.0f, 1.0f, 1.0f};
     const painter::Color yellow{1.0f, 0.9f, 0.3f, 1.0f};
-    char line[192];
+    const painter::Color green{0.5f, 1.0f, 0.5f, 1.0f};
+    char line[200];
     int y = 6;
     const int step = font->Height() + 2;
     auto put = [&](const painter::Color &color) {
@@ -513,15 +733,36 @@ void RenderTest::Impl::DrawOverlay() {
                   static_cast<double>(shownHud.pitch), static_cast<double>(shownHud.zoom),
                   static_cast<double>(shownHud.nearRange), static_cast<double>(shownHud.farRange));
     put(white);
-    std::snprintf(line, sizeof line, "scene %s  vignette %s", shownHud.scene, shownHud.vignette ? "on" : "off");
+    std::snprintf(line, sizeof line, "FLOOR %d  window %d..%d  %s", shownHud.playerFloor, fl.windowLo, fl.windowHi,
+                  shownHud.place);
+    put(green);
+    std::snprintf(line, sizeof line, "floors %d: active %d drawn %d | hidden %d span %d frustum %d fog %d reach %d",
+                  fl.total, fl.active, fl.drawn, fl.windowHidden, fl.culledSpan, fl.culledFrustum, fl.culledFog,
+                  fl.keptByReach);
     put(white);
-    std::snprintf(line, sizeof line, "fog (X) %s", shownHud.fog);
+    std::snprintf(line, sizeof line, "fog (X) %s  distance culling %s (far %.1f)", shownHud.fog,
+                  shownHud.fogDistanceActive ? "ON" : "off", static_cast<double>(shownHud.fogLimitedFar));
     put(yellow);
     std::snprintf(line, sizeof line, "ambient (O) %s  packed 0x%08X", shownHud.ambient, shownHud.ambientPacked);
     put(yellow);
-    std::snprintf(line, sizeof line, "draws %u tris %u drawn %u culled %u skipped %u transparent %u", st.drawCalls,
-                  st.triangles, st.itemsDrawn, st.itemsCulled, st.surfacesSkipped, st.transparentQueued);
+    std::snprintf(line, sizeof line, "draws %u tris %u | entities drawn %u culled frustum %u fog %u | skipped %u",
+                  st.drawCalls, st.triangles, st.itemsDrawn, st.culledFrustum, st.culledFog, st.surfacesSkipped);
     put(white);
+    std::snprintf(line, sizeof line, "PROFILE (Start) %s  msaa %dx  vsync %d%s",
+                  platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
+                  renderer.Reconfiguring() ? "  SWITCHING" : "");
+    put(green);
+    if (shownHud.flyState == FlyState::Idle) {
+        std::snprintf(line, sizeof line, "fly-through (Up): idle, %.0f units, R+Up = x4",
+                      static_cast<double>(shownHud.flyTotal));
+    } else {
+        std::snprintf(line, sizeof line, "fly-through run %u %s x%d  %.1f%%  floor %d", shownHud.flyRun,
+                      FlyStateName(shownHud.flyState), shownHud.flySpeed,
+                      shownHud.flyTotal > 0 ? static_cast<double>(shownHud.flyDistance / shownHud.flyTotal * 100.0f)
+                                            : 0.0,
+                      shownHud.flyFloor);
+    }
+    put(green);
     // The test row, left to right from the start view.
     int x = 8;
     painter::DrawText(*font, "row L>R:", x, y, white);
@@ -534,26 +775,91 @@ void RenderTest::Impl::DrawOverlay() {
             y += step;
         }
     }
-    y += step;
     std::snprintf(line, sizeof line,
-                  "X fog  O ambient  /\\ start view  [] scene  Up vignette  Down zoom  L/R range  "
-                  "Select overlay");
+                  "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide");
     painter::DrawText(*font, line, 8, painter::kScreenHeight - step - 4, white);
 }
 
-void RenderTest::Impl::LogStats(std::uint64_t nowUs) {
-    if (windowFrames == 0) {
+// One line per second (D-108 evidence): the averages over the second.
+void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
+    const Accumulator &a = second;
+    if (a.frames == 0) {
         return;
     }
-    const render::FrameStats &st = renderer.Stats();
-    const double avgMs = static_cast<double>(windowSumUs) / static_cast<double>(windowFrames) / 1000.0;
     const double seconds = static_cast<double>(nowUs - windowStartUs) / 1000000.0;
-    log->Write("RENDER_TEST: stats fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f draws=%u tris=%u drawn=%u culled=%u "
-               "skipped=%u transparent=%u dropped=%u msaa=%d log_dropped=%u\n",
-               static_cast<double>(windowFrames) / seconds, avgMs, static_cast<double>(windowMaxUs) / 1000.0,
-               st.drawCalls, st.triangles, st.itemsDrawn, st.itemsCulled, st.surfacesSkipped, st.transparentQueued,
-               st.itemsDropped, renderer.Samples(), logQueue.Dropped());
+    const render::FrameStats &st = renderer.Stats();
+    log->Write(
+        "RENDER_TEST: stats profile=%s msaa=%d vsync=%d fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f "
+        "draws=%.0f tris=%.0f | floors active=%.1f drawn=%.1f window_hidden=%.1f span=%.1f frustum=%.1f fog=%.1f "
+        "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
+        "skipped=%u dropped=%u log_dropped=%u\n",
+        platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
+        static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0, static_cast<double>(a.maxUs) / 1000.0,
+        a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive), a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow),
+        a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog), a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum),
+        a.Avg(a.culledFog), shownHud.playerFloor, shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState),
+        st.surfacesSkipped, st.itemsDropped, logQueue.Dropped());
     log->Flush();
+}
+
+void RenderTest::Impl::FinishRun(std::uint64_t nowUs, const char *how) {
+    const Accumulator &a = run;
+    const double seconds = static_cast<double>(nowUs - runStartUs) / 1000000.0;
+    const double frames = static_cast<double>(a.frames);
+    log->Write("FLY: summary run=%u %s profile=%s speed=x%d seconds=%.1f frames=%llu fps_avg=%.1f frame_ms_avg=%.2f "
+               "frame_ms_max=%.2f\n",
+               runId, how, platform::ClockProfileName(static_cast<platform::ClockProfile>(runProfile)), runSpeed,
+               seconds, static_cast<unsigned long long>(a.frames), frames / (seconds > 0 ? seconds : 1.0),
+               a.Avg(a.sumUs) / 1000.0, static_cast<double>(a.maxUs) / 1000.0);
+    log->Write(
+        "FLY: summary run=%u frames_ms le17=%llu le34=%llu le51=%llu over51=%llu | per frame draws=%.0f tris=%.0f "
+        "entities_drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floors active=%.1f drawn=%.1f window_hidden=%.1f "
+        "span=%.1f frustum=%.1f fog=%.1f kept_by_reach=%.1f\n",
+        runId, static_cast<unsigned long long>(a.le17), static_cast<unsigned long long>(a.le34),
+        static_cast<unsigned long long>(a.le51), static_cast<unsigned long long>(a.over51), a.Avg(a.draws),
+        a.Avg(a.triangles), a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum), a.Avg(a.culledFog), a.Avg(a.floorsActive),
+        a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow), a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog),
+        a.Avg(a.floorsReach));
+    log->Flush();
+    runActive = false;
+    run = Accumulator{};
+}
+
+// Starts and ends the measured window of a fly-through run from the HUD state the simulation published.
+void RenderTest::Impl::TrackRun(std::uint64_t nowUs) {
+    if (shownHud.flyState == FlyState::Running) {
+        if (runActive && shownHud.flyRun != runId) {
+            FinishRun(nowUs, "replaced");
+        }
+        if (!runActive) {
+            runActive = true;
+            runId = shownHud.flyRun;
+            runStartUs = nowUs;
+            runProfile = static_cast<int>(shownHud.profile);
+            runSpeed = shownHud.flySpeed;
+            run = Accumulator{};
+        }
+    } else if (runActive) {
+        FinishRun(nowUs, shownHud.flyState == FlyState::Finished ? "finished" : "cancelled");
+    }
+}
+
+// The simulation thread applied the clocks of a new profile (ClocksApplied): switch the vsync interval and the MSAA
+// target.
+void RenderTest::Impl::FollowProfileSwitch() {
+    const std::uint32_t seq = reconfigSeq.load(std::memory_order_acquire);
+    if (seq != seenReconfigSeq) {
+        seenReconfigSeq = seq;
+        const auto profile = static_cast<platform::ClockProfile>(reconfigProfile.load(std::memory_order_acquire));
+        const render::ProfileSettings s = render::SettingsFor(profile);
+        log->Write(
+            "PROFILE: render switch to %s: msaa %dx -> %dx, vsync interval %d -> %d (updateWorld every %d tick(s): "
+            "hook only)\n",
+            platform::ClockProfileName(profile), renderer.Samples(), s.msaaSamples, renderer.VsyncInterval(),
+            s.vsyncInterval, s.updateWorldEveryNthTick);
+        renderer.RequestReconfigure(s.msaaSamples, s.vsyncInterval);
+        reconfigureStarted = true;
+    }
 }
 
 void RenderTest::Frame() {
@@ -569,29 +875,45 @@ void RenderTest::Frame() {
     if (d.hud.Acquire()) {
         d.shownHud = d.hud.Front();
     }
+    d.FollowProfileSwitch();
     render::FrameHooks hooks;
     hooks.overlay = &Impl::OverlayThunk;
     hooks.user = &d;
     d.renderer.DrawFrame(d.exchange.Front(), hooks);
 
     const std::uint64_t now = platform::MonotonicMicros();
+    const render::FrameStats &st = d.renderer.Stats();
+    if (st.reconfiguring || d.renderer.Reconfiguring()) {
+        // Black frames of a switch are not measurements: start the windows again afterwards.
+        d.lastFrameUs = 0;
+        d.windowStartUs = 0;
+        d.second = Accumulator{};
+        return;
+    }
+    if (d.reconfigureStarted) {
+        d.reconfigureStarted = false;
+        d.switchBusy.store(false, std::memory_order_release);
+        d.log->Write("PROFILE: render switch done: msaa=%dx vsync_interval=%d\n", d.renderer.Samples(),
+                     d.renderer.VsyncInterval());
+        d.log->Flush();
+        d.lastFrameUs = now;
+        return;
+    }
+    d.TrackRun(now);
     if (d.lastFrameUs != 0) {
         const std::uint64_t frameUs = now - d.lastFrameUs;
-        ++d.windowFrames;
-        d.windowSumUs += frameUs;
-        if (frameUs > d.windowMaxUs) {
-            d.windowMaxUs = frameUs;
+        d.second.Add(frameUs, st, d.shownHud.floors);
+        if (d.runActive) {
+            d.run.Add(frameUs, st, d.shownHud.floors);
         }
     }
     d.lastFrameUs = now;
     if (d.windowStartUs == 0) {
         d.windowStartUs = now;
-    } else if (now - d.windowStartUs >= kHudSeconds * 1000000ull) {
-        d.LogStats(now);
+    } else if (now - d.windowStartUs >= kStatsIntervalUs) {
+        d.LogSecond(now);
         d.windowStartUs = now;
-        d.windowFrames = 0;
-        d.windowSumUs = 0;
-        d.windowMaxUs = 0;
+        d.second = Accumulator{};
     }
 }
 

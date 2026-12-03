@@ -53,6 +53,11 @@ class Scene {
     void FreeEntity(EntityId e); // children first (entity.cpp:57-60)
     void HideEntity(EntityId e); // bbblitz3d.cpp:1361-1365
     void ShowEntity(EntityId e); // bbblitz3d.cpp:1367-1372
+    // Render-only skip (M3 step 3.4, D-136): the entity and its subtree are left out of Publish() while it stays
+    // enabled for logic, collision and picking, which HideEntity would end. Not a Blitz command: it is the culling
+    // layer's way to say "not drawn this frame". Set it only on an entity whose whole subtree lies inside the bounds
+    // that were tested.
+    void SetRenderCulled(EntityId e, bool culled);
     // bbblitz3d.cpp:1374-1397. `global` keeps the world transform (the command default).
     void EntityParent(EntityId e, EntityId parent, bool global = true);
     EntityId GetParent(EntityId e) const;
@@ -117,6 +122,8 @@ class Scene {
     void Publish(Snapshot &out);
 
     int EntityCount() const { return used_; }
+    // Live cameras (the culling rules need to know that this camera is the only one, view_cull.h).
+    int CameraCount() const { return cameras_; }
 
   private:
     enum class Kind : std::uint8_t { Free, Pivot, Mesh, Sprite, Camera };
@@ -125,6 +132,7 @@ class Scene {
         Kind kind = Kind::Free;
         EntityId parent = kNoEntity, firstChild = kNoEntity, lastChild = kNoEntity, succ = kNoEntity, pred = kNoEntity;
         bool visible = true, enabled = true;
+        bool renderCulled = false; // SetRenderCulled
         int invalid = 0;
         core::b3d::Quat localRot;
         core::b3d::Vec3 localPos, localScl{1, 1, 1};
@@ -175,6 +183,7 @@ class Scene {
     TextureObject textures_[kMaxTextures];
     EntityId firstOrphan_ = kNoEntity, lastOrphan_ = kNoEntity;
     int used_ = 0;
+    int cameras_ = 0;
     std::uint32_t ambient_ = 0;
     std::uint32_t publishCount_ = 0;
 };

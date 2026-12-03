@@ -29,11 +29,11 @@ using ClockValues = std::array<int, std::size(kClocks)>;
 constexpr ClockValues kPerformance{444, 222, 222, 166};
 constexpr ClockValues kBatterySaver{333, 222, 111, 111};
 
+} // namespace
+
 const char *ClockProfileName(ClockProfile profile) {
     return profile == ClockProfile::BatterySaver ? "Battery saver" : "Performance";
 }
-
-} // namespace
 
 ClockProfile LoadAndLogClockProfile(Log &log) {
     const auto launchTimeUs = MonotonicMicros();
@@ -77,6 +77,18 @@ bool ApplyClockProfile(ClockProfile profile, const char *event, unsigned attempt
               verified ? "yes" : "no");
     log.Flush();
     return verified;
+}
+
+bool ApplyClockProfileWithRetry(ClockProfile profile, const char *event, Log &log) {
+    constexpr unsigned kMaxAttempts = 4; // Initial application plus up to three retries.
+    for (unsigned attempt = 1; attempt <= kMaxAttempts; ++attempt) {
+        if (ApplyClockProfile(profile, event, attempt, log)) {
+            return true;
+        }
+    }
+    log.Write("clock verification exhausted event=%s attempts=%u verified=no; continuing.\n", event, kMaxAttempts);
+    log.Flush();
+    return false;
 }
 
 } // namespace platform
