@@ -26,7 +26,7 @@
 //   Not ported (unused): EntityPick, CameraPick, EntityBox, CollisionSurface / Triangle, TFormPoint-style helpers.
 //
 // Fixed pools (nothing is allocated after the constructor): 32 collision rules, 512 collision records (two per
-// registered hit; at most 9 hits per mover and update, so 16 movers fit with room), the entity list of the scene
+// registered hit; at most 9 hits per mover and update, so 28 movers fit), the entity list of the scene
 // (1024).
 
 #include "core/b3d_geom.h"
