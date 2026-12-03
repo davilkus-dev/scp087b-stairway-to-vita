@@ -925,7 +925,8 @@ saver** (setting): ARM 333 / BUS 222 / GPU 111 / XBAR 111 MHz, 30 fps, no MSAA. 
 60 ticks a second (D-010); every profile is applied explicitly, read back and re-applied after resume. Tuning
 rule (plan §3): in M7 a mode's clocks may be lowered to the lowest step that still holds its target with at
 least 20 % headroom; clocks are never raised above stock. Render resolution 960x544. Measurements keep being
-recorded here (M3 step 3.3: 59.9 fps at 4x MSAA in the test room, D-135).
+recorded here (M3 step 3.3: 59.9 fps at 4x MSAA in the test room, D-135; M3 step 3.4: 59.9 fps at 4x MSAA over
+floors 0-60 with up to 5,436 triangles, Battery saver 30.0 fps, D-136).
 
 Target frame rate (60 vs 30 render with 60 Hz tick), CPU clock policy (default vs
 `scePowerSetArmClockFrequency(444)`), render resolution. Measure on hardware first; record
@@ -1017,6 +1018,18 @@ Details: [ARCHITECTURE.md](ARCHITECTURE.md#stacked-floors-culling-and-the-render
 **Open about this proposal:** whether 8 settle frames suffice and whether the black frames are acceptable (the owner sees
 it); whether the flicker noted in S-3 occurs during a switch; frame times in both profiles (none measured yet).
 
+**Hardware result (2026-12-03, Vita Slim, owner):** floors 0-60 and 200 placed and stable, nothing pops, door and
+label cubes in place; the test layout ends at floor 60 (expected: room choice and the transition and ending floors
+are M5). Both profiles, the live switch in both directions (four times) and pause/resume in both profiles work;
+`platform.log` shows every `profile-switch` and `resume` with `verified=yes`. The deploy check gives the clean
+"Vita USB storage not found" message with the Vita disconnected. Measured: Performance (4x MSAA, vsync 1) 59.9 fps in
+99 of 105 one-second samples while flying through the floors, up to 24 draws and 5,436 triangles with at most about
+9 floors drawn, worst second 53.9 fps (one 6.4 fps sample is the suspend); Battery saver (no MSAA, vsync 2) 30.0 fps
+in all 16 samples. The fly-through path was not run (no `FLY:` lines); the owner flew by hand.
+**Open finding:** the `MEM profile switch` lines suggest that MSAA does not come back after a live switch from Battery
+saver to Performance: the first 4x scene target took about 10,200 KiB of vitaGL VRAM, but every re-created "4x" target
+takes the same 4,080 KiB as the 1x target (TODO "MSAA after a live profile switch"). Start-up in Performance is not
+affected.
 
 ## Open — owner decides
 
