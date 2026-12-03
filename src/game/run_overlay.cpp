@@ -20,6 +20,8 @@ constexpr int kSensPromptShadowY = 41, kSensPromptY = 39;     // game.bb:910, 91
 constexpr int kSensShadowX = -84, kSensShadowY = 61;          // game.bb:915
 constexpr int kSensX = -81, kSensY = 59;                      // game.bb:917
 constexpr int kCantPauseX = -151, kCantPauseFromBottom = 150; // game.bb:1846
+constexpr int kDiedShadowX = -227, kDiedShadowY = -115;       // game.bb:5491 (the shadow of "YOU DIED")
+constexpr int kDiedX = -224, kDiedY = -118;                   // game.bb:5493
 // The prompts of the Vita are centred on the middle of the original's quit line (D-137 item 13): -111 + 198 / 2.
 constexpr int kPromptCentreX = -111 + 198 / 2;
 constexpr int kPromptShadowCentreX = kPromptCentreX - 3;
@@ -90,6 +92,27 @@ void RunOverlay::Draw(const RunHud &h) const {
             draw2d::Color(sensGrey, sensGrey, sensGrey);
             draw2d::Text(cx + kSensX, cy + kSensY, value);
         }
+    } else if (h.deathScreen) {
+        // game.bb:5489-5504: the death screen. "YOU DIED" in Pretext, then the two prompts in the HUD font, each as a
+        // dark shadow (Color 10,10,10) with the text 3 pixels up and to the right in the grey of PauseTimer.
+        const int grey = h.deathGrey;
+        draw2d::SetFont(pretext_); // 5489
+        draw2d::Color(10, 10, 10);
+        draw2d::Text(cx + kDiedShadowX, cy + kDiedShadowY, "YOU DIED");
+        draw2d::Color(grey, grey, grey);
+        draw2d::Text(cx + kDiedX, cy + kDiedY, "YOU DIED");
+
+        draw2d::SetFont(hud_); // 5495
+        // DEVIATION(D-123, D-138): "Press ESC to restart" and "Press SPACEBAR to quit" name the buttons of the Vita.
+        const char *lines[2] = {text("prompt.restart"), text("prompt.quit")};
+        const int shadowY[2] = {kContinueShadowY, kQuitShadowY};
+        const int y[2] = {kContinueY, kQuitY};
+        for (int k = 0; k < 2; ++k) {
+            draw2d::Color(10, 10, 10);
+            draw2d::Text(cx + kPromptShadowCentreX, cy + shadowY[k], lines[k], true, false);
+            draw2d::Color(grey, grey, grey);
+            draw2d::Text(cx + kPromptCentreX, cy + y[k], lines[k], true, false);
+        }
     } else if (h.cantPause) { // 1843-1848
         draw2d::SetFont(hud_);
         draw2d::Color(h.cantPauseGrey, h.cantPauseGrey, h.cantPauseGrey);
@@ -116,8 +139,20 @@ void RunOverlay::Draw(const RunHud &h) const {
                       static_cast<double>(h.colliderX), static_cast<double>(h.colliderY),
                       static_cast<double>(h.colliderZ), static_cast<double>(h.stamina),
                       h.staminaTimer > 0.0f ? " TIRED" : "", h.introtimer, h.gameStarted ? "  started" : "",
-                      h.killTimer > 0 ? "  KILLED (death screen is step 5.2)" : "");
+                      h.deathScreen ? "  DEAD" : (h.killTimer > 0 ? "  DYING" : ""));
         put(255, 255, 255);
+        // step 5.2: the enemies (Select + L preset, + R spawn, + Start kill) and the death state
+        std::snprintf(line, sizeof line, "ENEMIES %d/%d  killtimer %d  restarts %d  preset: %s", h.enemyCount,
+                      h.enemyCapacity, h.killTimer, h.restarts, h.enemyPreset);
+        put(255, 160, 160);
+        for (int k = 0; k < h.enemyShown; ++k) {
+            const EnemyHud &e = h.enemies[k];
+            std::snprintf(line, sizeof line, " %s#%d  %.2f %.2f %.2f  dist %.2f spd %.3f anim %.1f %s%s",
+                          e.current ? "*" : " ", e.handle, static_cast<double>(e.x), static_cast<double>(e.y),
+                          static_cast<double>(e.z), static_cast<double>(e.distance), static_cast<double>(e.speed),
+                          static_cast<double>(e.anim), e.dorotation ? "turns" : "fixed", e.seen ? " SEES" : "");
+            put(255, 200, 200);
+        }
         std::snprintf(line, sizeof line, "PAD L raw %u,%u dz %.2f,%.2f mag %.2f  R raw %u,%u dz %.2f,%.2f  moving %d",
                       static_cast<unsigned>(h.rawLX), static_cast<unsigned>(h.rawLY), static_cast<double>(h.leftX),
                       static_cast<double>(h.leftY), static_cast<double>(h.leftMag), static_cast<unsigned>(h.rawRX),
@@ -130,6 +165,9 @@ void RunOverlay::Draw(const RunHud &h) const {
         std::snprintf(line, sizeof line,
                       "Cross restart  Circle seed  Square section  Triangle hide   L+R+Triangle render test");
         draw2d::Text(8, GraphicsHeight() - step - 4, line);
+        std::snprintf(line, sizeof line,
+                      "L enemy preset  R spawn it 2.5 ahead (last: remove all; they kill on touch)  Start kill me");
+        draw2d::Text(8, GraphicsHeight() - 3 * step - 4, line);
     }
 }
 

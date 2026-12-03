@@ -11,6 +11,7 @@
 #include "engine/scene/vignette.h"
 #include "game/collision_types.h"
 #include "game/death.h"
+#include "game/death_loop.h"
 #include "game/enemies.h"
 #include "game/floor_placement.h"
 #include "game/game_audio.h"
@@ -19,6 +20,7 @@
 #include "game/glimpses.h"
 #include "game/player_loop.h"
 #include "game/resources.h"
+#include "game/scene_host.h"
 #include "game/sounds.h"
 #include "game/state.h"
 #include "game/teleport.h"
@@ -79,6 +81,22 @@ struct Run::Impl {
     bool cantPauseShown = false;
     int cantPauseGrey = 0;
     int floorsBuilt = 0;
+    // the death screen (game.bb:5482-5530): one pass of its loop every 20 ms (`Delay 20`), like the pause screen's
+    int deathAccum = 0;
+    bool deathQuitArmed = false; // DEVIATION(D-143, as D-142 item 9): the enter button must be up once before it quits
+    int restarts = 0;            // RestartGame calls of this run (the log and the HUD)
+    // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
+    // touch)
+    int enemyPreset = 0;
+    // timing diagnostics (console finding of step 5.2: one simulation stall of 2.8 s): the phases of a RestartGame in
+    // microseconds, and the slow ticks (over 50 ms) of the run
+    std::uint64_t restartT0 = 0;
+    std::uint64_t restartFreeUs = 0, restartMapUs = 0, restartSceneUs = 0, restartGlimpseUs = 0;
+    bool restartedThisTick = false;
+    int slowTicksLogged = 0;
+    int debugEnemies[kMaxEnemies] = {};
+    int debugEnemyCount = 0;
+    void DebugTouchKills();
 
     // --- the Host of player_loop.h over the scene, the audio and the RNG
     struct LoopHost {
@@ -110,6 +128,43 @@ struct Run::Impl {
         float CollisionY(int i) { return d.world->CollisionY(d.state.collider, i); }
     };
 
+    // The Host of death_loop.h (RestartGame, the death screen's passes) over the run: the scene host plus what only the
+    // run can do (the floor stack, the door and label, the map and the glimpse sprites, the published frame).
+    struct RunHost : SceneHost {
+        RunHost(Impl &impl, GameContext &g) : SceneHost(g), d(impl) {}
+        Impl &d;
+        // RenderWorld of the death screen's pass: the snapshot is taken in UpdateBlur, right after it, so that the
+        // renderer draws the frame and copies it into the blur history (the convention of PauseStep and the main loop).
+        void RenderWorld() {}
+        void UpdateBlur(float power) {
+            d.scene->UpdateBlur(power);
+            d.PublishFrame();
+        }
+        void FreeFloors() {
+            d.restartT0 = platform::MonotonicMicros(); // RestartGame starts here (game.bb:5349)
+            d.FreeFloorsOnly();
+        }
+        void FreeEnemyEmitter(scene::EntityId e) { FreeEntity(e); }
+        void FreeDoorAndLabel() { d.FreeDoorAndLabel(); }
+        void CreateMap() {
+            const std::uint64_t a = platform::MonotonicMicros();
+            d.restartFreeUs = a - d.restartT0; // everything freed before the new map
+            game::CreateMap(d.rng, d.section, d.state.plan);
+            const std::uint64_t b = platform::MonotonicMicros();
+            d.BuildFloors();
+            const std::uint64_t c = platform::MonotonicMicros();
+            d.restartMapUs = b - a;   // the plan: the Rand draws
+            d.restartSceneUs = c - b; // the scene: door, label, 168 floors and signs
+        }
+        void CreateGlimpses() {
+            const std::uint64_t a = platform::MonotonicMicros();
+            game::CreateGlimpses(d.rng, d.section, d.state.plan);
+            GameContext g = d.Context();
+            CreateGlimpseSprites(g);
+            d.restartGlimpseUs = platform::MonotonicMicros() - a;
+        }
+    };
+
     GameContext Context() { return GameContext{state, *scene, *world, floors, rng, audio, snd, res, cfg, log}; }
 
     ~Impl() {
@@ -126,6 +181,10 @@ struct Run::Impl {
 
     void ResetState();
     void TearDown();
+    void FreeFloorsOnly();
+    void FreeDoorAndLabel();
+    bool DeathPass(const GameInput &in);
+    void AfterKill(const GameInput &in);
     bool BuildFloors();
     void PublishFrame();
     void PauseStep(const GameInput &in);
@@ -150,9 +209,38 @@ void Run::Impl::ResetState() {
     state.vignette = vignette;
 }
 
-// What RestartGame does with the entities of the old run (game.bb:5349-5368), and for the debug restart also the door
-// and label cubes (DEVIATION(D-142): the original leaks a new pair at every CreateMap; two identical cubes in the same
-// place change nothing, and the entity pool of this port is finite).
+// The floors, signs and the door and label pair of the old run. The first part of what RestartGame frees
+// (game.bb:5349-5353: For room.FLOORS = Each FLOORS: FreeEntity room\mesh, room\sign) and, for the door and the label,
+// DEVIATION(D-142): the original leaks a new pair of cubes at every CreateMap; two identical cubes in the same place
+// change nothing, and the entity pool of this port is finite.
+void Run::Impl::FreeFloorsOnly() {
+    for (int n = 0; n <= kFloorAmount; ++n) {
+        const scene::EntityId e = floors.EntityOf(n);
+        if (e != scene::kNoEntity) {
+            world->SetPickWhenHidden(e, false);
+            audio.EntityFreed(*scene, e);
+            const scene::EntityId sign = floors.SignOf(n);
+            if (sign != scene::kNoEntity) {
+                audio.EntityFreed(*scene, sign);
+            }
+        }
+    }
+    floors.Clear(*scene);
+}
+
+void Run::Impl::FreeDoorAndLabel() {
+    for (const scene::EntityId e : {doorEntity, labelEntity}) {
+        if (e != scene::kNoEntity) {
+            audio.EntityFreed(*scene, e);
+            scene->FreeEntity(e);
+        }
+    }
+    doorEntity = labelEntity = scene::kNoEntity;
+    state.door = state.label = scene::kNoEntity;
+}
+
+// What a new run (the debug restart, Select + Cross) does with the entities of the old run: everything RestartGame
+// frees, plus the channels. RestartGame itself (a death) is death_loop.h.
 void Run::Impl::TearDown() {
     if (!ready) {
         return;
@@ -167,8 +255,8 @@ void Run::Impl::TearDown() {
         scene->FreeEntity(state.objects[k].mesh);
     }
     state.objects.Clear();
-    for (int k = 0; k < state.enemies.Size(); ++k) {
-        const Enemy &e = state.enemies[k];
+    for (int h = state.enemies.First(); h >= 0; h = state.enemies.Next(h)) {
+        const Enemy &e = *state.enemies.Get(h);
         audio.EntityFreed(*scene, e.obj);
         scene->FreeEntity(e.obj);
         audio.EntityFreed(*scene, e.collider);
@@ -177,16 +265,8 @@ void Run::Impl::TearDown() {
         scene->FreeEntity(e.soundemitter);
     }
     state.enemies.Clear();
-    for (int n = 0; n <= kFloorAmount; ++n) {
-        const scene::EntityId e = floors.EntityOf(n);
-        if (e != scene::kNoEntity) {
-            world->SetPickWhenHidden(e, false);
-        }
-    }
-    floors.Clear(*scene);
-    scene->FreeEntity(doorEntity);
-    scene->FreeEntity(labelEntity);
-    doorEntity = labelEntity = scene::kNoEntity;
+    FreeFloorsOnly();
+    FreeDoorAndLabel();
     audio.StopChannel(state.MusicChannel);
     audio.StopChannel(state.SoundChannel);
     audio.StopChannel(state.ChaseChannel);
@@ -275,6 +355,11 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     seedForced = forced;
     ticks = 0;
     pauseAccum = 0;
+    deathAccum = 0;
+    deathQuitArmed = false;
+    slowTicksLogged = 0;
+    restarts = 0;
+    debugEnemyCount = 0;
     startHit = false;
     quitArmed = false;
     quitRequested = false;
@@ -408,6 +493,24 @@ void Run::Impl::Tick(const GameInput &in) {
     ++ticks;
     startHit = startHit || in.pauseHit;
 
+    // 5482-5530: the iteration is inside Kill's death-screen loop. Only the loop's pass runs (one per 20 ms); the pass
+    // that ends in a restart goes on with the rest of the iteration, the code after `If KillTimer>0 Then Kill()` (1283
+    // on).
+    if (s.DeathScreen) {
+        deathAccum += 50; // 50 per 1/60 s; a pass costs 60: 50 passes per second (Delay 20)
+        bool goOn = false;
+        if (deathAccum >= 60) {
+            deathAccum -= 60;
+            goOn = DeathPass(in);
+        }
+        if (!goOn) {
+            audio.EndTick();
+            return;
+        }
+        AfterKill(in);
+        return;
+    }
+
     // 870-885: the match lights up. The pause loop of 887-934 runs INSIDE one iteration, after this block, so a pause
     // runs it once (on its first tick) and the loop's own passes do not.
     if (!(s.IsPaused && pauseLoopEntered)) {
@@ -465,10 +568,87 @@ void Run::Impl::Tick(const GameInput &in) {
     // 1264-1267
     UpdateFloors(g);
     UpdateGlimpses(g);
+    DebugTouchKills();
     // 1269
     if (s.KillTimer > 0) {
         Kill(g);
+        if (s.DeathScreen) { // 5480-5482: the loop's first pass runs at once, the next ones every 20 ms
+            deathAccum = 0;
+            deathQuitArmed = !in.quitHeld;
+            if (!DeathPass(in)) {
+                audio.EndTick();
+                return;
+            }
+        }
     }
+    AfterKill(in);
+}
+
+// DEBUG (step 5.2): nothing in UpdateEnemies kills the player, the events do (`If
+// Distance2(EntityX(CurrEnemy\collider), ...) < 0.8 Then KillTimer = max(KillTimer, 1)`, game.bb:4896 and a dozen
+// more). Until they are ported (steps 5.3 and 5.4) the enemies of the debug spawner (Select + R) kill the player the
+// same way, right after UpdateFloors / UpdateGlimpses, where the events run. Not original logic: the owner sees the
+// kill, the death screen and the restart without waiting for an event.
+void Run::Impl::DebugTouchKills() {
+    GameState &s = state;
+    int kept = 0;
+    for (int k = 0; k < debugEnemyCount; ++k) {
+        const Enemy *e = EnemyOf(s, debugEnemies[k]);
+        if (e == nullptr) {
+            continue; // deleted: forget it
+        }
+        debugEnemies[kept++] = debugEnemies[k];
+        const float dist = core::blitz::Distance2(scene->EntityX(e->collider), scene->EntityY(e->collider),
+                                                  scene->EntityZ(e->collider), scene->EntityX(s.collider),
+                                                  scene->EntityY(s.collider), scene->EntityZ(s.collider));
+        if (dist < 0.8f && s.KillTimer == 0) {
+            s.KillTimer = 1; // KillTimer = max(KillTimer, 1) with KillTimer = 0
+            log.Write("GAME: debug enemy #%d touched the player (Distance2 %.2f < 0.8): KillTimer = 1", debugEnemies[k],
+                      static_cast<double>(dist));
+        }
+    }
+    debugEnemyCount = kept;
+}
+
+// One pass of the death screen's loop (game.bb:5482-5530, death_loop.h) with the keys of this tick. True when the pass
+// restarted the game (RestartGame ran, KillTimer is 0) and the rest of the iteration follows; false while the screen
+// goes on and after a quit.
+bool Run::Impl::DeathPass(const GameInput &in) {
+    GameContext g = Context();
+    RunHost host(*this, g);
+    if (!in.quitHeld) {
+        deathQuitArmed = true;
+    }
+    const bool keyHit = KeyHitStart();
+    const bool quitKey = in.quitHeld && deathQuitArmed;
+    const DeathStep result = DeathScreenPass(state, host, snd, section, cfg.Brightness, keyHit, quitKey);
+    if (result == DeathStep::Quit) { // 5527 If KeyDown(57) Then End: QUIT = False, the host decides (M6: the main menu)
+        state.QUIT = false;
+        quitRequested = true;
+        return false;
+    }
+    if (result == DeathStep::Restarted) {
+        ++restarts;
+        deathAccum = 0;
+        restartedThisTick = true;
+        const std::uint64_t total = platform::MonotonicMicros() - restartT0;
+        log.Write("GAME: restart #%d took %.1f ms (free %.1f, CreateMap %.1f, glimpses %.1f, scene %.1f)", restarts,
+                  static_cast<double>(total) / 1000.0, static_cast<double>(restartFreeUs) / 1000.0,
+                  static_cast<double>(restartMapUs) / 1000.0, static_cast<double>(restartGlimpseUs) / 1000.0,
+                  static_cast<double>(restartSceneUs) / 1000.0);
+        log.Write("GAME: restart #%d (RestartGame, game.bb:5348) section=%s floors=%d glimpses=%d entities=%d "
+                  "player_floor=%d started=%d",
+                  restarts, SectionName(section), floorsBuilt, state.glimpses.Size(), scene->EntityCount(),
+                  state.PlayerFloor, state.GameStarted ? 1 : 0);
+        LogActs();
+        return true;
+    }
+    return false;
+}
+
+// The rest of one iteration, from the line after `If KillTimer>0 Then Kill()` (game.bb:1271) to the end of the loop.
+void Run::Impl::AfterKill(const GameInput &in) {
+    GameState &s = state;
     // 1283: If DoRender Then UpdateWorld : RenderWorld
     const bool renderedThisTick = doRender;
     if (doRender) {
@@ -476,6 +656,7 @@ void Run::Impl::Tick(const GameInput &in) {
     }
     // 1285-1302 comes right after RenderWorld; the snapshot is taken after it so that it carries this tick's UpdateBlur
     // (the renderer draws the frame, then copies it into the blur history).
+    LoopHost host{*this};
     BlurByState(s, host);
     if (renderedThisTick) {
         PublishFrame();
@@ -610,7 +791,25 @@ void Run::Tick(const GameInput &input) {
     if (!impl_->ready || impl_->suspended) {
         return;
     }
-    impl_->Tick(input);
+    Impl &d = *impl_;
+    d.restartedThisTick = false;
+    const std::uint64_t t0 = platform::MonotonicMicros();
+    d.Tick(input);
+    const std::uint64_t us = platform::MonotonicMicros() - t0;
+    if (us > 50000) { // a tick of the simulation over 50 ms (the budget is 16.7 ms): where the stalls are
+        if (d.slowTicksLogged < 20) {
+            ++d.slowTicksLogged;
+            const char *state = d.restartedThisTick     ? "restart"
+                                : d.state.DeathScreen   ? "death screen"
+                                : d.state.KillTimer > 0 ? "dying"
+                                                        : "alive";
+            d.log.Write("GAME: slow tick %.1f ms at tick %u (state: %s, enemies %d)", static_cast<double>(us) / 1000.0,
+                        static_cast<unsigned>(d.ticks), state, d.state.enemies.Size());
+        } else if (d.slowTicksLogged == 20) {
+            ++d.slowTicksLogged;
+            d.log.Write("GAME: slow tick lines stop here (20 per run)");
+        }
+    }
 }
 
 void Run::SetSuspended(bool suspended) {
@@ -647,6 +846,114 @@ void Run::DebugJumpToFloor(int floor) {
     GameContext g = d.Context();
     TeleportToFloor(g, floor);
     d.log.Write("GAME: debug jump to floor %d (TeleportToFloor, game.bb:5537)", floor);
+}
+
+// --- the debug tools of step 5.2 (simulation thread). The presets are the enemies of the original's events: texture
+// and speed as `CreateEnemy(...) : CurrEnemy\speed = ...` set them (game.bb:3006 mental 0.013, 3158 mental 0.035, 4604
+// and 4738 173 still, 3677 clothwander, 5158 eyekiller, 4253 unknown, 4882 173 0.01); the last entry removes every
+// enemy.
+namespace {
+struct EnemyPreset {
+    const char *name;
+    scene::TextureId GameResources::*texture; // nullptr member: not an enemy (the "remove all" entry)
+    float speed;
+    bool removeAll;
+};
+const EnemyPreset kEnemyPresets[] = {
+    {"mental 0.013 (slow)", &GameResources::mental, 0.013f, false},
+    {"mental 0.035 (fast)", &GameResources::mental, 0.035f, false},
+    {"mental 0.0 (still, idle anim)", &GameResources::mental, 0.0f, false},
+    {"173 0.0 (still)", &GameResources::tex173, 0.0f, false},
+    {"173 0.01 (trick)", &GameResources::tex173, 0.01f, false},
+    {"173 0.035 (charge)", &GameResources::tex173, 0.035f, false},
+    {"eyekiller 0.0", &GameResources::eyekiller, 0.0f, false},
+    {"clothwander 0.0", &GameResources::clothwandertex, 0.0f, false},
+    {"unknown 0.01", &GameResources::unknownTex, 0.01f, false},
+    {"REMOVE ALL ENEMIES", nullptr, 0.0f, true},
+};
+constexpr int kEnemyPresetCount = static_cast<int>(sizeof(kEnemyPresets) / sizeof(kEnemyPresets[0]));
+} // namespace
+
+const char *Run::DebugEnemyPresetName() const {
+    return kEnemyPresets[impl_->enemyPreset].name;
+}
+
+void Run::DebugNextEnemyPreset() {
+    Impl &d = *impl_;
+    d.enemyPreset = (d.enemyPreset + 1) % kEnemyPresetCount;
+    d.log.Write("GAME: debug enemy preset: %s", kEnemyPresets[d.enemyPreset].name);
+}
+
+// Select + R: makes the enemy of the preset 2.5 units in front of the player at the level of the player's feet (the
+// events place theirs at FloorY - 0.5, CreateEnemy adds 0.2), or removes them all. It goes through CreateEnemy, so the
+// enemy is the original's in every respect, including the first-tick animation quirk.
+void Run::DebugSpawnEnemy() {
+    Impl &d = *impl_;
+    if (!d.ready) {
+        return;
+    }
+    GameContext g = d.Context();
+    const EnemyPreset &preset = kEnemyPresets[d.enemyPreset];
+    if (preset.removeAll) {
+        int n = 0;
+        for (int h = d.state.enemies.First(); h >= 0;) {
+            const int next = d.state.enemies.Next(h);
+            DeleteEnemy(g, h);
+            ++n;
+            h = next;
+        }
+        d.log.Write("GAME: debug: %d enemies removed", n);
+        return;
+    }
+    // a pivot 2.5 units ahead of the collider along its yaw (MoveEntity is along the entity's own axes)
+    const scene::EntityId probe = d.scene->CreatePivot();
+    if (probe == scene::kNoEntity) {
+        d.log.Write("GAME: debug spawn: no entity left");
+        return;
+    }
+    d.scene->PositionEntity(probe, d.scene->EntityX(d.state.collider), d.scene->EntityY(d.state.collider),
+                            d.scene->EntityZ(d.state.collider));
+    d.scene->RotateEntity(probe, 0.0f, d.scene->EntityYaw(d.state.collider), 0.0f);
+    d.scene->MoveEntity(probe, 0.0f, 0.0f, 2.5f);
+    const float x = d.scene->EntityX(probe), z = d.scene->EntityZ(probe);
+    d.scene->FreeEntity(probe);
+    // The height. The player's collider stands 0.724 above the floor, so `EntityY(collider) - 0.5` put the enemy's
+    // ellipsoid (y radius 0.5) 0.276 INTO the floor, where Blitz's sweep ignores the plane (collision.cpp:205). The
+    // events use FloorY - 0.5 with FloorY = -1-(PlayerFloor-1)*2 (game.bb:2893, 4383). Here: pick straight down from
+    // FloorY + 0.5 over the spawn point and put the collider 0.5 + 0.01 above the surface, so its bottom is 1 cm above
+    // it (also on stairs); CreateEnemy adds 0.2 itself. On a miss: FloorY - 0.5 as the events do. DEBUG ONLY:
+    // CreateEnemy is the original's.
+    const float floorY = static_cast<float>(-1 - (d.state.PlayerFloor - 1) * 2);
+    float y = floorY - 0.5f;
+    const char *how = "FloorY-0.5 (the pick missed)";
+    if (d.world->LinePick(x, floorY + 0.5f, z, 0.0f, -3.0f, 0.0f) != scene::kNoEntity) {
+        y = (d.world->PickedY() + 0.5f + 0.01f) - 0.2f;
+        how = "PickedY+0.5+0.01";
+    }
+    const int h = CreateEnemy(g, x, y, z, g.res.*(preset.texture));
+    Enemy *e = EnemyOf(d.state, h);
+    if (e != nullptr) {
+        e->speed = preset.speed;
+        d.state.CurrEnemy = h; // CurrEnemy = CreateEnemy(...) as the events do
+        if (d.debugEnemyCount < kMaxEnemies) {
+            d.debugEnemies[d.debugEnemyCount++] = h; // kills on touch (DebugTouchKills)
+        }
+        d.log.Write("GAME: debug spawn %s at %.2f %.2f %.2f, collider y %.3f = %s, FloorY %.1f (enemies %d of %d)",
+                    preset.name, static_cast<double>(x), static_cast<double>(y), static_cast<double>(z),
+                    static_cast<double>(d.scene->EntityY(e->collider)), how, static_cast<double>(floorY),
+                    d.state.enemies.Size(), HandlePool<Enemy, kMaxEnemies>::Capacity());
+    }
+}
+
+// Select + Start: the fall death's own line, `KillTimer = max(1, KillTimer)` (game.bb:1238), so the whole death
+// follows: the camera falls, the red fade, YOU DIED, the restart.
+void Run::DebugKill() {
+    Impl &d = *impl_;
+    if (!d.ready || d.state.KillTimer > 0) {
+        return;
+    }
+    d.state.KillTimer = core::blitz::ToInt(core::blitz::Max(1.0f, static_cast<float>(d.state.KillTimer)));
+    d.log.Write("GAME: debug kill (KillTimer = max(1, KillTimer), game.bb:1238)");
 }
 
 void Run::DebugSetHudShown(bool shown) {
@@ -705,6 +1012,32 @@ void Run::FillHud(RunHud &out) const {
     out.tick = d.ticks;
     out.floorsBuilt = d.floorsBuilt;
     out.glimpses = s.glimpses.Size();
+    // step 5.2: the death screen and the enemies
+    out.deathScreen = s.DeathScreen;
+    out.deathGrey = s.PauseTimer;
+    out.restarts = d.restarts;
+    out.enemyCount = s.enemies.Size();
+    out.enemyCapacity = HandlePool<Enemy, kMaxEnemies>::Capacity();
+    out.enemyPreset = kEnemyPresets[d.enemyPreset].name;
+    out.enemyShown = 0;
+    if (d.scene != nullptr && s.collider != scene::kNoEntity) {
+        const float cx = out.colliderX, cy = out.colliderY, cz = out.colliderZ;
+        int index = 0;
+        for (int h = s.enemies.First(); h >= 0 && out.enemyShown < kHudEnemies; h = s.enemies.Next(h), ++index) {
+            const Enemy &e = *s.enemies.Get(h);
+            EnemyHud &line = out.enemies[out.enemyShown++];
+            line.handle = h;
+            line.x = d.scene->EntityX(e.collider);
+            line.y = d.scene->EntityY(e.collider);
+            line.z = d.scene->EntityZ(e.collider);
+            line.distance = core::blitz::Distance2(line.x, line.y, line.z, cx, cy, cz);
+            line.speed = e.speed;
+            line.anim = d.scene->AnimTime(e.obj);
+            line.dorotation = e.dorotation != 0;
+            line.seen = e.playerlastseen != 0;
+            line.current = h == s.CurrEnemy;
+        }
+    }
 }
 
 } // namespace game

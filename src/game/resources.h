@@ -9,6 +9,7 @@
 //     g.res.set->FindMesh("gfx/map/radio.x.m")
 // and make their own Scene textures with AddTexture where the original called LoadTexture.
 
+#include "engine/anim/skin_model.h"
 #include "engine/scene/scene.h"
 #include "game/floor_stack.h"
 #include "game/game_log.h"
@@ -34,6 +35,13 @@ struct GameResources {
     scene::TextureId doorTexture = scene::kNoTexture, labelTexture = scene::kNoTexture, fogTexture = scene::kNoTexture;
     // The shared sign: gfx/sign.jpg (flags of a never-mipmapped canvas, game/floor_sign.h) and its glyph font.
     SignResources sign;
+    // 2018: LoadAnimMesh("GFX\\npc\\mental.b3d"): the one skinned mesh of CreateEnemy (the pack entry
+    // `gfx/npc/mental.b3d.h`), its geometry (the rest-pose box EntityInView tests, D-139) and the skin model that
+    // Scene::LoadAnimMesh gives every enemy an animator of. Shared by all enemies; nothing is copied.
+    const render::Mesh *mentalMesh = nullptr;
+    const anim::SkinModel *mentalSkin =
+        nullptr; // mentalMesh->skinModel (resources.cpp reads it: no render header here)
+    scene::ModelGeometry mentalGeometry;
     // Blitz CreateCube (the door, the label, the signs, CreateObject): made by the Run, owned by it.
     const render::Mesh *cube = nullptr;
     scene::ModelGeometry cubeGeometry;

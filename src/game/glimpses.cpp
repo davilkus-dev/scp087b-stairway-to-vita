@@ -1,5 +1,8 @@
 #include "game/glimpses.h"
 
+#include "game/enemy_loop.h"
+#include "game/scene_host.h"
+
 namespace game {
 
 // game.bb:2129-2135.
@@ -28,7 +31,10 @@ void CreateGlimpseSprites(GameContext &g) {
     }
 }
 
-// game.bb:2137-2155 UpdateGlimpses. M5 step 5.1: stub (the call site is in game/run.cpp, in the original's place).
-void UpdateGlimpses(GameContext &) {}
+// game.bb:2137-2155 UpdateGlimpses; the call site is the main loop at 1266 (game/run.cpp).
+void UpdateGlimpses(GameContext &g) {
+    SceneHost host(g);
+    UpdateGlimpses(g.s, host, g.snd); // enemy_loop.h
+}
 
 } // namespace game
