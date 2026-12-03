@@ -86,7 +86,7 @@ void SoundTest::PlaySelected(scene::Scene &scene, bool loop, LogQueue &queue) {
         channel = sounds_->EmitSound(sound, scene, fixed_);
     }
     last_[selected_] = channel;
-    std::snprintf(lastAction_, sizeof lastAction_, "%s %s: channel %d%s", loop ? "loop+play" : "play", info->name,
+    std::snprintf(lastAction_, sizeof lastAction_, "%s %.63s: channel %d%s", loop ? "loop+play" : "play", info->name,
                   channel, channel == 0 ? " (REFUSED)" : "");
     queue.Push("SOUNDTEST: %s %s via %s channel=%d playing=%d", loop ? "LoopSound+play" : "play", info->name,
                info->is3d ? "EmitSound" : "PlaySound", channel, engine_->ChannelPlaying(channel) ? 1 : 0);
@@ -242,8 +242,11 @@ void SoundTest::Tick(TestInput &in, scene::Scene &scene, LogQueue &queue) {
                 const float current = static_cast<float>(engine_->Bank().Info(sound)->defaultVolume255) / 255.0f;
                 const float next = std::max(0.0f, std::min(1.0f, current + step));
                 engine_->SoundVolume(sound, next);
-                std::snprintf(lastAction_, sizeof lastAction_, "SoundVolume %s %.2f (next plays only)",
-                              engine_->Bank().Info(sound)->name, static_cast<double>(next));
+                // Integers and a bounded name only: every field has a known maximum, so the line always fits
+                // lastAction_ (a %f of a double has none, which GCC reports as -Wformat-truncation).
+                std::snprintf(lastAction_, sizeof lastAction_, "SoundVolume %.63s %u/255 (next plays only)",
+                              engine_->Bank().Info(sound)->name,
+                              static_cast<unsigned>(engine_->Bank().Info(sound)->defaultVolume255));
                 queue.Push("SOUNDTEST: SoundVolume %s %.2f -> default %u/255", engine_->Bank().Info(sound)->name,
                            static_cast<double>(next), engine_->Bank().Info(sound)->defaultVolume255);
             }
@@ -327,10 +330,13 @@ void SoundTest::BuildHud(scene::Scene &scene) {
     for (int row = 0; row < static_cast<int>(kListRows) && first + row <= count; ++row) {
         const int id = first + row;
         const audio::SoundInfo *info = bank.Info(static_cast<audio::SoundId>(id));
-        char length[16];
+        char length[24];
         if (info->pcm) {
-            std::snprintf(length, sizeof length, "%5.2fs",
-                          static_cast<double>(info->frames) / static_cast<double>(info->rate));
+            // seconds with two decimals from integers (a %f of a double has no known maximum width)
+            const std::uint32_t whole = info->frames / info->rate;
+            const std::uint32_t hundredths =
+                static_cast<std::uint32_t>(static_cast<std::uint64_t>(info->frames % info->rate) * 100u / info->rate);
+            std::snprintf(length, sizeof length, "%2u.%02us", whole, hundredths);
         } else {
             std::snprintf(length, sizeof length, "   ogg");
         }
@@ -342,7 +348,7 @@ void SoundTest::BuildHud(scene::Scene &scene) {
     plain(kWhite, "Up/Down select  Left/Right page  Cross play (2d PlaySound / 3d EmitSound)  Circle StopChannel");
     plain(kWhite, "R+Cross LoopSound+play  Square circle emitter  Triangle ring  L+Square music fade  Select stale");
     plain(kWhite, "R+Left/Right SoundVolume  R+Down SetGamePaused  sticks move and turn the listener  Start profile");
-    line(kGreen, "last: %s", lastAction_);
+    line(kGreen, "last: %.100s", lastAction_);
     line(kYellow, "circle %s ring %s (%.0f u) angle %.0f emits %u channel %d playing %d", circling_ ? "ON" : "off",
          farRing_ ? "far" : "near", static_cast<double>(farRing_ ? kFarRadius : kNearRadius),
          static_cast<double>(angle_ * 360.0f / kTwoPi), circleEmits_, circleChannel_,

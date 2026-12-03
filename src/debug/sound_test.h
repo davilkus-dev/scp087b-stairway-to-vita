@@ -105,7 +105,7 @@ class SoundTest {
     bool pinLogged_ = false;
     std::uint32_t ticks_ = 0;
     audio::EngineStats lastStats_;
-    char lastAction_[96] = "";
+    char lastAction_[160] = ""; // the longest line is under 110 bytes (a 63-byte name at most)
     SoundHud hud_;
 };
 

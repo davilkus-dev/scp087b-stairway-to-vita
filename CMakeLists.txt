@@ -130,9 +130,12 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 # (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/system_settings.cpp (the enter button, M3 step 3.5). All are
 # VitaSDK stubs, as the other Sce*_stub libraries.
 # M4 step 4.3: soloud and SceAudio_stub, the VitaSDK package named in docs/STACK.md (nothing vendored); m for SoLoud's maths.
-target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl pthread SceKernelThreadMgr_stub
+# ORDER MATTERS (static link): libsoloud.a (soloud_thread.o) and libstdc++.a need pthread_* symbols, and the linker resolves a
+# symbol only from archives that come AFTER the one asking for it. So `pthread` comes after `soloud`, and
+# SceKernelThreadMgr_stub after `pthread` (VitaSDK's pthread uses it). The platform probe links `soloud pthread m` the same way.
+target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl
   ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub
-  soloud SceAudio_stub m)
+  soloud SceAudio_stub pthread SceKernelThreadMgr_stub m)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)
