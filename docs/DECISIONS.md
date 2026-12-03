@@ -1028,10 +1028,9 @@ saver to Performance: the first 4x scene target took about 10,200 KiB of vitaGL 
 takes the same 4,080 KiB as the 1x target (TODO "MSAA after a live profile switch"). Start-up in Performance is not
 affected.
 
-## Proposed
-
 ### D-137 The 2D layer, screen effects and the Vita prompts (M3 step 3.5)
-Proposed by the M3 worker. **Nothing of it has been built or run**: the code is syntax-checked with the host `clang++`
+Proposed by the M3 worker and **accepted by the owner on 2026-12-03** after the hardware pass below, including
+button-symbol option B (generated symbols in the HUD atlas) and the 2D layer drawn after the gamma pass.
 against the Vita headers and the vitaGL sources, and its rules are checked on the host by `tests/test_draw2d.py`,
 `tests/test_fonts.py`, `tests/test_textures.py`, `tests/test_loader_port.py` and a throwaway C++ harness that is not in
 the repository (D-110). It applies D-010, D-012, D-015, D-101, D-105, D-106, D-116, D-123 (accepted, option A), D-126,
@@ -1138,6 +1137,19 @@ gamma.
 game); the look of the blur trails at the preset powers; whether the symbol B is readable; whether the MSAA memory
 numbers are as item 16 expects.
 
+**Hardware result (2026-12-03, Vita Slim, owner):** the overlay page works: PAUSED / YOU DIED, the prompts,
+`scpdone.jpg` with the new prompt in both languages, the loading screen, the blur presets, fades, flash and gamma.
+`boot.log`: `SYSTEM: enter button Cross (read from the system, status 0)`, both string files ok, no `FAIL`;
+306 one-second samples at 59.9 fps. **MSAA after a live switch is verified:** every re-created 4x target
+measured 10,200 KiB after its first frame, equal to the estimate (colour 2,040 + 4x depth 8,160); 1x targets
+4,080 KiB. The 3.4 reading was taken before vitaGL made the 4x depth buffer. The owner also confirmed that
+pause/resume keeps the profile's MSAA state. Noted for the next batch: the pause line "Press ESC to continue"
+(`game.bb:901-903`) looks wrong on the Vita (TODO).
+
+## Proposed
+
+None at the moment (2026-12-03).
+
 ## Open — owner decides
 
-None at the moment (2026-12-02).
+None at the moment (2026-12-03).

@@ -84,22 +84,6 @@ game fully (LiveArea, hold and drag the page off) before deploying; if C1-2755-9
 restart the Vita first. If it ever happens after a restart, collect the build log, `arm-vita-eabi-nm -u` of
 `game.elf` and a Vita3K log before changing code.
 
-## MSAA after a live profile switch (found 2026-12-03, M3 step 3.4 logs; M3 step 3.5 diagnosis)
-In the owner's run, the first Performance scene target (4x MSAA) used about 10,200 KiB of vitaGL VRAM, but each target
-re-created by a live switch Battery saver -> Performance used about 4,080 KiB, the same as the 1x Battery saver
-target, although the log said `msaa=4x`.
-**Step 3.5 finding (static analysis of our vitaGL build, nothing measured):** the multisampled depth buffer of a
-framebuffer object is allocated lazily at the first scene begun on it (`gxm.c:693`, `init_depth_stencil_buffer`), so the
-4,080 KiB measured right after creation does not include the 4x depth buffer (8,160 KiB); the 10,200 KiB of the first
-target was measured after its first frame. The code path shows no defect, so the "lost MSAA" may be a measuring artifact.
-vitaGL has no `GL_SAMPLES` query. The renderer now logs `SCENE: target check (start | profile switch): requested Nx ...
-measured X KiB, estimated Y KiB` after the **first drawn frame** on every new target (D-137 item 16).
-**Owner check:** switch Battery saver -> Performance on the console; expect `measured` near 10,200 KiB (plus 4,080 KiB at
-start-up for the blur history, whose depth is made at its first copy) and look at polygon edges before and after the switch.
-**Proposed rule if the log still shows the 1x number:** the sample count applies at the next launch only, the Settings
-menu says so; no second backend, no fallback. Not urgent (the setting changes only from the Settings menu, M6), but
-decide before release.
-
 ## Post-port improvements over the original (owner, 2026-12-03; decide later)
 Not part of the faithful port (D-126): built after the game behaves like the original, each with its own
 decision entry and the owner's test. Listed also in plan §21.
