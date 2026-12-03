@@ -6,7 +6,7 @@ meant to be reused later for SCP – Containment Breach. PS Vita only, tested in
 on hardware. Stack (docs/STACK.md): vitaGL, SoLoud, direct Vita APIs, offline-converted assets
 (DXT textures, own mesh format, baked bitmap fonts, original Ogg audio). Current stage: M1 done (boot, fixed 60 Hz tick, input, pause/resume, clock profiles,
 Blitz primitives); M2 done (asset pipeline, packs in the VPK, tested on hardware); M3 done (engine rendering, tested on
-hardware); engine physics (M4) next.
+hardware); M4 done (collisions, animation and GPU skinning, engine audio, tested on hardware); game logic (M5) next.
 
 ## HARD RULES — never break these. If a task seems to need one broken, STOP and ask the owner.
 

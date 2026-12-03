@@ -125,7 +125,7 @@ Movement stays digital as the original (plan §17: speed never scales with tilt)
 direction counts. This replaces the plan's configurable "Stick dead zone small/medium/large" setting (plan §15
 settings table, §19 `deadZone` field).
 
-## Engine audio follow-ups (M4 step 4.3, D-141 Proposed; added by the worker, 2026-12-03)
+## Engine audio follow-ups (M4 step 4.3, D-141 accepted, passed on the Vita; added by the worker, 2026-12-03)
 
 - **Ear test decides, after the owner has run the step:** the 3D model assumptions A1-A9 of D-141 (the direction-to-pan curve, doppler off, the 2D versus 3D
   level at the centre); the four `PlaySound` calls of 3D sounds (OB-014, `kPlain3dAtOrigin` in `engine/audio/audio.cpp`);

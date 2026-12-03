@@ -524,7 +524,7 @@ floor=<n> room=<mesh> no floor under the landing (pick down 40 from y=<y> hit fl
 that other floor (`at` then differs from `floor+1`). `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
 handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
 
-## Engine audio (M4 step 4.3, D-141 Proposed)
+## Engine audio (M4 step 4.3, D-141 accepted)
 
 **Not built, not run on a Vita.** Syntax-checked with the host clang against hand-written SoLoud declarations
 (`tests/syntax_stubs/`, with the signatures of the package's pinned SoLoud commit as the maintainer checked them; not the package headers); the rules are tested on the host through a Python twin

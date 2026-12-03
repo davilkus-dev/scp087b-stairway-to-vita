@@ -64,7 +64,7 @@ long-term target. SCP-087-B is the first game on it.
   decoding (built-in stb_vorbis) and streaming (`WavStream`), with an official VitaSDK sample.
   The packaged OpenAL Soft is 1.19.1 (2018) plus an out-of-tree Vita patch and would still need
   a separate Vorbis decoder and our own streaming.
-- Mapping of the Blitz/FMOD 3 features the game uses (as built in M4 step 4.3, D-141 Proposed; **not built or run yet**):
+- Mapping of the Blitz/FMOD 3 features the game uses (as built in M4 step 4.3, D-141 accepted, passed on the Vita):
 
 | Blitz3D | SoLoud / engine |
 |---|---|
