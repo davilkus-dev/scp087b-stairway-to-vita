@@ -791,7 +791,7 @@ vertices**, tested in the mesh's own space (`meshmodel.cpp:129-131, 213-217`). P
 that box (at frame 150 the model is up to y = 13.6 against 9.6 at rest), so the original can cull a
 visible enemy; the engine decides whether to copy that or use a larger box (plan 9).
 
-#### At run time (M4 step 4.2, D-140 Proposed)
+#### At run time (M4 step 4.2, D-140 accepted)
 
 The engine reads the skin section into an `anim::SkinModel` at load (`engine/anim/skin_model.cpp`: the node table, the 36 objects with their inverse bind transforms and
 the three key arrays; 105,108 bytes in RAM; the raw section is not kept). One instance per enemy (`anim::AnimInstance`: one float, `_time`) builds its bone matrices on the
