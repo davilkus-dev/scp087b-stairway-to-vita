@@ -115,6 +115,14 @@ decision entry and the owner's test. Listed also in plan §21.
    distance, and the port keeps that (D-138 items 2-3). After the port: sample the sign texture and the glyph atlas
    trilinear (both already carry mips; the atlas is bleed-free to level 3). Plan §21.
 
+4. **The blur must not build up while the game is paused (owner, 2026-12-03).** In the original the pause screen keeps accumulating the
+   motion blur: the longer the game stays paused, the stronger the blur, and on resume it is very heavy and fades back to normal over
+   time. The port does the same for now (exactly as the original, D-142 item 9). The lines: the pause loop (`game.bb:887-934`) calls
+   `UpdateBlur(0.97)` on every pass (891) and sets `BlurTimer = 250` (892); after the resume the blur code (1285-1302) runs
+   `UpdateBlur(0.7+(BlurTimer/1000.0))` while `BlurTimer` counts down from 250 (1295-1297) and ends with `UpdateBlur(0.4)` at 0 (1299-1300).
+   Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
+   tested by the owner after the port, with its own decision entry. Plan §21.
+
 ## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 Proposed)
 Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); plus a fixed **press
 threshold 0.40** (dead-zoned) for the movement directions only, added after the first console run (a drifting stick held "forward"); the debug scenes' own

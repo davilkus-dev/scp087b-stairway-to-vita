@@ -860,6 +860,11 @@ Compared with the original PC game:
 button three times with a countdown prompt, and saving between floors with a save icon, two alternating
 files and deletion on death. Details and open questions: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later).
 
+**Blur must not build up during the pause (owner, 2026-12-03).** In the original the pause loop (`game.bb:887-934`) calls `UpdateBlur(0.97)`
+on every pass (891) and sets `BlurTimer = 250` (892), so the longer the pause lasts the stronger the blur, and on resume it is very heavy and
+fades back over time (1285-1302). The port copies that. A post-port improvement: hold or reset the blur power on pause and resume. Presentation
+only; to be decided and tested by the owner. Details: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later) item 4.
+
 **Mipmaps for the floor signs (owner, 2026-12-03).** The original's sign canvas is `CreateTexture` with no mip
 chain (`game.bb:2098`, D-138 item 2), so signs shimmer at a distance; the port copies that. A post-port
 improvement: sample the sign texture and the glyph atlas trilinear (both already have mips; the atlas is

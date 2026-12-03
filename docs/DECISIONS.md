@@ -1801,6 +1801,16 @@ ARCHITECTURE). `UpdateEnemies`, `UpdateGlimpses` and `Kill` are empty stubs for 
 next section, the debug lines (seed, section, tick, floor, ACT name and FloorTimer of the player's floor, position, stamina) on or off;
 L + R + Triangle: the render test. All listed in `debug/render_test.h`.
 
+**Owner's decisions of 2026-12-03 on D-142 (after the first console run; D-142 stays Proposed as a whole until the owner accepts it after the retest)**
+- **Audio during the pause screen: silence, as built** (item 9). The deviation from the original, whose sounds keep playing, is the owner's
+  choice; the `DEVIATION(D-142)` marker stays.
+- **Stick dead zone and look speed are kept as built:** inner 0.12, outer 0.05 (item 5), and the right stick as `16 * s * |s|` counts per tick,
+  216 degrees a second at sensitivity 0.75 (item 8). The movement press threshold of the console findings below is separate from the dead
+  zone and is still only proposed.
+- **The blur that builds up during the pause stays exactly as in the original for now** (the port copies it, item 9). The owner wants it
+  improved after the port: it should not build up while paused. Recorded as post-port item 4 in `docs/TODO.md` and in plan §21 (lines
+  `game.bb:887-934`, `891-892`, `1285-1302`); not built now.
+
 **Console findings (first run on the Vita, 2026-12-03; the owner: "I like it a lot")**
 - The debug floor jump went the wrong way: Select + Up now goes **up the stairs** (floor number -1) and Select + Down **deeper** (+1);
   Right is +10 (deeper) and Left -10 (up), which were already so. HUD text, docs and header comment name them the same.
