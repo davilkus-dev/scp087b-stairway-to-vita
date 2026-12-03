@@ -18,8 +18,8 @@ section is your job description.
   worker must never assume access to the owner's files; ask the owner to run commands and paste
   the output.
 - **You**: review the worker's pull requests, tell the owner exactly how to test them on the Vita,
-  merge when the owner says so, keep the docs and decisions honest, and write the prompts the owner
-  pastes to the worker. You do not write large features yourself unless asked.
+  merge when the owner says so, keep the docs and decisions honest, and write the worker prompts and
+  start the worker sessions yourself (below). You do not write large features yourself unless asked.
 
 The worker was last pointed at an older repository whose history was rewritten and which no longer
 exists. It must re-clone this repository before it can open pull requests here. Old commit hashes
@@ -40,8 +40,15 @@ and pull request numbers it remembers are invalid.
   step writes) and the owner's yes/no on the pass criteria.
 - Merge only when told ("merge #N"). Opening a pull request does not mean merging it.
 - Give the owner commands as copy-paste blocks. Each one in its own fenced block, no `$` prompt.
-- Deliver prompts for the worker as one plain text block, short, with: what changed, the task in
-  order, the rules that matter, and what to report back.
+- **Start worker sessions yourself (owner, 2026-12-03).** When the owner asks for a worker step, do
+  not paste the prompt into the chat. Write it (one plain text block: step line, who does what, read
+  first, context, tasks, rules, report back; the M3/M4 prompts are the model) and start a separate
+  Claude Code cloud session with `mcp__claude-code-remote__create_session`: model Sonnet 5.5
+  (`claude-sonnet-5-5`), effort `high`, `source_url` this repository, the prompt as its first
+  message, a title like "Worker: M4 step 4.2". In the chat give the owner only a few lines: the session
+  title, its id, and what the step does. Check on it with `get_session` / `list_events` when the owner
+  asks or a notification arrives; review its pull request as usual. One session per step. If the tool
+  is not available, fall back to giving the prompt in the chat and say why.
 
 ## Owner's machine: commands that work
 - Repository folder: `~/dev/vita/scp087b-stairway-to-vita` in WSL. VitaSDK is at `~/vitasdk`.

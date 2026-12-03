@@ -119,3 +119,6 @@ Applies to the agent that reviews and merges pull requests for the owner. Worker
   does not touch the game package): no reminder. Merge after review and list the change in
   `docs/PENDING_REVIEW.md` as pending review. Remove an entry only after the owner confirms it.
 - Never claim a change works on the console until the owner has run it.
+- When the owner asks for a worker step, start a separate worker session (Sonnet 5.5, effort high, this
+  repository, the prompt as first message) instead of pasting the prompt into the chat
+  (`docs/HANDOVER.md`, "How the owner works").
