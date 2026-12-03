@@ -240,6 +240,12 @@ struct RenderTest::Impl {
     game::RunOverlay runOverlay;
     bool runMode = false; // false: the render test is up
     unsigned seedPreset = 0;
+    // M5 step 5.1 console finding: the D-pad directions held with Select, the last pad seen and the INPUT log
+    // countdown.
+    std::uint8_t chordPadMask = 0;
+    TestInput lastInput;
+    bool lastMoving = false;
+    int inputLogCountdown = 0;
     game::Section runSection = game::Section::Upper;
 
     // simulation-thread state
@@ -362,6 +368,7 @@ struct RenderTest::Impl {
     void EnterRunMode();
     void EnterTestMode();
     void TickRun(const TestInput &in);
+    void LogInput(const TestInput &in, const game::GameInput &gin);
     void PublishRunHud();
     static void RunLogThunk(void *user, const char *line) { static_cast<LogQueue *>(user)->Push("%s", line); }
     static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
@@ -962,6 +969,7 @@ void RenderTest::Impl::StartGameRun(const char *why) {
     const std::int32_t preset = kSeedPresets[seedPreset];
     const bool forced = preset != 0;
     const std::int32_t seed = forced ? preset : game::Run::MilliSecs();
+    inputLogCountdown = 0; // an INPUT line on the first tick of the new run
     logQueue.Push("GAME: %s: new run section=%s seed=%d (%s)", why, game::SectionName(runSection),
                   static_cast<int>(seed), forced ? "forced preset" : "MilliSecs");
     gameRun->StartRun(runSection, seed, forced);
@@ -983,29 +991,49 @@ void RenderTest::Impl::EnterTestMode() {
 }
 
 // One tick of the RUN mode: the debug chords (Select held), then the game's own tick.
+// Console finding of 2026-12-03: the raw sticks, the dead-zoned left magnitude and whether the game got a movement key,
+// once at the start of a run (the countdown is 0) and every 10 s, so that a run that walks by itself shows its rest
+// values.
+void RenderTest::Impl::LogInput(const TestInput &in, const game::GameInput &gin) {
+    lastInput = in;
+    lastMoving = gin.forward || gin.back || gin.left || gin.right;
+    if (inputLogCountdown > 0) {
+        --inputLogCountdown;
+        return;
+    }
+    inputLogCountdown = 600; // 10 s of ticks
+    const float mag = std::sqrt(in.moveX * in.moveX + in.moveY * in.moveY);
+    logQueue.Push("INPUT: left raw=%u,%u right raw=%u,%u left_mag=%.3f moving=%d", static_cast<unsigned>(in.rawLX),
+                  static_cast<unsigned>(in.rawLY), static_cast<unsigned>(in.rawRX), static_cast<unsigned>(in.rawRY),
+                  static_cast<double>(mag), lastMoving ? 1 : 0);
+}
+
 void RenderTest::Impl::TickRun(const TestInput &in) {
     if ((in.pressed & kButtonTriangle) != 0 && in.lHeld && in.rHeld) {
         EnterTestMode();
         return;
     }
     game::GameInput gin = in.game;
-    if ((in.held & kButtonSelect) != 0) {
+    const bool selectHeld = (in.held & kButtonSelect) != 0;
+    // The D-pad is also the chords' key: a direction held with Select stays off until it is released (game_input.h).
+    game::ApplyChordMask(gin, chordPadMask, selectHeld);
+    LogInput(in, gin);
+    if (selectHeld) {
         // Select is the modifier of the debug tools: the player stands still and the buttons belong to the chords.
-        gin.forward = gin.back = gin.left = gin.right = false;
         gin.sprint = gin.interact = gin.pauseHit = false;
-        gin.sensitivityDown = gin.sensitivityUp = false;
+        // Floor numbers grow downwards (floor 0 is the top): Up goes up the stairs (a lower number), Down goes deeper.
         int delta = 0;
         if ((in.pressed & kButtonUp) != 0) {
-            delta = 1;
-        }
-        if ((in.pressed & kButtonDown) != 0) {
             delta = -1;
         }
+        if ((in.pressed & kButtonDown) != 0) {
+            delta = 1;
+        }
         if ((in.pressed & kButtonRight) != 0) {
-            delta = 10;
+            delta = 10; // deeper
         }
         if ((in.pressed & kButtonLeft) != 0) {
-            delta = -10;
+            delta = -10; // up
         }
         if (delta != 0) {
             gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
@@ -1037,6 +1065,16 @@ void RenderTest::Impl::PublishRunHud() {
     HudState &h = hud.Back();
     h.runMode = true;
     gameRun->FillHud(h.run);
+    h.run.rawLX = lastInput.rawLX;
+    h.run.rawLY = lastInput.rawLY;
+    h.run.rawRX = lastInput.rawRX;
+    h.run.rawRY = lastInput.rawRY;
+    h.run.leftX = lastInput.moveX;
+    h.run.leftY = lastInput.moveY;
+    h.run.rightX = lastInput.lookX;
+    h.run.rightY = lastInput.lookY;
+    h.run.leftMag = std::sqrt(lastInput.moveX * lastInput.moveX + lastInput.moveY * lastInput.moveY);
+    h.run.moving = lastMoving;
     h.overlay = OverlayState{};
     h.sound.open = false;
     h.floors = gameRun->Floors();

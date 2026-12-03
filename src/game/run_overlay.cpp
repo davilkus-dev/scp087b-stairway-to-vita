@@ -118,10 +118,17 @@ void RunOverlay::Draw(const RunHud &h) const {
                       h.staminaTimer > 0.0f ? " TIRED" : "", h.introtimer, h.gameStarted ? "  started" : "",
                       h.killTimer > 0 ? "  KILLED (death screen is step 5.2)" : "");
         put(255, 255, 255);
-        std::snprintf(line, sizeof line,
-                      "Select+: Up/Down floor +-1  Left/Right +-10  Cross restart  Circle seed  Square section  "
-                      "Triangle hide   L+R+Triangle render test");
+        std::snprintf(line, sizeof line, "PAD L raw %u,%u dz %.2f,%.2f mag %.2f  R raw %u,%u dz %.2f,%.2f  moving %d",
+                      static_cast<unsigned>(h.rawLX), static_cast<unsigned>(h.rawLY), static_cast<double>(h.leftX),
+                      static_cast<double>(h.leftY), static_cast<double>(h.leftMag), static_cast<unsigned>(h.rawRX),
+                      static_cast<unsigned>(h.rawRY), static_cast<double>(h.rightX), static_cast<double>(h.rightY),
+                      h.moving ? 1 : 0);
+        put(160, 200, 255);
         draw2d::Color(180, 180, 180);
+        std::snprintf(line, sizeof line, "Select+: Up/Down floor -1/+1 (up the stairs / deeper)  Left/Right -10/+10");
+        draw2d::Text(8, GraphicsHeight() - 2 * step - 4, line);
+        std::snprintf(line, sizeof line,
+                      "Cross restart  Circle seed  Square section  Triangle hide   L+R+Triangle render test");
         draw2d::Text(8, GraphicsHeight() - step - 4, line);
     }
 }

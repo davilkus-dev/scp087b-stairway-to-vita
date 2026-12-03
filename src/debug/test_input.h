@@ -28,6 +28,9 @@ struct TestInput {
     // their own any more), -1..1, y positive = stick down.
     float moveX = 0, moveY = 0; // left stick
     float lookX = 0, lookY = 0; // right stick
+    // The sticks' raw bytes (0..255, centre 128) as SceCtrlData reports them, for the diagnostics (console finding of
+    // 2026-12-03): the debug lines and the INPUT line of the log.
+    std::uint8_t rawLX = 128, rawLY = 128, rawRX = 128, rawRY = 128;
     bool lHeld = false, rHeld = false;
     // The same pad as the original's keys and mouse (game/game_input.h), for the game's own tick.
     game::GameInput game;

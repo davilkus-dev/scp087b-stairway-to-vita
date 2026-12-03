@@ -1739,9 +1739,15 @@ snapshot run every Nth tick (`updateWorldEveryNthTick` of the D-108 profile: 1 a
 `EndTick` run every tick. `elapsedloops` is the run's tick counter (the original resets it once a second of wall time, which only shifts
 the parity).
 
-**5. Input layer.** One place reads the stick bytes: `platform/stick.h`, for both sticks, **fixed and not configurable**: inner dead zone
+**5. Input layer.** (Corrected after the first console run, see "Console findings" below.) One place reads the stick bytes: `platform/stick.h`, for both sticks, **fixed and not configurable**: inner dead zone
 **0.12** of the travel (radial), outer **0.05** (full output from 0.95), linear between. Chosen by me: typical Vita drift is a few
 percent; the owner may change the two numbers (they are `constexpr`). The debug scenes' own 0.2 dead zones are removed.
+**Press threshold of the movement keys: 0.40** of the dead-zoned magnitude (= 0.452 of the raw travel; `kMovePressThreshold`).
+Movement is digital (the original reads keys), and without a threshold any deflection past 0.12 became a held key: a stick resting
+at 0.12 to 0.3 (common drift) walked the player forward by itself on the console. A direction now counts only from 0.40; half travel
+(0.458) and more do, anything the stick does inside 0.45 of the travel does not. Fixed, not configurable, like the dead zone. The look
+stick keeps its analogue curve and does not use it. Tested on the host in `tests/test_stick.py` (0.13 .. 0.44 of the travel in every
+direction gives no key; half, three quarters and full give the key; the eight sectors are unchanged).
 
 **6. Digital directions.** The left stick gives W A S D in eight sectors of 45 degrees centred on the axes and diagonals (within 22.5
 degrees of an axis one key, in a diagonal two); the D-pad also gives them. The expressions at 1042 and 1139 are evaluated with the
@@ -1791,9 +1797,24 @@ ARCHITECTURE). `UpdateEnemies`, `UpdateGlimpses` and `Kill` are empty stubs for 
 **14. Pools** (all fixed): enemies 16, glimpse entries 93, objects 128, floors 256 slots (168 used), scene entities 1024 (at most about
 435 live at the start), `DirList` 60. Allocation: none per tick; `StartRun` and the loaders allocate (string buffers of the lookups).
 
-**15. Debug tools** (RUN mode, Select held; the player stands still): floor +-1 and +-10 (`TeleportToFloor`), restart, next seed preset,
+**15. Debug tools** (RUN mode, Select held; the player stands still): floor -1 / +1 (Up = up the stairs, Down = deeper) and -10 / +10 (Left = up, Right = deeper) (`TeleportToFloor`), restart, next seed preset,
 next section, the debug lines (seed, section, tick, floor, ACT name and FloorTimer of the player's floor, position, stamina) on or off;
 L + R + Triangle: the render test. All listed in `debug/render_test.h`.
+
+**Console findings (first run on the Vita, 2026-12-03; the owner: "I like it a lot")**
+- The debug floor jump went the wrong way: Select + Up now goes **up the stairs** (floor number -1) and Select + Down **deeper** (+1);
+  Right is +10 (deeper) and Left -10 (up), which were already so. HUD text, docs and header comment name them the same.
+- The player walked forward by itself: the press threshold above. Nothing else could hold forward: the D-pad bits (checked), the
+  history `MoveForw` (rebuilt every tick from the keys, `player_loop.h` Movement) and the Select chord. One real gap was closed there:
+  a D-pad direction held with Select, when Select is let go first, used to become a walking key until it was released; it now stays
+  off until released (`ApplyChordMask`, `game_input.h`, tested).
+- Diagnostics for the next run: with the debug lines on (Select + Triangle) a line `PAD L raw x,y dz x,y mag m  R raw x,y dz x,y
+  moving 0|1`; in `boot.log` one `INPUT:` line at the start of every run and every 10 s: `INPUT: left raw=<x>,<y> right raw=<x>,<y>
+  left_mag=<m> moving=<0|1>` (left_mag is the dead-zoned magnitude) and, at start, `INPUT: pad sampling mode ANALOG set, status=<n>`.
+- The pad is set to analogue sampling before the first tick (`InitPad`, which now also does one blocking read so the first Peek sees real
+  data), and a stick that was never read is centred (128), not 0 (raw 0 is full up-left, -1.0): `ReadPad` starts from 128 for all four.
+  Not seen yet: whether this was the cause on the console. If `INPUT:` shows values near 128,128 at rest and `moving=0`, the
+  threshold is enough; if it shows a rest value far off the centre, send the lines.
 
 **What 5.1 is not (so the console test is read right):** no enemies, no death screen (a fall that kills sets `KillTimer`, the screen blurs and
 the player is frozen until a debug restart), no floor events (every floor is a plain stairwell piece with its sign), the glimpse sprites stay

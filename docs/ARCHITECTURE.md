@@ -684,11 +684,13 @@ Sizes (original lines) and a proposed split for the parallel steps; the maintain
 
 `platform/stick.h` is the one place that reads the stick bytes: both sticks go through `ApplyStickDeadZone`, fixed and not
 configurable: a radial **inner dead zone of 0.12** (below it the stick reads zero), an **outer one of 0.05** (from 0.95 of the
-travel on it reads full), linear between. `main.cpp` turns the pad into `game::GameInput` (the original's keys and mouse):
+travel on it reads full), linear between. The movement keys have a third fixed number, the **press threshold 0.40** of the dead-zoned
+magnitude (raw travel 0.45): a direction is a pressed key only from there, so a stick that rests a little off the centre never walks
+the player (console finding, D-142 item 5). The look stick does not use it. `main.cpp` turns the pad into `game::GameInput` (the original's keys and mouse):
 
 | Original | Vita |
 |---|---|
-| `KeyDown` W A S D (17, 30, 31, 32) | the left stick in eight sectors of 45 degrees centred on the axes and the diagonals (within 22.5 degrees of an axis only that direction, in a diagonal sector two), or the D-pad; the arrows are never set |
+| `KeyDown` W A S D (17, 30, 31, 32) | the left stick, from a dead-zoned magnitude of 0.40 (press threshold), in eight sectors of 45 degrees centred on the axes and the diagonals (within 22.5 degrees of an axis only that direction, in a diagonal sector two), or the D-pad; the arrows are never set |
 | `KeyDown(42)` | L, or L3 on a PS TV |
 | `MouseDown(1)` | R or Cross (held) |
 | `KeyHit(1)` | Start |
@@ -699,8 +701,7 @@ travel on it reads full), linear between. `main.cpp` turns the pad into `game::G
 Speed never scales with the tilt. The sensitivity is the original's `0.75` and its pause steps (0.01 per pass, 0.05 after a
 second of holding, 0.1 to 10); it is not saved before M6.
 
-**Debug chords** (RUN mode; the player stands still while Select is held): Select + Up / Down jump to floor +1 / -1
-(`TeleportToFloor`), Select + Right / Left +10 / -10, Select + Cross restart (same section and seed policy), Select + Circle next seed preset
+**Debug chords** (RUN mode; the player stands still while Select is held): Select + Up / Down jump to floor -1 / +1 (Up = up the stairs, to a lower floor number; Down = deeper; `TeleportToFloor`), Select + Right / Left -10 (up) / +10 (deeper), Select + Cross restart (same section and seed policy), Select + Circle next seed preset
 (random, 1, 2, 3, 12345, 87087, 20261203) and restart, Select + Square next section (upper, lower, second) and restart, Select +
 Triangle the debug lines on / off. **L + R + Triangle** switches to the render test (TEST mode) and back. TEST mode keeps its
 chords: sign view R + Select, WALK R + Triangle, animation view L + Triangle, the 2D page L + Select, the sound page L + R + Square,

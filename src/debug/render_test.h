@@ -5,8 +5,9 @@
 //   RUN mode (the default)  the real game. Pad: left stick / D-pad move, right stick look, L sprint (L3 on a PS TV), R
 //   or
 //       Cross interact, Start pause. Debug chords with SELECT HELD (the player stands still while it is down):
-//         Select + Up / Down      jump to the floor +1 / -1 (TeleportToFloor, game.bb:5537)
-//         Select + Right / Left   jump +10 / -10
+//         Select + Up / Down      jump to the floor -1 / +1: Up = up the stairs (a lower number), Down = deeper
+//         (TeleportToFloor, game.bb:5537)
+//         Select + Right / Left   jump +10 (deeper) / -10 (up)
 //         Select + Cross          restart the run (same section; the same seed when one is forced, else a new MilliSecs
 //         seed) Select + Circle         next seed preset (random, 1, 2, 3, 12345, 87087, 20261203) and restart Select +
 //         Square         next start section (upper, lower, second) and restart Select + Triangle       the debug lines

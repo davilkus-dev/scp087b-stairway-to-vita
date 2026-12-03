@@ -116,7 +116,8 @@ decision entry and the owner's test. Listed also in plan §21.
    trilinear (both already carry mips; the atlas is bleed-free to level 3). Plan §21.
 
 ## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 Proposed)
-Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); the debug scenes' own
+Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); plus a fixed **press
+threshold 0.40** (dead-zoned) for the movement directions only, added after the first console run (a drifting stick held "forward"); the debug scenes' own
 0.2 dead zones are gone. The text below is the owner's rule as written. Checked 2026-12-03: there is **no** dead zone in the product input path (`platform/runtime` passes the raw stick
 bytes); only the debug camera in `src/debug/render_test.cpp` uses its own 0.2 dead zone. Owner's rule: a small
 dead zone that is **always on and not configurable**, to protect against drifting sticks, at both ends: a minor

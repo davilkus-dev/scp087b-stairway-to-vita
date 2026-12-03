@@ -37,6 +37,12 @@ struct RunHud {
     std::uint32_t tick = 0;
     int floorsBuilt = 0;
     int glimpses = 0;
+    // The pad as the run sees it (console finding of 2026-12-03): raw bytes of both sticks, the dead-zoned values, and
+    // whether the game was given a movement key.
+    std::uint8_t rawLX = 128, rawLY = 128, rawRX = 128, rawRY = 128;
+    float leftX = 0, leftY = 0, rightX = 0, rightY = 0;
+    float leftMag = 0;
+    bool moving = false;
 };
 
 } // namespace game

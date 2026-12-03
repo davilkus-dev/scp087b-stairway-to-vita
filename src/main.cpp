@@ -62,10 +62,16 @@ game::GameInput MakeGameInput(const platform::PadState &pad, std::uint32_t previ
     const std::uint32_t b = pad.buttons;
     const platform::Directions stick = platform::DirectionsFromStick(left);
     game::GameInput g;
-    g.forward = stick.forward || (b & SCE_CTRL_UP) != 0;
-    g.back = stick.back || (b & SCE_CTRL_DOWN) != 0;
-    g.left = stick.left || (b & SCE_CTRL_LEFT) != 0;
-    g.right = stick.right || (b & SCE_CTRL_RIGHT) != 0;
+    g.stickDirs =
+        static_cast<std::uint8_t>((stick.forward ? game::kDirForward : 0) | (stick.back ? game::kDirBack : 0) |
+                                  (stick.left ? game::kDirLeft : 0) | (stick.right ? game::kDirRight : 0));
+    g.dpadDirs = static_cast<std::uint8_t>(
+        ((b & SCE_CTRL_UP) != 0 ? game::kDirForward : 0) | ((b & SCE_CTRL_DOWN) != 0 ? game::kDirBack : 0) |
+        ((b & SCE_CTRL_LEFT) != 0 ? game::kDirLeft : 0) | ((b & SCE_CTRL_RIGHT) != 0 ? game::kDirRight : 0));
+    g.forward = (g.stickDirs & game::kDirForward) != 0 || (g.dpadDirs & game::kDirForward) != 0;
+    g.back = (g.stickDirs & game::kDirBack) != 0 || (g.dpadDirs & game::kDirBack) != 0;
+    g.left = (g.stickDirs & game::kDirLeft) != 0 || (g.dpadDirs & game::kDirLeft) != 0;
+    g.right = (g.stickDirs & game::kDirRight) != 0 || (g.dpadDirs & game::kDirRight) != 0;
     g.sprint = (b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L3)) != 0;
     g.interact = (b & (SCE_CTRL_RTRIGGER | SCE_CTRL_CROSS)) != 0;
     g.pauseHit = ((b & ~previousButtons) & SCE_CTRL_START) != 0;
@@ -116,6 +122,8 @@ int RunSimulation(SceSize, void *args) {
     auto &log = simulation.log;
     platform::Lifecycle lifecycle;
     const int padStatus = platform::InitPad();
+    log.Write("INPUT: pad sampling mode ANALOG set, status=%d (the sticks' raw bytes are logged by the run)\n",
+              padStatus);
     const int lifecycleStatus = lifecycle.Init();
     if (padStatus < 0 || lifecycleStatus < 0) {
         log.Write("Platform init failed: pad=%d power_callback=%d\n", padStatus, lifecycleStatus);
@@ -197,6 +205,10 @@ int RunSimulation(SceSize, void *args) {
                 input.moveY = leftStick.y;
                 input.lookX = rightStick.x;
                 input.lookY = rightStick.y;
+                input.rawLX = pad.lx;
+                input.rawLY = pad.ly;
+                input.rawRX = pad.rx;
+                input.rawRY = pad.ry;
                 input.lHeld = (pad.buttons & SCE_CTRL_LTRIGGER) != 0;
                 input.rHeld = (pad.buttons & SCE_CTRL_RTRIGGER) != 0;
                 input.game = MakeGameInput(pad, previousButtons, leftStick, rightStick, simulation.enterButton);

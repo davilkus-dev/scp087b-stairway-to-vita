@@ -16,10 +16,18 @@
 //   virtual
 //                       mouse speed (game/player_rules.h LookStickToMouseSpeed)
 
+#include <cstdint>
+
 namespace game {
+
+// Bits of GameInput::stickDirs and ::dpadDirs.
+constexpr std::uint8_t kDirForward = 1, kDirBack = 2, kDirLeft = 4, kDirRight = 8;
 
 struct GameInput {
     bool forward = false, back = false, left = false, right = false;
+    // Where forward / back / left / right came from (the host's chords need to tell the two apart): the left stick past
+    // its press threshold, and the D-pad. forward = stick OR D-pad, as above.
+    std::uint8_t stickDirs = 0, dpadDirs = 0;
     bool sprint = false;
     bool interact = false;
     bool pauseHit = false;
@@ -27,5 +35,25 @@ struct GameInput {
     bool quitHeld = false;
     float lookX = 0.0f, lookY = 0.0f;
 };
+
+// The D-pad is also the debug chords' key (Select + D-pad). A D-pad direction that was held while Select was held must
+// not become a walking key when Select is let go first: it stays suppressed until it is released. `mask` is the host's
+// memory of those directions. While Select is held the player stands still (all four directions and the pause-screen
+// sensitivity keys read 0); afterwards a suppressed D-pad direction counts only if the stick gives it.
+inline void ApplyChordMask(GameInput &g, std::uint8_t &mask, bool selectHeld) {
+    if (selectHeld) {
+        mask = static_cast<std::uint8_t>(mask | g.dpadDirs);
+    } else {
+        mask = static_cast<std::uint8_t>(mask & g.dpadDirs); // released directions are free again
+    }
+    const std::uint8_t dirs =
+        selectHeld ? std::uint8_t{0} : static_cast<std::uint8_t>(g.stickDirs | (g.dpadDirs & ~mask));
+    g.forward = (dirs & kDirForward) != 0;
+    g.back = (dirs & kDirBack) != 0;
+    g.left = (dirs & kDirLeft) != 0;
+    g.right = (dirs & kDirRight) != 0;
+    g.sensitivityDown = g.sensitivityDown && !selectHeld && (mask & kDirLeft) == 0;
+    g.sensitivityUp = g.sensitivityUp && !selectHeld && (mask & kDirRight) == 0;
+}
 
 } // namespace game
