@@ -93,6 +93,30 @@ whether vitaGL can make a multisampled FBO after `vglInitExtended` with a differ
 (`GL_SAMPLES`) after creation; the owner compares edges before and after a switch. The setting only changes from the
 Settings menu (M6), so this is not urgent but must be fixed before release.
 
+## Post-port improvements over the original (owner, 2026-12-03; decide later)
+Not part of the faithful port (D-126): built after the game behaves like the original, each with its own
+decision entry and the owner's test. Listed also in plan §21.
+
+1. **Skipping the intro by pressing a button three times.** The original can only skip the intro with the
+   launcher's "Skip intro" option (`skipintro`, game.bb:49, 336-339, 761); a running intro cannot be skipped.
+   Owner's idea: press the same button three times to skip, with an on-screen prompt after the first press
+   counting down the presses that remain (wording, button, timeout between presses and whether the count
+   resets are to be decided). This replaces the plan's earlier "hold Cross for 1 s" idea (plan §15.5, §20):
+   decide which one when the intro is ported.
+2. **Saving progress between floors.** The original has no mid-run saves (plan §19). Owner's design:
+   - Save after a floor is completed (peacefully or after its encounters), in the stretch where no encounter
+     can happen any more: the floor ID, the needed game state and the generated staircase (the whole map
+     snapshot, so the same map comes back).
+   - While saving, show a save icon in a screen corner; at game launch show a notice not to turn off the
+     console while that icon is shown (console convention).
+   - Two save files written alternately, each with a timestamp/sequence, so a failed write never breaks the
+     previous save (plan §19 already plans `save_a`/`save_b` with CRC through the system save data API, D-114).
+   - On death, delete the save at once, so closing the game during a jumpscare cannot dodge a death.
+   - On the next launch, load the save (continue), then clean it up.
+   To decide later: what "no encounter can happen any more" means per floor type, exactly which state is saved
+   (RNG state, timers, enemies, events), where Continue appears in the menu, and how this fits D-126 (the map
+   regenerates only on a new game; the RNG sequence after loading must match).
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and
