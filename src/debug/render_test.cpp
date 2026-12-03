@@ -806,7 +806,13 @@ void RenderTest::Impl::ToggleWalk() {
         logQueue.Push("WALK: not on the ending scene (the walker lives on floors 0..%d)", kLayoutLastFloor);
         return;
     }
-    int floornum = playerFloor;
+    // WalkMode takes the ROOM index (floor 0 is the game start, Left / Right step rooms), not PlayerFloor. PlayerFloor
+    // is room + 1 on a floor: a collider standing in room n sits at y = -2n - 1.276 and PlayerFloorAtY gives n + 1
+    // (floor_placement.h, game.bb:1032). So the room is PlayerFloor - 1 of the collider that Enter places, at
+    // pose.y - kCameraAboveCollider (walk_mode.cpp puts it at pose.y - 0.58). Room 0 gives PlayerFloor 1, or 0 at the
+    // game start, and both end at 0 after the clamp. In mid-air a collider counts as the room whose band of heights it
+    // is in: room n covers y from -2n - 3.1 to -2n - 1.1, so 0.18 above a standing collider is already the room above.
+    int floornum = game::PlayerFloorAtY(pose.y - kCameraAboveCollider) - 1;
     if (floornum < 0) {
         floornum = 0;
     }
