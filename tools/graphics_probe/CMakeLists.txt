@@ -31,6 +31,7 @@ set(GAME_SHADER_SOURCES
   world_ffp.vert
   world_ffp_lm.frag
   world_ffp_lm.vert
+  world_skinned.vert
 )
 set(BAKER_SHADER_FILES)
 foreach(name IN LISTS GAME_SHADER_SOURCES)

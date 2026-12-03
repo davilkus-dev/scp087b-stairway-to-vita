@@ -12,15 +12,19 @@
 //    12  uv0       2 x f32          -> attribute 1
 //    [colors]      4 x u8           (kVertexColors; not read by the 3.1 programs)
 //    [uv1]         2 x f32          -> attribute 2 of world_ffp_lm (lightmap)
-//    [skin]        4 x u8 + 4 x u8  (kVertexSkin; mental.b3d only, not drawn before M4)
+//    [skin]        4 x u8 + 4 x u8  (kVertexSkin; mental.b3d only) -> attributes 2 (bone numbers) and 3 (weights) of
+//                                    world_skinned, read as normalised bytes (M4 step 4.2, D-140)
 // Indices are u16 triangle lists in Blitz order (clockwise seen from the front; the renderer uses
 // glFrontFace(GL_CW)).
 //
 // CPU copy kept for M4 collision (D-134 item 3, D-139): the collision::MeshCollider built at load time from the
 // de-interleaved positions (3 x f32 per vertex) and the u16 index lists. It owns the one RAM copy (the surfaces' own
 // `positions` / `indices` are released once it is built, so the geometry is not held twice). Nothing else of the vertex
-// block stays in RAM. The mental.b3d skin section is kept byte for byte (`skin`), unused until M4 step 4.2.
+// block stays in RAM. The mental.b3d skin section becomes an anim::SkinModel (nodes, inverse bind transforms, key
+// maps), shared by every instance (M4 step 4.2, D-140).
 
+#include "core/b3d_geom.h"
+#include "engine/anim/skin_model.h"
 #include "engine/assets/mesh_entry.h"
 #include "engine/collision/mesh_collider.h"
 #include "engine/scene/object_data.h"
@@ -65,6 +69,7 @@ struct MeshSurface {
     std::uint8_t blend = 0;     // effective brush blend
     std::uint8_t vertexFlags = 0;
     std::uint16_t fx = 0; // brush fx bits
+    std::uint16_t node = 0; // the node of the mesh's hierarchy this surface belongs to (0 for a collapsed mesh)
     std::uint8_t textureCount = 0;
     MeshTextureLink textures[assets::kMeshMaxTextures];
     // The GPU textures of `textures`, set by ResourceSet::Load once every texture exists (null for a procedural mesh
@@ -80,15 +85,28 @@ struct Mesh {
     std::uint16_t loadKind = 0; // 0 collapsed (LoadMesh), 1 hierarchy (LoadAnimMesh)
     std::vector<MeshNode> nodes;
     std::vector<MeshSurface> surfaces;
-    std::vector<std::uint8_t> skin; // raw skin section (empty when the mesh has none)
+    // The skin data of a skinned mesh (LoadAnimMesh of mental.b3d), built at load; null for every other mesh. Shared
+    // with the entities that animate it (scene::Scene::LoadAnimMesh).
+    std::shared_ptr<const anim::SkinModel> skinModel;
+    // World transform of every node relative to node 0 (the entity itself, whose own transform the game sets:
+    // PositionEntity, ScaleEntity, RotateEntity replace the root's loaded one): a hierarchy that is drawn static
+    // (spider.x) is drawn with entity * nodeWorld[surface.node]. Identity for every node of a collapsed mesh. Always
+    // one entry per node.
+    std::vector<core::b3d::Transform> nodeWorld;
     // The collision tree of a collapsed mesh (loadKind 0), built at load; null for a hierarchy (mental.b3d: M4
     // step 4.2) or when the build failed. Shared so that a scene entity can point at it for as long as the resource set
     // lives.
     std::shared_ptr<const collision::MeshCollider> collider;
     assets::MeshSkinSummary skinSummary;
-    // Axis-aligned box of every surface vertex (Blitz MeshModel cull box, meshmodel.cpp:213), model space.
+    // Axis-aligned box of every surface vertex as loaded (MeshModel::getBox, the box EntityInView tests), in the
+    // entity's space (a hierarchy: each node's box moved by nodeWorld).
     float boundsMin[3] = {};
     float boundsMax[3] = {};
+    // The box the renderer culls with (meshmodel.cpp:213 uses the rest box). Equal to the box above except for a
+    // skinned mesh, where it also holds the model in every pose of the animation (anim::ComputeAnimatedBox, D-140 item
+    // 6).
+    float cullMin[3] = {};
+    float cullMax[3] = {};
     std::uint16_t fxUnion = 0; // OR of the brush fx bits of every surface (EntityFX 8 = no fog on at least one)
     std::uint32_t vertexCount = 0;
     std::uint32_t triangleCount = 0;
@@ -115,6 +133,11 @@ scene::ModelGeometry MeshGeometry(const Mesh &mesh);
 // `withUv1` and the surface has a second UV set, uv1 at 2. Attribute locations are those of the
 // 3.1 shader table (shader_programs.h): world_ffp and world_ffp_lm.
 void BindSurface(const MeshSurface &surface, bool withUv1);
+// The same for world_skinned (D-140): position at 0, uv0 at 1, the four bone numbers at 2 and the four weights at 3,
+// both as normalised unsigned bytes. The surface must have skin data (surface.skinOffset != 0).
+void BindSkinnedSurface(const MeshSurface &surface);
+// Turns attributes 2 and 3 off again after a skinned draw, so that no other draw sees them enabled.
+void UnbindSkinnedSurface();
 // Draws the bound surface as indexed triangles.
 void DrawSurface(const MeshSurface &surface);
 

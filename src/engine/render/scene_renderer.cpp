@@ -66,6 +66,19 @@ enum WorldLmUniform {
     kLFogColor = 13,
     kLFogParams = 14
 };
+enum SkinnedUniform {
+    kKMvp = 0,
+    kKAmbient = 1,
+    kKBrush = 2,
+    kKUvU0 = 3,
+    kKUvV0 = 4,
+    kKBones = 5,
+    kKTex0 = 6,
+    kKMode0 = 7,
+    kKAlpha0 = 8,
+    kKFogColor = 9,
+    kKFogParams = 10
+};
 enum SignUniform { kSMvp = 0, kSAmbient = 1, kSBrush = 2, kSTex0 = 3, kSFogColor = 4, kSFogParams = 5 };
 enum PostUniform { kPUvMap = 0, kPTex0 = 1, kPInvGamma = 2 };
 enum BlurUniform { kBUvMap = 0, kBTex0 = 1, kBPower = 2 };
@@ -95,6 +108,17 @@ UNIFORM_IS(Id::WorldFfpLm, kLMode1, "stage1Mode");
 UNIFORM_IS(Id::WorldFfpLm, kLAlpha1, "stage1Alpha");
 UNIFORM_IS(Id::WorldFfpLm, kLFogColor, "fogColor");
 UNIFORM_IS(Id::WorldFfpLm, kLFogParams, "fogParams");
+UNIFORM_IS(Id::WorldSkinned, kKMvp, "mvp");
+UNIFORM_IS(Id::WorldSkinned, kKAmbient, "ambient");
+UNIFORM_IS(Id::WorldSkinned, kKBrush, "brushColor");
+UNIFORM_IS(Id::WorldSkinned, kKUvU0, "uvU0");
+UNIFORM_IS(Id::WorldSkinned, kKUvV0, "uvV0");
+UNIFORM_IS(Id::WorldSkinned, kKBones, "boneRows");
+UNIFORM_IS(Id::WorldSkinned, kKTex0, "tex0");
+UNIFORM_IS(Id::WorldSkinned, kKMode0, "stage0Mode");
+UNIFORM_IS(Id::WorldSkinned, kKAlpha0, "stage0Alpha");
+UNIFORM_IS(Id::WorldSkinned, kKFogColor, "fogColor");
+UNIFORM_IS(Id::WorldSkinned, kKFogParams, "fogParams");
 UNIFORM_IS(Id::SignText, kSMvp, "mvp");
 UNIFORM_IS(Id::SignText, kSAmbient, "ambient");
 UNIFORM_IS(Id::SignText, kSBrush, "brushColor");
@@ -108,6 +132,11 @@ UNIFORM_IS(Id::FxBlur, kBUvMap, "uvMap");
 UNIFORM_IS(Id::FxBlur, kBTex0, "tex0");
 UNIFORM_IS(Id::FxBlur, kBPower, "power");
 #undef UNIFORM_IS
+
+// The palette is 36 objects x 3 rows of float4 in the shader (world_skinned.vert) and in the snapshot
+// (anim::BonePalette).
+constexpr int kBoneVectors = static_cast<int>(anim::kMaxSkinObjects * 3);
+static_assert(sizeof(anim::BonePalette) == kBoneVectors * 4 * sizeof(float), "the palette is one float4 per row");
 
 constexpr int kWidth = scene::kScreenWidth;
 constexpr int kHeight = scene::kScreenHeight;
@@ -722,7 +751,14 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     const float *v1 = tex1 != nullptr && tex1->hasMatrix ? tex1->uvV : kIdentityV;
 
     // World matrix: models in local space (RENDER_SPACE_LOCAL), sprites already in world space (model.h:16-19).
-    const Mat4 mvp = quad != nullptr ? projectionView : core::Multiply(projectionView, ToMat4(item.tform));
+    // A hierarchy that is drawn static (spider.x): the node's transform below the entity's own (Mesh::nodeWorld). A
+    // skinned mesh's vertices are in node 0 (the identity), and the palette is in the entity's space.
+    Transform model = item.tform;
+    if (surface != nullptr && item.mesh != nullptr && surface->node != 0 &&
+        surface->node < item.mesh->nodeWorld.size()) {
+        model = item.tform * item.mesh->nodeWorld[surface->node];
+    }
+    const Mat4 mvp = quad != nullptr ? projectionView : core::Multiply(projectionView, ToMat4(model));
 
     // gxscene.cpp:249-252: FX_FULLBRIGHT sets the ambient to white; fog is off for FX_NOFOG (254-257).
     const bool fullbright = (brush.fx & scene::kFxFullbright) != 0;
@@ -731,10 +767,38 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     const bool fog = fogOn && (brush.fx & scene::kFxNoFog) == 0;
     const float fogP[2] = {fog ? fogParams[0] : 1.0f, fog ? fogParams[1] : 0.0f};
 
+    // A skinned model (LoadAnimMesh of mental.b3d) with a palette in the snapshot: world_skinned, one texture stage.
+    const bool skinned = surface != nullptr && item.skin >= 0 && surface->skinOffset != 0;
+    if (skinned && (lightmap || shader_registry::Get(Id::WorldSkinned).handle == 0)) {
+        return false;
+    }
+    if (skinned) {
+        const shader_registry::Program &prog = shader_registry::Get(Id::WorldSkinned);
+        UseProgram(prog.handle);
+        // The palette holds the pose in the entity's space; the entity's transform is in the model matrix (D-140 item
+        // 3).
+        glUniformMatrix4fv(prog.uniform[kKMvp], 1, GL_FALSE, mvp.m);
+        glUniform3f(prog.uniform[kKAmbient], ambient[0], ambient[1], ambient[2]);
+        glUniform4f(prog.uniform[kKBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform3f(prog.uniform[kKUvU0], u0[0], u0[1], u0[2]);
+        glUniform3f(prog.uniform[kKUvV0], v0[0], v0[1], v0[2]);
+        glUniform4fv(prog.uniform[kKBones], kBoneVectors, snap->skins[item.skin].m[0]);
+        glUniform1i(prog.uniform[kKTex0], 0);
+        glUniform4f(prog.uniform[kKMode0], mode0[0], mode0[1], mode0[2], mode0[3]);
+        glUniform1f(prog.uniform[kKAlpha0], alpha0);
+        glUniform3f(prog.uniform[kKFogColor], fogRgb[0], fogRgb[1], fogRgb[2]);
+        glUniform2f(prog.uniform[kKFogParams], fogP[0], fogP[1]);
+        ++stats->skinnedDraws;
+        stats->bonesUploaded += anim::kMaxSkinObjects;
+    }
     const Id id = lightmap ? Id::WorldFfpLm : Id::WorldFfp;
     const shader_registry::Program &prog = shader_registry::Get(id);
-    UseProgram(prog.handle);
-    if (!lightmap) {
+    if (!skinned) {
+        UseProgram(prog.handle);
+    }
+    if (skinned) {
+        // uniforms are already set above
+    } else if (!lightmap) {
         glUniformMatrix4fv(prog.uniform[kWMvp], 1, GL_FALSE, mvp.m);
         glUniform3f(prog.uniform[kWAmbient], ambient[0], ambient[1], ambient[2]);
         glUniform4f(prog.uniform[kWBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
@@ -790,8 +854,14 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
         glDrawArrays(GL_TRIANGLES, 0, 6);
         stats->triangles += 2;
     } else {
-        BindSurface(*surface, lightmap);
-        DrawSurface(*surface);
+        if (skinned) {
+            BindSkinnedSurface(*surface);
+            DrawSurface(*surface);
+            UnbindSkinnedSurface();
+        } else {
+            BindSurface(*surface, lightmap);
+            DrawSurface(*surface);
+        }
         stats->triangles += surface->triangleCount;
     }
     ++stats->drawCalls;
@@ -973,8 +1043,9 @@ void SceneRenderer::Impl::RenderItem(unsigned itemIndex) {
     }
     const Mesh &mesh = *item.mesh;
     scene::Box box;
-    box.a = Vec3(mesh.boundsMin[0], mesh.boundsMin[1], mesh.boundsMin[2]);
-    box.b = Vec3(mesh.boundsMax[0], mesh.boundsMax[1], mesh.boundsMax[2]);
+    // The cull box: the rest box, enlarged for a skinned mesh to hold every pose of its animation (D-140 item 6).
+    box.a = Vec3(mesh.cullMin[0], mesh.cullMin[1], mesh.cullMin[2]);
+    box.b = Vec3(mesh.cullMax[0], mesh.cullMax[1], mesh.cullMax[2]);
     if (box.empty()) {
         return;
     }

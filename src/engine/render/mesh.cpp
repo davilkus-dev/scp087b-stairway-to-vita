@@ -1,6 +1,7 @@
 #include "mesh.h"
 
 #include "core/blitz_cube.h"
+#include "engine/anim/anim_instance.h"
 #include "engine/assets/bytes.h"
 
 #include <cstring>
@@ -11,6 +12,8 @@ namespace {
 constexpr GLuint kAttrPosition = 0;
 constexpr GLuint kAttrUv0 = 1;
 constexpr GLuint kAttrUv1 = 2;
+constexpr GLuint kAttrBoneIds = 2; // world_skinned (shader_programs.h)
+constexpr GLuint kAttrBoneWeights = 3;
 
 void FreeSurfaceBuffers(MeshSurface &surface) {
     if (surface.vertexBuffer != 0) {
@@ -23,25 +26,54 @@ void FreeSurfaceBuffers(MeshSurface &surface) {
     }
 }
 
-// Box of all vertex positions (the CPU copy), and the OR of the surfaces' fx bits (the culling rules need to know
-// whether any surface is "no fog", view_cull.h). An empty mesh gets a zero box.
+// Box of all vertex positions (the CPU copy) in the entity's space, and the OR of the surfaces' fx bits (the culling
+// rules need to know whether any surface is "no fog", view_cull.h). A node's vertices are in the node's own space: its
+// box is moved by the node's world transform (the identity for every node of a collapsed mesh and for mental.b3d, whose
+// vertices sit in the root). An empty mesh gets a zero box.
 void ComputeBounds(Mesh &mesh) {
-    bool any = false;
+    using core::b3d::Box;
+    using core::b3d::Vec3;
     mesh.fxUnion = 0;
     for (const MeshSurface &s : mesh.surfaces) {
         mesh.fxUnion = static_cast<std::uint16_t>(mesh.fxUnion | s.fx);
-        for (std::size_t i = 0; i + 2 < s.positions.size(); i += 3) {
-            for (unsigned c = 0; c < 3; ++c) {
-                const float v = s.positions[i + c];
-                if (!any || v < mesh.boundsMin[c]) {
-                    mesh.boundsMin[c] = v;
-                }
-                if (!any || v > mesh.boundsMax[c]) {
-                    mesh.boundsMax[c] = v;
-                }
+    }
+    bool any = false;
+    const auto include = [&](const Vec3 &p) {
+        const float v[3] = {p.x, p.y, p.z};
+        for (unsigned c = 0; c < 3; ++c) {
+            if (!any || v[c] < mesh.boundsMin[c]) {
+                mesh.boundsMin[c] = v[c];
             }
-            any = true;
+            if (!any || v[c] > mesh.boundsMax[c]) {
+                mesh.boundsMax[c] = v[c];
+            }
         }
+        any = true;
+    };
+    const auto addSurface = [&](const MeshSurface &s, const core::b3d::Transform *world) {
+        if (world == nullptr) { // a collapsed mesh or a procedural one: the vertices as they are
+            for (std::size_t i = 0; i + 2 < s.positions.size(); i += 3) {
+                include(Vec3(s.positions[i], s.positions[i + 1], s.positions[i + 2]));
+            }
+            return;
+        }
+        // Moved one by one (not by the box of the box): a rotated node would otherwise grow the box.
+        for (std::size_t i = 0; i + 2 < s.positions.size(); i += 3) {
+            include(*world * Vec3(s.positions[i], s.positions[i + 1], s.positions[i + 2]));
+        }
+    };
+    if (mesh.nodeWorld.empty()) {
+        for (const MeshSurface &s : mesh.surfaces) {
+            addSurface(s, nullptr);
+        }
+    } else {
+        for (const MeshSurface &s : mesh.surfaces) {
+            addSurface(s, &mesh.nodeWorld[s.node]);
+        }
+    }
+    for (unsigned c = 0; c < 3; ++c) {
+        mesh.cullMin[c] = mesh.boundsMin[c];
+        mesh.cullMax[c] = mesh.boundsMax[c];
     }
 }
 
@@ -80,6 +112,13 @@ scene::ModelGeometry MeshGeometry(const Mesh &mesh) {
         g.collider = mesh.collider.get();
         g.restBox = mesh.collider->VertexBox();
         g.hasRestBox = true;
+    } else if (mesh.skinModel != nullptr && mesh.Valid()) {
+        // A skinned mesh (mental.b3d) has no collider (the enemy's collision is its pivot, game.bb:2025-2028) but
+        // EntityInView tests its box of vertices as loaded, not the posed model (bbblitz3d.cpp:1009-1019, OB-012, docs/
+        // HANDOVER.md "Pitfalls"). The animation's larger culling box (cullMin / cullMax) is the renderer's, not logic.
+        g.restBox = core::b3d::Box(core::b3d::Vec3(mesh.boundsMin[0], mesh.boundsMin[1], mesh.boundsMin[2]),
+                                   core::b3d::Vec3(mesh.boundsMax[0], mesh.boundsMax[1], mesh.boundsMax[2]));
+        g.hasRestBox = true;
     }
     return g;
 }
@@ -114,7 +153,14 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
         std::memcpy(node.rotation, n.rotation, sizeof(node.rotation));
     }
 
+    anim::NodeWorldTransforms(view, mesh.nodeWorld);
+
     mesh.surfaces.resize(view.surfaceCount);
+    for (unsigned n = 0; n < view.nodeCount; ++n) { // the node of every surface (node n owns first .. first + count)
+        for (unsigned k = 0; k < mesh.nodes[n].surfaceCount; ++k) {
+            mesh.surfaces[mesh.nodes[n].firstSurface + k].node = static_cast<std::uint16_t>(n);
+        }
+    }
     std::uint32_t cpuBytes = 0;
     std::uint32_t gpuBytes = 0;
     for (unsigned i = 0; i < view.surfaceCount; ++i) {
@@ -179,6 +225,17 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     ComputeBounds(mesh);
 
+    // A hierarchy (mental.b3d, spider.x) gets no collider and nothing else reads its CPU copies once the boxes are
+    // known: the animated enemy collides through its pivot (game.bb:2025-2028) and nothing is ever picked on the spider
+    // (D-140 items 7 and 8). Freed here instead of kept until unload.
+    if (mesh.loadKind != 0) {
+        for (MeshSurface &s : mesh.surfaces) {
+            cpuBytes -= static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + s.indices.size() * 2);
+            std::vector<float>().swap(s.positions);
+            std::vector<std::uint16_t>().swap(s.indices);
+        }
+    }
+
     // The collider takes over the CPU copies (and frees them): what stays in RAM is its own size.
     {
         std::uint32_t copies = 0;
@@ -192,8 +249,28 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
     }
 
     if (view.skin.offset != 0) {
-        mesh.skin.assign(data + view.skin.offset, data + view.skin.offset + view.skin.size);
-        cpuBytes += view.skin.size;
+        auto model = std::make_shared<anim::SkinModel>();
+        const char *skinError = nullptr;
+        if (!model->Build(view, skinError)) {
+            for (MeshSurface &created : mesh.surfaces) {
+                FreeSurfaceBuffers(created);
+            }
+            error = skinError;
+            return false;
+        }
+        // The culling box covers the model in every pose (D-140 item 6); the rest box above stays what EntityInView
+        // tests.
+        core::b3d::Vec3 boxMin, boxMax;
+        if (anim::ComputeAnimatedBox(*model, boxMin, boxMax)) {
+            mesh.cullMin[0] = boxMin.x;
+            mesh.cullMin[1] = boxMin.y;
+            mesh.cullMin[2] = boxMin.z;
+            mesh.cullMax[0] = boxMax.x;
+            mesh.cullMax[1] = boxMax.y;
+            mesh.cullMax[2] = boxMax.z;
+        }
+        cpuBytes += model->Bytes();
+        mesh.skinModel = std::move(model);
     }
     mesh.gpuBytes = gpuBytes;
     mesh.cpuBytes = cpuBytes;
@@ -222,6 +299,27 @@ void BindSurface(const MeshSurface &s, bool withUv1) {
     } else {
         glDisableVertexAttribArray(kAttrUv1);
     }
+}
+
+void BindSkinnedSurface(const MeshSurface &s) {
+    glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
+    const auto at = [](std::size_t offset) { return reinterpret_cast<const void *>(offset); };
+    glVertexAttribPointer(kAttrPosition, 3, GL_FLOAT, GL_FALSE, s.stride, at(0));
+    glEnableVertexAttribArray(kAttrPosition);
+    glVertexAttribPointer(kAttrUv0, 2, GL_FLOAT, GL_FALSE, s.stride, at(12));
+    glEnableVertexAttribArray(kAttrUv0);
+    // The skin bytes: four bone numbers then four weights (D-130), normalised to 0..1 and turned back into integers by
+    // the shader (world_skinned.vert), so that no integer-attribute conversion is relied on.
+    glVertexAttribPointer(kAttrBoneIds, 4, GL_UNSIGNED_BYTE, GL_TRUE, s.stride, at(s.skinOffset));
+    glEnableVertexAttribArray(kAttrBoneIds);
+    glVertexAttribPointer(kAttrBoneWeights, 4, GL_UNSIGNED_BYTE, GL_TRUE, s.stride, at(s.skinOffset + 4u));
+    glEnableVertexAttribArray(kAttrBoneWeights);
+}
+
+void UnbindSkinnedSurface() {
+    glDisableVertexAttribArray(kAttrBoneIds);
+    glDisableVertexAttribArray(kAttrBoneWeights);
 }
 
 void DrawSurface(const MeshSurface &s) {

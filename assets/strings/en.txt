@@ -9,3 +9,6 @@ prompt.quit = Press {enter} to quit
 # "Press ESC to restart" (game.bb:5497-5499). Esc is the pause key, which is Start on the Vita (D-105).
 prompt.resume = Press {start} to continue
 prompt.restart = Press {start} to restart
+# M4 step 4.2 (D-140, DEVIATION(D-123)): the label of the loading screen. The original's scp.jpg has "Creating stairwell . . ." baked
+# into the picture (game.bb:379-387); the converter covers that line and the game draws this text with the HUD font.
+loading.creating = Creating stairwell . . .

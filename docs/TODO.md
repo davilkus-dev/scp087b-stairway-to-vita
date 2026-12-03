@@ -3,37 +3,6 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Step 4.1 follow-up (owner, 2026-12-03; for the worker, critical: test on the Vita)
-1. **Hidden floors in picks (D-139 item 6, owner chose exactness).** `LinePick` and `EntityVisible` also test the floors
-   the floor window hides (one box test each, then the narrow phase as usual), in creation order, so long rays see all
-   floors as in the original. Sweeps keep the window (D-136).
-2. **Walker bug: respawn falls through the floor (Cross on floor 0).** Traced by the maintainer: `walk_mode.cpp`
-   respawns at `kStartY = -1.3` (`game.bb:489`, the pivot's position before the intro). The game starts the player at
-   `ColliderDefaultY = -1.0` (`game.bb:435, 805`). The floor of `map0` under (-2.5, -0.5) is at y = -2.0, so with the
-   y radius 0.72 the ellipsoid starts 0.02 inside the floor; Blitz ignores a plane the sphere starts more than 0.001
-   behind (`collision.cpp:205`, `Collision::update`), so the walker falls. The engine is right (faithful); the walker
-   must use -1.0 (and `ResetEntity` and `dropspeed = 0` on respawn).
-3. **Walker bug: switching floors spawns in mid-air.** The walker uses map0's start point (local -2.5, -0.5) on every
-   floor, but only `map0` has a floor there: `map`, `map1`, `map2` (and the other rooms) are empty at that point
-   (checked with the converter's own loader). The landing at local (0.5, -1.0) has a floor at y = -2.0 in 34 of the 36
-   first-area rooms (not `mapnothing`, `map_elevator_end`). Respawn there on floors other than 0 (odd floors mapped as
-   now), at floor base + 1.0 (y = -1.0 local), then settle with the drop-to-floor `LinePick`; log rooms without a floor
-   there. Also log the floor the collider is actually on (`PlayerFloorAtY`) next to the chosen one.
-
-## Next batch: the loading-screen label (owner, 2026-12-03)
-(The pause and death prompts of this batch are done in M3 step 3.6, D-138, passed on the Vita: "Press {start} to
-continue / restart" with the generated Start symbol, EN and RU.)
-
-1. **`scp.jpg` label as text. Approved by the owner on 2026-12-03: one shared logo, both labels as text; do it later.**
-   The logos of `scp.jpg`
-   and `scpdone.jpg` differ outside the labels by JPEG noise (EN: 10.6% of the pixels above the covered rectangle, at most 10
-   levels, PSNR 51.0 dB; RU: at most 15 levels, 49.8 dB; the DXT1 error alone is 38.7 dB), so nothing was changed. Pictures:
-   `python3 tests/logo_report.py` (writes `build/d138/`). The owner accepts the noise (invisible, below the DXT error). To do: black out the baked "Creating stairwell . . ." line of `GFX/scp.jpg` (EN and RU) in
-   the converter, as D-123 does for `scpdone.jpg`, and draw the label with the same HUD font as the other texts,
-   in the active language. Then `scp.jpg` and `scpdone.jpg` show the same logo, so ship **one** logo image and
-   draw only the label (loading: "Creating stairwell . . .", done: the continue prompt). The logos are not
-   pixel-identical, and that is accepted; a decision entry records it (`DEVIATION(D-123)`). `TestLogoCheck` in
-   `tests/test_signs.py` then changes with it. Critical (packaging, 2D): the owner tests it on the Vita.
 
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured

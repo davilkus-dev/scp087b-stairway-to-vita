@@ -128,28 +128,65 @@ void ResourceSet::Unload() {
     loaded_ = false;
 }
 
-bool LoadLanguageTexture(Language language, const char *name, Texture &out, const char *&error) {
-    error = nullptr;
+namespace {
+
+// Opens one pack and reads the entry `name` of the wanted type into `buffer`; `entry` is a copy of its table record.
+bool ReadEntry(const char *path, std::uint32_t packId, const char *name, std::uint8_t type, assets::Entry &entry,
+               std::vector<std::uint8_t> &buffer, const char *&error) {
     assets::Pack pack;
-    const char *path = language == Language::English ? "app0:assets/en.pak" : "app0:assets/ru.pak";
-    const assets::Status status = pack.Open(path, language == Language::English ? kEnPackId : kRuPackId);
+    const assets::Status status = pack.Open(path, packId);
     if (status != assets::Status::Ok) {
         error = assets::StatusText(status);
         return false;
     }
     const std::uint32_t index = pack.Find(name);
-    const assets::Entry *entry = index == assets::Pack::kNotFound ? nullptr : pack.At(index);
-    if (entry == nullptr || entry->type != kEntryTexture) {
-        error = "no such texture entry in the language pack";
+    const assets::Entry *found = index == assets::Pack::kNotFound ? nullptr : pack.At(index);
+    if (found == nullptr || found->type != type) {
+        error = "no such entry of that type in the pack";
         return false;
     }
-    std::vector<std::uint8_t> buffer(entry->dataSize);
+    entry = *found;
+    buffer.resize(entry.dataSize);
     const assets::Status read = pack.Read(index, buffer.data(), buffer.size());
     if (read != assets::Status::Ok) {
         error = assets::StatusText(read);
         return false;
     }
-    return CreateTexture(*entry, buffer.data(), buffer.size(), out, error);
+    return true;
+}
+
+} // namespace
+
+bool LoadLanguageTexture(Language language, const char *name, Texture &out, const char *&error) {
+    error = nullptr;
+    const char *path = language == Language::English ? "app0:assets/en.pak" : "app0:assets/ru.pak";
+    assets::Entry entry;
+    std::vector<std::uint8_t> buffer;
+    if (!ReadEntry(path, language == Language::English ? kEnPackId : kRuPackId, name, kEntryTexture, entry, buffer,
+                   error)) {
+        return false;
+    }
+    return CreateTexture(entry, buffer.data(), buffer.size(), out, error);
+}
+
+bool LoadGameTexture(const char *name, Texture &out, const char *&error) {
+    error = nullptr;
+    assets::Entry entry;
+    std::vector<std::uint8_t> buffer;
+    if (!ReadEntry("app0:assets/game.pak", kGamePackId, name, kEntryTexture, entry, buffer, error)) {
+        return false;
+    }
+    return CreateTexture(entry, buffer.data(), buffer.size(), out, error);
+}
+
+bool LoadGameFont(const char *name, Font &out, const char *&error) {
+    error = nullptr;
+    assets::Entry entry;
+    std::vector<std::uint8_t> buffer;
+    if (!ReadEntry("app0:assets/game.pak", kGamePackId, name, kEntryFont, entry, buffer, error)) {
+        return false;
+    }
+    return CreateFont(entry, buffer.data(), buffer.size(), out, error);
 }
 
 bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {

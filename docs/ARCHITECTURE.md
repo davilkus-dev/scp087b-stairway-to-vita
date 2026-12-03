@@ -24,13 +24,16 @@ src/
   engine/assets Pack reader (opens and validates the four .pak files, looks entries up, reads
                 them, CRC-32) and the decoders of texture, mesh and font entries. Plain C++17 over
                 platform::FileReader (no Vita, vitaGL or SoLoud headers).
+  engine/anim   The Blitz animator for what the game uses (`SetAnimTime`, `AnimTime`, key sampling, the bone palette of a
+                skinned model; M4 step 4.2). Plain C++17, no GL.
   engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
                 camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
   debug/        Temporary: the M3 renderer test scene (`render_test`, `log_queue`; step 3.4 added `test_layout.h` and
-                `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`; step 4.3 the sound page, `sound_test`). The step 3.2 screens and the read-speed
+                `fly_path`; M4 step 4.1 added the WALK mode, `walk_mode`; M4 step 4.2 the animation view, `anim_view`; step 4.3 the sound page,
+                `sound_test`). The step 3.2 screens and the read-speed
                 comparison are gone.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
@@ -161,7 +164,7 @@ CameraFogRange 26, CameraFogColor 7. Ported although game.bb does not use them: 
 EntityColor, EntityPitch, CameraClsColor, CameraClsMode, PositionTexture, RotateTexture, RotateSprite, HandleSprite,
 SpriteViewMode. **Not ported here:** `CreateMesh` / `CreateSurface` (game.bb:2193-2216, an invisible proxy: alpha 0),
 LoadTexture and the texture loader (textures come from the packs), `EntityInView`, `EntityVisible`, picking and
-collision (M4), animation (M4), `CameraViewport` (unused), orthographic cameras, lights (none are used).
+collision (M4 step 4.1), animation (M4 step 4.2, below), `CameraViewport` (unused), orthographic cameras, lights (none are used).
 
 **Scene graph.** A fixed pool of 1024 entities (`scene::Scene`), addressed by an id, a free slot is reused. Parent and
 child lists, lazy local and world transforms and the invalidation rules are those of `entity.cpp:57-197`;
@@ -353,7 +356,7 @@ Deviation from the literal step order: the 2D layer follows `post_final` (D-137 
 | `engine/draw2d/layout.h` | Plain C++: 960 x 544, `TextOrigin`, `ImageOrigin`, `MidHandle`, `PackColor`, `InverseGamma`, `BlurShaderPower`, vignette constants. Tested. |
 | `engine/render/draw2d.*` | The Blitz 2D API over the painter: `Color`, `ClsColor`, `Cls`, `SetFont`, `Text`, `StringWidth/Height`, `FontHeight`, `DrawImage`, `Rect`, `Fade`. |
 | `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
-| `engine/render/loading_screen.*` | `scp.jpg` centred and a thin bar, before the packs are loaded. |
+| `engine/render/loading_screen.*` | The shared logo `gfx/scp.jpg.img` (`game.pak`, M4 step 4.2, D-140) centred, its label `loading.creating` as HUD-font text at y = 412, and a thin bar, before the packs are loaded. |
 | `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
 | `engine/scene/vignette.h` | `CreateVignette` (OB-003, Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
 | `core/utf8.h`, `core/string_table.*` | UTF-8 decoding; `key=value` string tables with `{enter}`. |
@@ -454,10 +457,11 @@ harness that is not in the repository (D-110). Decisions: [D-139](DECISIONS.md#d
   `Collide` allocates nothing and never writes to the collider. Plain C++17, no GL.
 - `engine/collision/world.{h,cpp}`: `World` over a `scene::Scene` (simulation thread only, D-116): the collision table,
   `UpdateWorld`, the collision results, `LinePick` / `Picked*`, `EntityVisible`, `EntityInView`, the broad phase and `Stats`.
-  Fixed pools: 32 rules, 512 collision records, the scene's 1024 entities (`sizeof(World)` 125,480 bytes).
+  Fixed pools: 32 rules, 512 collision records, the scene's 1024 entities (`sizeof(World)` 131,632 bytes since step 4.1b; 125,480 before).
 - `engine/scene/object_data.h`: the collision part of a Blitz `Object` that every entity carries (`collisionType`, `radii`,
   pick mode and obscurer flag, `prevTform`, velocity, the collision list, the mesh's `ModelGeometry`). `Scene` got
-  `EntityType`, `EntityRadius`, `EntityPickMode`, `ResetEntity`, `SetModelGeometry`, `EnumEnabled`; `ShowEntity` and
+  `EntityType`, `EntityRadius`, `EntityPickMode`, `ResetEntity`, `SetModelGeometry`, `EnumEnabled`, `EnumAll` (step 4.1b);
+  `ShowEntity` and
   `CopyEntity` reset the collision state as Blitz does.
 - `engine/render/mesh.{h,cpp}`: `Mesh::collider` (a `shared_ptr<const MeshCollider>`, built by `CreateMesh` and
   `CreateCubeMesh` for collapsed meshes; the surfaces' CPU copies are released after it), `MeshGeometry(mesh)`. The mesh
@@ -478,6 +482,12 @@ Per pass the candidates are the entities of the destination types in creation or
 equal hit times, so the order is part of the result. The broad phase only removes meshes that the root box test of
 `MeshCollider::collide` would remove (D-139 item 5).
 
+**Picks see hidden floors (step 4.1b, D-139 item 6).** The floor window hides far floors with `HideEntity`, which takes them
+out of every sweep (D-136, unchanged). `LinePick` and `EntityVisible` instead walk `Scene::EnumAll` and test every entity
+that is enabled or marked with `World::SetPickWhenHidden`, in creation order, box test first: the result is the one a scan
+over all floors gives, like the original's. The debug scene marks floors 0..60. Cost: one box test per pickable mesh
+(`Stats::pickBoxTests`; 61 per pick on the test layout, 51 of them `pickHiddenBoxTests`).
+
 **The walker** (`debug/walk_mode`, R + Triangle in the render test; R + Triangle again leaves). It puts the player's collider
 (`game.bb:489-491`) under the camera, runs the movement and gravity of the main loop and `World::UpdateWorld` per the frame
 limit, and writes the camera at the collider + 0.58. The free camera, the fly-through and the sign view are off while it
@@ -488,11 +498,11 @@ runs; Start (profile switch), Select (overlay) and L + Select (the 2D page) work
 | left stick | walk: forward 0.02, back 0.016, sideways 0.012 per tick at full deflection (dead zone 0.2) |
 | right stick | look |
 | L (hold) | sprint x1.7 |
-| Cross | respawn at the start of this floor (`game.bb:489`, in the floor's own frame) |
+| Cross | respawn at the start of this floor: floor 0 the game's start (`game.bb:805`, -2.5, -1.0, -0.5), every other floor the stair landing (0.5, -1.0 of the floor) settled on the floor under it (`LinePick` 40 down, `game.bb:5466`); dropspeed 0, `ResetEntity` |
 | Left / Right | previous / next floor of the layout (0..60), respawn there |
 | Square | put the test pivot (an enemy collider, radii 0.2 / 0.5) 1.5 units in front, at the walker's height |
 | Down | take the test pivot away |
-| Circle | probes: `LinePick` straight down 4 units, `EntityVisible` camera to pivot, `EntityInView` of the pivot and the door; one `WALK: probe` line |
+| Circle | probes: `LinePick` straight down 4 units, `EntityVisible` camera to pivot, `EntityInView` of the pivot and the door; one `WALK: probe` line (with `boxes=` and `hidden=`, the box tests of the pick) |
 | R + Triangle | leave WALK mode (the free camera continues at the walker's eye) |
 | Start / Select / L + Select | as in the free camera |
 
@@ -505,9 +515,13 @@ biggest_triangles=2813 bytes=1501028` after the `RESOURCES:` lines (the 47 colla
 their hierarchy and have none; these numbers are from the host's conversion of the same files and should match),
 `WALK: init collisions_table=ok refused=0 radii=0.20/0.72 enemy_radii=0.20/0.50 (game.bb:431-432, 2025)`, `RENDER_TEST: floors
 added=62 of 62`, no `FAIL`. In WALK mode `WALK: entered floor=<n> collider at x,y,z radii 0.20/0.72`, then every second
-`WALK: floor=<n> y=<y> drop=<d> ground=<0|1> coll=<n> | upd=<n>/<N>tick avg=<us>us max=<us>us | sweeps=<n> passes=<n> cand=<n>
-rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the floor surface
-(floor 0: -1.2764), `drop=0.000`, `lim=0`. `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
+`WALK: floor=<n> at=<PlayerFloor> y=<y> drop=<d> ground=<0|1> coll=<n> | upd=<n>/<N>tick avg=<us>us max=<us>us | sweeps=<n>
+passes=<n> cand=<n> rej=<n> tri=<tested>/<in leaves> hits=<n> lim=<n>`; standing on a floor, `ground=1`, `y` about 0.7236 above the
+floor surface (floor 0: -1.2764), `drop=0.000`, `lim=0`, and `at=<floor+1>` (the original's `PlayerFloor` rounds up while standing).
+Every respawn (Cross, Left, Right) pushes `WALK: respawn floor=<n> room=<mesh> game start x,y,z` (floor 0) or `... landing
+x,y,z floor under it at y=<y>`; on floors 38 and 41 of the test layout (`mapnothing`, `map_elevator_end`) instead `WALK: respawn
+floor=<n> room=<mesh> no floor under the landing (pick down 40 from y=<y> hit floor <m> at y=<y>)` and the walker falls on to
+that other floor (`at` then differs from `floor+1`). `upd=` is 60/1tick in Performance and 30/2tick in Battery saver. `cand` should stay a
 handful per sweep (the walker's own floor and, near the stair, a neighbour) while `rej` is about 60 per pass.
 
 ## Engine audio (M4 step 4.3, D-141 Proposed)
@@ -556,6 +570,45 @@ With the page open, one line per action and every second `SOUNDTEST: t=<n>s voic
 pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drains=<n> paused=0` (about 43 mixer callbacks a second:
 44100 / 1024), and once `SOUNDTEST: mixer thread 0x<id> affinity mask 0x00040000 pinned_to_core2=1 (S-4)`. No `FAIL`.
 
+## Animation and skinned drawing (M4 step 4.2, D-140 accepted)
+
+Nothing here has been built or run on a Vita: syntax-checked with the host clang against the Vita headers, the animator
+compiled for the host with the real `mental.b3d` entry and tested (`tests/test_anim.py`, twins `tests/anim_port.py`,
+`tests/skin_pose.py`), and **the new shader has never been compiled** (the owner's bake round, D-140 item 10). Decisions:
+[D-140](DECISIONS.md#d-140-animation-gpu-skinning-the-animation-view-and-the-shared-logo-m4-step-42).
+
+- `engine/anim/skin_model.{h,cpp}`: `SkinModel`, built once from the skin section and node table of a mesh entry (plain C++17, no
+  GL): the node tree with the loaded transforms, one `SkinObject` per animator object (the mesh and the 35 bones: node, inverse
+  bind transform, the slices of its key arrays, the rest box of the vertices it moves) and the 1,905 position, scale and rotation
+  keys. Shared and read-only; `render::Mesh::skinModel` points at it. `LocalTransform` is `Entity::getLocalTform`.
+- `engine/anim/anim_instance.{h,cpp}`: `AnimInstance`, the state of one `LoadAnimMesh` entity: one float, `_time`.
+  `SetAnimTime` / `AnimTime` are `animator.cpp:137-154` and `bbblitz3d.cpp:1441-1499`; `Update` builds the `BonePalette` (36 x 12
+  floats) for the current time when it changed (`BuildPalette`: keys, `slerpTo`, normalise, world transforms, `* inverseBind`,
+  all in the file's float order); `ComputeAnimatedBox` is the culling box. Built with `-ffp-contract=off`.
+- `engine/scene/scene.{h,cpp}`: `LoadAnimMesh(mesh, skinModel)`, `SetAnimTime`, `AnimTime`, a pool of 16 `AnimInstance`
+  (`kMaxAnimInstances`; `CopyEntity` gives the copy its own at the same time). `Publish` builds a pose lazily for a drawn skinned model
+  whose time changed, copies the palette into `Snapshot::skins` (`DrawItem::skin` is its index, -1 for other models) and counts the
+  time spent (`TakeSkinStats`: poses, total and longest). **Snapshot 115,976 -> 143,632 bytes**; three buffers: +82,968.
+- `engine/render/mesh.{h,cpp}`: `Mesh::skinModel`, `Mesh::nodeWorld` (each node's transform below node 0, so that a hierarchy that is
+  drawn static, `spider.x`, is drawn with `entity * nodeWorld[surface.node]`), `Mesh::cullMin` / `cullMax` (the rest box, enlarged
+  for a skinned mesh), `MeshSurface::node`, `BindSkinnedSurface` (attributes 2 and 3: bone numbers and weights as normalised
+  bytes) and `UnbindSkinnedSurface`. `MeshGeometry` gives a skinned mesh the rest-pose box for `EntityInView` (logic stays on it).
+  The CPU copies of the positions and indices of a hierarchy are freed after loading.
+- `engine/render/scene_renderer.cpp`: `DrawUnit` uses `world_skinned` for a surface that has skin data when its item has a palette:
+  the same uniforms as `world_ffp` plus `glUniform4fv(boneRows, 108, palette)`, one texture stage (the entity's `EntityTexture`),
+  drawn in the same order and with the same states as any model (the enemy is an opaque textured model). `FrameStats` has
+  `skinnedDraws` and `bonesUploaded` (36 per draw). The cull box is `Mesh::cullMin` / `cullMax`.
+- `engine/render/shaders/world_skinned.vert` (+ `world_ffp.frag`): see D-140 item 8; `shader_programs.h` has the ninth program.
+  Fixed: 116 of vitaGL's reported 128 vertex vectors.
+- `game/animate2.h`: the game's `Animate2`; `debug/anim_view.{h,cpp}`: the animation view (L + Triangle in the render test).
+- The loading screen: `render/loading_screen` draws the shared logo (`gfx/scp.jpg.img` in `game.pak`) and the label
+  `loading.creating` with the HUD font; `LoadGameTexture` / `LoadGameFont` read them before the resource set.
+
+What to look for in the owner's log (`boot.log`): `SHADER: world_skinned ok` and `SHADERS: OK`; `RESOURCES: OK` and, in the mesh line of
+`mental.b3d`, a cull box larger than the rest box; `LOADING: screen ready (gfx/scp.jpg.img 640x480, label "...")`; `ANIM_VIEW: ready
+instances=8 spider=1 animators=8 (pool 16)`; in the view `ANIM_VIEW: stats instances_drawn=` (up to 8), `bones_uploaded=` (36 per draw),
+`skin_us_avg_per_tick=` and `frame_ms_avg=`.
+
 ## Mapping from the original
 
 See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.
@@ -569,7 +622,7 @@ See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.
 | `CreateMap`, `CreateFloor` | `game/generation` |
 | `UpdateFloors` and `ACT_*` | `game/events/` |
 | Movement, stamina, `MouseLook` | `game/player` |
-| `UpdateEnemies`, `CreateEnemy` | `game/enemies` |
+| `UpdateEnemies`, `CreateEnemy` | `game/enemies` (`Animate2`: `game/animate2.h`, M4 step 4.2) |
 | Glimpses | `game/glimpses` |
 | `Kill`, `RestartGame` | `game/death` |
 | `dreamfilter.bb`, vignette | `engine/fx` |

@@ -13,7 +13,7 @@ const float kGammaPresets[kGammaPresetCount] = {1.0f, 0.8f, 1.25f, 1.5f};
 
 namespace {
 
-const char *const kPictureNames[kPictureCount] = {"none", "intro1", "scpdone + prompt", "loading screen"};
+const char *const kPictureNames[kPictureCount] = {"none", "intro1", "logo + prompt", "logo + loading label"};
 const char *const kTextNames[kTextScreenCount] = {"none", "PAUSED", "YOU DIED", "Can't pause"};
 
 constexpr unsigned kFadeTicks = 120; // to black and back: 60 + 60 ticks
@@ -39,9 +39,9 @@ constexpr int kCantPauseX = -151,
 constexpr int kQuitCentreX = -111 + 198 / 2;
 constexpr int kQuitShadowCentreX = kQuitCentreX - 3;
 constexpr int kContinueCentreX = kQuitCentreX, kContinueShadowCentreX = kQuitShadowCentreX;
-// scpdone.jpg: the prompt line of the picture sat at y 362-398 of the 640 x 480 image (centre 380); the picture is
-// centred on 544 (top 32), so the Vita prompt is centred on y = 412 = GraphicsHeight() / 2 + 140 (D-123;
-// tests/d123_report.py).
+// scpdone.jpg (now the shared logo, D-140): the prompt line of the picture sat at y 362-398 of the 640 x 480 image
+// (centre 380); the picture is centred on 544 (top 32), so the Vita prompt is centred on y = 412 = GraphicsHeight() / 2
+// + 140 (D-123; tests/d123_report.py).
 constexpr int kDonePromptY = 140;
 
 } // namespace
@@ -56,17 +56,21 @@ bool OverlayTest::Init(const render::ResourceSet &resources, platform::EnterButt
                   hud_ == nullptr ? "gfx/courier.ttf.f18" : "gfx/pretext.ttf.f128");
         ok = false;
     }
-    static const char *const kNames[3] = {"gfx/intro1.jpg.img", "gfx/scpdone.jpg.img", "gfx/scp.jpg.img"};
+    // intro1 is a picture of each language; the logo of the done screen and of the loading screen is ONE image in
+    // game.pak (M4 step 4.2, D-140): the English set holds it, the Russian side shows the same texture.
+    static const char *const kNames[3] = {"gfx/intro1.jpg.img", "gfx/scp.jpg.img", "gfx/scp.jpg.img"};
     for (unsigned i = 0; i < 3; ++i) {
         en_[i] = resources.FindTexture(kNames[i]);
         if (en_[i] == nullptr) {
             log.Write("OVERLAY: FAIL texture %s is not in the loaded set\n", kNames[i]);
             ok = false;
         }
-        const char *error = nullptr;
-        if (!render::LoadLanguageTexture(render::Language::Russian, kNames[i], ru_[i], error)) {
-            log.Write("OVERLAY: FAIL Russian %s: %s\n", kNames[i], error != nullptr ? error : "?");
-            ok = false;
+        if (i == 0) {
+            const char *error = nullptr;
+            if (!render::LoadLanguageTexture(render::Language::Russian, kNames[i], ru_[i], error)) {
+                log.Write("OVERLAY: FAIL Russian %s: %s\n", kNames[i], error != nullptr ? error : "?");
+                ok = false;
+            }
         }
     }
     ruLoaded_ = ok;
@@ -96,11 +100,11 @@ void OverlayTest::Shutdown() {
 }
 
 const render::Texture *OverlayTest::Picture(unsigned which, bool russian) const {
-    // which: 1 intro1, 2 scpdone, 3 scp (index into the arrays is which - 1)
+    // which: 1 intro1 (a picture per language), 2 and 3 the shared logo (index into the arrays is which - 1)
     if (which < 1 || which > 3) {
         return nullptr;
     }
-    return russian ? &ru_[which - 1] : en_[which - 1];
+    return (russian && which == 1) ? &ru_[0] : en_[which - 1];
 }
 
 const char *OverlayTest::Text(const char *key, bool russian) const {
@@ -217,7 +221,11 @@ void OverlayTest::Draw(const OverlayState &s) const {
                 draw2d::SetFont(hud_);
                 draw2d::Color(255, 255, 255);
                 draw2d::Text(cx, cy + kDonePromptY, Text("prompt.continue", s.russian), true, true);
-            } else if (s.picture == 3) { // the loading screen's bar at the fraction of the PauseTimer sweep
+            } else if (s.picture == 3) {
+                // the loading screen: the label as text, then the bar at the fraction of the PauseTimer sweep
+                draw2d::SetFont(hud_);
+                draw2d::Color(255, 255, 255);
+                draw2d::Text(cx, cy + kDonePromptY, Text("loading.creating", s.russian), true, true);
                 const int width =
                     static_cast<int>(static_cast<float>(image->width) * static_cast<float>(grey - 100) / 100.0f);
                 draw2d::Color(160, 160, 160);

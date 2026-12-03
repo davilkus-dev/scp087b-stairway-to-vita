@@ -22,9 +22,10 @@
 //   ChannelPlaying / StopChannel / ChannelVolume on a channel that has ended, and on 0 Start            (not taken by
 //   this page) the profile switch of the render test
 //
-// Chords already used by the render test: L + Select (2D page), R + Select (sign view), R + Triangle (WALK), Up (fly),
-// Start (profile), Select (HUD), and the plain buttons. L + R + Square is new; step 4.2's animation view must choose
-// another one (docs/DECISIONS.md D-141 item 9).
+// Chords of the render test (all different from this one): L + Select (2D page), R + Select (sign view), R + Triangle
+// (WALK), L + Triangle (animation view, step 4.2), Up (fly-through), Start (profile), Select (HUD), and the plain
+// buttons. L + R + Square is checked first in RenderTest::Tick and removes what it takes from the input, so nothing
+// else fires on the same press.
 
 #include "debug/log_queue.h"
 #include "debug/test_input.h"

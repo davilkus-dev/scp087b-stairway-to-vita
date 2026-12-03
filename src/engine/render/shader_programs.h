@@ -15,7 +15,18 @@ namespace shader_programs {
 constexpr std::size_t kMaxAttributes = 4;
 constexpr std::size_t kMaxUniforms = 16;
 
-enum class Id : unsigned { WorldFfp, WorldFfpLm, SignText, Ui2d, UiText, FxBlur, FxFade, PostFinal, Count };
+enum class Id : unsigned {
+    WorldFfp,
+    WorldFfpLm,
+    SignText,
+    Ui2d,
+    UiText,
+    FxBlur,
+    FxFade,
+    PostFinal,
+    WorldSkinned,
+    Count
+};
 
 struct ProgramInfo {
     const char *name;     // program name, file name of the baked binary (<name>.bin) and of its log lines
@@ -55,6 +66,11 @@ inline constexpr ProgramInfo kPrograms[] = {
     {"post_final", "fullscreen.vert", "post_final.frag",
      {"position", nullptr},
      {"uvMap", "tex0", "invGamma", nullptr}},
+    // M4 step 4.2 (D-140): mental.b3d. The fragment stage is world_ffp.frag (the same program text), so the lighting, fog
+    // and texture equations are those of world_ffp. boneRows is the 108 float4 palette of anim::BonePalette.
+    {"world_skinned", "world_skinned.vert", "world_ffp.frag",
+     {"position", "uv0", "boneIds", "boneWeights", nullptr},
+     {"mvp", "ambient", "brushColor", "uvU0", "uvV0", "boneRows", "tex0", "stage0Mode", "stage0Alpha", "fogColor", "fogParams", nullptr}},
 };
 // clang-format on
 

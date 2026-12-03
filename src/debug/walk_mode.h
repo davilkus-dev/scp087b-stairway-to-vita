@@ -10,17 +10,23 @@
 // Pad (the caller maps the Vita buttons; walk mode takes the buttons the free camera used, Start and Select stay):
 //   R + Triangle   enter / leave walk mode (leaving puts the free camera at the walker's eye)
 //   left stick     walk: forward 0.02 per tick, back 0.016, sideways 0.012 at full deflection (game.bb:1127, 1133,
-//   1191, 1197) L held         sprint x1.7 (game.bb:1044) right stick    look (yaw and pitch, as the free camera) Cross
-//   respawn: back to this floor's start position (game.bb:805, the collider at -2.5, -1.3, -0.5 of the floor) Circle
-//   probes: LinePick straight down from the walker, EntityVisible and EntityInView of the test pivot and the
-//                  door, written to boot.log (once per press)
+//   1191,
+//                  1197)
+//   L held         sprint x1.7 (game.bb:1044)
+//   right stick    look (yaw and pitch, as the free camera)
+//   Cross          respawn at this floor's start. Floor 0: the game's start (game.bb:805: -2.5, ColliderDefaultY -1.0,
+//                  -0.5 of the floor). Every other floor: the stair landing (0.5, -1.0 of the floor) at the same
+//                  height, settled on the floor under it by the drop-to-floor LinePick (game.bb:5466); a room with no
+//                  floor there is logged. dropspeed 0 and ResetEntity on every respawn (step 4.1b)
+//   Circle         probes: LinePick straight down from the walker, EntityVisible and EntityInView of the test pivot and
+//                  the door, written to boot.log (once per press)
 //   Square         put the test pivot (a second hit_player collider, radii 0.2 / 0.5 like an enemy's,
-//   game.bb:2024-2025) 1.5
-//                  units in front of the walker, at its height; walking into it is the sphere-vs-sphere rule (1, 3)
-//   Left / Right  previous / next floor of the layout (0..60): the walker is respawned at the start of that floor
+//   game.bb:2024-2025)
+//                  1.5 units in front of the walker, at its height; walking into it is the sphere-vs-sphere rule (1, 3)
+//   Left / Right   previous / next floor of the layout (0..60): the walker is respawned at the start of that floor
 //   Down           pivot away (type 0)
 //   Up             nothing (reserved: the fly-through is a free camera feature)
-//   Start / Select  as in the free camera (profile switch, overlay)
+//   Start / Select as in the free camera (profile switch, overlay)
 
 #include "debug/log_queue.h"
 #include "debug/test_input.h"
@@ -68,7 +74,8 @@ class WalkMode {
 
     bool Active() const { return active_; }
     // R + Triangle. Enter puts the collider under the pose's eye (game.bb:1859: eye = collider + 0.58); Leave sets the
-    // type 0 so nothing sweeps any more.
+    // type 0 so nothing sweeps any more. `floornum` is the ROOM index (0..the last floor), not PlayerFloor, which is
+    // room + 1 on a floor; the caller converts it (render_test.cpp).
     void Enter(const WalkPose &pose, int floornum);
     void Leave(WalkPose &pose);
 
@@ -82,6 +89,10 @@ class WalkMode {
     void Tick(const TestInput &in, WalkPose &pose, int everyNth, std::uint32_t tick, LogQueue &queue,
               FloorLookup floors, int lastFloor);
 
+    // Marks a floor entity as one that picks and line-of-sight tests also test while the floor window hides it
+    // (collision::World::SetPickWhenHidden; sweeps keep the window). Call it for every floor of the layout.
+    void MarkFloor(scene::EntityId floor);
+
     // The current floor number of the walker (the floor whose start it was respawned at, moved by Left / Right).
     int Floor() const { return floor_; }
     scene::EntityId Collider() const { return collider_; }
@@ -90,7 +101,7 @@ class WalkMode {
     const collision::World &World() const { return world_; }
 
   private:
-    void Respawn(WalkPose &pose);
+    void Respawn(WalkPose &pose, LogQueue &queue, FloorLookup floors);
     void PlacePivot(const WalkPose &pose);
     void Probe(LogQueue &queue, FloorLookup floors);
 

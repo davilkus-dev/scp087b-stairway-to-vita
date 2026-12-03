@@ -1350,7 +1350,7 @@ No shader changed, so this step costs no bake round.
    lists of the last update stay readable until the next one.
 10. **Pools (nothing allocated after construction).** 32 collision rules (the game registers 7), 512 collision records (two
     per registered hit, at most 9 hits per mover and update: 28 movers fit), the scene's 1024 entities for the enabled and
-    per-type lists and for the box cache. `sizeof(World)` is 125,480 bytes, on the heap (the debug scene owns it with
+    per-type lists and for the box cache. `sizeof(World)` was 125,480 bytes (131,632 since step 4.1b), on the heap (the debug scene owns it with
     `unique_ptr`). Counters (`Stats`) are logged once a second by the walker; `recordOverflow` must stay 0.
 11. **EntityPickMode, `LinePick`, `EntityVisible`.** Mode 2 (polygon, `game.bb:2046`) as Blitz: every enabled entity with a pick
     mode, in creation order, tested at its CURRENT transform (not `prev_tform`); a hit keeps the nearest, the `picked` result
@@ -1382,6 +1382,169 @@ picks and line-of-sight tests also test the floors the window hides (one box tes
 original does; to be built in the step 4.1 follow-up (`TODO.md`). Items 7 (zero-area triangles) and 8 (float arithmetic)
 are accepted as proposed. Two bugs of the debug walker (not of the engine) were found and traced; they are in the same
 follow-up.
+
+**Follow-up (step 4.1b, built 2026-12-03; syntax-checked and host-tested, not built for the Vita, not run on it; the owner
+tests it).** Stays Accepted.
+- **Item 6 as the owner chose it.** `World::SetPickWhenHidden(e, true)` marks a floor entity; `LinePick` and `EntityVisible`
+  then test it even while the floor window has hidden it (`HideEntity`), with the box test first and the narrow phase as
+  usual, at its place in the creation order (`Scene::EnumAll` walks every entity in `enumEnabled`'s order, ignoring the
+  enabled flags; the pick keeps an entity that is enabled or marked, and the children of such entities only). A hidden
+  entity that is NOT marked (anything the game hides itself) stays out, as in the original. Sweeps (`UpdateWorld`) still use
+  `EnumEnabled`, so the floor window (D-136) keeps limiting them. Without marks the pick list is exactly `EnumEnabled`.
+  The debug scene marks floors 0..60 (`WalkMode::MarkFloor`). Cost: one box test per pickable mesh, counted in `Stats`
+  (`pickBoxTests`, `pickHiddenBoxTests`): **61 per pick on the 61 floors of the test layout, 51 of them for hidden floors**
+  (window of 10; measured by the host harness, an average of 61.0 and 51.4 over 3000 random picks), about 210 with all
+  210 floors of the game; a floor's world box is cached per transform, so a hidden floor costs one box overlap.
+  **Equality with the full scan** (`tests/test_collision.py`, `test_picks_through_hidden_floors_equal_the_full_scan`): the
+  twin's scan over all 61 floors gives the entity, the point and the time that the real C++ gave with the floors marked,
+  bit for bit, in six rays that start far outside the window (the window alone gives another answer in four of them); the
+  throwaway harness repeated it on 3000 random picks: 0 differences with the marks, 1871 without them. Ties of hit time
+  resolve to the later entity also when it is a hidden marked one. `sizeof(World)` is now 131,632 bytes.
+- **Walker bug 1 (Cross respawn falls through the floor): the walker started at -1.3 (`game.bb:489`, where the pivot is
+  made), the game starts at `ColliderDefaultY` = -1.0 (`game.bb:435, 805`).** At -1.3 the ellipsoid (y radius 0.72) starts
+  0.02 inside map0's floor (y = -2.0) and the engine, like Blitz (`collision.cpp:205`), ignores a plane the sphere starts more
+  than 0.001 behind. The engine was right. The walker now respawns at -1.0 and resets dropspeed and the collider. Host
+  test: -1.3 registers no collision and falls through, -1.0 rests at y = -1.2764 (the golden of `test_player_rests_on_floor_0`).
+- **Walker bug 2 (floor switch spawns in mid-air): only `map0` has a floor under its start point.** Floor 0 keeps the game's
+  start (-2.5, -1.0, -0.5). Every other floor respawns on the stair landing at local (0.5, -1.0), `y` = floor base - 1.0, odd
+  floors mapped x -> 8 - x, z -> -7 - z, then settles by the drop-to-floor `LinePick` (40 down, `game.bb:5466`) on the
+  floor found under it. The landing has a floor at y = -2.0 (local) in 34 of the 36 first-area rooms; `mapnothing` (floor 38
+  of the test layout) and `map_elevator_end` (floor 41) are empty there: the pick falls on the floor below (floors 40 and 43),
+  the walker stays at base - 1.0, falls, and logs `WALK: respawn floor=<n> room=<name> no floor under the landing (...)`.
+  **DEVIATION(D-139 step 4.1b), debug walker only:** the settle puts the collider 1.0 above the picked floor
+  (`PickedY + 1.0`, the start's height above a floor at -2.0), not `PickedY + 0.5` (`game.bb:5468`): +0.5 is 0.22 inside the
+  floor for this ellipsoid and the walker's `ResetEntity` (the original's is commented out, `game.bb:5466, 5469`, so it
+  sweeps in from the old position) makes the engine let it fall through, as at -1.3; the host test shows -1.5 falls. On the 59
+  standard floors the result is the same height as without the pick (base - 1.0).
+- **Log.** Every respawn pushes one `WALK: respawn ...` line; the per-second `WALK:` line has `at=` (`PlayerFloorAtY` of the
+  collider, `game.bb:1032`) next to `floor=`: a walker standing on floor n shows `at=n+1` (y = -2n - 1.276 rounds to
+  n + 1 in the original's `PlayerFloor`), so `at` differing from `floor+1` means the collider is not on the chosen floor.
+  `LogQueue` lines grew from 160 to 192 bytes (the line was at 155).
+- **Walk mode entry (owner's boot.log, fixed after it).** Entering walk mode passes the ROOM index to `WalkMode::Enter`
+  (`PlayerFloorAtY` of the collider minus 1, clamped to 0..60), not `PlayerFloor` (room + 1 on a floor), so entering in room
+  0 logs `floor=0` and Cross respawns at the game start instead of floor 1's landing.
+
+### D-140 Animation, GPU skinning, the animation view and the shared logo (M4 step 4.2)
+**Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 step
+4.2 worker on 2026-12-03. As proposed, before the bake and the console test: syntax-checked with the host clang against
+the Vita headers and the vitaGL sources; the rules are tested on the host (`tests/test_anim.py`: the real `engine/anim` C++
+compiled with the host compiler, run on the real `mental.b3d` entry and compared with the single-precision twin
+`tests/anim_port.py` and the double-precision `tests/skin_pose.py`). The new shader has **never been compiled**: the owner's Shader
+Baker does that (one bake round, item 10). It applies D-012, D-015, D-101, D-116, D-126, D-127, D-130, D-133 to D-139 and layering
+rule 8. Where the docs left a choice, the choice is below; the owner may change any item. Details:
+[ARCHITECTURE.md](ARCHITECTURE.md#animation-and-skinned-drawing-m4-step-42-d-140-accepted), [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5).
+
+**Animation (`engine/anim`, simulation thread, plain C++, built with `-ffp-contract=off`)**
+1. **What is ported** (Blitz source, file:line): `LoadAnimMesh` leaves the animator in `animate(1, 0, 0, 0)` (`bbblitz3d.cpp:562-572`,
+   `animator.cpp:156-177`): `_time` 0, the pose at time 0, the mode back to 0, so **nothing advances by itself**. `SetAnimTime`
+   (`bbblitz3d.cpp:1441-1448`, `animator.cpp:137-154`) stores `_time = fmod(time, frames)` (305), plus `frames` if that is negative, so the
+   stored time is always in `[0, 305)`; `AnimTime` (`bbblitz3d.cpp:1495-1499`) returns exactly that float (-1 for an entity without an
+   animator). Key sampling `Animation::getLinearValue` / `getSlerpValue` (`animation.cpp:22-48`): `next` = first key with frame >
+   `(int)time`; before the first key the first key's value (no extrapolation, also for time 0 and everything in [0, 1) here), after the
+   last key the last key's value, else `delta = (time - curr.frame) / (next.frame - curr.frame)` with the float time; position and scale
+   `(next - curr) * delta + curr`; rotation `Quat::slerpTo` (`geom.h:221-232`: `d = dot`, `d < 0` negates the second and flips `d`, `d < 1 - 1e-6`
+   takes `acosf` / `sinf`, else a plain blend; the result is not normalised) and `setLocalRotation` normalises (`entity.cpp:145-148`). Local
+   transform `entity.cpp:75-85`, world = parent * local (`entity.cpp:111-114`), bone matrix = world(object) * inverseBind(object)
+   (`meshmodel.cpp:239-247`, inverse bind stored by the converter from `meshmodel.cpp:198-209`). Not ported: `Animate`, `ExtractAnimSeq`,
+   `AddAnimSeq`, `LoadAnimSeq`, transitions, ping-pong and one-shot modes (never called, grep over the four `.bb` files). `SetAnimTime`
+   takes no sequence argument (only sequence 0 exists; Blitz's `seq > _seqs.size()` off-by-one cannot matter).
+2. **AnimTime is exact (D-126).** 32-bit float, Blitz's order, `fmod` is exact. `tests/test_anim.py` runs `Animate2` (the game's, item 13) for the
+   seven call sites of `game.bb` (walk 0-14 at `10 * 0.013`, `10 * 0.035`, `10 * 0.0166`; idle 205-299 at 0.08; 32-44 at 0.2; 206-250 at 0.05; 88-94
+   at 0.018), 600 ticks each and from other start times, through the real C++ and compares **every tick bit for bit** with the Python twin; also
+   `SetAnimTime` edge cases (negative, 305, 610.25, -306.25, ±3e5). The new enemy's first tick is a quirk, not a bug (kept; it is in ORIGINAL_BUGS "deliberate
+   quirks"): time 0 is below the idle range's start, so the first `Animate2` jumps to `quit` (299), the second to `start`.
+3. **Bone matrices are in the entity's space (DEVIATION(D-140), same result).** Blitz skins in world space with the entity's transform inside every
+   bone matrix and re-skins every vertex each frame. Here the root of the node tree is the identity (the game's `PositionEntity`, `RotateEntity` and
+   `ScaleEntity` replace the root's own transform, `game.bb:2019`, `4430-4436`), the palette holds `world(object) * inverseBind(object)` below it, and
+   the entity transform is in the model matrix of the draw like every other model's. It is the same product with one factor moved out: an
+   enemy that moves does not rebuild its palette, only one that changes time does. Float rounding differs by about 1e-6 from Blitz's order (measured
+   1.7e-6 absolute against the double reference over 15 times and 36 objects).
+4. **When a pose is built, and the pools.** Lazily, in `Scene::Publish`, only for a skinned model that is drawn and only if `SetAnimTime` changed
+   the time since its last pose (an `Animate2` makes two or three calls, one pose). The palette stays in the animator and is copied into the
+   snapshot (1,728 bytes = 36 objects x 12 floats). **16 animators** (`scene::kMaxAnimInstances` = `kMaxSkinned`, the palettes of a snapshot):
+   `CreateEnemy` is called from 71 places; the largest event makes four at once (`game.bb:3677-3680`, `3752-3755`, `4086-4089`), the others
+   one or two, most enemies are created for `PlayerFloor = i` and freed when the player is below that floor or the event ends (read from the cases,
+   not proven for every one), so the live count is about 4 to 6 (an estimate, not measured: M5 counts). Overflow: `LoadAnimMesh` returns "no entity" and is counted by the caller. **Snapshot size
+   115,976 -> 143,632 bytes (+27,656; x3 buffers = +82,968)**, `DrawItem` stays 216 bytes, `Scene` 551,976 -> 588,120 (+36,144, host measured with
+   `sizeof`). One `SkinModel` (105,108 bytes: nodes, objects, 1,905 keys of each kind) is shared by every instance.
+5. **spider.x** (`LoadAnimMesh`, `game.bb:4428`): `Scene::LoadAnimMesh(mesh, nullptr)` makes a model without animator (Blitz makes none: `SetAnimTime`
+   would raise a runtime error there, here it does nothing, `AnimTime` answers -1). It is drawn as a static hierarchy: the converted entry has the nodes
+   (unnamed root, `Root`, `Spider_Armature`, `Spider`); `Mesh::nodeWorld` holds each node's transform below node 0 (the entity), and the renderer draws
+   a surface with `entity * nodeWorld[surface.node]`. Placed as `game.bb:4429-4436` (`PositionEntity`, `RotateEntity 0, 270, 0`, `ScaleEntity 0.001`, then
+   `TranslateEntity 0.1, 0, 0` per tick) in the animation view. **No collider and no pick:** `EntityType` and `EntityPickMode` are never set on it (the word
+   `spider` occurs only at `game.bb:565, 623, 2391, 4426-4436`).
+6. **Which entity has a collider.** `CreateEnemy` (`game.bb:2022-2025`) makes `enemy\collider` a separate `CreatePivot` with `EntityType hit_player`
+   and `EntityRadius 0.2, 0.5`; `enemy\obj` (the model) never gets a type, so the mesh has no collider and `collision::World` needs no hook for skinned
+   entities. `MeshGeometry` gives a skinned mesh the rest-pose box, `hasRestBox`, so that `EntityInView(enemy\obj)` tests the box of the vertices as loaded, as
+   Blitz does (`bbblitz3d.cpp:1009-1019`, OB-012, HANDOVER pitfalls): logic stays on the rest box, **not** on the posed model.
+7. **The culling box (render only).** Blitz culls with the rest box (`meshmodel.cpp:213-217`), which the posed model leaves; the renderer culls with a larger box
+   (`Mesh::cullMin` / `cullMax`, D-126 presentation, `DEVIATION(D-140)`). `anim::ComputeAnimatedBox` computes it at load: the rest box united with the posed box at
+   every **half** frame 0, 0.5 .. 304.5 (610 poses; the box of a pose is the union of the transformed corners of the rest box of each object's own vertices, which
+   contains a weighted vertex too), plus a margin of 0.05 model units on every side. **Model units, for mental.b3d:** rest box (-1.5019, 0.0130, -0.7179) to
+   (1.5019, 9.5860, 0.8175); culling box (-3.4851, -1.7170, -15.6495) to (4.3037, 20.3233, 13.9101); at entity scale 0.15 that is 0.52 to 3.05 world units in the
+   worst direction. Whole frames are **not** enough (measured with `tests/skin_pose.py`, exact vertices): the union over the 305 whole frames reaches y -0.562,
+   x 4.081, but at half frames y goes down to -1.553, and at 0.1-frame steps it is (-3.4165, -1.6655, -15.4469) to (4.2601, 20.1917, 13.7483): the model swings out of
+   the box between keys. The half-frame box overshoots the 0.1-step vertices by at most 0.0064 on one side (smallest slack before the margin), so 0.05 holds with
+   room; the test checks 223 further times against exact vertices. Cost at load: 610 poses, **2.3 ms on the host** (x86, measured; the Vita will be slower, an
+   estimate of 30 to 60 ms, not measured).
+
+**GPU skinning (`engine/render`)**
+8. **`world_skinned`** = `world_skinned.vert` + `world_ffp.frag` (the same fragment program text, so the lighting, texture-stage and fog equations cannot differ from
+   `world_ffp`, which is untouched). Attributes `position` 0 (3 floats), `uv0` 1, `boneIds` 2 and `boneWeights` 3 (each 4 unsigned bytes **read normalised** and turned back into
+   integers with `floor(x * 255 + 0.5)`, exact, so no integer-attribute conversion of GXM is relied on). Branch-free `surface.cpp:127-148`: slot 0 empty (255) = object 0, slot 1
+   empty = that bone's matrix with weight 1 (the weight is not read), else the sum over the kept slots of `matrix * position * weight`; all four slots are evaluated and the
+   empty ones weigh 0. mental.b3d only uses the one-bone case; the rest is for the engine's reuse. Everything is `float`. Uniforms: `mvp`, `ambient`, `brushColor`, `uvU0`, `uvV0`
+   as `world_ffp`, `boneRows` (`float4 [108]` = 36 objects x 3 rows, **the mesh object 0 is included**: 35 bones plus 1), `tex0`, `stage0Mode`, `stage0Alpha`, `fogColor`, `fogParams`.
+   **Vertex uniform limit:** vitaGL reports `GL_MAX_VERTEX_UNIFORM_VECTORS` = 128 (`third_party/vitaGL/source/get_info.c:682-684`; the same file says 2048
+   components, 512 vectors, at 477-479, so its numbers do not agree with each other and neither is a measurement of the GPU). The shader uses 116: 108 + mvp 4 + the four
+   others. If the compiler refuses it, the baker's `baker.log` says so; the cut would be to leave out object 0 (3 vectors) or to pack the bones as quaternion + translation.
+9. **Vertex format and VRAM.** 28 bytes per vertex (position 12, uv 8, bone numbers 4, weights 4; the pack's own block, uploaded as stored, so nothing new on the GPU).
+   mental.b3d: 3,348 vertices = 93,744 bytes + 5,412 triangles of u16 = 32,472 bytes of indices = **126,216 bytes of VRAM**, as in M3. The five enemy textures are the
+   existing 512 x 512 DXT1 entries (D-118). New RAM: the shared skin model, 105,108 bytes; the CPU copies of the positions and indices of `mental.b3d` and `spider.x`
+   (137 KiB together) are freed after loading (they had no use: neither gets a collider).
+10. **The bake round, and what refuses to run before it.** `world_skinned` is in the program table (`shader_programs.h`), in the baker's source list
+    (`tools/graphics_probe/CMakeLists.txt`) and in `tools/check_shaders.py`'s checks like every program: until the owner's bake is committed, `./build.sh` of the
+    game stops with `[shaders] world_skinned: is in the program table but not in manifest.json: never baked` (D-015, D-133), so a game without the shader cannot be
+    packaged. The programs already baked stay valid (their sources did not change). `tests/test_shaders.py` allows exactly that one program to be missing
+    (`PENDING_BAKE`); **the maintainer empties that tuple when the bake is committed.** The owner's steps are in the pull request.
+11. **A hierarchy gets no CPU copies and no collider** (`BuildCollider` still refuses `loadKind` 1): see item 9.
+
+**The shared logo (the owner's approval of 2026-12-03; DEVIATION(D-123))**
+12. The converter covers the "Creating stairwell . . ." line of `GFX/scp.jpg` with black, the same rectangle as `scpdone.jpg` (`textures.PROMPT_COVERS`, 56, 344, 584, 416: it
+    holds every inked pixel of both labels in both languages, tested), texture converter version 3 -> 4, pipeline version 6 -> 7. With both labels gone the two pictures are the same
+    logo (the tagline is English in the Russian overlay too) and **one image ships: `gfx/scp.jpg.img`, from the English file, in `game.pak`**; the Russian overlay's `scp.jpg`
+    and both `scpdone.jpg` are not shipped (`en.pak` and `ru.pak` lose two entries each, `game.pak` gains one: 229 entries, about 0.45 MiB less in the VPK). Why that file: it is the
+    largest of the four (45,097 bytes against 33,651, 27,295 and 30,736, so the least JPEG noise) and the game shows it first. The Russian player now sees the English logo,
+    which differs from the Russian overlay's by noise only (at most 16 levels, 47.7 dB, `tests/logo_report.py`); the owner accepted the noise. The labels are strings of the
+    string table, drawn with the HUD font in the active language at the old label's place: `loading.creating` = "Creating stairwell . . ." and, **read from the Russian
+    overlay's picture**, "Генерация лестницы ..." (a space, then three dots); the loading screen loads the logo, the HUD font and the table on their own before the
+    resource set (`LoadGameTexture`, `LoadGameFont`), the done screen's prompt is unchanged (`prompt.continue`). Both labels are centred at y = 380 of the 640 x 480
+    picture (`GraphicsHeight() / 2 + 140`; the English label was centred near (327, 381), the Russian near (318, 383), the prompt at 380). `TestLogoCheck` in
+    `tests/test_signs.py` now keeps the facts behind the choice and checks that exactly one logo ships.
+
+**Debug view and the game's `Animate2`**
+13. `src/game/animate2.h`: `game::Animate2(host, entity, curr, start, quit, speed)` (`game.bb:2186-2190`), a template over anything with `SetAnimTime` and `AnimTime`
+    (`scene::Scene` has both), 32-bit float, `start` and `quit` converted to float for the compares. It is the game's code, so it is in `game/`; M5 calls it from
+    `UpdateEnemies` with the arguments of `game.bb:1968-1971`. The `DO_ANIMATION` flag (`game.bb:37`, 3061-3616) is M5's.
+14. `debug/anim_view.{h,cpp}`, integrated in `render_test` by **L + Triangle** (free before: L + Select is the 2D page, R + Select the sign view, R + Triangle WALK; plain
+    Triangle with L held was "start view", now the combination is taken first). Eight enemies in two rows on floor 0 (floor y -2.0 in map0, measured, the model's origin 0.1 above it as in
+    `UpdateEnemies`), at scale 0.15, one per call site plus a second idle one, one frozen at `SetAnimTime 0` (`game.bb:4760`); textures spread over the five of `CreateEnemy`; the spider
+    as `game.bb:4428-4436`. Buttons in `anim_view.h` and the overlay. Log: one `ANIM_VIEW:` line per change and every second `ANIM_VIEW: stats instances_drawn= bones_uploaded=
+    skin_us_avg_per_tick= skin_us_max_tick= poses_per_s= frame_ms_avg= ...`.
+
+*Owner: confirm the 16 animators, the 0.05 culling margin (and that the larger box is wanted), the English logo for both languages and the Russian label text; and look at the
+spider's mirror (ORIGINAL_BUGS, "not logged") on the PC while you compare.*
+
+**Bake and hardware result (2026-12-03, Vita Slim, owner):** the first bake failed on `world_skinned` only: `row` is a
+keyword of the Vita compiler (`int row` in `SkinSlot`), and `step(254.5f, ids)` picked the scalar overload (a real bug:
+the per-slot empty test). The worker renamed the local to `base`, used a `float4` edge, and added a host test that rejects
+reserved words of the compiler in shader sources (`tests/test_shaders.py`). The second bake passed every program
+(`world_skinned.bin` 1,758 bytes; the eight older binaries byte-identical) and was committed with the step (PR 36, which
+replaced PR 32). On the console everything was verified by the owner by eye against the PC game: the walk, idle and the
+other cycles, scale and textures, the frozen instance, the spider, the logo screens with the text labels in EN and RU.
+`boot.log`: `SHADER: world_skinned ok`, `SHADERS: OK`, `ANIM_VIEW: ready instances=8 spider=1 animators=8 (pool 16)`, no
+`FAIL`, 59.9 fps; skinning on the simulation thread about 0.91 ms per tick for 7 animating instances (420 poses/s, about
+115 us per pose; measured), a candidate for the optimisation pass at the end.
 
 ## Proposed
 
@@ -1505,7 +1668,8 @@ the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left t
    callbacks (SoLoud reports no mixer CPU; none is shown). **The audio thread does allocate:** SoLoud makes one voice instance per
    play on the control thread (about 100 bytes for a `pcm` voice; an Ogg voice also opens its decoder); nothing is allocated on
    the simulation thread. The sound page opens with **L + R + Square**; chords already taken: L + Select (2D page), R + Select
-   (sign view), R + Triangle (WALK), Up (fly-through), Start (profile), Select (HUD). Step 4.2's animation view must not use it.
+   (sign view), R + Triangle (WALK), L + Triangle (the animation view of step 4.2), Up (fly-through), Start (profile), Select (HUD). The
+    sound page's chord is read first and consumes its buttons; while the page is open the other chords are off.
 10. **Build.** `soloud` and `SceAudio_stub` from the VitaSDK package as STACK.md says (nothing vendored, no package installed);
     `mixer_soloud.cpp` is compiled with `-fno-rtti` like the probe (the package is built without exceptions and RTTI). The package
     builds upstream SoLoud at one pinned commit (`7b6cb71`, SOLOUD_VERSION 111, no source patches). **Every call in

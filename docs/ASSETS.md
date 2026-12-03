@@ -120,7 +120,8 @@ textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and
 meshes (vertex count and triangle count, summed over all surfaces) and fonts (atlas width and
 height).
 `menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
-screen `gfx/scp.jpg` lives in the language pack, so that pack is mounted before the game set.
+screen's logo `gfx/scp.jpg.img` lives in `game.pak` (one logo for both languages and both screens since M4 step 4.2, D-140),
+so `game.pak` is opened on its own before the whole set is loaded.
 
 `manifest.json` (host side; the pack TOC is what the engine uses): `manifest_version` (2 since step 7),
 `cache` (the build cache key, the number of hashed input files and the size and SHA-256 of each pack),
@@ -229,7 +230,11 @@ Mips: width and height halve (minimum 1) down to 1x1: 1024x1024 has 11 levels, 1
   960x540 (plan 12.1). Non-power-of-two DXT works on the Vita (S-2), so no padding. `scp.jpg` and
   `scpdone.jpg` stay 640x480. `scpdone.jpg` has the "Press SPACEBAR to continue" line covered with
   black by the converter (texture converter version 3, D-123 option A, `DEVIATION(D-123)`, see "Fonts" below and
-  D-137): rectangle (56, 344)-(584, 416) of the 640x480 picture, both languages.
+  D-137): rectangle (56, 344)-(584, 416) of the 640x480 picture, both languages. **Since M4 step 4.2 (D-140) the
+  "Creating stairwell . . ." line of `scp.jpg` is covered with the same rectangle (texture converter version 4,
+  `DEVIATION(D-123)`) and the two pictures are one logo: only `gfx/scp.jpg.img`, converted from the English file, ships,
+  in `game.pak`; the Russian overlay's `scp.jpg` and both `scpdone.jpg` are not shipped. Both labels are text of the
+  string table (`loading.creating`, `prompt.continue`) drawn with the HUD font; see "The shared logo" below.**
 * **Colour space of all averaging (mips and the area average): the stored 8-bit values, not
   linear light.** This is what Blitz3D does (`buildMipMaps`), so every mip level matches the
   original; a linear-light average would make distant surfaces brighter than the game ever
@@ -786,6 +791,15 @@ vertices**, tested in the mesh's own space (`meshmodel.cpp:129-131, 213-217`). P
 that box (at frame 150 the model is up to y = 13.6 against 9.6 at rest), so the original can cull a
 visible enemy; the engine decides whether to copy that or use a larger box (plan 9).
 
+#### At run time (M4 step 4.2, D-140 accepted)
+
+The engine reads the skin section into an `anim::SkinModel` at load (`engine/anim/skin_model.cpp`: the node table, the 36 objects with their inverse bind transforms and
+the three key arrays; 105,108 bytes in RAM; the raw section is not kept). One instance per enemy (`anim::AnimInstance`: one float, `_time`) builds its bone matrices on the
+simulation thread with the rules of "How Blitz samples a key track" above, **in the entity's space** (the root of the tree is the identity, the entity's own transform
+is in the model matrix), and the vertex shader `world_skinned` applies them (28-byte vertices, 126,216 bytes of VRAM for the mesh). The culling box is the rest box
+united with the posed boxes of each bone's vertices at every half frame, plus 0.05 units: (-3.4851, -1.7170, -15.6495) to (4.3037, 20.3233, 13.9101) model units;
+`EntityInView` keeps the rest box. `spider.x` (no animation) is drawn as a static hierarchy with `entity * nodeWorld[node]`.
+
 #### Output
 
 The entry is the static layout of D-129 (version 2) with the same node table, one surface and
@@ -1119,8 +1133,27 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
   placeholder (`prompt.resume`, `prompt.restart`, `assets/strings/{en,ru}.txt`).
 * **Signs.** `gfx/sign.jpg.t9` (DXT1, 9 levels) is used by the engine as a texture without mips (`kSignTextureFlags = 1`:
   level 0 only), because the original's 512 x 512 canvas has none; the same file keeps its mips for any other user. Which
-  other 3D users there are (door, label, brick) is unchanged. The logos `scp.jpg` / `scpdone.jpg` are unchanged: they are
-  not pixel-identical outside the labels (D-138; `python3 tests/logo_report.py`).
+  other 3D users there are (door, label, brick) is unchanged. The logos `scp.jpg` / `scpdone.jpg` were left alone in this step: they
+  are not pixel-identical outside the labels (D-138; `python3 tests/logo_report.py`). They became one logo in M4 step 4.2 (below).
+
+#### The shared logo (M4 step 4.2, D-140; the owner's approval of 2026-12-03)
+
+* **What changed.** `textures.PROMPT_COVERS` has `gfx/scp.jpg` next to `gfx/scpdone.jpg`, both with the rectangle (56, 344)-(584, 416)
+  (`textures.LABEL_COVER`). The "Creating stairwell . . ." line measures x 176-478, y 368-394 (luma above 16; 399 with the JPEG noise) in the English file
+  and x 152-479, y 369-397 in the Russian overlay's, inside the rectangle, and the rows above 344 hold only the logo and its tagline (last row 301).
+  Texture converter 3 -> 4, pipeline 6 -> 7 (a cached build is rebuilt once).
+* **One logo ships.** With both labels gone `scp.jpg` and `scpdone.jpg` show the same logo; the tagline "Secure. Contain. Protect." is English in the
+  Russian overlay too. `plan.SHARED_LOGO` = `gfx/scp.jpg` is shipped once, from the **English** file, in **`game.pak`**
+  (`gfx/scp.jpg.img`, 640 x 480 DXT1, no mips); `plan.LOGO_REPLACED` = `gfx/scpdone.jpg` is not shipped, and the Russian overlay's `scp.jpg` is not either
+  (reported as `overlay_unused`). Why `scp.jpg` and why the English one: it is the largest of the four files (45,097 bytes against 33,651 `scpdone.jpg`,
+  27,295 Russian `scp.jpg`, 30,736 Russian `scpdone.jpg`, so the least JPEG noise) and the loading screen, which needs it first, was its user. `en.pak` and
+  `ru.pak` have two entries fewer each (30 -> 28), `game.pak` one more (171 -> 172): 229 entries in all, 232 before.
+* **The noise.** Rows 0-343 of the shipped logo against the other three files: `scpdone.jpg` EN 23,290 of 220,160 pixels differ, at most 10 levels, 51.0 dB;
+  Russian `scp.jpg` 25,517 pixels, at most 16 levels, **47.7 dB** (the picture a Russian player used to see); the DXT1 error alone is about 38.7 dB.
+  The owner accepted that. `python3 tests/logo_report.py` prints the numbers and writes the pictures; `TestLogoCheck` in `tests/test_signs.py` keeps them.
+* **The labels** are strings of `assets/strings/{en,ru}.txt` (`loading.creating`), drawn with the HUD font at the centre of the old label line, y = 380 of the
+  picture = screen y 412 (`GraphicsHeight() / 2 + 140`, the same line as the done screen's prompt; the old labels were centred near (327, 381) and (318, 383)):
+  English "Creating stairwell . . .", Russian "Генерация лестницы ..." (read from the overlay's picture: a space before three tight dots).
 
 #### Step 3.5 additions: Cyrillic, button symbols, the covered prompt (D-123, D-137 Proposed)
 
