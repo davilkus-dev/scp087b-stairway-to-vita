@@ -34,6 +34,14 @@ def hud_chars():
     return ''.join(fonts.char_set('gfx/courier.ttf', {}))
 
 
+# SHA-256 of the 10 x 10 coverage of the Cross and Circle symbols, taken before the generator was generalised for Start
+# (M3 step 3.6); the symbols must not change.
+CROSS_CIRCLE_DIGESTS = {
+    0xE000: 'e17f4104bfdedb709517a1fb4d7411c970cc52e7f6ef68ca9ce7f1219669ed9f',
+    0xE001: '1b8d744755b766349d59949d3cb527052c10bc4fc92f46c7a8cb3c931baf844e',
+}
+
+
 @unittest.skipUnless(HAVE_REF, 'reference/original not present')
 class TestGdiMetrics(unittest.TestCase):
     @classmethod
@@ -182,9 +190,9 @@ class TestConvertedFonts(unittest.TestCase):
                          (15, 18, 13, 5, 3))
         self.assertEqual((p.glyph_count, p.atlas_w, p.atlas_h, p.mips, p.antialiased),
                          (91, 1024, 1024, 11, False))
-        self.assertEqual((m.glyph_count, m.mips, m.antialiased), (95 + 68, 1, True))   # + 66 Russian, 2 symbols
+        self.assertEqual((m.glyph_count, m.mips, m.antialiased), (95 + 69, 1, True))   # + 66 Russian, 3 symbols
         self.assertEqual((p.first_char, p.last_char, p.default_char), (32, 122, 32))
-        self.assertEqual((m.first_char, m.last_char, m.default_char), (32, 0xE001, 32))
+        self.assertEqual((m.first_char, m.last_char, m.default_char), (32, 0xE002, 32))
 
     def test_widths_and_font_height_through_the_reader(self):
         p, m = self.pre, self.mono
@@ -554,7 +562,9 @@ class TestHudFontExtension(unittest.TestCase):
     def test_symbols_are_generated_not_taken_from_the_font(self):
         self.assertFalse(self.face.has_char(fonts.ICON_CROSS) or self.face.has_char(fonts.ICON_CIRCLE))
         self.assertFalse(self.face.has_char(0x2715))       # no cross symbol in the font: why they are drawn
-        for code in fonts.ICON_CODES:
+        self.assertEqual(fonts.ICON_CODES, (fonts.ICON_CROSS, fonts.ICON_CIRCLE, fonts.ICON_START))
+        self.assertFalse(self.face.has_char(fonts.ICON_START))
+        for code in fonts.ICON_CODES[:2]:
             g = self.new.glyphs[code]
             self.assertEqual((g.w, g.h, g.advance), (10, 10, 12))
             self.assertEqual(g.yoff + g.h, 13)             # sits on the baseline (ascent 13)
@@ -567,6 +577,26 @@ class TestHudFontExtension(unittest.TestCase):
         self.assertEqual(circle[4 * 10 + 4:4 * 10 + 6], b'\x00\x00')              # a ring: empty middle
         self.assertGreater(max(circle), 200)
         self.assertGreater(cross[4 * 10 + 4], 100)                                 # a cross: ink in the middle
+
+    def test_start_symbol(self):
+        # M3 step 3.6 (D-138): the Start button, a rounded bar 14 x 8 on the baseline, advance 16.
+        g = self.new.glyphs[fonts.ICON_START]
+        self.assertEqual((g.w, g.h, g.advance, g.xoff), (14, 8, 16, 1))
+        self.assertEqual(g.yoff + g.h, 13)
+        pixels = self.ink(self.new, fonts.ICON_START)
+        rows = [pixels[r * 14:(r + 1) * 14] for r in range(8)]
+        self.assertEqual(rows, [row[::-1] for row in rows])                        # mirror symmetric
+        self.assertEqual(rows, rows[::-1])                                         # and upside down
+        self.assertEqual(rows[3][5:9], b'\x00\x00\x00\x00')                        # an outline: empty middle
+        self.assertGreater(max(pixels), 200)
+        self.assertEqual(rows[0][0], 0)                                            # rounded: the corner is empty
+        self.assertGreater(rows[0][7], 200)                                        # and the top edge is inked
+
+    def test_cross_and_circle_are_unchanged_by_the_start_symbol(self):
+        # the generator was generalised for Start: Cross and Circle must come out as before (D-137 item 14)
+        import hashlib
+        digest = {c: hashlib.sha256(self.ink(self.new, c)).hexdigest() for c in (fonts.ICON_CROSS, fonts.ICON_CIRCLE)}
+        self.assertEqual(digest, CROSS_CIRCLE_DIGESTS)
 
     def test_widths_with_a_symbol_and_russian(self):
         n = self.new

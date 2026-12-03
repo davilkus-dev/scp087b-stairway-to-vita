@@ -15,11 +15,18 @@
 // full camera range instead of the fog-limited one. Logic is never culled: nothing here touches an update loop
 // (plan 9; UpdateFloors keeps running over every floor).
 //
+// A floor's sign (M3 step 3.6, D-136 item 2, D-138) is a separate top-level cube entity, as in the original, and
+// follows its floor: it is hidden, shown and render-culled together with the floor, and the floor's world box includes
+// the sign's, so a sign that sticks out of the room's box is never culled while it can be seen. Hidden or culled floors
+// draw no sign and no glyph quads (the glyph list rides on the sign entity).
+//
 // A culled floor's whole subtree is left out, so entities that belong to a floor but lie outside its room box must not
 // be parented to it (the original parents nothing to a floor: game.bb:2044).
 
+#include "engine/draw2d/canvas_text.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/view_cull.h"
+#include "game/floor_sign.h"
 #include "game/floor_window.h"
 
 namespace render {
@@ -50,9 +57,18 @@ struct FloorStats {
 
 class FloorStack {
   public:
+    // The shared sign texture, the cube and the Pretext font (game/floor_sign.h). Optional: a stack without them makes
+    // no signs. `fontView` is `font->view` (the game layer keeps no GL header). Set it before AddFloor.
+    void SetSignResources(const SignResources &resources, const assets::FontView *fontView);
     // CreateFloor placement (floor_placement.h) plus the world box. False if the floor number is already there or the
-    // stack is full. Floors may be added in any order.
-    bool AddFloor(scene::Scene &scene, const FloorRoom &room, int floornum);
+    // stack is full. Floors may be added in any order. With sign resources set and a floor that has a sign (not 0 and
+    // 140), also the sign cube showing `signText` (UTF-8; nullptr: a sign without text). Which text a floor gets is
+    // M5's business (game.bb:2058-2096); the debug scene passes fixed ones.
+    bool AddFloor(scene::Scene &scene, const FloorRoom &room, int floornum, const char *signText = nullptr);
+    // Replaces the text of the floor's sign (debug scene); false if the floor has no sign. Simulation thread only.
+    bool SetSignText(int floornum, const char *signText);
+    scene::EntityId SignOf(int floornum) const;
+    const draw2d::CanvasText *SignTextOf(int floornum) const;
     void SetNoFog(int floornum, bool noFog);
 
     // Once per tick, after the camera moved and before Publish. `view` was Begin()-ed with the camera of this tick.
@@ -69,7 +85,9 @@ class FloorStack {
     struct Floor {
         int number = 0;
         scene::EntityId entity = scene::kNoEntity;
-        scene::Box world;
+        scene::EntityId sign = scene::kNoEntity; // the sign cube (game.bb:2100), kNoEntity for floors 0 and 140
+        draw2d::CanvasText signText;             // its glyphs; the scene reads it by pointer at every Publish
+        scene::Box world;                        // the room's box and the sign's
         bool noFog = false;
         bool active = true;
         bool culled = false;
@@ -77,6 +95,8 @@ class FloorStack {
     int Find(int floornum) const;
 
     Floor floors_[kMaxFloors];
+    SignResources signs_;
+    const assets::FontView *signFont_ = nullptr;
     int count_ = 0;
     FloorWindow window_;
     FloorStats stats_;

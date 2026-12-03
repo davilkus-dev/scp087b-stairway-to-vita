@@ -212,6 +212,14 @@ void Scene::ShowEntity(EntityId e) {
     }
 }
 
+void Scene::SetCanvasText(EntityId e, const draw2d::CanvasText *text) {
+    if (Entity *p = Get(e)) {
+        if (p->kind == Kind::Mesh) {
+            p->canvasText = text;
+        }
+    }
+}
+
 void Scene::SetRenderCulled(EntityId e, bool culled) {
     if (Entity *p = Get(e)) {
         p->renderCulled = culled;
@@ -540,6 +548,7 @@ void Scene::RefreshTexState(const Entity &e, int slot, TexState &out) const {
     out.transparent = out.alpha && !maskFlag; // texture.cpp:50-52
     out.mask = maskFlag;
     out.uv1 = false;
+    out.mipmapped = (o.flags & assets::kTexFlagMips) != 0;
     out.hasMatrix = o.matUsed;
     if (o.matUsed) {
         TextureMatrixRows(o.rot, o.sx, o.sy, o.tx, o.ty, out.uvU, out.uvV);
@@ -653,6 +662,16 @@ void Scene::PublishWalk(EntityId id, Snapshot &out, std::uint32_t &sequence) {
                     RefreshTexState(e, k, item.brush.tex[k]);
                 }
                 item.sprite = e.sprite;
+                item.canvasText = -1;
+                if (e.canvasText != nullptr && e.kind == Kind::Mesh) {
+                    if (out.canvasTextCount < kMaxCanvasTexts) {
+                        out.canvasTexts[out.canvasTextCount] =
+                            *e.canvasText; // a copy: the renderer reads the snapshot only
+                        item.canvasText = static_cast<std::int16_t>(out.canvasTextCount++);
+                    } else {
+                        ++out.canvasTextsDropped;
+                    }
+                }
             } else {
                 ++out.itemsDropped;
             }
@@ -680,6 +699,8 @@ void Scene::Publish(Snapshot &out) {
     out.itemCount = 0;
     out.cameraCount = 0;
     out.itemsDropped = 0;
+    out.canvasTextCount = 0;
+    out.canvasTextsDropped = 0;
     std::uint32_t sequence = 0;
     for (EntityId e = firstOrphan_; e != kNoEntity; e = entities_[e].succ) {
         PublishWalk(e, out, sequence);

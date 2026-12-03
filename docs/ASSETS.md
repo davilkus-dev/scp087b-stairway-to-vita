@@ -1060,7 +1060,8 @@ default one if there is none), draw the glyph's atlas rectangle with its top-lef
 negative left bearing; `yoff = ascent + (top of the ink above the baseline)`. All ink lies inside
 `0 <= yoff` and `yoff + h <= FontHeight` (the reader checks it). Text colour: RGB (0, 0, 16) for
 black text (above); coverage is the glyph's alpha. Pretext is 1-bit at level 0, so the engine
-draws it alpha-tested at level 0 (plan 8, `ui_text`); the sign glyph quads sample the mip chain.
+draws it alpha-tested at level 0 (plan 8, `ui_text`); the sign glyph quads also sample level 0, bilinear (the
+original's sign canvas has no mips, D-138); the mip chain of the atlas is for the 2D text only.
 
 **Atlas rules.** Each glyph's ink bitmap is cropped to its bounding box. Pretext: every glyph sits in
 a cell whose position and size are multiples of 2^M with the ink at a margin of 2^M on every side,
@@ -1069,7 +1070,7 @@ and the one-texel ring that a bilinear sample can touch around a glyph is empty 
 neighbour bleeds into mips 0-3 (tested: `bleed_violations` finds none at 0-3 and finds some at
 level 6). M = 4 would need 999,680 px of cells (the 90 inked glyphs; M = 3 needs 635,776) and the
 shelf packer cannot fit them into 1024 x 1024. Mips 4-10 do mix neighbours (a sign seen at 1/16 of
-its 512 x 512 size or smaller; the engine may cap the level). Liberation Mono: 1 px padding for
+its 512 x 512 size or smaller; the signs do not use these levels, D-138). Liberation Mono: 1 px padding for
 bilinear sampling, no mips, power-of-two atlas. Packing (`pack_cells`): shelf packing, cells sorted by
 (height, width, code); the narrowest power-of-two width with the smallest power-of-two area wins.
 Mips are the floor of the mean of the 2x2 stored values, the same rule as the textures
@@ -1083,7 +1084,7 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
 | The ink is not clipped to the Blitz cell. | GDI's `ExtTextOut` clips (`gxgraphics.cpp:330-331`); our glyphs keep the one pixel column that 9 Pretext glyphs have beyond the cell. |
 | Only the used characters are baked (91 and 95), not `tmFirstChar..tmLastChar`. | No text of the game needs more; `fonts.derive` checks it. |
 | Courier: Liberation Mono, antialiased, em 15 (D-103). | The original asked for a file it never shipped; what GDI really used on a player's PC is not known (see "Findings"). |
-| Mips of the Pretext atlas are bleed-free only to level 3. | A sign this small is a few pixels of ink; the engine can cap the level. |
+| Mips of the Pretext atlas are bleed-free only to level 3. | Signs sample level 0 only (D-138), so this does not matter for them; 2D text at a smaller size would cap the level. |
 | The black text colour is (0, 0, 16). | Not a difference: this is what the original does (above); the engine's `sign_text` / `ui_text` must use it. |
 
 #### Findings
@@ -1109,6 +1110,18 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
 * `GFX/Pretext.TTF` has glyphs for all of 33-122; no random sign character falls back to a missing
   glyph. `DrawFloorMarkers` and `WordWrap` (`game.bb:5601`) are never called.
 
+#### Step 3.6 additions: the Start symbol (D-138 Proposed)
+
+* **HUD font** (`gfx/courier.ttf.f18`, font converter version **3**): a third generated symbol, U+E002 (Start), a 14 x 8
+  outline pill with advance 16 (`fonts.icon_pixels(code)`; Cross and Circle are unchanged, `tests/test_fonts.py` checks
+  their pixels by hash). **164 glyphs**, atlas 128 x 256, **35,440 bytes** (was 163 glyphs, 35,424). ASCII metrics and
+  bitmaps stay byte-identical (`TestHudFontExtension`). Pretext is unchanged. The string tables gain the `{start}`
+  placeholder (`prompt.resume`, `prompt.restart`, `assets/strings/{en,ru}.txt`).
+* **Signs.** `gfx/sign.jpg.t9` (DXT1, 9 levels) is used by the engine as a texture without mips (`kSignTextureFlags = 1`:
+  level 0 only), because the original's 512 x 512 canvas has none; the same file keeps its mips for any other user. Which
+  other 3D users there are (door, label, brick) is unchanged. The logos `scp.jpg` / `scpdone.jpg` are unchanged: they are
+  not pixel-identical outside the labels (D-138; `python3 tests/logo_report.py`).
+
 #### Step 3.5 additions: Cyrillic, button symbols, the covered prompt (D-123, D-137 Proposed)
 
 * **HUD font** (`gfx/courier.ttf.f18`, font converter version 2): the 95 ASCII characters, the Russian alphabet
@@ -1123,7 +1136,7 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
   measured prompt text spans x 96-527, y 362-398 (EN) and x 74-559, y 368-399 (RU), inside the rectangle. Nothing
   else changes (`tests/test_textures.py` TestPromptCover). Pictures: `python3 tests/d123_report.py` writes
   `build/d123/scpdone_{en,ru}_{before,after,diff,screen}.png` and `symbols_x3.png`. The converter versions are in
-  the manifest (`texture` 3, `font` 2), so a cached build is rebuilt once.
+  the manifest (`texture` 3, `font` 2, `font` 3 from step 3.6), so a cached build is rebuilt once.
 * **String tables** are not converted: `assets/strings/en.txt` and `ru.txt` are plain UTF-8 files packaged as
   `app0:assets/strings/` (D-106). Format and rules: `core/string_table.h`.
 

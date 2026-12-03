@@ -5,6 +5,7 @@
 // in place, never allocated per frame. Plain C++ with no GL.
 
 #include "core/b3d_geom.h"
+#include "engine/draw2d/canvas_text.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 
@@ -14,6 +15,9 @@ namespace scene {
 
 constexpr unsigned kMaxItems = 512; // models and sprites per snapshot (D-135); more are dropped and counted
 constexpr unsigned kMaxCameras = 2; // the game has one
+// Glyph lists (floor-sign texts, M3 step 3.6, D-138) copied into one snapshot: one per drawn model that has one. The
+// floors that are drawn are fewer than 16 (plan 9), each with one sign.
+constexpr unsigned kMaxCanvasTexts = 32;
 
 enum class ItemKind : std::uint8_t { Mesh, Sprite };
 
@@ -35,6 +39,9 @@ struct DrawItem {
     core::b3d::Transform tform; // render transform = world transform (RenderWorld tween 1, object.cpp:87-91)
     BrushData brush;            // Model::brush with its alpha (model.cpp:72-82 skips alpha <= 0)
     SpriteData sprite;
+    // Index into Snapshot::canvasTexts: text drawn as glyph quads on the faces of this cube model (the floor sign), or
+    // -1.
+    std::int16_t canvasText = -1;
 };
 
 struct CameraItem {
@@ -50,6 +57,8 @@ struct Snapshot {
     std::uint32_t itemCount = 0;
     std::uint32_t cameraCount = 0;
     std::uint32_t itemsDropped = 0;
+    std::uint32_t canvasTextCount = 0;
+    std::uint32_t canvasTextsDropped = 0; // a model whose glyph list did not fit is drawn without its text
     // The feedback blur of dreamfilter.bb (M3 step 3.5, D-137 Proposed): CreateBlurImage sets `blurCreated`;
     // every UpdateBlur(power) adds one to `blurUpdates` and sets `blurPower`. The renderer draws the history with the
     // power of the previous update, copies the frame to the history when `blurUpdates` changed since the last frame it
@@ -59,6 +68,7 @@ struct Snapshot {
     float blurPower = 1.0f; // an entity's alpha starts at 1 (EntityAlpha not yet called)
     DrawItem items[kMaxItems];
     CameraItem cameras[kMaxCameras];
+    draw2d::CanvasText canvasTexts[kMaxCanvasTexts];
 };
 
 } // namespace scene

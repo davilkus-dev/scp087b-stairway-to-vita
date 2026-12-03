@@ -21,20 +21,24 @@ constexpr unsigned kFlashTicks = 60;
 
 // Positions of the original, relative to (GraphicsWidth() / 2, GraphicsHeight() / 2) unless noted. Each pair is the
 // dark shadow (Color 10,10,10) drawn first and the text in the PauseTimer grey drawn 3 pixels up and to the right.
-constexpr int kPausedShadowX = -197, kPausedShadowY = -115;  // game.bb:895
-constexpr int kPausedX = -194, kPausedY = -118;              // game.bb:897
-constexpr int kDiedShadowX = -227, kDiedShadowY = -115;      // game.bb:5491
-constexpr int kDiedX = -224, kDiedY = -118;                  // game.bb:5493
-constexpr int kContinueShadowX = -114, kContinueShadowY = 2; // game.bb:901 and 5497 (Press ESC to ...)
-constexpr int kContinueX = -111, kContinueY = 0;             // game.bb:903
-constexpr int kQuitShadowY = 21, kQuitY = 19;                // game.bb:906, 908, 5502, 5504
+constexpr int kPausedShadowX = -197, kPausedShadowY = -115; // game.bb:895
+constexpr int kPausedX = -194, kPausedY = -118;             // game.bb:897
+constexpr int kDiedShadowX = -227, kDiedShadowY = -115;     // game.bb:5491
+constexpr int kDiedX = -224, kDiedY = -118;                 // game.bb:5493
+constexpr int kContinueShadowY = 2;           // game.bb:901 and 5497 (Press ESC to ...): y of the shadow line
+constexpr int kContinueY = 0;                 // game.bb:903
+constexpr int kQuitShadowY = 21, kQuitY = 19; // game.bb:906, 908, 5502, 5504
 constexpr int kCantPauseX = -151,
               kCantPauseFromBottom = 150; // game.bb:1846: (GraphicsWidth()/2)-151, GraphicsHeight()-150
 // The original's quit line starts at x = -111 and is 198 px wide in the HUD font ("Press SPACEBAR to quit", 22
 // characters of 9 px), so its middle is at -12. The Vita prompt has another width in each language: it is centred on
 // that middle (D-137 Proposed; D-123 option A).
+// The "Press ESC to continue / restart" lines start at the same x = -111 (game.bb:901-903, 5497-5499) and are 189 and
+// 180 px wide; their Vita prompts (Start symbol, another width in each language, D-138) are centred on the same middle
+// as the quit line, so the three lines of the block stay aligned (the original's own middles are -17 and -21).
 constexpr int kQuitCentreX = -111 + 198 / 2;
 constexpr int kQuitShadowCentreX = kQuitCentreX - 3;
+constexpr int kContinueCentreX = kQuitCentreX, kContinueShadowCentreX = kQuitShadowCentreX;
 // scpdone.jpg: the prompt line of the picture sat at y 362-398 of the 640 x 480 image (centre 380); the picture is
 // centred on 544 (top 32), so the Vita prompt is centred on y = 412 = GraphicsHeight() / 2 + 140 (D-123;
 // tests/d123_report.py).
@@ -232,11 +236,12 @@ void OverlayTest::Draw(const OverlayState &s) const {
         draw2d::Text(cx + (died ? kDiedX : kPausedX), cy + (died ? kDiedY : kPausedY), died ? "YOU DIED" : "PAUSED");
 
         draw2d::SetFont(hud_); // game.bb:899 / 5495
-        const char *line = died ? "Press ESC to restart" : "Press ESC to continue";
+        // DEVIATION(D-123, D-138): "Press ESC to continue / restart" names the Start button in the active language.
+        const char *line = Text(died ? "prompt.restart" : "prompt.resume", s.russian);
         draw2d::Color(10, 10, 10);
-        draw2d::Text(cx + kContinueShadowX, cy + kContinueShadowY, line);
+        draw2d::Text(cx + kContinueShadowCentreX, cy + kContinueShadowY, line, true, false);
         draw2d::Color(grey, grey, grey);
-        draw2d::Text(cx + kContinueX, cy + kContinueY, line);
+        draw2d::Text(cx + kContinueCentreX, cy + kContinueY, line, true, false);
         const char *quit = Text("prompt.quit", s.russian);
         draw2d::Color(10, 10, 10);
         draw2d::Text(cx + kQuitShadowCentreX, cy + kQuitShadowY, quit, true, false);

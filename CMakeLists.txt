@@ -68,6 +68,7 @@ set(GAME_SOURCES
   src/engine/assets/mesh_entry.cpp
   src/engine/assets/pack.cpp
   src/engine/assets/texture_entry.cpp
+  src/engine/draw2d/canvas_text.cpp
   src/engine/render/boot_renderer.cpp
   src/engine/render/draw2d.cpp
   src/engine/render/font.cpp
@@ -85,6 +86,7 @@ set(GAME_SOURCES
   src/engine/scene/scene.cpp
   src/engine/scene/view_cull.cpp
   src/game/floor_placement.cpp
+  src/game/floor_sign.cpp
   src/game/floor_stack.cpp
   src/platform/clock_profile.cpp
   src/platform/file_reader.cpp

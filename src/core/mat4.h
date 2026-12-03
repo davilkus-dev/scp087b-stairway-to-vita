@@ -36,6 +36,18 @@ inline Mat4 Multiply(const Mat4 &a, const Mat4 &b) { // a * b: b is applied firs
     return r;
 }
 
+// A depth bias in clip space (M3 step 3.6, D-138): z' = z - bias * w, so after the perspective divide the normalised
+// depth of every vertex is `bias` smaller (closer to the camera, depth test LEQUAL) and w, the eye depth the fog
+// uses, is unchanged. Applied to the mvp matrix of the floor-sign glyph quads, which lie in the plane of the sign's
+// face. Row 2 is z, row 3 is w; element (row r, column c) is m[c * 4 + r].
+inline Mat4 DepthBias(const Mat4 &a, float bias) {
+    Mat4 r = a;
+    for (int c = 0; c < 4; ++c) {
+        r.m[c * 4 + 2] -= bias * a.m[c * 4 + 3];
+    }
+    return r;
+}
+
 inline Mat4 Translation(float x, float y, float z) {
     Mat4 r = Identity();
     r.m[12] = x;

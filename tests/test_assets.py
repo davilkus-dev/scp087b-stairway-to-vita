@@ -158,7 +158,7 @@ class TestSyntheticBuild(unittest.TestCase):
                              ('mesh', 'mesh', 'LoadMesh', 3, 1, ['gfx/floor_tex.png.t9'],
                               ['game.bb:7 LoadMesh']))
             self.assertEqual(m['tools']['converters']['mesh'], 2)
-            self.assertEqual(m['tools']['converters']['font'], 2)   # 2: M3 step 3.5 (Cyrillic and the button symbols)
+            self.assertEqual(m['tools']['converters']['font'], 3)   # 3: M3 step 3.6 (the Start symbol); 2: step 3.5 (Cyrillic, Cross and Circle)
             self.assertIn('freetype', m['tools'])
             font = next(e for e in m['entries'] if e['type'] == 'font')
             self.assertEqual((font['kind'], font['load_height'], font['blitz'], font['uses'],

@@ -271,8 +271,8 @@ it looks is unknown until the owner runs it. D-126 applies (the placement is log
 D-135), `TurnEntity 0, 180, 0` for odd floors, `PositionEntity`: even floor `(0, -2n, 0)`, odd floor `(8, -2n, -7)`. An odd
 floor is therefore the even layout turned half a turn about the vertical axis through `(4, y, -3.5)`. Nothing is parented
 to anything (game.bb:2044). `CreateDoorAndLabel` is the door and label cube of `CreateMap` (2272-2287). `PlaceSign` /
-`FloorHasSign` give the sign cube position as data only (2100-2117; none on floors 0 and 140, 2056); the sign itself is step
-3.6. `PlayerFloorAtY` is `PlayerFloor = (-y - 0.3) / 2 + 0.1` (827, 1032). M5 calls `CreateFloorRoom` unchanged; **which room
+`FloorHasSign` give the sign cube position (2100-2117; none on floors 0 and 140, 2056); the sign itself is step 3.6, see
+"Floor signs" below. `PlayerFloorAtY` is `PlayerFloor = (-y - 0.3) / 2 + 0.1` (827, 1032). M5 calls `CreateFloorRoom` unchanged; **which room
 goes on which floor** is `CreateMap` (with its `Rand` calls) and stays M5. Until then `debug/test_layout.h` assigns rooms:
 floor 0 `map0`, floors 1-6 `map` (game.bb:2557-2559), floors 7-60 the other 35 first-area meshes in `LoadMesh` order
 (2221-2257, repeating after the last), floor 200 `endingScene` (2742).
@@ -405,6 +405,38 @@ without the history), then per change `OVERLAY: blur preset ...` / `display gamm
 `language ...` / `fade ...` / `white flash ...`, and every second `RENDER_TEST: stats ... | 2d page=... blur=... gamma=...
 picture=... text=... lang=... fade=... blur_drawn=... history_copied=...`. After a live switch: `SCENE: creating the scene
 target with Nx MSAA after a profile switch`, `SCENE: reconfigured ...`, `SCENE: target check (profile switch): ...`.
+
+## Floor signs (M3 step 3.6, D-138 Proposed)
+
+Nothing here has been built or run on a Vita: syntax-checked with the host clang, rules tested on the host
+(`tests/test_signs.py`, `tests/signs_port.py`), `canvas_text.cpp` compared with its Python twin by a throwaway C++
+harness (D-110). Decisions: [D-138](DECISIONS.md#d-138-floor-signs-the-vita-prompts-and-the-logo-check-m3-step-36).
+
+- `core/blitz_cube.h`: the vertex, UV and corner tables of Blitz `CreateCube` (`meshutil.cpp:4-33`), shared by
+  `render/mesh.cpp` (`CreateCubeMesh`) and the glyph quads. `core/mat4.h` gained `DepthBias`.
+- `engine/draw2d/canvas_text.{h,cpp}` (plain C++, no game knowledge): `LayoutCanvasText` is `Text(x, y, text, True,
+  True)` on a canvas as a list of at most 12 glyph rectangles; `BuildCubeGlyphQuads` makes the triangles for the
+  faces of a cube model that face the camera, in the plane of each face, mapped through the cube's UVs.
+- `game/floor_sign.{h,cpp}`: `LayoutSignText` (the 512 x 512 canvas at (256, 256)) and `CreateFloorSign` (the cube,
+  `ScaleEntity 0.25`, `PlaceSign`, the shared texture, the glyph list). Which text a floor shows is M5.
+- `game/floor_stack.*`: `SetSignResources`, `AddFloor(..., signText)`, `SetSignText`; the sign entity is shown, hidden and
+  render-culled together with its floor (D-136), and the floor's world box includes the sign's cube.
+- `engine/scene`: an entity has an optional pointer to a `CanvasText`; `Scene::Publish` copies it into the snapshot (up to
+  `kMaxCanvasTexts` = 32 per frame), so the render thread never reads the floor's storage. `TexState::mipmapped` carries
+  the texture's Blitz MIPMAP flag.
+- `render/scene_renderer.cpp`: a cube with a glyph list draws as usual (`world_ffp`), then `DrawCanvasText`: one draw
+  call for all quads of the sign with the `sign_text` program, alpha blend, depth test LEQUAL without a depth write, the clip
+  z of the matrix lowered by `kSignDepthBias` (2 * 2^-20) so the coplanar quads pass. Both the sign texture and the glyph
+  atlas are sampled at level 0 with bilinear filtering (the original canvas has no mips); the sampler of the draw is set
+  and restored. `FrameStats` has `canvasTextsDrawn` and `glyphQuads`.
+- Debug scene (`debug/render_test.cpp`): R + Select opens the sign view (cycle texts, faces, fog presets, floors, distance,
+  and an automatic walk-away); boot.log lines `SIGN: ...` per change and the per-second stats line gets `signs drawn`,
+  `glyph_quads` and the view state.
+
+Expected `boot.log` (the owner's check): the existing `SHADER:` lines (all eight `ok`), `RESOURCES: ...` with
+`gfx/sign.jpg.t9` and `gfx/pretext.ttf.f128`, `RENDER_TEST: floors added=62 of 62`, no `FAIL`; in the sign view
+`SIGN: view on floor=1 face=-Z dist=1.00 text="2" glyphs=1 fog="game 1..2.8 black (3166)" ...`, then a `SIGN:` line per
+button press; every second `RENDER_TEST: stats ... | signs drawn=<n> glyph_quads=<n> sign_view=1 floor=<n> face=<f> dist=<d>`.
 
 ## Mapping from the original
 

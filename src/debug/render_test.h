@@ -15,12 +15,18 @@
 //    cube, untextured red cube), spinning slowly through TurnEntity;
 //  - the vignette (a multiply sprite, a child of the camera, order -1000, game.bb:663-668).
 //
+// Sign view controls (R + Select again leaves it; the free camera stands still, the fog / ambient state stays):
+//   Cross  next test text of this sign        Circle  next fog preset (black game, wide, white 0..4.8, white wide ...)
+//   Triangle  next face of the cube (six)     Square  walk away: the camera backs off from 0.25 to 9 units in about 11
+//   s Left / Right  previous / next sign floor (1, 2, 41, 59, 60)       Up / Down  closer / farther by 0.25
+//
 // Controls (the caller maps the Vita buttons):
 //   left stick move (squared response), right stick look, L down, R up (they speed up while held: about 6 floors/s)
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
 //   Square floor 0 / endingScene      Down   next CameraZoom           Left / Right CameraRange far 10 / 20 / 5
 //   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
 //   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; nothing is written to options.ini
+//   R + Select  the sign view (M3 step 3.6): the camera in front of one face of a floor's sign, see the controls below
 //   Up     start / cancel the fixed fly-through (walking speed; hold R while pressing Up for 4x). A run first puts the
 //   fog,
 //          ambient, zoom and range presets back to the game's defaults so that runs are comparable.
@@ -65,6 +71,13 @@ struct HudState {
     int flySpeed = 1;
     int flyFloor = 0;
     float flyDistance = 0, flyTotal = 0;
+    // The sign view (R + Select, M3 step 3.6)
+    bool signView = false, signWalk = false;
+    int signFloor = 0;
+    const char *signFace = "";
+    float signDist = 0;
+    unsigned signGlyphs = 0;
+    char signText[16] = {};
 };
 
 class RenderTest {
