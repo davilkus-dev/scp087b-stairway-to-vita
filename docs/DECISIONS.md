@@ -1385,7 +1385,116 @@ follow-up.
 
 ## Proposed
 
-None at the moment (2026-12-03).
+### D-140 Animation, GPU skinning, the animation view and the shared logo (M4 step 4.2)
+Proposed by the M4 step 4.2 worker on 2026-12-03. **Not built and not run on a Vita**: syntax-checked with the host clang against
+the Vita headers and the vitaGL sources; the rules are tested on the host (`tests/test_anim.py`: the real `engine/anim` C++
+compiled with the host compiler, run on the real `mental.b3d` entry and compared with the single-precision twin
+`tests/anim_port.py` and the double-precision `tests/skin_pose.py`). The new shader has **never been compiled**: the owner's Shader
+Baker does that (one bake round, item 10). It applies D-012, D-015, D-101, D-116, D-126, D-127, D-130, D-133 to D-139 and layering
+rule 8. Where the docs left a choice, the choice is below; the owner may change any item. Details:
+[ARCHITECTURE.md](ARCHITECTURE.md#animation-and-skinned-drawing-m4-step-42-d-140-proposed), [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5).
+
+**Animation (`engine/anim`, simulation thread, plain C++, built with `-ffp-contract=off`)**
+1. **What is ported** (Blitz source, file:line): `LoadAnimMesh` leaves the animator in `animate(1, 0, 0, 0)` (`bbblitz3d.cpp:562-572`,
+   `animator.cpp:156-177`): `_time` 0, the pose at time 0, the mode back to 0, so **nothing advances by itself**. `SetAnimTime`
+   (`bbblitz3d.cpp:1441-1448`, `animator.cpp:137-154`) stores `_time = fmod(time, frames)` (305), plus `frames` if that is negative, so the
+   stored time is always in `[0, 305)`; `AnimTime` (`bbblitz3d.cpp:1495-1499`) returns exactly that float (-1 for an entity without an
+   animator). Key sampling `Animation::getLinearValue` / `getSlerpValue` (`animation.cpp:22-48`): `next` = first key with frame >
+   `(int)time`; before the first key the first key's value (no extrapolation, also for time 0 and everything in [0, 1) here), after the
+   last key the last key's value, else `delta = (time - curr.frame) / (next.frame - curr.frame)` with the float time; position and scale
+   `(next - curr) * delta + curr`; rotation `Quat::slerpTo` (`geom.h:221-232`: `d = dot`, `d < 0` negates the second and flips `d`, `d < 1 - 1e-6`
+   takes `acosf` / `sinf`, else a plain blend; the result is not normalised) and `setLocalRotation` normalises (`entity.cpp:145-148`). Local
+   transform `entity.cpp:75-85`, world = parent * local (`entity.cpp:111-114`), bone matrix = world(object) * inverseBind(object)
+   (`meshmodel.cpp:239-247`, inverse bind stored by the converter from `meshmodel.cpp:198-209`). Not ported: `Animate`, `ExtractAnimSeq`,
+   `AddAnimSeq`, `LoadAnimSeq`, transitions, ping-pong and one-shot modes (never called, grep over the four `.bb` files). `SetAnimTime`
+   takes no sequence argument (only sequence 0 exists; Blitz's `seq > _seqs.size()` off-by-one cannot matter).
+2. **AnimTime is exact (D-126).** 32-bit float, Blitz's order, `fmod` is exact. `tests/test_anim.py` runs `Animate2` (the game's, item 13) for the
+   seven call sites of `game.bb` (walk 0-14 at `10 * 0.013`, `10 * 0.035`, `10 * 0.0166`; idle 205-299 at 0.08; 32-44 at 0.2; 206-250 at 0.05; 88-94
+   at 0.018), 600 ticks each and from other start times, through the real C++ and compares **every tick bit for bit** with the Python twin; also
+   `SetAnimTime` edge cases (negative, 305, 610.25, -306.25, ±3e5). The new enemy's first tick is a quirk, not a bug (kept; it is in ORIGINAL_BUGS "deliberate
+   quirks"): time 0 is below the idle range's start, so the first `Animate2` jumps to `quit` (299), the second to `start`.
+3. **Bone matrices are in the entity's space (DEVIATION(D-140), same result).** Blitz skins in world space with the entity's transform inside every
+   bone matrix and re-skins every vertex each frame. Here the root of the node tree is the identity (the game's `PositionEntity`, `RotateEntity` and
+   `ScaleEntity` replace the root's own transform, `game.bb:2019`, `4430-4436`), the palette holds `world(object) * inverseBind(object)` below it, and
+   the entity transform is in the model matrix of the draw like every other model's. It is the same product with one factor moved out: an
+   enemy that moves does not rebuild its palette, only one that changes time does. Float rounding differs by about 1e-6 from Blitz's order (measured
+   1.7e-6 absolute against the double reference over 15 times and 36 objects).
+4. **When a pose is built, and the pools.** Lazily, in `Scene::Publish`, only for a skinned model that is drawn and only if `SetAnimTime` changed
+   the time since its last pose (an `Animate2` makes two or three calls, one pose). The palette stays in the animator and is copied into the
+   snapshot (1,728 bytes = 36 objects x 12 floats). **16 animators** (`scene::kMaxAnimInstances` = `kMaxSkinned`, the palettes of a snapshot):
+   `CreateEnemy` is called from 78 places; the largest event makes four at once (`game.bb:3677-3680`, `3752-3755`, `4086-4089`), the others
+   one or two, enemies are created only for `PlayerFloor = i` and freed when the player is below that floor or the event ends, so the live count is
+   about 4 to 6 (an estimate, not measured: M5 counts). Overflow: `LoadAnimMesh` returns "no entity" and is counted by the caller. **Snapshot size
+   115,976 -> 143,632 bytes (+27,656; x3 buffers = +82,968)**, `DrawItem` stays 216 bytes, `Scene` 551,976 -> 588,120 (+36,144, host measured with
+   `sizeof`). One `SkinModel` (105,108 bytes: nodes, objects, 1,905 keys of each kind) is shared by every instance.
+5. **spider.x** (`LoadAnimMesh`, `game.bb:4428`): `Scene::LoadAnimMesh(mesh, nullptr)` makes a model without animator (Blitz makes none: `SetAnimTime`
+   would raise a runtime error there, here it does nothing, `AnimTime` answers -1). It is drawn as a static hierarchy: the converted entry has the nodes
+   (unnamed root, `Root`, `Spider_Armature`, `Spider`); `Mesh::nodeWorld` holds each node's transform below node 0 (the entity), and the renderer draws
+   a surface with `entity * nodeWorld[surface.node]`. Placed as `game.bb:4429-4436` (`PositionEntity`, `RotateEntity 0, 270, 0`, `ScaleEntity 0.001`, then
+   `TranslateEntity 0.1, 0, 0` per tick) in the animation view. **No collider and no pick:** `EntityType` and `EntityPickMode` are never set on it (the word
+   `spider` occurs only at `game.bb:565, 623, 4428-4439`).
+6. **Which entity has a collider.** `CreateEnemy` (`game.bb:2022-2025`) makes `enemy\collider` a separate `CreatePivot` with `EntityType hit_player`
+   and `EntityRadius 0.2, 0.5`; `enemy\obj` (the model) never gets a type, so the mesh has no collider and `collision::World` needs no hook for skinned
+   entities. `MeshGeometry` gives a skinned mesh the rest-pose box, `hasRestBox`, so that `EntityInView(enemy\obj)` tests the box of the vertices as loaded, as
+   Blitz does (`bbblitz3d.cpp:1009-1019`, OB-012, HANDOVER pitfalls): logic stays on the rest box, **not** on the posed model.
+7. **The culling box (render only).** Blitz culls with the rest box (`meshmodel.cpp:213-217`), which the posed model leaves; the renderer culls with a larger box
+   (`Mesh::cullMin` / `cullMax`, D-126 presentation, `DEVIATION(D-140)`). `anim::ComputeAnimatedBox` computes it at load: the rest box united with the posed box at
+   every **half** frame 0, 0.5 .. 304.5 (610 poses; the box of a pose is the union of the transformed corners of the rest box of each object's own vertices, which
+   contains a weighted vertex too), plus a margin of 0.05 model units on every side. **Model units, for mental.b3d:** rest box (-1.5019, 0.0130, -0.7179) to
+   (1.5019, 9.5860, 0.8175); culling box (-3.4851, -1.7170, -15.6495) to (4.3037, 20.3233, 13.9101); at entity scale 0.15 that is 0.52 to 3.05 world units in the
+   worst direction. Whole frames are **not** enough (measured with `tests/skin_pose.py`, exact vertices): the union over the 305 whole frames reaches y -0.562,
+   x 4.081, but at half frames y goes down to -1.553, and at 0.1-frame steps it is (-3.4165, -1.6655, -15.4469) to (4.2601, 20.1917, 13.7483): the model swings out of
+   the box between keys. The half-frame box overshoots the 0.1-step vertices by at most 0.0064 on one side (smallest slack before the margin), so 0.05 holds with
+   room; the test checks 223 further times against exact vertices. Cost at load: 610 poses, **2.3 ms on the host** (x86, measured; the Vita will be slower, an
+   estimate of 30 to 60 ms, not measured).
+
+**GPU skinning (`engine/render`)**
+8. **`world_skinned`** = `world_skinned.vert` + `world_ffp.frag` (the same fragment program text, so the lighting, texture-stage and fog equations cannot differ from
+   `world_ffp`, which is untouched). Attributes `position` 0 (3 floats), `uv0` 1, `boneIds` 2 and `boneWeights` 3 (each 4 unsigned bytes **read normalised** and turned back into
+   integers with `floor(x * 255 + 0.5)`, exact, so no integer-attribute conversion of GXM is relied on). Branch-free `surface.cpp:127-148`: slot 0 empty (255) = object 0, slot 1
+   empty = that bone's matrix with weight 1 (the weight is not read), else the sum over the kept slots of `matrix * position * weight`; all four slots are evaluated and the
+   empty ones weigh 0. mental.b3d only uses the one-bone case; the rest is for the engine's reuse. Everything is `float`. Uniforms: `mvp`, `ambient`, `brushColor`, `uvU0`, `uvV0`
+   as `world_ffp`, `boneRows` (`float4 [108]` = 36 objects x 3 rows, **the mesh object 0 is included**: 35 bones plus 1), `tex0`, `stage0Mode`, `stage0Alpha`, `fogColor`, `fogParams`.
+   **Vertex uniform limit:** vitaGL reports `GL_MAX_VERTEX_UNIFORM_VECTORS` = 128 (`third_party/vitaGL/source/get_info.c:682-684`; the same file says 2048
+   components, 512 vectors, at 477-479, so its numbers do not agree with each other and neither is a measurement of the GPU). The shader uses 116: 108 + mvp 4 + the four
+   others. If the compiler refuses it, the baker's `baker.log` says so; the cut would be to leave out object 0 (3 vectors) or to pack the bones as quaternion + translation.
+9. **Vertex format and VRAM.** 28 bytes per vertex (position 12, uv 8, bone numbers 4, weights 4; the pack's own block, uploaded as stored, so nothing new on the GPU).
+   mental.b3d: 3,348 vertices = 93,744 bytes + 5,412 triangles of u16 = 32,472 bytes of indices = **126,216 bytes of VRAM**, as in M3. The five enemy textures are the
+   existing 512 x 512 DXT1 entries (D-118). New RAM: the shared skin model, 105,108 bytes; the CPU copies of the positions and indices of `mental.b3d` and `spider.x`
+   (137 KiB together) are freed after loading (they had no use: neither gets a collider).
+10. **The bake round, and what refuses to run before it.** `world_skinned` is in the program table (`shader_programs.h`), in the baker's source list
+    (`tools/graphics_probe/CMakeLists.txt`) and in `tools/check_shaders.py`'s checks like every program: until the owner's bake is committed, `./build.sh` of the
+    game stops with `[shaders] world_skinned: is in the program table but not in manifest.json: never baked` (D-015, D-133), so a game without the shader cannot be
+    packaged. The programs already baked stay valid (their sources did not change). `tests/test_shaders.py` allows exactly that one program to be missing
+    (`PENDING_BAKE`); **the maintainer empties that tuple when the bake is committed.** The owner's steps are in the pull request.
+11. **A hierarchy gets no CPU copies and no collider** (`BuildCollider` still refuses `loadKind` 1): see item 9.
+
+**The shared logo (the owner's approval of 2026-12-03; DEVIATION(D-123))**
+12. The converter covers the "Creating stairwell . . ." line of `GFX/scp.jpg` with black, the same rectangle as `scpdone.jpg` (`textures.PROMPT_COVERS`, 56, 344, 584, 416: it
+    holds every inked pixel of both labels in both languages, tested), texture converter version 3 -> 4, pipeline version 6 -> 7. With both labels gone the two pictures are the same
+    logo (the tagline is English in the Russian overlay too) and **one image ships: `gfx/scp.jpg.img`, from the English file, in `game.pak`**; the Russian overlay's `scp.jpg`
+    and both `scpdone.jpg` are not shipped (`en.pak` and `ru.pak` lose two entries each, `game.pak` gains one: 229 entries, about 0.3 MiB less in the VPK). Why that file: it is the
+    largest of the four (45,097 bytes against 33,651, 27,295 and 30,736, so the least JPEG noise) and the game shows it first. The Russian player now sees the English logo,
+    which differs from the Russian overlay's by noise only (at most 16 levels, 47.7 dB, `tests/logo_report.py`); the owner accepted the noise. The labels are strings of the
+    string table, drawn with the HUD font in the active language at the old label's place: `loading.creating` = "Creating stairwell . . ." and, **read from the Russian
+    overlay's picture**, "Генерация лестницы ..." (a space, then three dots); the loading screen loads the logo, the HUD font and the table on their own before the
+    resource set (`LoadGameTexture`, `LoadGameFont`), the done screen's prompt is unchanged (`prompt.continue`). Both labels are centred at y = 380 of the 640 x 480
+    picture (`GraphicsHeight() / 2 + 140`; the English label was centred near (327, 381), the Russian near (318, 383), the prompt at 380). `TestLogoCheck` in
+    `tests/test_signs.py` now keeps the facts behind the choice and checks that exactly one logo ships.
+
+**Debug view and the game's `Animate2`**
+13. `src/game/animate2.h`: `game::Animate2(host, entity, curr, start, quit, speed)` (`game.bb:2186-2190`), a template over anything with `SetAnimTime` and `AnimTime`
+    (`scene::Scene` has both), 32-bit float, `start` and `quit` converted to float for the compares. It is the game's code, so it is in `game/`; M5 calls it from
+    `UpdateEnemies` with the arguments of `game.bb:1968-1971`. The `DO_ANIMATION` flag (`game.bb:37`, 3061-3616) is M5's.
+14. `debug/anim_view.{h,cpp}`, integrated in `render_test` by **L + Triangle** (free before: L + Select is the 2D page, R + Select the sign view, R + Triangle WALK; plain
+    Triangle with L held was "start view", now the combination is taken first). Eight enemies in two rows on floor 0 (floor y -2.0 in map0, measured, the model's origin 0.1 above it as in
+    `UpdateEnemies`), at scale 0.15, one per call site plus a second idle one, one frozen at `SetAnimTime 0` (`game.bb:4760`); textures spread over the five of `CreateEnemy`; the spider
+    as `game.bb:4428-4436`. Buttons in `anim_view.h` and the overlay. Log: one `ANIM_VIEW:` line per change and every second `ANIM_VIEW: stats instances_drawn= bones_uploaded=
+    skin_us_avg_per_tick= skin_us_max_tick= poses_per_s= frame_ms_avg= ...`.
+
+*Owner: confirm the 16 animators, the 0.05 culling margin (and that the larger box is wanted), the English logo for both languages and the Russian label text; and look at the
+spider's mirror (ORIGINAL_BUGS, "not logged") on the PC while you compare.*
+
 
 ## Open — owner decides
 

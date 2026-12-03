@@ -203,7 +203,7 @@ calls SoLoud (AGENTS.md).
 | `engine/camera` | `CreateCamera`, `CameraRange`, `CameraZoom`, `CameraFogMode/Range/Color`, `CameraClsMode/Color`, `CameraViewport`, `EntityInView`, `CameraProject` | `camera.cpp`, `frustum.cpp` |
 | `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityVisible`, `PickedX…` (`EntityPick`, `CameraPick`, `EntityBox` and method 3 are not used by the game and not ported). **M4 step 4.1: passed on the Vita (D-139 accepted).** `EntityInView` lives here too (rest-pose box against the 4:3 logic frustum) | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
 | `engine/mesh` | Static meshes, `CreateCube`, `CreateSprite`, `CreateMesh`/`AddVertex`/`AddTriangle` (blur quad), `EntityTexture`, `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityBlend`, `ScaleTexture`, `TextureBlend` | `mesh*.cpp`, `brush.cpp`, `sprite.cpp` |
-| `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime`, `Animate`, `ExtractAnimSeq` if used | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
+| `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime` (the game calls nothing else; `Animate`, `ExtractAnimSeq` are never called and not ported). **M4 step 4.2: implemented, not built or run on a Vita (D-140 Proposed)**; `LoadAnimMesh` is `Scene::LoadAnimMesh`, the game's `Animate2` is `game/animate2.h` | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
 | `engine/audio` | `LoadSound`, `Load3DSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `ChannelPan`, `ChannelPitch`, `SoundVolume`, `CreateListener` | Semantics from `bbaudio.cpp`; engine is SoLoud |
 | `engine/draw2d` | `DrawImage`, `Text` (with centring flags), `Color`, `Rect`, `StringWidth`, `FontHeight`, `SetFont` | `gxcanvas.cpp`, `gxfont.cpp` |
 | `engine/fx` | Feedback blur (`dreamfilter.bb`), vignette sprite, gamma | §8 |
@@ -212,16 +212,18 @@ calls SoLoud (AGENTS.md).
 every frame (up to 4 bones per vertex). The port:
 
 - Converts `mental.b3d` (35 bones, one animation sequence of 305 frames, 69 key chunks) offline
-  (M2 step 5, D-130) into a vertex format with 4 bone indices (u8) and 4 weights (u8, sum 255),
+  (M2 step 5, D-130) into a vertex format with 4 bone indices (u8) and 4 weights (u8, sum 255; 28 bytes per vertex),
   weights and bone order taken exactly as Blitz's B3D loader reads them (same truncation to 4,
   same normalisation). **Measured: all 3,348 vertices have exactly one bone** (weight 1.0), 20 of
   the 35 bones carry vertices; the 4-weight path is never used by this model.
 - Samples the animation on the simulation thread (ported Blitz animator → bone local transforms →
   world matrices; the sampling rules with file:line are in [ASSETS.md](ASSETS.md#skinned-mesh-m2-step-5))
-  and stores 35 bone matrices (plus the mesh object's, which no vertex of this model uses) per
-  enemy in the snapshot.
-- The render thread uploads `world × inverseBind` as 35 `float3x4` (105 `vec4` uniforms) per
-  visible skinned entity; the vertex shader blends 4 bones (§8).
+  and stores 36 bone matrices (the 35 bones plus the mesh object's, which no vertex of this model uses, but
+  the shader's "no bone" case reads it) per drawn skinned entity in the snapshot, **in the entity's space** (the
+  entity's own transform stays in the model matrix; D-140 item 3), only when the time changed. **As built (M4
+  step 4.2, D-140 Proposed):** 1,728 bytes per palette, 16 per snapshot, snapshot +27,656 bytes.
+- The render thread uploads the palette as 36 `float3x4` (108 `vec4` uniforms) per drawn skinned entity;
+  the vertex shader blends up to 4 bones (§8); all of mental.b3d's vertices take the one-bone path.
 - Gameplay never reads skinned vertex positions (enemy collisions use pivot ellipsoids; picks
   hit room meshes only), so GPU skinning cannot change behaviour.
 - The original reloads `mental.b3d` for every enemy (`game.bb:2018`). The port loads it once and
@@ -229,7 +231,9 @@ every frame (up to 4 bones per vertex). The port:
   memory.
 - Culling bounds for skinned meshes: bind-pose bounding box plus a margin measured over the
   animation (Blitz uses the bare rest-pose box; the posed model leaves it, e.g. y up to 13.6
-  against 9.6 at rest at frame 150).
+  against 9.6 at rest at frame 150). **As built:** computed at load from the posed boxes of each
+  bone's vertices at every half frame plus 0.05 units: (-3.49, -1.72, -15.65) to (4.30, 20.32, 13.91)
+  model units against the rest box (-1.50, 0.01, -0.72) to (1.50, 9.59, 0.82) (D-140 item 7).
 
 **Collision performance without changing results.** Blitz tests the player's swept ellipsoid
 against every `hit_map` entity in the world (210 floor copies). A sweep over one tick spans a few
@@ -332,7 +336,7 @@ DX7 equations. All shaders are written once, compiled offline by `tools/shader_b
 | # | Shader | Purpose | Equation / variants |
 |---|---|---|---|
 | 1 | `world_ffp` | Every non-skinned 3D surface: rooms, props, signs, sprites, glimpses | **Vertex:** position, eye depth, colour = clamp(ambient × (FX2 ? vertex colour : brush colour)), FX1 → white ambient; alpha = brush alpha × vertex alpha. **Fragment:** texture stages (§7.3), `ScaleTexture` UV scale, linear W-fog `f = clamp((end − z)/(end − start))`, `rgb = mix(fogColour, rgb, f)` unless FX8; alpha test when masked. Variants (only the ones the data uses, enumerated by the asset tool): texture count 0/1/2 (2 = `endingScene` lightmap on UV1), fog on/off, alpha test on/off, flat shading (FX4) if used. |
-| 2 | `world_skinned` | `mental.b3d` instances | `world_ffp` with a 35-bone palette and 4 weights in the vertex stage |
+| 2 | `world_skinned` | `mental.b3d` instances | `world_ffp` with a 36-object palette (35 bones + the mesh object) and 4 bone slots in the vertex stage; its fragment stage is `world_ffp.frag` itself. **M4 step 4.2 (D-140 Proposed): source written, never compiled; one bake round on the owner's Vita** |
 | 3 | `sign_text` | Floor-number glyphs (§10) | Alpha-blended black glyph coverage with the same fog equation |
 | 4 | `ui_2d` | `DrawImage`, menus, loading screen | Textured quad × colour; image mask colour black → transparent as Blitz `LoadImage` |
 | 5 | `ui_text` | Bitmap fonts (menus, HUD texts) | Pretext (`PAUSED`, `YOU DIED`) is 1-bit coverage and alpha-tested (Blitz turns font smoothing off: `gxgraphics.cpp:250`); the HUD font (Liberation Mono, D-103) and the new menu font are antialiased and alpha-blended (D-131) |
@@ -927,7 +931,7 @@ is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so
 | Step | Content |
 |---|---|
 | 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** passed on the Vita (2026-12-03), merged; D-139 accepted. Follow-up for the worker in `TODO.md` ("Step 4.1 follow-up": hidden floors in picks, two debug-walker respawn bugs) |
-| 4.2 | Animation and GPU skinning: the Blitz animator (`SetAnimTime`, `AnimTime`, the game's `Animate2`, key interpolation as Blitz), bone matrices built on the simulation thread and passed in the snapshot, the `world_skinned` shader (full 32-bit float; one bake round on the owner's Vita, D-101), `mental.b3d` loaded once and instanced, culling box = rest-pose box plus a margin measured over the animation, the hierarchy of `spider.x`; also the approved shared logo with the `scp.jpg` label as text (`TODO.md`). **Status:** not started |
+| 4.2 | Animation and GPU skinning: the Blitz animator (`SetAnimTime`, `AnimTime`, the game's `Animate2`, key interpolation as Blitz), bone matrices built on the simulation thread and passed in the snapshot, the `world_skinned` shader (full 32-bit float; one bake round on the owner's Vita, D-101), `mental.b3d` loaded once and instanced, culling box = rest-pose box plus a margin measured over the animation, the hierarchy of `spider.x`; also the approved shared logo with the `scp.jpg` label as text (`TODO.md`). **Status:** implemented and syntax-checked (host clang), host tests of the animator against the Blitz rules, **not built, not run on a Vita, the shader not yet baked**; proposal D-140 |
 | 4.3 | Engine audio (SoLoud, `engine/audio` only): `LoadSound`/`Load3DSound`, `PlaySound`/`EmitSound`, `StopChannel`, `ChannelPlaying`/`Volume`/`Pan`/`Pitch`, `CreateListener` with Blitz's 3D rolloff (`bbaudio.cpp`), the command queue from the simulation and the mirrored channel state, Ogg streaming for music, silence on pause and sleep; a sound test page. **Status:** not started |
 
 ## 23. Verification

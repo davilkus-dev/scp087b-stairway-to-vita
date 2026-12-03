@@ -107,4 +107,13 @@ These look odd but are behaviour. Port them exactly (D-011, D-126).
   order and every `Rand` call.
 - **Movement.** Forward, backward and strafing move separately with their own speeds
   (`game.bb:1124-1210`); diagonal speed is not normalised.
+- **`Animate2` and a new enemy's first pose (M4 step 4.2, `game.bb:2186-2190`).** A model made by `LoadAnimMesh` has `AnimTime` 0. The first
+  `Animate2(…, 205, 299, 0.08)` (idle) finds 0.08 below the range and calls `SetAnimTime ent, quit`: the model shows frame 299 for one tick, the next call is past
+  `quit` and goes to `start`. The same happens for 206-250, 32-44 and 88-94, but not for the walk range 0-14 (0.13 is inside it). `SetAnimTime ent, start` after an
+  overshoot also drops the fraction past `quit`. Possibly not what the author pictured, but nothing proves it, so it is not logged as a bug: the port runs
+  the same arithmetic (`game/animate2.h`, tested bit for bit against a single-precision twin for every call site).
+- **Render culling of a skinned mesh by the rest-pose box (M4 step 4.2, `meshmodel.cpp:213-217`).** Blitz tests the box of the vertices as loaded, which the
+  animated model leaves (y up to 20 units at scale 1 against 9.6), so an enemy whose body is on screen can be skipped when its rest box is not. Not a bug of the game's
+  code (the Blitz engine does it for every skinned mesh) and not logged as OB. The port's renderer culls with a larger box (D-140 item 7, `DEVIATION(D-140)`); logic
+  (`EntityInView`) keeps the rest box, as OB-012 and D-139 say.
 - **Camera zoom pulse** at `game.bb:1203-1205` and the ending zoom at 4223 and 4368 are intended.

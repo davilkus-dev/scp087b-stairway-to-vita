@@ -174,7 +174,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 6)
+            self.assertEqual(m['tools']['pipeline'], 7)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 
@@ -209,13 +209,14 @@ class TestRealTree(unittest.TestCase):
         by = {}
         for it in self.items:
             by.setdefault(it.pack, []).append(it)
-        # 239 files - 33 unused - 8 replaced (7 launcher images, player.jpg) = 198 distinct
-        # paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 199 items; 28 of
-        # them also exist in the Russian overlay (35 minus 7 launcher images).
-        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 199)
-        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (1, 28, 28))
+        # 239 files - 33 unused - 9 replaced (7 launcher images, player.jpg, scpdone.jpg: the shared logo, D-140)
+        # = 197 distinct paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 198 items; 26 of
+        # them also exist in the Russian overlay (35 minus 7 launcher images minus scp.jpg and scpdone.jpg: the
+        # logo ships once, from the English file, in game.pak).
+        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 198)
+        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (1, 26, 26))
         self.assertEqual(len(self.report['unused']), 33)
-        self.assertEqual(len(self.report['excluded']), 8)
+        self.assertEqual(len(self.report['excluded']), 9)
         self.assertEqual(len([i for i in by['game'] if i.path.endswith('.x')]), 47)
 
     def test_missing_and_odd_names(self):

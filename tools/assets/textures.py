@@ -38,7 +38,14 @@ SIZE_OVERRIDES = {(567, 567): (512, 512), (434, 529): (512, 512)}
 # included): English text x 96-527, y 362-398; Russian x 74-559, y 368-399. Nothing but black lies between the
 # tagline (last row 301) and the text (rows 303-359 are at most luma 8). The rectangle is a multiple of 4
 # in every coordinate, so it covers whole DXT blocks: [x0, x1) x [y0, y1) in source pixels.
-PROMPT_COVERS = {'gfx/scpdone.jpg': ((640, 480), (56, 344, 584, 416))}
+#
+# M4 step 4.2 (D-140, the owner's approval of 2026-12-03, DEVIATION(D-123)): the "Creating stairwell . . ." line of
+# GFX/scp.jpg is covered the same way, with the same rectangle, and the game draws that label as text too. Measured on
+# the English file x 176-478, y 368-399 and on the Russian overlay x 152-479, y 369-399 (luma above 0); the rows above
+# 344 hold the logo and its tagline (last row 301) and nothing else, so the one rectangle covers both labels in both
+# languages. With both labels gone the two pictures are the same logo and only gfx/scp.jpg ships (plan.SHARED_LOGO).
+LABEL_COVER = ((640, 480), (56, 344, 584, 416))
+PROMPT_COVERS = {'gfx/scpdone.jpg': LABEL_COVER, 'gfx/scp.jpg': LABEL_COVER}
 
 
 class ConversionError(ValueError):

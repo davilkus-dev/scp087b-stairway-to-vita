@@ -46,7 +46,7 @@ chat, `UpdateLights`) is MP-only.
 | 12–37 | Version `v4.1`, button sound, menu fonts, `Include "server.bb"` (26) | yes | `game/menu` |
 | 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/config` |
 | 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
-| 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load) |
+| 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load). **Shared logo (M4 step 4.2, D-140, DEVIATION(D-123))**: the converter covers the baked "Creating stairwell . . ." line, one `gfx/scp.jpg.img` in `game.pak` serves this screen and the done screen (746, `LoadImage("GFX\scpdone.jpg")` is not shipped), and the label is the string `loading.creating` drawn with the HUD font at the old label's place |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources`; fonts are baked entries `gfx/pretext.ttf.f128`, `gfx/courier.ttf.f18` (M2 step 6, D-131) |
 | 395–400 | Collision type constants `hit_*` | yes | `game/collision_types.h`. **Ported (M4 step 4.1, D-139)**, with `SetupCollisions` for the `Collisions` table at 644–652 (the duplicate `hit_monster, hit_map` at 651 is a no-op: the first rule of a pair stays, `world.cpp:66-69`) |
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
@@ -106,11 +106,11 @@ chat, `UpdateLights`) is MP-only.
 | 1882–1884 | `CurveValue` | nowhere | dead | — |
 | 1886–1941 | `MouseLook` | 1851 | yes | `game/player` (right stick) |
 | 1943–2000 | `UpdateEnemies` | 1210 | yes | `game/enemies` |
-| 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies` |
+| 2002–2040 | `CreateEnemy` | init, events | yes | `game/enemies`. **Engine commands ready (M4 step 4.2, D-140), the function is M5:** 2018 `LoadAnimMesh("GFX\npc\mental.b3d")` is `Scene::LoadAnimMesh(mesh, mesh->skinModel.get())`, 2019 `ScaleEntity 0.15`, 2037 `EntityTexture` (one of the five textures: `mental` 29 call sites, `tex173` 21, `clothwandertex` 16, `eyekiller` 2, `unknownTex` 1). The collider (2022-2025) is a separate `CreatePivot` with `EntityType hit_player` and radii 0.2 / 0.5; the mesh itself has no collider and no `EntityType` (`MeshGeometry` gives it the rest-pose box for `EntityInView`) |
 | 2042–2119 | `CreateFloor` (places a room mesh + floor sign/number) | `CreateMap` | yes | `game/generation`. **Placement ported (M3 step 3.4)** in `game/floor_placement`: `CreateFloorRoom` (2044, 2049–2054), `PlaceSign` / `FloorHasSign` (2056, 2100–2117), `PlayerFloorAtY` (827, 1032). **Sign ported (M3 step 3.6, D-138, passed on the Vita)**: 2056 (no sign on floors 0 and 140), 2098-2117 (`CreateCube`, `ScaleEntity 0.25`, texture, position) in `game/floor_sign` + `FloorStack`; 2103-2111 (the canvas: `DrawImage sign`, `Text(256, 256, number, True, True)`, `CopyRect`) become the shared `sign.jpg` plus a glyph list (`engine/draw2d/canvas_text`, drawn by `SceneRenderer::DrawCanvasText`). **Not ported: 2058-2096, the choice of the text and its `Rand` calls (M5).** M5 calls it with the room it chose. `EntityPickMode` / `EntityType` (2046–2047) **ported (M4 step 4.1)** in `CreateFloorRoom`, before the turn and the position as in the original; the door and label types (2275, 2283) in `CreateDoorAndLabel`. `FloorActions` setup is M5. |
 | 2121–2126 | `CreateObject` | events | yes | `game/events` |
 | 2129–2182 | `CreateGlimpse`, `UpdateGlimpses`, `CreateGlimpses` | 720, 1266 | yes | `game/glimpses` |
-| 2186–2190 | `Animate2` | events, enemies | yes | `engine/animation` |
+| 2186–2190 | `Animate2` | events, enemies | yes | **`game/animate2.h` (M4 step 4.2, D-140)**, a template over `SetAnimTime` / `AnimTime` (`scene::Scene` has both); its callers are M5: 1968 (walk 0-14 at `10 * speed`), 1969 (idle 205-299 at 0.08), 1971 (32-44 at 0.2), 3397 (206-250 at 0.05), 3607 (88-94 at 0.018); `SetAnimTime(…, 0)` at 4760 and 4796; the `DO_ANIMATION` flag (37, set at 3061-3503 and 3593, 3616) is game logic for M5. The animator is `engine/anim` |
 | 2192–2217 | `GetMentalRoomMesh` | only a commented-out call | dead | — |
 | 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288 (**ported**: `game::CreateDoorAndLabel`); assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | `game/generation` |
 | 2799–2868 | `DrawFloorMarkers` | nowhere | dead | — |
@@ -190,7 +190,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 50 | MENTAL_TRAP | 2406 | 2604 | 3046 | — | |
 | 51 | TURNAROUND | 2421 | — | — | 4496 | |
 | 52 | UNKNOWN | 2396 | 2618 | — | 4508 | |
-| 53 | SPIDER | 2391 | — | — | 4426 | |
+| 53 | SPIDER | 2391 | — | — | 4426 | `LoadAnimMesh("GFX\map\spider.x")` (4428) is `Scene::LoadAnimMesh(mesh, nullptr)`: a static hierarchy drawn with its node transforms (D-140); `anim_view` places it as 4429-4436 do |
 | 54 | SUDDEN_ATTACK | 2454 | 2572 | 3564 | — | |
 | 55 | GORIGHT | 2449 | 2570 | — | 4673 | |
 | 56 | RANDOM_SOUND | 2426 | — | — | 4438 | |

@@ -1,7 +1,9 @@
-"""M3 step 3.6 item 8: are the logos of ``GFX/scp.jpg`` (loading) and ``GFX/scpdone.jpg`` (done) pixel-identical outside the
-label lines? Standard library + Pillow, reads ``reference/original`` only. ``python3 tests/logo_report.py [out_dir]``
-prints the numbers and writes ``side_<lang>.png`` (the two images next to each other) and ``diff_<lang>_x25.png`` (the
-absolute difference times 25) into ``out_dir`` (default ``build/d138``).
+"""M3 step 3.6 item 8 and M4 step 4.2 (D-140): are the logos of ``GFX/scp.jpg`` (loading) and ``GFX/scpdone.jpg`` (done), in
+English and in the Russian overlay, pixel-identical outside the label lines? They are not (JPEG noise only), the owner accepted
+that, and the English ``scp.jpg`` ships as the one logo of both screens in both languages. Standard library + Pillow, reads
+``reference/original`` only. ``python3 tests/logo_report.py [out_dir]`` prints the numbers and writes ``side_<lang>.png`` (the
+two images next to each other) and ``diff_<lang>_x25.png`` (the absolute difference times 25) into ``out_dir`` (default
+``build/d138``).
 """
 import math
 import sys
@@ -20,9 +22,27 @@ def load_pair(lang):
     return Image.open(base / 'scp.jpg').convert('RGB'), Image.open(base / 'scpdone.jpg').convert('RGB')
 
 
+def load_logo(lang, name):
+    return Image.open(ORIGINAL / LANGUAGES[lang] / 'GFX' / name).convert('RGB')
+
+
 def compare(lang):
-    """Numbers for rows 0..COVER_TOP - 1 (everything above the label rectangle) of the two images."""
-    a, b = load_pair(lang)
+    """Numbers for rows 0..COVER_TOP - 1 (everything above the label rectangle) of scp.jpg and scpdone.jpg of one language."""
+    return compare_images(*load_pair(lang))
+
+
+def compare_shipped(lang):
+    """The shipped logo (the English scp.jpg) against what the player of ``lang`` used to see: that language's scp.jpg."""
+    return compare_images(load_logo('en', 'scp.jpg'), load_logo(lang, 'scp.jpg'))
+
+
+def file_sizes():
+    """Bytes of the four files, by (language, name): the English scp.jpg is the largest (the least JPEG noise)."""
+    return {(lang, name): (ORIGINAL / LANGUAGES[lang] / 'GFX' / name).stat().st_size
+            for lang in LANGUAGES for name in ('scp.jpg', 'scpdone.jpg')}
+
+
+def compare_images(a, b):
     pa, pb = a.load(), b.load()
     width, _ = a.size
     differing = peak = squares = 0
@@ -65,6 +85,11 @@ def main(argv):
         print(f"{lang}: rows 0..{COVER_TOP - 1}: {r['differing']} of {r['pixels']} pixels differ "
               f"(rows {r['first_row']}..{r['last_row']}), max difference {r['max_difference']}, PSNR {r['psnr_db']:.1f} dB")
         write_pictures(lang, out_dir)
+    for lang in LANGUAGES:
+        r = compare_shipped(lang)
+        print(f"shipped logo (en scp.jpg) against the {lang} scp.jpg: {r['differing']} of {r['pixels']} pixels differ, "
+              f"max difference {r['max_difference']}, PSNR {r['psnr_db']:.1f} dB")
+    print('file sizes:', ', '.join(f'{lang} {name} {size}' for (lang, name), size in file_sizes().items()))
     print(f'pictures in {out_dir}')
 
 

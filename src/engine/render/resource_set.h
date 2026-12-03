@@ -65,6 +65,12 @@ struct NamedFont {
 // (and the cause is logged by the caller).
 bool LoadLanguageTexture(Language language, const char *name, Texture &out, const char *&error);
 
+// The same for an entry of game.pak (language independent): the shared logo of the loading screen (M4 step 4.2, D-140)
+// and the HUD font its label is drawn with. Both are loaded before ResourceSet::Load and freed by the caller afterwards
+// (the set loads them again with everything else).
+bool LoadGameTexture(const char *name, Texture &out, const char *&error);
+bool LoadGameFont(const char *name, Font &out, const char *&error);
+
 class ResourceSet {
   public:
     enum Type : unsigned { kTexture, kMesh, kFont, kTypeCount };

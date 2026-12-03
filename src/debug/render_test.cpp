@@ -1,6 +1,7 @@
 #include "debug/render_test.h"
 
 #include "core/blitz_cube.h"
+#include "debug/anim_view.h"
 #include "debug/fly_path.h"
 #include "debug/test_layout.h"
 #include "debug/walk_mode.h"
@@ -161,6 +162,7 @@ struct Accumulator {
     std::uint64_t floorsActive = 0, floorsDrawn = 0, floorsWindow = 0, floorsSpan = 0, floorsFrustum = 0, floorsFog = 0;
     std::uint64_t floorsReach = 0;
     std::uint64_t signsDrawn = 0, glyphQuads = 0;
+    std::uint64_t skinnedDraws = 0, bonesUploaded = 0;
 
     void Add(std::uint64_t frameUs, const render::FrameStats &st, const game::FloorStats &fl) {
         ++frames;
@@ -191,6 +193,8 @@ struct Accumulator {
         floorsReach += static_cast<unsigned>(fl.keptByReach);
         signsDrawn += st.canvasTextsDrawn;
         glyphQuads += st.glyphQuads;
+        skinnedDraws += st.skinnedDraws;
+        bonesUploaded += st.bonesUploaded;
     }
     double Avg(std::uint64_t sum) const {
         return frames != 0 ? static_cast<double>(sum) / static_cast<double>(frames) : 0.0;
@@ -221,6 +225,7 @@ struct RenderTest::Impl {
     game::FloorStack floors;
     std::unique_ptr<WalkMode>
         walk; // M4 step 4.1: the collision world and the walker (declared after `scene`: it uses it)
+    std::unique_ptr<AnimView> animView; // M4 step 4.2 (L + Triangle)
     EntityId doorEntity = kNoEntity;
     scene::ViewCull view;
     FlyPath path;
@@ -337,6 +342,8 @@ struct RenderTest::Impl {
     void StepFreeCamera(const TestInput &in);
     void ToggleWalk();
     void StepWalk(const TestInput &in);
+    void ToggleAnimView();
+    void RequestProfileSwitch();
     static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
     void DrawOverlay();
     void LogSecond(std::uint64_t nowUs);
@@ -493,6 +500,22 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     walk = std::make_unique<WalkMode>(s);
     if (!walk->Init(camera, doorEntity, *log)) {
         ok = false;
+    }
+
+    // The animation view (M4 step 4.2): the five textures of CreateEnemy (game.bb:625-629), mental.b3d and spider.x.
+    {
+        TextureId enemyTextures[5];
+        const char *const names[5] = {"gfx/npc/mental.jpg.t9", "gfx/npc/173.jpg.t9", "gfx/npc/eyekiller.jpg.t9",
+                                      "gfx/npc/clothwander.jpg.t9", "gfx/npc/unknown.jpg.t9"};
+        for (unsigned i = 0; i < 5; ++i) {
+            enemyTextures[i] = MakeTexture(names[i], ok);
+        }
+        const render::Mesh *mental = FindMesh("gfx/npc/mental.b3d.h", ok);
+        const render::Mesh *spiderMesh = FindMesh("gfx/map/spider.x.h", ok);
+        animView = std::make_unique<AnimView>(s);
+        if (!animView->Init(mental, spiderMesh, enemyTextures, *log)) {
+            ok = false;
+        }
     }
 
     // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
@@ -666,6 +689,8 @@ void RenderTest::Impl::CullAndPublish() {
     h.flyDistance = flyDistance;
     h.flyTotal = path.TotalLength();
     walk->Fill(h.walk);
+    animView->Publish(logQueue);
+    animView->Fill(h.anim);
     h.signView = signView;
     h.signWalk = signWalk;
     if (signView) {
@@ -837,6 +862,48 @@ void RenderTest::Impl::StepWalk(const TestInput &in) {
     ApplyCamera();
 }
 
+// --- the animation view (DEBUG ONLY, L + Triangle, M4 step 4.2) --------------------------------------------------
+
+void RenderTest::Impl::ToggleAnimView() {
+    AnimViewPose pose;
+    pose.x = posX;
+    pose.y = posY;
+    pose.z = posZ;
+    pose.yaw = yaw;
+    pose.pitch = pitch;
+    if (animView->Active()) {
+        animView->Leave(pose);
+        logQueue.Push("ANIM_VIEW: left");
+    } else {
+        animView->Enter(pose);
+        logQueue.Push("ANIM_VIEW: entered, camera %.2f %.2f %.2f yaw %.0f pitch %.0f", static_cast<double>(pose.x),
+                      static_cast<double>(pose.y), static_cast<double>(pose.z), static_cast<double>(pose.yaw),
+                      static_cast<double>(pose.pitch));
+    }
+    posX = pose.x;
+    posY = pose.y;
+    posZ = pose.z;
+    yaw = pose.yaw;
+    pitch = pose.pitch;
+    ApplyCamera();
+}
+
+// Start: the D-108 profile switch (the same request the other modes make).
+void RenderTest::Impl::RequestProfileSwitch() {
+    if (switchBusy.load(std::memory_order_acquire)) {
+        return;
+    }
+    const int current = appliedProfile.load(std::memory_order_acquire);
+    const int next = current == static_cast<int>(platform::ClockProfile::Performance)
+                         ? static_cast<int>(platform::ClockProfile::BatterySaver)
+                         : static_cast<int>(platform::ClockProfile::Performance);
+    switchBusy.store(true, std::memory_order_release);
+    clockRequest.store(next, std::memory_order_release);
+    logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+                  platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
+                  platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
+}
+
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
@@ -902,11 +969,17 @@ void RenderTest::Tick(const TestInput &in) {
     }
     const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? (in.pressed & kButtonStart) : in.pressed;
     bool signToggled = false;
-    if ((pressed & kButtonTriangle) != 0 && in.rHeld && !flying && !in.lHeld && !d.signView) {
+    if ((pressed & kButtonTriangle) != 0 && in.rHeld && !flying && !in.lHeld && !d.signView && !d.animView->Active()) {
         // R + Triangle: the WALK mode on / off (M4 step 4.1)
         d.ToggleWalk();
         signToggled = true; // nothing else this tick
-    } else if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld && !d.walk->Active()) {
+    } else if ((pressed & kButtonTriangle) != 0 && in.lHeld && !in.rHeld && !flying && !d.signView &&
+               !d.walk->Active()) {
+        // L + Triangle: the animation view on / off (M4 step 4.2)
+        d.ToggleAnimView();
+        signToggled = true; // nothing else this tick
+    } else if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld && !d.walk->Active() &&
+               !d.animView->Active()) {
         // R + Select: the sign view on / off (M3 step 3.6)
         if (d.signView) {
             d.LeaveSignView();
@@ -935,6 +1008,14 @@ void RenderTest::Tick(const TestInput &in) {
         d.StepSignView(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart));
     } else if (signToggled) {
         // nothing else this tick
+    } else if (d.animView->Active()) {
+        // The animation view: its buttons (anim_view.h); the sticks and L / R still move the camera, Start still
+        // switches the profile and Select hides the overlay.
+        if ((pressed & kButtonStart) != 0) {
+            d.RequestProfileSwitch();
+        }
+        d.animView->Tick(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart), d.logQueue);
+        d.StepFreeCamera(in);
     } else if (d.walk->Active()) {
         // The walker takes the pad (Start still switches the profile and Select the overlay; the free camera's own
         // buttons are off)
@@ -1129,6 +1210,21 @@ void RenderTest::Impl::DrawOverlay() {
                       w.doorInView ? "yes" : "no", w.pickDist >= 0 ? "hit" : "-", w.pickFloor);
         put(yellow);
     }
+    if (shownHud.anim.active) {
+        const AnimHud &a = shownHud.anim;
+        std::snprintf(line, sizeof line,
+                      "ANIM VIEW %s | skinned draws %u bones uploaded %u | skin us avg %u max %u per tick, poses/s %u, "
+                      "animators %u | spider %s x %.2f",
+                      a.paused ? "PAUSED" : "running", st.skinnedDraws, st.bonesUploaded, a.skinAvgUs, a.skinMaxUs,
+                      a.posesPerSecond, a.animated, a.spiderRunning ? "running" : "stopped",
+                      static_cast<double>(a.spiderX));
+        put(yellow);
+        for (unsigned i = 0; i < kAnimViewInstances; ++i) {
+            std::snprintf(line, sizeof line, "%c%u  %-30s %-16s t=%8.3f", a.selected == i ? '>' : ' ', i,
+                          a.instances[i].range, a.instances[i].texture, static_cast<double>(a.instances[i].time));
+            put(a.selected == i ? green : white);
+        }
+    }
     // The test row, left to right from the start view.
     int x = 8;
     painter::DrawText(*font, "row L>R:", x, y, white);
@@ -1141,7 +1237,11 @@ void RenderTest::Impl::DrawOverlay() {
             y += step;
         }
     }
-    if (shownHud.walk.active) {
+    if (shownHud.anim.active) {
+        std::snprintf(
+            line, sizeof line,
+            "ANIM: X pause O step [] next range Left/Right select Down texture Up spider /\\ reset L+/\\ leave");
+    } else if (shownHud.walk.active) {
         std::snprintf(
             line, sizeof line,
             "WALK: stick move  L sprint  X respawn  O probes  [] pivot  Down pivot off  L/R floor  R+/\\ leave");
@@ -1151,7 +1251,7 @@ void RenderTest::Impl::DrawOverlay() {
     } else {
         std::snprintf(line, sizeof line,
                       "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide "
-                      "R+Select signs R+/\\ walk");
+                      "R+Select signs R+/\\ walk L+/\\ anim");
     }
     painter::DrawText(*font, line, 8, painter::kScreenHeight - step - 4, white);
 }
@@ -1181,6 +1281,18 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0, st.historyCopied ? 1 : 0,
         a.Avg(a.signsDrawn), a.Avg(a.glyphQuads), shownHud.signView ? 1 : 0, shownHud.signFloor, shownHud.signFace,
         static_cast<double>(shownHud.signDist));
+    if (shownHud.anim.active) {
+        // M4 step 4.2: what the animation view costs. Instances drawn and bones uploaded are the render thread's
+        // averages per frame over the second; the skinning time is the simulation thread's (the poses of the last 60
+        // ticks).
+        log->Write(
+            "ANIM_VIEW: stats instances_drawn=%.1f bones_uploaded=%.0f | skin_us_avg_per_tick=%u skin_us_max_tick=%u "
+            "poses_per_s=%u animators=%u | frame_ms_avg=%.2f frame_ms_max=%.2f fps=%.1f paused=%d\n",
+            a.Avg(a.skinnedDraws), a.Avg(a.bonesUploaded), shownHud.anim.skinAvgUs, shownHud.anim.skinMaxUs,
+            shownHud.anim.posesPerSecond, shownHud.anim.animated, a.Avg(a.sumUs) / 1000.0,
+            static_cast<double>(a.maxUs) / 1000.0, static_cast<double>(a.frames) / seconds,
+            shownHud.anim.paused ? 1 : 0);
+    }
     log->Flush();
 }
 

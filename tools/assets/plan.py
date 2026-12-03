@@ -26,6 +26,15 @@ NOT_SHIPPED = (
     'gfx/npc/player.jpg',    # multiplayer avatar only (game.bb:1596, server.bb)
 )
 
+# The shared logo (M4 step 4.2, D-140, DEVIATION(D-123)): with the label lines of both pictures covered (textures.
+# PROMPT_COVERS) GFX/scp.jpg (loading) and GFX/scpdone.jpg (done) are the same logo, and the tagline under it is English in
+# the Russian overlay too, so ONE image ships: the English gfx/scp.jpg, in game.pak (used by both screens, in both
+# languages). Why that one: it is the largest of the four files (45,097 bytes against 33,651, 27,295 and 30,736, so the
+# least JPEG noise) and it is the picture the game shows first. The overlay's copy of it and both copies of
+# GFX/scpdone.jpg are not shipped (they are reported as overlay_unused / excluded).
+SHARED_LOGO = 'gfx/scp.jpg'
+LOGO_REPLACED = ('gfx/scpdone.jpg',)
+
 # Menu set (plan 14): what the original already loads before the game starts and that has no
 # language variant. Menu background, logo, menu font and music are new assets (TODO.md).
 MENU_SET = ('sfx/button.ogg',)   # game.bb:16 ButtonSFX
@@ -70,14 +79,17 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
         if rel in unused:
             continue
         key = paths.normalise(rel)
-        if key in NOT_SHIPPED:
+        if key in NOT_SHIPPED or key in LOGO_REPLACED:
             excluded.append(rel)
             continue
         if key in seen:
             raise ValueError(f'{rel} and {seen[key]} collide as {key}')
         seen[key] = rel
         src = game_dir / rel
-        if key in overlay_files:
+        if key == SHARED_LOGO:
+            # one picture for both languages: the overlay's file stays in overlay_files and is reported as not shipped
+            items.append(Item('game', key, src, rel, False))
+        elif key in overlay_files:
             orel, opath = overlay_files.pop(key)
             items.append(Item('en', key, src, rel, False))
             items.append(Item('ru', key, opath, rel, True))
