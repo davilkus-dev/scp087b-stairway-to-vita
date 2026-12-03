@@ -59,6 +59,7 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 set(GAME_SOURCES
   src/main.cpp
   src/core/fixed_tick.cpp
+  src/debug/fly_path.cpp
   src/debug/render_test.cpp
   src/engine/assets/font_entry.cpp
   src/engine/assets/mesh_entry.cpp
@@ -77,6 +78,9 @@ set(GAME_SOURCES
   src/engine/scene/camera.cpp
   src/engine/scene/frustum.cpp
   src/engine/scene/scene.cpp
+  src/engine/scene/view_cull.cpp
+  src/game/floor_placement.cpp
+  src/game/floor_stack.cpp
   src/platform/clock_profile.cpp
   src/platform/file_reader.cpp
   src/platform/log.cpp

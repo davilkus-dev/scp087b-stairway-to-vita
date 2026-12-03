@@ -1,0 +1,85 @@
+#pragma once
+
+// The stack of floors with the culling layers of plan section 9 (M3 step 3.4, D-136). Game layer, plain C++. It owns no
+// GPU object: a floor is an entity of the scene (made by CreateFloorRoom) and a world box. Everything is done on the
+// simulation thread (D-116), once per tick before Scene::Publish, so the renderer never sees a floor that was culled.
+//
+// Layers, tested in this order for every floor; a floor stops at the first one that removes it:
+//   window     the floor is outside game::FloorWindow AND the frustum cannot reach it     -> HideEntity (not published,
+//              and from M4 not in the collision broad phase)
+//   span       its world y interval does not meet the y interval of the camera frustum    -> SetRenderCulled
+//   frustum    its world box is outside a plane of the render frustum (far plane included)-> SetRenderCulled
+//   fog        its box is deeper than fog end + 0.5 (view_cull.h rule 2)                  -> SetRenderCulled
+// A floor outside the window but reachable by the frustum is kept ("kept by reach"): the window is a minimum, never a
+// reason to hide something that can be seen. A floor with a no-fog entity (SetNoFog; M5 events) is judged against the
+// full camera range instead of the fog-limited one. Logic is never culled: nothing here touches an update loop
+// (plan 9; UpdateFloors keeps running over every floor).
+//
+// A culled floor's whole subtree is left out, so entities that belong to a floor but lie outside its room box must not
+// be parented to it (the original parents nothing to a floor: game.bb:2044).
+
+#include "engine/scene/scene.h"
+#include "engine/scene/view_cull.h"
+#include "game/floor_window.h"
+
+namespace render {
+struct Mesh;
+}
+
+namespace game {
+
+constexpr int kMaxFloors = 256;
+
+struct FloorRoom {
+    const render::Mesh *mesh = nullptr;
+    scene::Box bounds;  // model-space box of the mesh (render::Mesh::boundsMin / boundsMax)
+    bool noFog = false; // the mesh has a surface with EntityFX 8 (Mesh::fxUnion)
+};
+
+struct FloorStats {
+    int total = 0;
+    int active = 0;       // not hidden by the window
+    int windowHidden = 0; // outside the window and out of reach
+    int keptByReach = 0;  // outside the window but inside the frustum's vertical reach (counted in `active`)
+    int culledSpan = 0;
+    int culledFrustum = 0;
+    int culledFog = 0;
+    int drawn = 0;
+    int windowLo = 0, windowHi = 0;
+};
+
+class FloorStack {
+  public:
+    // CreateFloor placement (floor_placement.h) plus the world box. False if the floor number is already there or the
+    // stack is full. Floors may be added in any order.
+    bool AddFloor(scene::Scene &scene, const FloorRoom &room, int floornum);
+    void SetNoFog(int floornum, bool noFog);
+
+    // Once per tick, after the camera moved and before Publish. `view` was Begin()-ed with the camera of this tick.
+    void Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor);
+
+    int Count() const { return count_; }
+    const FloorStats &Stats() const { return stats_; }
+    scene::EntityId EntityOf(int floornum) const;
+    bool IsActive(int floornum) const;
+    bool IsRenderCulled(int floornum) const;
+    const FloorWindow &Window() const { return window_; }
+
+  private:
+    struct Floor {
+        int number = 0;
+        scene::EntityId entity = scene::kNoEntity;
+        scene::Box world;
+        bool noFog = false;
+        bool active = true;
+        bool culled = false;
+    };
+    int Find(int floornum) const;
+
+    Floor floors_[kMaxFloors];
+    int count_ = 0;
+    FloorWindow window_;
+    FloorStats stats_;
+};
+
+} // namespace game

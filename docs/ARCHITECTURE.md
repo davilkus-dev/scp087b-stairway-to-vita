@@ -29,8 +29,8 @@ src/
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
                 bitmap text, feedback blur and vignette. engine/render/ is the only place
                 that calls vitaGL; engine/audio/ the only place that uses SoLoud.
-  debug/        Temporary: the M3 step 3.3 renderer test scene (`render_test`, `log_queue`). The step 3.2
-                screens and the read-speed comparison are gone.
+  debug/        Temporary: the M3 renderer test scene (`render_test`, `log_queue`; step 3.4 added `test_layout.h` and
+                `fly_path`). The step 3.2 screens and the read-speed comparison are gone.
   game/         The port of game.bb: generation (CreateMap/CreateFloor), floor events
                 (UpdateFloors, one file per event family), player (movement, stamina,
                 MouseLook), enemies, glimpses, intro, pause/menu, death/restart, finales.
@@ -259,6 +259,80 @@ triangles, drawn / culled items, skipped surfaces, transparent queue, msaa).
 texture on this vitaGL, the frame rate with 4 samples, and that no transcendental result differs from the PC by more
 than an ulp (the Vita's `sinf`/`cosf` are not x87's; the effect is below visible, and the logic of the game does not
 take its decisions from these results except through comparisons that M4 will test).
+
+## Stacked floors, culling and the render profiles (M3 step 3.4, D-136 Proposed)
+
+**Status:** implemented and syntax-checked (`clang++ -fsyntax-only` against the Vita headers) and its rules checked on the
+host (`tests/test_floors.py`, `tests/floors_port.py`); **not built, not run on a Vita**. Anything about speed, memory or how
+it looks is unknown until the owner runs it. D-126 applies (the placement is logic and is ported exactly).
+
+**Placement (`game/floor_placement.{h,cpp}`, game layer, no random numbers).** `CreateFloorRoom(scene, mesh, floornum)` is
+`CreateFloor` without the sign (game.bb:2044, 2049-2054): `CopyMesh` (a new top-level entity sharing the GPU mesh,
+D-135), `TurnEntity 0, 180, 0` for odd floors, `PositionEntity`: even floor `(0, -2n, 0)`, odd floor `(8, -2n, -7)`. An odd
+floor is therefore the even layout turned half a turn about the vertical axis through `(4, y, -3.5)`. Nothing is parented
+to anything (game.bb:2044). `CreateDoorAndLabel` is the door and label cube of `CreateMap` (2272-2287). `PlaceSign` /
+`FloorHasSign` give the sign cube position as data only (2100-2117; none on floors 0 and 140, 2056); the sign itself is step
+3.6. `PlayerFloorAtY` is `PlayerFloor = (-y - 0.3) / 2 + 0.1` (827, 1032). M5 calls `CreateFloorRoom` unchanged; **which room
+goes on which floor** is `CreateMap` (with its `Rand` calls) and stays M5. Until then `debug/test_layout.h` assigns rooms:
+floor 0 `map0`, floors 1-6 `map` (game.bb:2557-2559), floors 7-60 the other 35 first-area meshes in `LoadMesh` order
+(2221-2257, repeating after the last), floor 200 `endingScene` (2742).
+
+**Culling.** Three rules, all in `engine/scene/view_cull.{h,cpp}` (plain C++, no GL), used per entity by the renderer and per
+floor by `game/floor_stack.{h,cpp}`. They only skip work: a skipped item could not have changed a pixel.
+1. *Frustum.* Blitz's own box test (frustum.cpp:29-42) against the **render** frustum (D-117, 16:9). The 4:3 logic frustum
+   (OB-012) is not read by any of this. The far plane is the camera range, so range culling is part of this rule.
+2. *Fog distance.* Beyond `fog end + 0.5` the shader writes exactly the fog colour (`f` clamps to 0). If that equals the
+   clear colour, the pixel was already that colour. The rule is **off** unless: fog is linear with `end > start`; fog and
+   clear colour are the same 8-bit colour (the white ending fails this); there is exactly one camera and it clears colour
+   and depth; and `fog end + 0.5` lies inside the camera range. It never applies to an entity with `EntityOrder` != 0 (it
+   draws without depth, e.g. the vignette) nor to an entity or mesh surface with `EntityFX 8` (no fog), which only the far
+   plane culls. `start == end` (game.bb:881) is left alone because what Direct3D does there is not known (D-135).
+3. *Vertical reach.* A floor whose world y interval does not meet the y interval of the camera frustum's corners is outside
+   that frustum: two compares instead of a box test.
+
+**Floor stack.** Per tick, after the camera moved and before `Scene::Publish`, for every floor: *window* (player floor
+-3..+6, `floor_window.h`, extends at once, shrinks with one floor of slack, a teleport moves it in one step) and *reach*.
+A floor outside the window but reachable by the frustum is **kept** ("kept by reach"): the window is a minimum, never a
+reason to hide something that can be seen. A floor that is inactive is `HideEntity`-ed (out of the list; from M4 also out
+of collision). An active floor that rules 3, 1 or 2 remove gets `Scene::SetRenderCulled`, a new render-only flag: unlike
+`HideEntity` it keeps the entity enabled for collision and logic. A floor with a no-fog entity (`SetNoFog`, M5 events) is
+judged against the full camera range. Logic is never culled: `UpdateFloors` keeps looping over every floor in M5.
+No allocation, file access or upload anywhere in this path (fixed arrays, `kMaxFloors = 256`).
+
+**Render profiles (D-108).** `engine/render/render_profile.h`: Performance = 60 fps (swap interval 1), 4x MSAA; Battery
+saver = 30 fps (interval 2), no MSAA. The profile still comes from `options.ini` at start (`LoadAndLogClockProfile`);
+`RenderTest::Init` gets it and calls `SceneRenderer::Init(msaa, interval)`. The debug scene switches with **Start**, writes
+nothing to `options.ini`. Order of a switch: (1) the simulation thread's loop in `main.cpp` takes the request
+(`TakeClockRequest`), applies the clocks with `platform::ApplyClockProfileWithRetry` (it owns `platform.log`, like resume),
+stores the profile (a resume re-applies the stored one), calls `ClocksApplied`; (2) the render thread sees it and calls
+`SceneRenderer::RequestReconfigure`: the next frames **delete the old scene target and log memory**, present
+`kSettleFrames = 8` black frames while vitaGL frees it (its garbage collector runs a few swaps later), create the new target,
+call `eglSwapInterval`, log memory again and `SCENE: reconfigured ...`. The simulation keeps ticking at 60 Hz throughout
+(D-010); `ProfileSettings::updateWorldEveryNthTick` (1, or 2 at 30 fps, game.bb:986-995) is a **hook for M4/M5 and is read by
+nothing yet**.
+
+**Measurements (`debug/render_test`).** Every second one line `RENDER_TEST: stats ...` (profile, msaa, vsync, fps, frame ms
+average and max, draws, triangles, floors active/drawn and hidden by window / span / frustum / fog, entities drawn and
+culled by frustum / fog, floor number). **Up** starts the fixed fly-through (`debug/fly_path.{h,cpp}`): from the start view
+down an assumed stair centreline of the standard hallway `map.x` (not verified against the mesh, see SOURCE_MAP) to the corridor of floor 40 and back, at the original's walking
+speed (0.02 per tick, 1.2 units/s; **R + Up** = 4x), about 1084 units, about 15 minutes at 1x. It first puts fog, ambient,
+zoom and range back to the game's defaults. At the end, or on cancel (Up again), `FLY: summary ...` logs seconds, frames, fps,
+frame ms average and max, a frame-time histogram (<=17, <=34, <=51, >51 ms) and the per-frame averages of draws, triangles,
+entities and floors. The path is a camera path: rooms other than `map` may have walls where it goes, and it does not
+collide.
+
+**Test scene.** As step 3.3 (the row of nine objects, the vignette, the presets) with 62 floors instead of two. Controls:
+left stick move (squared, up to 0.12 per tick), right stick look, L / R down / up (ramping to 0.2 per tick, 6 floors/s),
+Cross fog, Circle ambient, Triangle start view, Square floor 0 / endingScene view, Down zoom, Left/Right range, Select
+overlay, **Start** profile switch, **Up** fly-through. (The vignette toggle of 3.3 is gone: its button became the
+fly-through.) The overlay shows the floor number, the window, the floor and entity counts, whether fog-distance culling is
+on, the profile, MSAA, swap interval and the fly state. Only the eight baked programs are used; no shader changed.
+
+**Expected `boot.log` lines** (render thread; `platform.log` gets the clock lines): `RENDER_TEST: floors added=62 of 62`,
+`SCENE: ok target=960x544 msaa=4x vsync_interval=1 ...`, `RENDER_TEST: init ok profile=performance ...`, `RENDER_TEST:
+floors total=62 active=7 window=-3..6 ...`, one `RENDER_TEST: stats ...` per second, and on a switch `PROFILE: switch
+requested ...`, `MEM profile switch: ...` (four lines), `PROFILE: render switch to ...`, `SCENE: reconfigured ...`,
+`PROFILE: render switch done ...` plus `clocks event=profile-switch ... verified=yes` in `platform.log`.
 
 ## Mapping from the original
 

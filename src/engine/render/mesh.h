@@ -80,6 +80,7 @@ struct Mesh {
     // Axis-aligned box of every surface vertex (Blitz MeshModel cull box, meshmodel.cpp:213), model space.
     float boundsMin[3] = {};
     float boundsMax[3] = {};
+    std::uint16_t fxUnion = 0; // OR of the brush fx bits of every surface (EntityFX 8 = no fog on at least one)
     std::uint32_t vertexCount = 0;
     std::uint32_t triangleCount = 0;
     std::uint32_t diskBytes = 0;

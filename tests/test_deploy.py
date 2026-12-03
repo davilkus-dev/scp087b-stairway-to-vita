@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
+import subprocess
 import zipfile
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]/'tools'))
 import deploy
@@ -67,4 +68,42 @@ class TestDeploy(unittest.TestCase):
     def test_interrupted(self):
         self.package(); (self.drive/'data/DAVG90001-deploy').mkdir()
         with self.assertRaises(deploy.DeployError): deploy.deploy(self.vpk,self.drive)
+
+class TestDriveCheck(unittest.TestCase):
+    """--drive: the drive is checked in Windows before sudo mount; failures are clean DeployErrors (docs/TODO.md)."""
+    def completed(self,out): return subprocess.CompletedProcess([],0,stdout=out,stderr='')
+    def test_drive_present(self):
+        with patch.object(deploy.subprocess,'run',return_value=self.completed('VITA-OK\r\n')) as run:
+            self.assertEqual(deploy.discover_drive('e'),'E:')
+        args=run.call_args[0][0]; self.assertEqual(args[0],'powershell.exe'); self.assertIn("'E:\\'",args[-1]); self.assertIn('VITASHELL',args[-1])
+    def test_drive_missing_is_clean(self):
+        with patch.object(deploy.subprocess,'run',return_value=self.completed('')):
+            with self.assertRaises(deploy.DeployError) as c: deploy.discover_drive('E:')
+        self.assertEqual(str(c.exception),'Vita USB storage not found. Close your game, open VitaShell, select SD2Vita / USB, press SELECT, and try again.')
+    def test_check_never_mounts(self):
+        calls=[]
+        def fake(cmd,**kw): calls.append(cmd[0]); return self.completed('')
+        with patch.object(deploy.subprocess,'run',fake):
+            with self.assertRaises(deploy.DeployError): deploy.discover_drive('E:')
+        self.assertEqual(calls,['powershell.exe'])
+    def test_powershell_unavailable(self):
+        with patch.object(deploy.subprocess,'run',side_effect=FileNotFoundError('powershell.exe')):
+            with self.assertRaises(deploy.DeployError) as c: deploy.discover_drive('E:')
+        self.assertIn('--root /mnt/e',str(c.exception))
+    def test_bad_letter(self):
+        with self.assertRaises(deploy.DeployError): deploy.discover_drive('EE:')
+        with self.assertRaises(deploy.DeployError): deploy.discover_drive("E:'; calc")
+    def test_failed_mount_names_the_drive(self):
+        def fail(cmd,**kw): raise subprocess.CalledProcessError(32,cmd)
+        with patch.object(deploy.os.path,'ismount',return_value=False), patch.object(deploy.subprocess,'run',fail):
+            with self.assertRaises(deploy.DeployError) as c:
+                with deploy.mounted('E:'): self.fail('must not be reached')
+        self.assertIn('E:',str(c.exception)); self.assertIn('VitaShell',str(c.exception))
+    def test_main_prints_clean_error(self):
+        with tempfile.TemporaryDirectory() as t:
+            vpk=Path(t)/'g.vpk'; vpk.write_bytes(b'x'); err=[]
+            with patch.object(deploy.subprocess,'run',return_value=self.completed('')), patch.object(sys,'argv',['deploy.py','--vpk',str(vpk),'--drive','E:']), patch.object(sys,'stderr') as e:
+                self.assertEqual(deploy.main(),1); err=''.join(c[0][0] for c in e.write.call_args_list)
+        self.assertIn('Vita USB storage not found',err); self.assertNotIn('CalledProcessError',err)
+
 if __name__=='__main__': unittest.main()

@@ -108,6 +108,9 @@ EntityId Scene::Allocate(Kind kind, EntityId parent) {
     entities_[slot] = Entity{};
     entities_[slot].kind = kind;
     ++used_;
+    if (kind == Kind::Camera) {
+        ++cameras_;
+    }
     Insert(slot); // Entity::Entity() inserts it as an orphan (entity.cpp:39-45)
     if (parent != kNoEntity && Get(parent) != nullptr) {
         SetParent(slot, parent); // insertEntity (bbblitz3d.cpp:191-195)
@@ -156,6 +159,7 @@ EntityId Scene::CopyRecursive(EntityId src) {
     c.succ = succ;
     c.pred = pred;
     c.invalid = kInvalidLocalTform | kInvalidWorldTform;
+    c.renderCulled = false; // a copy starts drawn; the culling layer decides again (M3 step 3.4)
     for (EntityId child = s.firstChild; child != kNoEntity; child = entities_[child].succ) {
         const EntityId childCopy = CopyRecursive(child); // object.cpp:30-33
         if (childCopy != kNoEntity) {
@@ -181,6 +185,9 @@ void Scene::FreeRecursive(EntityId id) {
         FreeRecursive(entities_[id].firstChild);
     }
     Remove(id);
+    if (entities_[id].kind == Kind::Camera) {
+        --cameras_;
+    }
     entities_[id] = Entity{};
     --used_;
 }
@@ -202,6 +209,12 @@ void Scene::ShowEntity(EntityId e) {
     if (Entity *p = Get(e)) {
         p->visible = true;
         p->enabled = true;
+    }
+}
+
+void Scene::SetRenderCulled(EntityId e, bool culled) {
+    if (Entity *p = Get(e)) {
+        p->renderCulled = culled;
     }
 }
 
@@ -622,7 +635,7 @@ void Scene::AmbientLight(float r, float g, float b) {
 
 void Scene::PublishWalk(EntityId id, Snapshot &out, std::uint32_t &sequence) {
     const Entity &e = entities_[id];
-    if (!e.visible) { // entity.cpp:121: a hidden entity hides its children
+    if (!e.visible || e.renderCulled) { // entity.cpp:121: a hidden entity hides its children; renderCulled: step 3.4
         return;
     }
     const std::uint32_t mySequence = sequence++;

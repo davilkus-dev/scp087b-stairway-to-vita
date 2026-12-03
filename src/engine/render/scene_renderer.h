@@ -29,11 +29,14 @@ namespace render {
 struct FrameStats {
     unsigned drawCalls = 0; // glDrawElements / glDrawArrays of models and sprites (post_final and overlay excluded)
     unsigned triangles = 0;
-    unsigned itemsDrawn = 0; // models and sprites that passed the culling
-    unsigned itemsCulled = 0;
+    unsigned itemsDrawn = 0;      // models and sprites that passed the culling
+    unsigned itemsCulled = 0;     // culledFrustum + culledFog
+    unsigned culledFrustum = 0;   // outside the render frustum, the camera range included (view_cull.h rule 1)
+    unsigned culledFog = 0;       // inside the range but deeper than fog end + 0.5 (rule 2)
     unsigned surfacesSkipped = 0; // a surface that the baked programs cannot draw
     unsigned transparentQueued = 0;
-    unsigned itemsDropped = 0; // snapshot overflow (scene::kMaxItems)
+    unsigned itemsDropped = 0;  // snapshot overflow (scene::kMaxItems)
+    bool reconfiguring = false; // this frame was a black frame of a profile switch: nothing was drawn
 };
 
 struct FrameHooks {
@@ -49,17 +52,26 @@ class SceneRenderer {
     SceneRenderer(const SceneRenderer &) = delete;
     SceneRenderer &operator=(const SceneRenderer &) = delete;
 
-    // Needs vitaGL initialised and shader_registry::Load done. `msaaSamples` is 1 (none), 2 or 4. Logs one line with
-    // the result. False if the target could not be made or a program is missing.
-    bool Init(int msaaSamples, platform::Log &log);
+    // Needs vitaGL initialised and shader_registry::Load done. `msaaSamples` is 1 (none), 2 or 4; `vsyncInterval` is
+    // the number of display refreshes per frame (1 = 60 fps, 2 = 30 fps), set through eglSwapInterval of vitaGL. Logs
+    // one line with the result. False if the target could not be made or a program is missing.
+    bool Init(int msaaSamples, int vsyncInterval, platform::Log &log);
     bool Ready() const { return ready_; }
     int Samples() const { return samples_; }
+    int VsyncInterval() const;
+
+    // D-108 profile switch without a restart (D-136): the next DrawFrame calls free the scene target and log memory,
+    // present a few black frames while vitaGL releases it, then create the target with the new sample count and apply
+    // the swap interval. Render thread only. Reconfiguring() is true until it is done.
+    void RequestReconfigure(int msaaSamples, int vsyncInterval);
+    bool Reconfiguring() const;
 
     // Draws the frame and swaps. Must be called on the thread that owns the GL context.
     void DrawFrame(const scene::Snapshot &snapshot, const FrameHooks &hooks);
     const FrameStats &Stats() const { return stats_; }
 
   private:
+    bool StepReconfigure();
     struct Impl;
     Impl *impl_ = nullptr;
     FrameStats stats_;

@@ -22,10 +22,13 @@ void FreeSurfaceBuffers(MeshSurface &surface) {
     }
 }
 
-// Box of all vertex positions (the CPU copy). An empty mesh gets a zero box.
+// Box of all vertex positions (the CPU copy), and the OR of the surfaces' fx bits (the culling rules need to know
+// whether any surface is "no fog", view_cull.h). An empty mesh gets a zero box.
 void ComputeBounds(Mesh &mesh) {
     bool any = false;
+    mesh.fxUnion = 0;
     for (const MeshSurface &s : mesh.surfaces) {
+        mesh.fxUnion = static_cast<std::uint16_t>(mesh.fxUnion | s.fx);
         for (std::size_t i = 0; i + 2 < s.positions.size(); i += 3) {
             for (unsigned c = 0; c < 3; ++c) {
                 const float v = s.positions[i + c];

@@ -350,7 +350,7 @@ adds three layers that remove work without changing what is visible.
 
 | Layer | Rule | Notes |
 |---|---|---|
-| **Floor culling** | Only floors that the camera range can reach are drawn: floors whose vertical span intersects `[camY − far, camY + far]`, with `far = min(CameraRange far, fog end + margin)` | Floors are 2 units apart (`PositionEntity …, -floornum*2`). Camera far = 10 → at most 5 floors up and down. With default fog end 2.5 → 2 floors each way. |
+| **Floor culling** | Only floors that the camera range can reach are drawn: floors whose vertical span intersects `[camY − far, camY + far]`, with `far = min(CameraRange far, fog end + margin)` (**implemented in step 3.4 with the actual y extent of the frustum's corners instead of the symmetric `± far`, which a tilted view can exceed; D-136**) | Floors are 2 units apart (`PositionEntity …, -floornum*2`). Camera far = 10 → at most 5 floors up and down. With default fog end 2.5 → 2 floors each way. |
 | **Frustum culling** | Per floor (AABB), then per entity (bounding box/sphere), against the **render** frustum | Logic uses its own 4:3 frustum (§7.4) |
 | **Distance culling** | Fogged entities beyond **fog end + 0.5 units** are skipped | Valid only while fog colour equals clear colour (black). One ending uses white fog; then only the camera far plane culls. `EntityFX 8` (no fog) entities are culled at the far plane only. |
 
@@ -368,6 +368,9 @@ player's floor:
   `FloorTimer > 0` (lines 2889–4379) and keeps doing so. Entities created by events on far
   floors exist in the simulation; they are simply not drawn.
 - Teleports (`TeleportToFloor`, line 5537) move the window in one step.
+- **Step 3.4 (D-136):** a floor outside the window is still drawn while the camera frustum can reach it (the window is a
+  minimum). Counts per layer are logged once per second. No frame-time numbers are measured yet; the numbers of this
+  section stay estimates until the owner's fly-through logs exist.
 
 ---
 
@@ -880,7 +883,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 | 3.1 | Shader set and baker: production Shader Baker (sources in `src/engine/render/shaders/`, `.bin` + manifest with source hashes, stale-binary build check); the game loads every program at boot and logs it; first versions of all §8 shaders except `world_skinned` (M4) |
 | 3.2 | GPU resources from the packs: DXT textures with mips and Blitz sampler state, mesh buffers, font atlases; large direct reads measured against `fread` (TODO "Asset loading speed"); test screen |
 | 3.3 | Blitz camera, entities and render states: transforms, `CameraZoom`/`CameraRange`, Hor+ render frustum and 4:3 logic frustum (D-117, OB-012), fog, `AmbientLight`, brush/`EntityFX`/`EntityBlend`/`EntityOrder`, Blitz draw order and culling faces, MSAA scene target and final pass; free-camera test room. **Status:** implemented and syntax-checked, not yet run on a Vita; proposal D-135 |
-| 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence |
+| 3.4 | Stacked floors (original placement, fixed test layout; map generation is M5), floor/frustum/fog-distance culling and the floor window (§9), frame-time and draw-call log as D-108 evidence, the D-108 render profiles with a live switch. **Status:** implemented and syntax-checked, host tests of the rules, not built, not run on a Vita; proposal D-136 |
 | 3.5 | 2D layer and effects: `DrawImage`, `Text` with baked fonts and Blitz centring (D-131), vignette (§7.5, OB-003 as is), `dreamfilter` blur, fades, `post_final` gamma |
 | 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog |
 
