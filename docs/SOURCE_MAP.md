@@ -52,7 +52,7 @@ chat, `UpdateLights`) is MP-only.
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
-| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (`SoundScene::CreateListener`, built M4 step 4.3, D-141 Proposed, not built or run) |
+| 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (`SoundScene::CreateListener`, built M4 step 4.3, D-141 accepted, not built or run) |
 | 479–481 | Includes; `CreateBlurImage()` | yes | `Scene::CreateBlurImage` + `SceneRenderer::CreateBlurImage` (history target, shader `fx_blur`, D-133; ported M3 step 3.5, D-137) |
 | 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
 | 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
@@ -252,7 +252,7 @@ What the game reaches, so that nothing unused is ported (grep over `game.bb`, li
 - Port targets: `engine/collision/` (`collision`, `mesh_collider`, `world`), `engine/scene/object_data.h` + the `Scene`
   commands, `engine/render/mesh` (the collider of a mesh), `game/collision_types.h`, `game/floor_placement`, `debug/walk_mode`.
 
-## Audio (M4 step 4.3, D-141 Proposed; built and syntax-checked, **not built or run**)
+## Audio (M4 step 4.3, D-141 accepted; passed on the Vita)
 
 Every audio call of the original, from a grep over `game.bb`, `server.bb` and `dreamfilter.bb` (line numbers as above), and where the
 port has it. Which sound plays when is M5 (`game/`); the engine only offers the commands.

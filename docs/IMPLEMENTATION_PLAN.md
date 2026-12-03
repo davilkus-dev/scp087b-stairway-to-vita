@@ -153,7 +153,7 @@ slow-paced horror game. (P-01, approved 2026-12-01, D-116)
 **Audio commands.** The simulation never calls SoLoud directly. It pushes commands (play, stop,
 volume, pan, 3D position, pitch) into a lock-free queue that the audio side drains once per
 tick. `ChannelPlaying()` queries read a mirrored channel state updated by the audio side, so
-gameplay logic that waits for a sound to finish still works. As built in M4 step 4.3 (D-141 Proposed, not yet run on a Vita): the
+gameplay logic that waits for a sound to finish still works. As built in M4 step 4.3 (D-141 accepted, passed on the Vita): the
 ring is 512 commands of 52 bytes, published once per tick; a channel started in a tick reads as playing in that tick because the
 simulation thread keeps its own channel table and only the end of a channel comes back through the mirror; the control thread
 is a thread of its own on core 2 that applies each published tick, and SoLoud's mixer thread is pinned to core 2 as in S-4.
@@ -207,7 +207,7 @@ calls SoLoud (AGENTS.md).
 | `engine/collision` | `EntityType`, `EntityRadius`, `Collisions`, `UpdateWorld`, `CountCollisions`, `CollisionX/Y/Z/NX/NY/NZ/Entity`, `ResetEntity`, `EntityPickMode`, `LinePick`, `EntityVisible`, `PickedX…` (`EntityPick`, `CameraPick`, `EntityBox` and method 3 are not used by the game and not ported). **M4 step 4.1: passed on the Vita (D-139 accepted).** `EntityInView` lives here too (rest-pose box against the 4:3 logic frustum) | `world.cpp`, `collision.cpp`, `meshcollider.cpp` |
 | `engine/mesh` | Static meshes, `CreateCube`, `CreateSprite`, `CreateMesh`/`AddVertex`/`AddTriangle` (blur quad), `EntityTexture`, `EntityColor`, `EntityAlpha`, `EntityFX`, `EntityBlend`, `ScaleTexture`, `TextureBlend` | `mesh*.cpp`, `brush.cpp`, `sprite.cpp` |
 | `engine/anim` | `LoadAnimMesh` (B3D), `SetAnimTime`, `AnimTime` (the game calls nothing else; `Animate`, `ExtractAnimSeq` are never called and not ported). **M4 step 4.2: implemented, not built or run on a Vita (D-140 accepted)**; `LoadAnimMesh` is `Scene::LoadAnimMesh`, the game's `Animate2` is `game/animate2.h` | `animator.cpp`, `animation.cpp`, `loader_b3d.cpp` |
-| `engine/audio` | `LoadSound`, `Load3DSound`, `SoundVolume`, `LoopSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `CreateListener`. **M4 step 4.3 (D-141 Proposed): written and syntax-checked, not built or run.** `ChannelPan`, `ChannelPitch`, `SoundPan`, `SoundPitch`, `FreeSound`, `PauseChannel`, `ResumeChannel`, `PlayMusic` are not used by the game and not ported | Semantics from `bbaudio.cpp`, `gxaudio.cpp`, `gxsound.cpp`, `object.cpp`, `listener.cpp`; engine is SoLoud |
+| `engine/audio` | `LoadSound`, `Load3DSound`, `SoundVolume`, `LoopSound`, `PlaySound`, `EmitSound`, `StopChannel`, `ChannelPlaying`, `ChannelVolume`, `CreateListener`. **M4 step 4.3 (D-141 accepted): passed on the Vita; was written and syntax-checked, not built or run.** `ChannelPan`, `ChannelPitch`, `SoundPan`, `SoundPitch`, `FreeSound`, `PauseChannel`, `ResumeChannel`, `PlayMusic` are not used by the game and not ported | Semantics from `bbaudio.cpp`, `gxaudio.cpp`, `gxsound.cpp`, `object.cpp`, `listener.cpp`; engine is SoLoud |
 | `engine/draw2d` | `DrawImage`, `Text` (with centring flags), `Color`, `Rect`, `StringWidth`, `FontHeight`, `SetFont` | `gxcanvas.cpp`, `gxfont.cpp` |
 | `engine/fx` | Feedback blur (`dreamfilter.bb`), vignette sprite, gamma | §8 |
 
@@ -898,7 +898,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 | M1 | Platform + core | vitaGL (own build, no splash) linked, clocks, controls, threads with affinities, tick clock, Blitz RNG/maths/strings with unit tests against values from the Blitz sources |
 | M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13  **Done 2026-12-02** (steps 1-7; packs checked on a Vita Slim, D-132). |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
-| M4 | Engine physics | Ported collisions, picks, `EntityInView`, animation + GPU skinning |
+| M4 | Engine physics, animation, audio | Ported collisions, picks, `EntityInView`, animation + GPU skinning, engine audio (SoLoud). **Done 2026-12-03** (steps 4.1-4.3, all passed on a Vita Slim; D-139, D-140, D-141). |
 | M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo |
 | M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
 | M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
@@ -928,6 +928,8 @@ menus and settings (M6). The M3 test camera is a debug free camera, removed late
 
 ### M4 worker steps (agreed with the owner 2026-12-03)
 
+**M4 is done (2026-12-03):** steps 4.1-4.3 and the 4.1 follow-up passed on the owner's Vita Slim and are merged.
+
 One worker session and one pull request per step; all three are critical, so the owner tests each on the Vita before it
 is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so that M5 is game logic only.
 
@@ -935,7 +937,7 @@ is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so
 |---|---|
 | 4.1 | Collisions, picks, `EntityVisible`, `EntityInView`: `engine/collision` (ellipsoid sweep with the slide responses, `MeshCollider` tree, `UpdateWorld` order, `LinePick`, line of sight, the rest-pose box test), the broad phase, the frame-limit rhythm, a debug WALK mode in the render test. **Status:** passed on the Vita (2026-12-03), merged; D-139 accepted. Step 4.1b (hidden floors in picks, two debug-walker respawn bugs, D-139 follow-up) is built and waits for the owner's console test |
 | 4.2 | Animation and GPU skinning: the Blitz animator (`SetAnimTime`, `AnimTime`, the game's `Animate2`, key interpolation as Blitz), bone matrices built on the simulation thread and passed in the snapshot, the `world_skinned` shader (full 32-bit float; one bake round on the owner's Vita, D-101), `mental.b3d` loaded once and instanced, culling box = rest-pose box plus a margin measured over the animation, the hierarchy of `spider.x`; also the approved shared logo with the `scp.jpg` label as text (`TODO.md`). **Status:** passed on the Vita (2026-12-03), merged (PR 36); D-140 accepted |
-| 4.3 | Engine audio (SoLoud, `engine/audio` only): `LoadSound`/`Load3DSound`, `PlaySound`/`EmitSound`, `StopChannel`, `ChannelPlaying`/`Volume`/`Pan`/`Pitch`, `CreateListener` with Blitz's 3D rolloff (`bbaudio.cpp`), the command queue from the simulation and the mirrored channel state, Ogg streaming for music, silence on pause and sleep; a sound test page. **Status:** implemented and syntax-checked (host clang against hand-written SoLoud declarations), host tests of the rules; **not built, not run on a Vita**; proposal D-141 (3D model assumptions to be judged by ear) |
+| 4.3 | Engine audio (SoLoud, `engine/audio` only): `LoadSound`/`Load3DSound`, `PlaySound`/`EmitSound`, `StopChannel`, `ChannelPlaying`/`Volume`/`Pan`/`Pitch`, `CreateListener` with Blitz's 3D rolloff (`bbaudio.cpp`), the command queue from the simulation and the mirrored channel state, Ogg streaming for music, silence on pause and sleep; a sound test page. **Status:** passed on the Vita (2026-12-03), merged (PR 33); D-141 accepted |
 
 ## 23. Verification
 

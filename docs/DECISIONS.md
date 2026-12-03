@@ -1546,16 +1546,15 @@ other cycles, scale and textures, the frozen instance, the spider, the logo scre
 `FAIL`, 59.9 fps; skinning on the simulation thread about 0.91 ms per tick for 7 animating instances (420 poses/s, about
 115 us per pose; measured), a candidate for the optimisation pass at the end.
 
-## Proposed
-
 ### D-141 Engine audio on SoLoud: commands, threads, channels and the 3D model (M4 step 4.3)
-Proposed by the M4 step 4.3 worker (2026-12-03). **Not built, not run:** the code is syntax-checked with the host clang
+**Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 step
+4.3 worker (2026-12-03). As proposed, before the build and the console test: the code is syntax-checked with the host clang
 against hand-written SoLoud declarations (`tests/syntax_stubs/`, the package headers are not in the repository; the stub
 signatures are those of the package's pinned version as the maintainer checked them), the rules are tested on the host
 through a Python twin (`tests/test_audio_engine.py`, `tests/audio_engine_port.py`), nothing was heard. After review, the
 maintainer checked the SoLoud calls against the package's pinned commit and the 3D model against the "FMOD 3.75 API reference"
 (items 6 and 10); the facts are used as given. It applies D-012,
-D-015, D-102, D-116, D-126, D-128 and layering rule 8. Module and threads: [ARCHITECTURE.md](ARCHITECTURE.md#engine-audio-m4-step-43-d-141-proposed);
+D-015, D-102, D-116, D-126, D-128 and layering rule 8. Module and threads: [ARCHITECTURE.md](ARCHITECTURE.md#engine-audio-m4-step-43-d-141-accepted);
 the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left these open, so the worker chose:
 1. **Ported and refused.** Ported, with the Blitz rule and its source line at each place: `LoadSound`, `Load3DSound`
    (`bbaudio.cpp:13-25, 105-109`, `gxaudio.cpp:215-225`), `SoundVolume` (`bbaudio.cpp:45-49`, `gxsound.cpp:41-44`), `LoopSound`
@@ -1686,6 +1685,21 @@ the Blitz-to-SoLoud mapping: [STACK.md](STACK.md#audio--soloud). The docs left t
     `setInaudibleBehavior(true, false)` on every source keeps a voice at volume 0 advancing.
 Maximum 32 voices are mixed (plan 12.2: raised from SoLoud's 16); the sound page shows the count the game's events actually reach.
 
+**Review, build and hardware result (2026-12-03, Vita Slim, owner):** before the test the maintainer checked, with the
+owner's permission, every SoLoud call against the package's pinned upstream commit (7b6cb71, SOLOUD_VERSION 111: all
+signatures match, old `getAudio(float *, unsigned)` API) and the 3D assumptions against the FMOD 3.75 API reference (A1, A2,
+A7, A9 confirmed; A3 changed to FMOD's constant-power pan; A6, A8 and the 3D pan curve not documented). The first build
+failed at the link (`pthread` listed before `soloud` in `target_link_libraries`); fixed by the order `soloud SceAudio_stub
+pthread SceKernelThreadMgr_stub m`, plus one `-Wformat-truncation` warning in the debug page. On the console everything
+was verified by the owner by ear: loudness against the PC game, the circling 3D emitter, loops, the music fade, the game
+pause call, silence on the PS button and sleep with a clean resume, both profiles. `boot.log`: `AUDIO: SoLoud 111`, `bank
+sounds=112 ... read=2971 ms total=4226 ms` (measured: loading all sounds adds about 4.2 s), mixer `pinned_to_core2=1`,
+`overflows=0` in every sample, no `FAIL`. One finding of the debug page only (Circle stopped only the newest copy of a
+sound played several times; the engine's `StopChannel` is right): fixed in a separate small pull request.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 

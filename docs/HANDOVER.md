@@ -117,10 +117,12 @@ resources, D-134) passed on the Vita and are merged. Step 3.3 (Blitz scene graph
 Proposed) passed on the Vita (start view 1:1 with the PC, 59.9 fps at 4x MSAA) and is merged; 3.4 (stacked floors,
 culling, the live D-108 profile switch; D-136, accepted) passed on the Vita and is merged; 3.5 (2D layer and effects,
 D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs, the Start
-prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** **Now: M4** (plan §22: 4.1
-collisions and picks, 4.2 animation and GPU skinning with the shared logo, 4.3 engine audio). 4.1 (D-139, accepted) and its follow-up
-(hidden floors in picks, walker respawns) and 4.2 (D-140, accepted, `world_skinned` baked) passed on the Vita and are
-merged; 4.3 (engine audio, PR 33) is in review. The floor 0 walker fix (PR 34) is merged untested (PENDING_REVIEW). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** **M4 is done (2026-12-03)** (plan §22: 4.1
+collisions and picks with its follow-up, 4.2 animation and GPU skinning with the shared logo, 4.3 engine audio; D-139, D-140,
+D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 34) is merged untested (PENDING_REVIEW); a
+debug sound-page fix (Circle stops every copy) is with the 4.3 worker. **Next: M5, the game logic**, when the owner says so.
+Note for M5: the respawn pick at `game.bb:5467-5468` keeps `PickedY + 0.5` and the original's commented-out `ResetEntity`
+(the debug walker uses +1.0, D-139 step 4.1b, which is not the game). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
