@@ -642,7 +642,7 @@ sections** option in Settings for players who already finished the PC version. (
 | Display | Mode | Performance 60 fps / Battery saver 30 fps (§3) | `framelimit` 60/30 |
 | Controls | Look sensitivity | Original range (pause `-`/`=` steps) | `sensitivity` |
 | Controls | Invert look Y | on/off | `invert mouse y` |
-| Controls | Stick dead zone | small/medium/large | new |
+| Controls | Stick dead zone | none: always on, fixed small inner and outer dead zone (owner, 2026-12-03; TODO) | new |
 | Audio | Master, Music, Effects volume | 0–100 % | new (original: music on/off) |
 | Gameplay | Skip intro | on/off | `skipintro` |
 | Gameplay | Unlock all sections | on/off (P-06) | — |
@@ -784,7 +784,7 @@ struct SaveSettings {           // what options.ini held, plus console settings
     int16_t  brightness;        // 10..150 (original semantics)
     uint16_t gammaX100;         // 80..160
     float    lookSensitivity;   // original "sensitivity"
-    uint8_t  deadZone;          // 0 small, 1 medium, 2 large
+    uint8_t  deadZoneUnused;    // was the dead-zone setting; fixed dead zone since 2026-12-03 (TODO)
     uint8_t  volMaster, volMusic, volEffects;   // 0..100
     uint8_t  unlockAllSections; // P-06
     uint8_t  controlHintsShown; // 0/1, D-105: first-playthrough hints already shown

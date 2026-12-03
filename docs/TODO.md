@@ -3,6 +3,17 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
+## Next batch: Vita wording and the loading-screen label (owner, 2026-12-03)
+1. **Pause and death prompts.** "Press ESC to continue" on the pause screen (`game.bb:901-903`) looks wrong on the
+   Vita; "Press ESC to restart" after death (`game.bb:5497-5499`) is the same case. Apply the D-123 rule: name the
+   Vita button that does it (Start for pause, per D-105) in the active language, with the generated button symbols
+   of D-137 option B.
+2. **`scp.jpg` label as text.** Black out the baked "Creating stairwell . . ." line of `GFX/scp.jpg` (EN and RU) in
+   the converter, as D-123 does for `scpdone.jpg`, and draw the label with the same HUD font as the other texts,
+   in the active language. Then `scp.jpg` and `scpdone.jpg` show the same logo, so ship **one** logo image and
+   draw only the label (loading: "Creating stairwell . . .", done: the continue prompt). Check first that the two
+   logos are pixel-identical outside the labels (EN and RU); a decision entry records it (`DEVIATION(D-123)`).
+
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
 **11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
@@ -66,12 +77,14 @@ Targets to measure on hardware and record in D-108: time to first image, time to
 - Open details for those steps are listed at the end of D-133 (fog with start = end, 8-bit packing of ambient and fog
   colour, render-target orientation, A8 atlas upload).
 
-## Brightness setup on first launch
+## Brightness setup on first launch (post-port, owner, 2026-12-03)
 
 The original game sets brightness in its Windows launcher and while paused; on a dark game this
-matters. Plan: a production-style calibration screen on first launch ("adjust until the symbol is
-barely visible"), reachable again from the options menu, stored with the settings (D-014). Not
-implemented yet.
+matters. Plan: a production-style display-gamma calibration screen on the first launch, for a console feel:
+a gamma slider with three example images of the Smiler (the face with red teeth; which original texture or
+render to use is to be decided), "adjust until the left image is barely visible" in the active language.
+Reachable again from the Settings menu, stored with the settings (D-014); it sets the display gamma of
+`post_final` (D-137), never the original Brightness (AmbientLight, gameplay). Not implemented yet.
 
 ## Launch error C1-2755-9 after reinstall (2026-12-02, dev only so far)
 The M3 step 3.3 build failed right after the start splash with "An error has occurred (C1-2755-9)", before
@@ -107,6 +120,16 @@ decision entry and the owner's test. Listed also in plan §21.
    To decide later: what "no encounter can happen any more" means per floor type, exactly which state is saved
    (RNG state, timers, enemies, events), where Continue appears in the menu, and how this fits D-126 (the map
    regenerates only on a new game; the RNG sequence after loading must match).
+
+## Stick dead zone (owner, 2026-12-03)
+Checked 2026-12-03: there is **no** dead zone in the product input path (`platform/runtime` passes the raw stick
+bytes); only the debug camera in `src/debug/render_test.cpp` uses its own 0.2 dead zone. Owner's rule: a small
+dead zone that is **always on and not configurable**, to protect against drifting sticks, at both ends: a minor
+inner dead zone around the centre and a minor outer one near full tilt (so a worn stick still reaches full
+input). Put it in the platform/input layer once for both sticks, used by the game's movement and look code (M5).
+Movement stays digital as the original (plan §17: speed never scales with tilt); the dead zone decides when a
+direction counts. This replaces the plan's configurable "Stick dead zone small/medium/large" setting (plan §15
+settings table, §19 `deadZone` field).
 
 ## Maintenance reminders
 
