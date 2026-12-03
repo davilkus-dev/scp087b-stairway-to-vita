@@ -221,7 +221,7 @@ void AnimView::Tick(std::uint32_t pressed, LogQueue &queue) {
         }
     }
     if (spiderRunning_ && !paused_) {
-        scene_.TranslateEntity(spider_, 0.1f, 0.0f, 0.0f); // game.bb:4439
+        scene_.TranslateEntity(spider_, 0.1f, 0.0f, 0.0f); // game.bb:4436
         if (scene_.EntityX(spider_) > kSpiderStopX) {
             spiderRunning_ = false;
             queue.Push("ANIM_VIEW: spider stopped at x %.2f", static_cast<double>(scene_.EntityX(spider_)));

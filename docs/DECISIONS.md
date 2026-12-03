@@ -1422,9 +1422,9 @@ rule 8. Where the docs left a choice, the choice is below; the owner may change 
 4. **When a pose is built, and the pools.** Lazily, in `Scene::Publish`, only for a skinned model that is drawn and only if `SetAnimTime` changed
    the time since its last pose (an `Animate2` makes two or three calls, one pose). The palette stays in the animator and is copied into the
    snapshot (1,728 bytes = 36 objects x 12 floats). **16 animators** (`scene::kMaxAnimInstances` = `kMaxSkinned`, the palettes of a snapshot):
-   `CreateEnemy` is called from 78 places; the largest event makes four at once (`game.bb:3677-3680`, `3752-3755`, `4086-4089`), the others
-   one or two, enemies are created only for `PlayerFloor = i` and freed when the player is below that floor or the event ends, so the live count is
-   about 4 to 6 (an estimate, not measured: M5 counts). Overflow: `LoadAnimMesh` returns "no entity" and is counted by the caller. **Snapshot size
+   `CreateEnemy` is called from 71 places; the largest event makes four at once (`game.bb:3677-3680`, `3752-3755`, `4086-4089`), the others
+   one or two, most enemies are created for `PlayerFloor = i` and freed when the player is below that floor or the event ends (read from the cases,
+   not proven for every one), so the live count is about 4 to 6 (an estimate, not measured: M5 counts). Overflow: `LoadAnimMesh` returns "no entity" and is counted by the caller. **Snapshot size
    115,976 -> 143,632 bytes (+27,656; x3 buffers = +82,968)**, `DrawItem` stays 216 bytes, `Scene` 551,976 -> 588,120 (+36,144, host measured with
    `sizeof`). One `SkinModel` (105,108 bytes: nodes, objects, 1,905 keys of each kind) is shared by every instance.
 5. **spider.x** (`LoadAnimMesh`, `game.bb:4428`): `Scene::LoadAnimMesh(mesh, nullptr)` makes a model without animator (Blitz makes none: `SetAnimTime`
@@ -1432,7 +1432,7 @@ rule 8. Where the docs left a choice, the choice is below; the owner may change 
    (unnamed root, `Root`, `Spider_Armature`, `Spider`); `Mesh::nodeWorld` holds each node's transform below node 0 (the entity), and the renderer draws
    a surface with `entity * nodeWorld[surface.node]`. Placed as `game.bb:4429-4436` (`PositionEntity`, `RotateEntity 0, 270, 0`, `ScaleEntity 0.001`, then
    `TranslateEntity 0.1, 0, 0` per tick) in the animation view. **No collider and no pick:** `EntityType` and `EntityPickMode` are never set on it (the word
-   `spider` occurs only at `game.bb:565, 623, 4428-4439`).
+   `spider` occurs only at `game.bb:565, 623, 2391, 4426-4436`).
 6. **Which entity has a collider.** `CreateEnemy` (`game.bb:2022-2025`) makes `enemy\collider` a separate `CreatePivot` with `EntityType hit_player`
    and `EntityRadius 0.2, 0.5`; `enemy\obj` (the model) never gets a type, so the mesh has no collider and `collision::World` needs no hook for skinned
    entities. `MeshGeometry` gives a skinned mesh the rest-pose box, `hasRestBox`, so that `EntityInView(enemy\obj)` tests the box of the vertices as loaded, as
@@ -1473,7 +1473,7 @@ rule 8. Where the docs left a choice, the choice is below; the owner may change 
 12. The converter covers the "Creating stairwell . . ." line of `GFX/scp.jpg` with black, the same rectangle as `scpdone.jpg` (`textures.PROMPT_COVERS`, 56, 344, 584, 416: it
     holds every inked pixel of both labels in both languages, tested), texture converter version 3 -> 4, pipeline version 6 -> 7. With both labels gone the two pictures are the same
     logo (the tagline is English in the Russian overlay too) and **one image ships: `gfx/scp.jpg.img`, from the English file, in `game.pak`**; the Russian overlay's `scp.jpg`
-    and both `scpdone.jpg` are not shipped (`en.pak` and `ru.pak` lose two entries each, `game.pak` gains one: 229 entries, about 0.3 MiB less in the VPK). Why that file: it is the
+    and both `scpdone.jpg` are not shipped (`en.pak` and `ru.pak` lose two entries each, `game.pak` gains one: 229 entries, about 0.45 MiB less in the VPK). Why that file: it is the
     largest of the four (45,097 bytes against 33,651, 27,295 and 30,736, so the least JPEG noise) and the game shows it first. The Russian player now sees the English logo,
     which differs from the Russian overlay's by noise only (at most 16 levels, 47.7 dB, `tests/logo_report.py`); the owner accepted the noise. The labels are strings of the
     string table, drawn with the HUD font in the active language at the old label's place: `loading.creating` = "Creating stairwell . . ." and, **read from the Russian
