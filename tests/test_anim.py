@@ -484,7 +484,7 @@ def shader_skin(position, bone_bytes, weight_bytes, mats):
     """src/engine/render/shaders/world_skinned.vert, line by line in Python (the shader cannot run here): the four bone
     numbers and weights arrive as normalised bytes (n / 255), the shader turns them back with floor(x * 255 + 0.5)."""
     ids = [math.floor(n / 255 * 255 + 0.5) for n in bone_bytes]
-    live = [1.0 - (1.0 if i >= 254.5 else 0.0) for i in ids]               # 1 - step(254.5, ids)
+    live = [1.0 - (1.0 if i >= 254.5 else 0.0) for i in ids]               # 1 - step(float4(254.5), ids), per slot
     objects = [i * l for i, l in zip(ids, live)]
     only_first = 1.0 - live[1]
     weights = [w / 255 * l for w, l in zip(weight_bytes, live)]

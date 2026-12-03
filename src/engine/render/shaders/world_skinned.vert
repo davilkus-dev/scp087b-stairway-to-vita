@@ -24,8 +24,8 @@ uniform float4 boneRows[108]; // 36 objects x 3 rows; 108 float4 + mvp (4) + 4 m
 
 // One bone's contribution: the transformed vertex times its weight.
 float3 SkinSlot(float objectIndex, float weight, float4 p4) {
-	int row = (int)(objectIndex * 3.0f);
-	return float3(dot(boneRows[row], p4), dot(boneRows[row + 1], p4), dot(boneRows[row + 2], p4)) * weight;
+	int base = (int)(objectIndex * 3.0f); // not "row": a keyword of the Vita compiler (baker.log of the first bake)
+	return float3(dot(boneRows[base], p4), dot(boneRows[base + 1], p4), dot(boneRows[base + 2], p4)) * weight;
 }
 
 void main(
@@ -42,7 +42,8 @@ void main(
 	//   one bone      (slot 1 empty): that bone's matrix; its weight is not read
 	//   two or more:  the sum over the kept slots of  matrix * position * weight
 	float4 ids = floor(boneIds * 255.0f + 0.5f);
-	float4 live = 1.0f - step(254.5f, ids);        // 1 for a slot that holds a bone
+	// step with a float4 edge: step(254.5f, ids) picked the scalar overload and cast the float4 to a float (the baker's warning)
+	float4 live = 1.0f - step(float4(254.5f, 254.5f, 254.5f, 254.5f), ids); // 1 for a slot that holds a bone
 	float4 objects = ids * live;                   // an empty slot points at object 0 and weighs 0
 	float onlyFirst = 1.0f - live.y;               // slot 1 empty: no bone or one bone
 	float4 weights = boneWeights * live;

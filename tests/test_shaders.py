@@ -55,6 +55,28 @@ def strip_comments(text):
     return re.sub(r'//[^\n]*', '', text)
 
 
+# Reserved words of the Vita's shader compiler (SceShaccCg, the compiler behind libshacccg.suprx that the Shader Baker runs).
+# Where the list comes from (nothing ships the compiler's own list): (1) the first bake of world_skinned (M4 step 4.2) failed with
+# "expected an identifier but found keyword 'row'" for a local variable called `row`, so `row` is one; (2) vitaGL renames `texture`,
+# `sampler` and `matrix` because they are "reserved keywords in CG" (third_party/vitaGL/source/custom_shaders.c:2882); (3) the
+# remaining words are the reserved words of NVIDIA's Cg language (Cg Toolkit reference manual, "Reserved words"; written from
+# memory, not checked against the text here), which SceShaccCg derives from. A word below is never legal in our sources, as an
+# identifier or otherwise: the dialect uses `float` types only (no `half` / `fixed`), no `discard`, no structs, no `matrix` types.
+FORBIDDEN_WORDS = (
+    'row', 'column', 'row_major', 'column_major', 'packed', 'sampler', 'texture', 'matrix', 'vector', 'string', 'half', 'fixed',
+    'double', 'technique', 'pass', 'interface', 'register', 'struct', 'class', 'template', 'typedef', 'namespace', 'asm',
+    'asm_fragment', 'auto', 'bool', 'break', 'case', 'catch', 'char', 'compile', 'const', 'const_cast', 'continue', 'decl',
+    'default', 'delete', 'discard', 'do', 'dword', 'emit', 'enum', 'explicit', 'extern', 'friend', 'get', 'goto', 'inline',
+    'long', 'mutable', 'new', 'operator', 'private', 'protected', 'public', 'reinterpret_cast', 'short', 'signed', 'sizeof',
+    'snorm', 'static', 'static_cast', 'switch', 'this', 'throw', 'try', 'typeid', 'typename', 'union', 'unorm', 'unsigned',
+    'using', 'virtual', 'volatile', 'while',
+)
+# Keywords our sources do use, only in their own place: the parameter qualifiers (`float4 out name : SEM`, never a name) and
+# the language words below. Everything else that looks like a word must not be one of FORBIDDEN_WORDS.
+ALLOWED_KEYWORDS = ('uniform', 'void', 'float', 'int', 'return', 'if', 'else', 'for', 'in', 'out', 'inout', 'true', 'false')
+TYPE_WORDS = r'(?:float[1-4]?(?:x[1-4])?|int[1-4]?|sampler2D)'
+
+
 def main_signature(text):
     """The parameter strings of main(...)."""
     start = text.index('main(') + len('main(')
@@ -165,6 +187,25 @@ class TestTableSourcesAndPackaging(unittest.TestCase):
                 self.assertEqual(attrs, ['position', 'uv0', 'boneIds', 'boneWeights'], name)
             else:
                 self.assertEqual(attrs, order[:len(attrs)], name)
+
+    def test_no_shader_uses_a_reserved_word_of_the_vita_compiler_as_an_identifier(self):
+        # M4 step 4.2: `int row` stopped the first bake of world_skinned. The words are listed above with their source.
+        for path in sorted(SHADER_DIR.iterdir()):
+            if path.suffix not in ('.vert', '.frag'):
+                continue
+            code = strip_comments(path.read_text())
+            words = set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', code))
+            self.assertEqual(sorted(words & set(FORBIDDEN_WORDS)), [], path.name)
+            # `in`, `out`, `inout` are qualifiers: they may only stand next to a type (`float4 out name`, `in float x`), never
+            # as a name of their own.
+            for word in ('in', 'out', 'inout'):
+                for m in re.finditer(rf'\b{word}\b', code):
+                    before = code[:m.start()].rstrip()
+                    after = code[m.end():].lstrip()
+                    ok = re.search(TYPE_WORDS + r'$', before) or re.match(TYPE_WORDS + r'\b', after)
+                    self.assertTrue(ok, f'{path.name}: "{word}" is not next to a type')
+        # the checker catches the case of the first bake
+        self.assertIn('row', set(re.findall(r'[A-Za-z_]\w*', 'int row = 1;')) & set(FORBIDDEN_WORDS))
 
     def test_game_never_compiles_a_shader(self):
         for path in (ROOT / 'src').rglob('*'):
