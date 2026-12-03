@@ -1,7 +1,8 @@
 #pragma once
 
-// Glimpses (game.bb:2129-2182). M5 step 5.1 ports the CREATION (CreateGlimpse, and CreateGlimpses' sprites from the
-// plan whose Rand calls generation.cpp already made); UpdateGlimpses (2137-2155) is a STUB for step 5.2.
+// Glimpses (game.bb:2129-2182). M5 step 5.1 ported the CREATION (CreateGlimpse, and CreateGlimpses' sprites from the
+// plan whose Rand calls generation.cpp already made); step 5.2 ports UpdateGlimpses (2137-2155, the template in
+// enemy_loop.h).
 
 #include "game/game_context.h"
 
@@ -15,7 +16,8 @@ bool CreateGlimpse(GameContext &g, float nx, float ny, float nz, scene::TextureI
 // is game::CreateGlimpses).
 void CreateGlimpseSprites(GameContext &g);
 
-// game.bb:2137-2155 UpdateGlimpses. Step 5.2 ports it; 5.1 does nothing, so the sprites stay where they were made.
+// game.bb:2137-2155 UpdateGlimpses: a glimpse vanishes when the player is close and it is visible (and sometimes
+// plays NoSFX when it is in view), or when the player is more than one floor past it.
 void UpdateGlimpses(GameContext &g);
 
 } // namespace game

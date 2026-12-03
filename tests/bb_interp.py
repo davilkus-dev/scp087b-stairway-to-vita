@@ -144,13 +144,14 @@ _SCALARS = (INT, FLT, STR)
 
 
 class Struct(Ty):
-    __slots__ = ("fields", "index", "objs")
+    __slots__ = ("fields", "index", "objs", "serial")
 
     def __init__(self, name):
         super().__init__(name)
         self.fields = []  # (name, Ty)
         self.index = {}
-        self.objs = []
+        self.objs = []  # the LIVE objects in creation order (the list `Each` walks, without the dead ones)
+        self.serial = 0  # creation counter: `Each` finds "the next live object after this one" by it
 
 
 NULL = Struct("Null")
@@ -475,23 +476,33 @@ class Parser:
                 if self.curr() != "=":
                     self.exp("variable assignment")
                 if self.next() == "EACH":
-                    self.not_impl("For ... Each")
-                frm = self.parse_expr(False)
-                if self.curr() != "TO":
-                    self.exp("'TO'")
-                self.next()
-                to = self.parse_expr(False)
-                if self.curr() == "STEP":
+                    # `For v.T = Each T` (parser.cpp For, stmtnode.cpp ForEachNode): walks the live objects of T in
+                    # creation order; `Exit` leaves the variable on the current object, the end of the list leaves it Null.
                     self.next()
-                    step = self.parse_expr(False)
+                    tname = self.parse_ident()
+                    body = []
+                    self.parse_stmt_seq(_BLOCK, body)
+                    if self.curr() != "NEXT":
+                        self.exp("'Next'")
+                    self.next()
+                    result = ("foreach", line, var, tname, body)
                 else:
-                    step = ("int", line, 1)
-                body = []
-                self.parse_stmt_seq(_BLOCK, body)
-                if self.curr() != "NEXT":
-                    self.exp("'Next'")
-                self.next()
-                result = ("for", line, var, frm, to, step, body)
+                    frm = self.parse_expr(False)
+                    if self.curr() != "TO":
+                        self.exp("'TO'")
+                    self.next()
+                    to = self.parse_expr(False)
+                    if self.curr() == "STEP":
+                        self.next()
+                        step = self.parse_expr(False)
+                    else:
+                        step = ("int", line, 1)
+                    body = []
+                    self.parse_stmt_seq(_BLOCK, body)
+                    if self.curr() != "NEXT":
+                        self.exp("'Next'")
+                    self.next()
+                    result = ("for", line, var, frm, to, step, body)
             elif c == "EXIT":
                 self.next()
                 result = ("exit", line)
@@ -1208,6 +1219,7 @@ class Interp:
         self.mainf[:] = self.main_tmpl
         for st in self.structs.values():
             st.objs.clear()
+            st.serial = 0
         self.rt.reset()
 
     def run_main(self, select=None):
@@ -1658,6 +1670,43 @@ class Interp:
 
         return run
 
+    def s_foreach(self, node, sc):
+        _k, vi, var, tname, body = node
+        lv = self.lvalue(var, sc)
+        st = self.structs.get(tname)
+        if st is None:
+            self.cerr(vi, f'Type "{tname}" not found')
+        if lv.ty is not st:
+            self.cerr(vi, "Incompatible object types")
+        sc.loop += 1
+        b = self.block(body, sc)
+        sc.loop -= 1
+        store = lv.store
+
+        def run(f):
+            # _bbObjEachFirst / _bbObjEachNext (basic.cpp:361-379): the next LIVE object after the current one in creation
+            # order, also when the body deleted the current one (a dead object is skipped, _bbObjNext) or made new ones
+            # (they are appended to the list and visited).
+            after = -1
+            while True:
+                nxt = None
+                for o in st.objs:
+                    if o["__serial"] > after:
+                        nxt = o
+                        break
+                if nxt is None:
+                    store(f, None)
+                    return None
+                store(f, nxt)
+                after = nxt["__serial"]
+                r = b(f)
+                if r:
+                    if r == EXIT:
+                        return None
+                    return r
+
+        return run
+
     # -- variables ---------------------------------------------------------------------------------------------------
     class _LV:
         __slots__ = ("ty", "load", "store", "kind", "slot", "const", "addr_fx")
@@ -1745,14 +1794,13 @@ class Interp:
         if idx is None:
             self.cerr(vi, "Type field not found")
         fty = st.fields[idx][1]
-        tty = self.tag_type(tag, vi)
-        if tag and tty is not fty:
-            self.cerr(vi, "Variable type mismatch")
+        # FieldVarNode::semant (varnode.cpp:103-110) takes the type from the field's declaration and never looks at the
+        # tag written after the field name: `enemy\playerlastx# = ...` on an Int field stores an Int.
         bfn, where = be.fn, self.where(vi)
 
         def obj(f):
             o = bfn(f)
-            if o is None:
+            if o is None or not o["__live"]:  # _bbNullObjEx: a Null or deleted object (fields == 0)
                 raise BlitzRuntimeError(f"{where}: Object does not exist")
             return o
 
@@ -1794,7 +1842,8 @@ class Interp:
 
         def new(f):
             o = {n: default_of(t) for n, t in st.fields}
-            o["__type"], o["__live"] = st, True
+            o["__type"], o["__live"], o["__serial"] = st, True, st.serial
+            st.serial += 1
             st.objs.append(o)
             return o
 
@@ -1923,7 +1972,12 @@ class Interp:
             oty = INT
         l, r = cast(l, oty, where), cast(r, oty, where)
         if isinstance(oty, Struct):
-            opf = (lambda a, b: int(a is b)) if op == "=" else (lambda a, b: int(a is not b))
+            # _bbObjCompare (basic.cpp:321-323) compares the `fields` pointers: a deleted object has none, so it equals Null
+            # (and every other deleted object) while a variable still points at it.
+            def okey(o):
+                return id(o) if o is not None and o["__live"] else 0
+
+            opf = (lambda a, b: int(okey(a) == okey(b))) if op == "=" else (lambda a, b: int(okey(a) != okey(b)))
         else:
             opf = {"=": lambda a, b: int(a == b), "<": lambda a, b: int(a < b), ">": lambda a, b: int(a > b),
                    "<=": lambda a, b: int(a <= b), ">=": lambda a, b: int(a >= b), "<>": lambda a, b: int(a != b)}[op]

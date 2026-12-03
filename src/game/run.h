@@ -69,6 +69,12 @@ class Run {
 
     // The debug tools of step 5.1 (simulation thread).
     void DebugJumpToFloor(int floor);
+    // Step 5.2: Select + L / R / Start of the host. The spawner makes the enemy of the current preset in front of the
+    // player (or removes every enemy); the kill is the fall death's `KillTimer = max(1, KillTimer)`.
+    void DebugNextEnemyPreset();
+    void DebugSpawnEnemy();
+    void DebugKill();
+    const char *DebugEnemyPresetName() const;
     void DebugSetHudShown(bool shown);
     bool DebugHudShown() const;
     Section CurrentSection() const;

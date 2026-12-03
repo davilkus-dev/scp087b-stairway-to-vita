@@ -624,15 +624,15 @@ against the original's text (below). Decisions and the choices the docs did not 
 | `run.{h,cpp}` | `Run`: owns the game's `scene::Scene`, the collision `World`, the `FloorStack` (up to 168 floors + signs), the audio hook-up, the `GameState`; `StartRun(section, seed)` is game.bb:707-849; `Tick(GameInput)` is one pass of `While QUIT` (852-1865, solo); it publishes its snapshots at the place of `RenderWorld` (1283). |
 | `player_loop.h` | The player's part of the loop as function templates over a `Host` (the Blitz commands): music, fog, sprint, stamina, the match, movement, head bob, zoom, gravity, ambient sounds, the fall, the blur, MouseLook, camera follow. The same source runs in the game (host over scene, audio, RNG) and in `tests/test_player_loop.py` (recording host). |
 | `state.h`, `entities.h`, `sound_ids.h`, `resources.{h,cpp}`, `sounds.{h,cpp}`, `game_context.h`, `game_audio.h`, `game_log.h`, `game_input.h`, `run_hud.h`, `run_overlay.{h,cpp}` | The Globals and Types of game.bb, the sound handles, the textures, what a handler receives, the audio commands with a null engine, the pad as keys and mouse, the 2D layer of the run. |
-| `update_floors.{h,cpp}`, `events/*` | The dispatcher and the event files (below). `enemies`, `glimpses` (creation only), `death`, `objects`, `teleport`: UpdateEnemies, UpdateGlimpses and Kill are empty stubs for step 5.2. |
+| `update_floors.{h,cpp}`, `events/*` | The dispatcher and the event files (below). Step 5.2 filled `enemies`, `glimpses`, `death` and `teleport` (below). |
 | `platform/stick.h` | The fixed dead zone and the eight-sector digital directions, for both sticks. |
 | `core/blitz_math.h` | `min#`, `max#`, `even`, `Distance2#`. |
 | `debug/render_test.*` | The host: one object that owns the renderer, the exchange and the log; RUN mode (default) and TEST mode (the M3/M4 views). |
 
 **Per tick** (`Run::Tick`, game.bb line numbers): the match lights up 870-885 -> the pause loop's pass 887-934 -> Esc 936-961 ->
 frame-limit rhythm 986-995 -> music, PlayerFloor, fog 1008-1040 -> sprint, stamina, match flicker, regeneration 1041-1122 ->
-movement and head bob 1124-1208 -> `UpdateEnemies` 1209-1211 (stub) -> input history, gravity, floor contact, ambient sounds,
-fall death 1213-1262 -> `UpdateFloors`, `UpdateGlimpses` 1264-1267 -> `Kill` 1269 (stub) -> `UpdateWorld` (every Nth tick, the
+movement and head bob 1124-1208 -> `UpdateEnemies` 1209-1211 -> input history, gravity, floor contact, ambient sounds,
+fall death 1213-1262 -> `UpdateFloors`, `UpdateGlimpses` 1264-1267 -> `Kill` 1269 (and, from KillTimer 241, the death screen's passes instead of the rest of the tick) -> `UpdateWorld` (every Nth tick, the
 D-108 profile) 1283 -> blur by state 1285-1302 -> **snapshot published** (with this tick's `UpdateBlur`, at the place of
 `RenderWorld`) -> "Can't pause" 1843-1848 -> `MouseLook` or the frozen camera 1850-1854 -> camera follows the collider + 0.58
 1856-1864 (only on a rendered tick) -> `Engine::EndTick`. The snapshot is taken before `MouseLook` and the camera follow, as the
@@ -707,6 +707,84 @@ Triangle the debug lines on / off. **L + R + Triangle** switches to the render t
 chords: sign view R + Select, WALK R + Triangle, animation view L + Triangle, the 2D page L + Select, the sound page L + R + Square,
 profile switch Start, overlay Select, fly-through Up. No chord is shared: the run's need Select held, the test's use one of L or R
 with one face button, and L + R + Triangle is tested before any of them.
+
+## Enemies, glimpses, death and restart (M5 step 5.2, D-143 Proposed)
+
+Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL
+sources and the SoLoud stubs, and the logic is proven on the host against the original's text (below). Decisions and the choices the
+docs did not settle: [D-143](DECISIONS.md).
+
+**Files** (`src/game/`)
+
+| File | Role |
+|---|---|
+| `enemy_loop.h` | `CreateEnemy` (2002-2040), `UpdateEnemies` (1943-2000) and `UpdateGlimpses` (2137-2155) as templates over a `Host` that is the Blitz command set (`EntityX`, `MoveEntity`, `PointEntity`, `EntityVisible`, `Rand`, `EmitSound` ...). |
+| `death_loop.h` | `Kill` (5429-5535), the pass of the death screen's loop (5482-5530), `RestartGame` (5348-5427) and `TeleportToFloor` (5537-5562), same style. `Kill<true>` is the multiplayer respawn (5453-5478), proven but never instantiated by the game. |
+| `scene_host.h` | `SceneHost`: the Host over `Scene`, `collision::World`, `GameAudio` and the RNG (`FreeEntity` calls the audio's `EntityFreed` first). `Run::Impl::RunHost` adds what only the run can do (the floors, the door and label, `CreateMap`, the glimpse sprites, the published frame). |
+| `enemies.{h,cpp}`, `glimpses.cpp`, `death.{h,cpp}`, `teleport.cpp` | The instantiations with the game's host and the helpers the events use: `CreateEnemy(g, ...)`, `EnemyOf(s, handle)`, `DeleteEnemy(g, handle)`. |
+| `entities.h` | `HandlePool<T, N>` (the enemies), `FixedList<T, N>` (glimpses, objects). |
+
+**Enemy handles.** The events keep enemies in object variables (`CurrEnemy`, `EnemyMental`, `EnemyRedmist`, `EnemyClothwander` .. `4`) and
+test them with `<> Null`. In Blitz a deleted object stays allocated while a variable points at it and compares equal to Null
+(`_bbObjCompare` compares `fields`, `basic.cpp:321`), and a field of it stops the program. `HandlePool` has the same semantics: a handle is
+a serial number that is never reused, `Get(h)` answers `nullptr` for Null (-1), a deleted enemy or a stale handle, iteration is creation
+order and `Next(h)` may be asked of a handle the loop body deleted (so `For ... Each` with `Delete` works as in Blitz). `FixedList::Erase`
+shifted the indices, which would have broken `CurrEnemy`. The events (5.3, 5.4) write `g.s.CurrEnemy = CreateEnemy(g, ...)`,
+`if (Enemy *e = EnemyOf(g.s, g.s.CurrEnemy)) e->speed = 0.013f;` and `DeleteEnemy(g, g.s.CurrEnemy)` (docs in `enemies.h`).
+
+**Pools.** Enemies 16 (`kMaxEnemies`, equal to the 16 animators of the scene: `LoadAnimMesh` of `mental.b3d` fails with the 17th), glimpses 93,
+objects 128. How many enemies the events can keep alive at once, counted from the original (`python3 tests/enemy_pool_report.py`):
+five events never free theirs (`CELL`, `CELL_2`, `TRICK1`, `TRICK2`, `BLUR`), at most **4** of them in any of 357 generated maps (119 seeds x
+three sections); the largest single event makes **6** (`ENDING_2`); plus two more events running at once: **about 12**, leaving 4 free. An
+**estimate from reading the source, not measured and not proven for every path**: the events delete through the global `CurrEnemy`, which can
+delete another event's enemy and leave this one for good, and `ACT_ILLUSIONS`, `ACT_ILLUSIONS_2` and `ACT_ENDING_2` delete every enemy. If the pool
+is ever full, `CreateEnemy` answers Null and writes `GAME: FAIL CreateEnemy ...` to `boot.log`; raising it also needs a larger `kMaxSkinned` (D-140
+item 4, snapshot size). Every enemy's mesh draws a bone palette: with more than 16 skinned models in one snapshot the rest would draw without one.
+
+**What allocates.** Nothing per tick: the pools are fixed arrays, `CreateEnemy` takes an entity slot and an animator slot (no heap), the
+glimpse and sign entities of a restart come from the same entity pool. A restart allocates like the original's load: `CreateMap` builds the
+floors (168 `AddFloor` calls: mesh entities, sign cubes, glyph lists), `CreateGlimpseSprites` the glimpse sprites; the previous run's entities
+are freed first (floors, signs, the door and label pair, every enemy's three entities, glimpses, objects), so the entity count after a
+restart should equal the count after the first start (not run: `GAME: restart #n ... entities=` in `boot.log` shows it, next to
+`GAME: run start ... entities=`).
+
+**The death screen.** `Kill` runs once per tick while `KillTimer > 0`: the camera falls (KillTimer 2..89), the ambient light goes red and black,
+the music and voice channels fade, `DeathSFX` at KillTimer 1. At KillTimer 241 it sets `GameState::DeathScreen`, which replaces the original's
+blocking `While temp = False` loop: from then on `Run::Tick` does only `DeathPass` (one pass every 20 ms, like the pause screen: 50 per
+second, the first at once) and returns. A pass is `RenderWorld` + `UpdateBlur(1.00)` (the frame is published in `UpdateBlur`, as in the main
+loop), the PauseTimer ramp 0 .. 200 and back to 100 that fades the text in, and the keys: Start (`KeyHit(1)`) restarts, the enter button
+(`KeyDown(57)`, only after it was up once, DEVIATION as D-142 item 9) quits (the host decides, M6: the menu). On the restart `RestartGame`
+runs and the same tick goes on with the rest of the iteration (`AfterKill`: `UpdateWorld`, the blur, the camera), as the original returns from
+`Kill`. The text ("YOU DIED" in Pretext, `prompt.restart`, `prompt.quit`) is drawn by `RunOverlay` from `RunHud::deathScreen` /
+`deathGrey` at the original's positions (5489-5504).
+
+**RestartGame** frees the floors, enemies, glimpses and objects, zeroes `FloorTimer` / `FloorActions` for 0..209, resets the fields listed in
+5373-5394 and 5396-5398 (fog, GameStarted, the collider's pose and radii, IsPaused, PauseTimer, PauseBool, GAME_END, dropspeed, steptimer,
+breathtimer, crouchtimer, IsCrouched, KillTimer, MusicTimer, BlurTimer 350, introtimer 150, DeepMusicON, the ambient light, the music
+volume), draws the new map and glimpses from the RNG as it is (not reseeded), places the player per section (second area, lower sector, else
+the pre-run pivot), computes PlayerFloor, moves the collider up by 0.1, turns it to -90 and stops the music, voice and chase channels. It
+keeps everything else: the stamina, ZoomTimer, the head bob, the mouse look, AmbientTimer, MatchTimer, the events' state, the sensitivity.
+
+**Proof on the host** (`python3 -m unittest tests.test_hunt_loop`, with `tests/hunt_twin.py` and the extended `tests/bb_interp.py`): the real C++
+templates run with a recording host over scripts of ticks (8 seeds x 500 ticks of enemies and glimpses in the upper sector, plus the lower
+sector and the second area; the death in the three sections with the restart key on pass 1, 7 and 40; the quit key; the multiplayer branch;
+`TeleportToFloor` over 52 floors); `hunt_twin.py` runs the original text of the same functions on the interpreter. The traces (every
+command with its float arguments as bit patterns, every `Rand` and `Rnd` call, the sound commands, the Globals and every enemy's fields at
+intervals) are compared line by line and are equal. The interpreter learned `For ... Each`, `Delete` inside the loop, the dead object equal to
+Null and the type of a field access (by the field, not the suffix). Mutation check: a short-circuited `Rand(0,2)` and a float `KillTimer/2`
+are both caught. No site in these functions has two operands that draw random numbers, so the x86 evaluation-order model is never consulted
+(`CreateGlimpse`'s three draws are generation, proven in 5.1).
+**Not provable on the host:** collisions, picks, `EntityVisible`, `EntityInView`, the animation sampling and the audio (the engine's, M4); here
+they are inputs (a model world and a hash oracle, the same function in both languages). The scene work of `RestartGame` is one call per
+piece (`FreeFloors`, `CreateMap` ...), compared as one line. The overlay's text drawing is not part of it.
+
+**Debug chords** (RUN mode, Select held; step 5.1's are unchanged): **Select + L** the next enemy preset (mental 0.013, mental 0.035, mental 0.0 still,
+173 still, 173 0.01, 173 0.035, eyekiller, clothwander, unknown, REMOVE ALL), **Select + R** spawns it 2.5 units in front of the player at the level
+of the feet through `CreateEnemy` (`CurrEnemy` is set, as the events do) or removes every enemy (**a spawned enemy kills the player when Distance2 < 0.8**, the rule the events use, e.g. 4896: nothing in `UpdateEnemies` kills and the events are steps 5.3 and 5.4; debug only, `Run::Impl::DebugTouchKills`), **Select + Start** kills the player
+(`KillTimer = max(1, KillTimer)`, the fall death's line). The debug lines (Select + Triangle) show `ENEMIES n/16`, `killtimer`, `restarts`,
+the preset, and for the first six enemies the handle, position, distance, speed, animation time, turning and whether it sees the player
+(`*` = `CurrEnemy`); `DEAD` while the death screen is up. No chord collides with another: L and R alone are sprint and interact, Start alone
+the pause, none of them is read with Select held, and L + R + Triangle (the mode switch) is checked first.
 
 ## Mapping from the original
 

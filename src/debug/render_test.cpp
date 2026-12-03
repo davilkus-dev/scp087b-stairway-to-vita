@@ -243,6 +243,7 @@ struct RenderTest::Impl {
     // M5 step 5.1 console finding: the D-pad directions held with Select, the last pad seen and the INPUT log
     // countdown.
     std::uint8_t chordPadMask = 0;
+    bool prevLHeld = false, prevRHeld = false; // edges of L and R for the chords of step 5.2 (TestInput has no bit)
     TestInput lastInput;
     bool lastMoving = false;
     int inputLogCountdown = 0;
@@ -1052,12 +1053,26 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
         if ((in.pressed & kButtonTriangle) != 0) {
             gameRun->DebugSetHudShown(!gameRun->DebugHudShown());
         }
+        // Step 5.2: Select + L the next enemy preset, Select + R spawn it, Select + Start kill the player. (L + R
+        // together with Triangle is the mode switch above, and Start alone is the pause; neither is read with Select
+        // held.)
+        if (in.lHeld && !prevLHeld) {
+            gameRun->DebugNextEnemyPreset();
+        }
+        if (in.rHeld && !prevRHeld) {
+            gameRun->DebugSpawnEnemy();
+        }
+        if ((in.pressed & kButtonStart) != 0) {
+            gameRun->DebugKill();
+        }
     }
+    prevLHeld = in.lHeld;
+    prevRHeld = in.rHeld;
     gameRun->Tick(gin);
     if (gameRun->QuitRequested()) {
         // The pause screen's quit (game.bb:953-956): the main menu is M6, so for now it starts the next run.
         gameRun->ClearQuitRequest();
-        StartGameRun("quit from the pause screen (the main menu is M6)");
+        StartGameRun("quit from the pause or death screen (the main menu is M6)");
     }
 }
 

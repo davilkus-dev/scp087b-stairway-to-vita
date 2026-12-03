@@ -690,7 +690,10 @@ allowed on that floor; otherwise it continues as the original would. Audio pause
 ### 15.5 Death, restart, endings, intro
 
 - `Kill()` (5429) → "YOU DIED" → `RestartGame` (5348), which regenerates the whole map and
-  respawns at the section start. Same RNG calls, same timings.
+  respawns at the section start. Same RNG calls, same timings. **Step 5.2 (not built, not run):** the camera falls for 89 ticks, the
+  light goes red and black until tick 240, the screen from tick 241 (the loop of 5482-5530 as a state of the tick, a pass every 20 ms,
+  the text fading in from black); Start restarts, the enter button (after it was up once) quits; `RestartGame` resets what the original
+  resets and keeps the rest; the RNG is not reseeded; no extra `Rand` (proven against the original text, D-143).
 - Intro (758–801) and the two endings (`ACT_ENDING`, `ACT_ENDING_2`) are ported as sequence
   states (§5). Intro skippable by holding Cross for 1 s (prompt shown), only if the player has
   seen it once or enabled Skip intro.
@@ -745,7 +748,7 @@ The first playthrough shows control hints for the first few seconds only (flag i
 
 ## 18. Core mechanics to port
 
-All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md). **M5 step 5.1 has ported (not yet run on a Vita):** map generation, player movement, sprint and stamina, mouse look, atmosphere (fog breathing, match flicker, ambient sounds), zoom, music selection, the input history, pause, and the dispatcher of the floor events (empty handlers). The rest of the table is steps 5.2 to 5.4.
+All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md). **M5 step 5.1 has ported (passed on the Vita):** map generation, player movement, sprint and stamina, mouse look, atmosphere (fog breathing, match flicker, ambient sounds), zoom, music selection, the input history, pause, and the dispatcher of the floor events (empty handlers). **Step 5.2 has ported (not built, not run):** `CreateEnemy` and `UpdateEnemies`, `UpdateGlimpses`, `Kill` with the death screen, `RestartGame`, `TeleportToFloor` as the real function (all proven against the original text on the host). The rest of the table is steps 5.3 and 5.4.
 
 | Mechanic | Lines | Key details |
 |---|---|---|
@@ -757,12 +760,12 @@ All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md). **
 | Atmosphere | 1034–1040, 1114–1122, 1227–1232 | `FogTimer` fog breathing, match/lighter flicker via `AmbientLight` (`MatchTimer`), random ambient sounds |
 | Zoom | 1205 | `CameraZoom 1 + Abs(ZoomTimer/3000)` |
 | Music | 1008–1031 | Track choice by depth/area, fade-in, `DeepMusicON` |
-| Enemies | `UpdateEnemies` 1943–2000, `CreateEnemy` 2002–2040 | Mental (skinned), Redmist, Clothwander ×4, 173, eye killer, unknown; `EntityVisible`/`EntityInView` driven behaviour |
-| Glimpses | 2129–2182 | Sprites that vanish when seen; sounds |
+| Enemies | `UpdateEnemies` 1943–2000, `CreateEnemy` 2002–2040 | Mental (skinned), Redmist, Clothwander ×4, 173, eye killer, unknown; `EntityVisible`/`EntityInView` driven behaviour. **Step 5.2 (not built, not run):** `game/enemy_loop.h`; pool of 16, estimated worst case about 12 alive (docs/ARCHITECTURE.md "Enemies, glimpses, death and restart"); the object variables are `HandlePool` handles |
+| Glimpses | 2129–2182 | Sprites that vanish when seen; sounds. **Step 5.2:** `UpdateGlimpses` ported (`Rand(0,15)` drawn for every glimpse in the window every tick, no short circuit) |
 | Radio | events RADIO2–4 | Voiced lines (localised) |
 | Input history | 1213–1257 | 60-tick history of directions/buttons/positions used by events; ported as is |
 | Pause | 887–984 | §15.4 |
-| Death and restart | `Kill` 5429, `RestartGame` 5348 | Full regeneration, respawn per section |
+| Death and restart | `Kill` 5429, `RestartGame` 5348 | Full regeneration, respawn per section. **Step 5.2:** `game/death_loop.h`; the death screen is a state of the tick (one pass per 20 ms), Start restarts, the enter button quits |
 | Endings | `ACT_ENDING`, `ACT_ENDING_2` | Sequence states, white fog, `endingScene` lightmapped mesh |
 | Progress | 3647, 4041 | Saved to save data (§19) instead of `options.ini` |
 | Feedback blur | `dreamfilter.bb`, 1285–1302 | Power per state (§8) |
@@ -949,12 +952,12 @@ is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so
 
 One worker session and one pull request per step; all are critical (game logic, input, boot flow, audio use), so the owner tests
 each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only their own event files (docs/ARCHITECTURE.md
-"UpdateFloors and the event files"). Nothing below is done.
+"UpdateFloors and the event files"). 5.1 is done; 5.2 is in review.
 
 | Step | Content |
 |---|---|
 | 5.1 | The run: map generation in the original's exact Rand order (`CreateMap`, the sign texts, `CreateGlimpses`, proven against the original text for hundreds of seeds), the three section starts, the main loop in the original's order (pause, framelimit rhythm, music, fog breathing, sprint, stamina, head bob, zoom, gravity, ambient sounds, fall-death call site, blur, MouseLook, camera), the input layer (fixed stick dead zone, eight-sector directions, right stick as mouse speed), the `UpdateFloors` dispatcher with empty event files, debug tools (floor jump, seed, section). **Status:** passed on the Vita (2026-12-03), merged (PR 41); D-142 accepted |
-| 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `Animate2` call sites. Not started |
+| 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `TeleportToFloor` as a proven template, the enemy handles (`HandlePool`), `Animate2` call sites, debug spawner and kill chords. **Status:** pull request open, proven on the host against the original text, not built, not run on a Vita; D-143 Proposed |
 | 5.3 | The small floor events (about 38 files in `game/events/`, listed in ARCHITECTURE). Not started |
 | 5.4 | The set pieces: elevators, transition, illusions, the two endings, the intro sequence. Not started |
 

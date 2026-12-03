@@ -1,8 +1,13 @@
 #include "game/death.h"
 
+#include "game/death_loop.h"
+#include "game/scene_host.h"
+
 namespace game {
 
-// game.bb:5429-5535 Kill. M5 step 5.1: stub (the call site is in game/run.cpp, in the original's place).
-void Kill(GameContext &) {}
+void Kill(GameContext &g) {
+    SceneHost host(g);
+    Kill<false>(g.s, host, g.snd, g.cfg.Brightness); // death_loop.h, game.bb:5429-5535 (solo: PlayState = GAME_SOLO)
+}
 
 } // namespace game

@@ -48,6 +48,17 @@ bool BuildGameResources(const render::ResourceSet &set, scene::Scene &scene, con
     out.labelTexture = MakeTexture(set, scene, "gfx/map/label.jpg.t9", log, m); // 2293
     out.fogTexture = MakeTexture(set, scene, "gfx/fog.jpg.t9", log, m);         // 659
 
+    // 2018: the mesh of every enemy. D-015: no placeholder; without it the run does not start.
+    out.mentalMesh = set.FindMesh("gfx/npc/mental.b3d.h");
+    if (out.mentalMesh == nullptr || out.mentalMesh->skinModel == nullptr) {
+        log.Write("GAME: FAIL gfx/npc/mental.b3d.h is not in the loaded set or has no skin model");
+        ++m;
+        out.mentalMesh = nullptr;
+    } else {
+        out.mentalSkin = out.mentalMesh->skinModel.get();
+        out.mentalGeometry = render::MeshGeometry(*out.mentalMesh);
+    }
+
     // The shared sign (D-138): one texture and the Pretext atlas.
     const render::Texture *signGpu = set.FindTexture("gfx/sign.jpg.t9");
     const render::Font *signFont = set.FindFont("gfx/pretext.ttf.f128");

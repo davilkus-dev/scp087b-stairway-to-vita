@@ -10,6 +10,20 @@
 
 namespace game {
 
+constexpr int kHudEnemies = 6;
+
+// One enemy of the debug lines: where it is, how far from the player, what it does.
+struct EnemyHud {
+    int handle = -1;
+    float x = 0, y = 0, z = 0;
+    float distance = 0; // Distance2 to the player's collider
+    float speed = 0;
+    float anim = 0;          // AnimTime of the mesh
+    bool dorotation = false; // turns to the player
+    bool seen = false;       // playerlastseen
+    bool current = false;    // CurrEnemy
+};
+
 struct RunHud {
     bool valid = false;
     // The pause screen, game.bb:887-934 (the loop's own variables)
@@ -20,7 +34,11 @@ struct RunHud {
     // "Can't pause on this floor", game.bb:1843-1848: drawn while PauseTimer > 0 And IsPaused = False
     bool cantPause = false;
     int cantPauseGrey = 0;
-    int killTimer = 0; // the death screen is step 5.2
+    int killTimer = 0;
+    // The death screen (game.bb:5482-5530): while `deathScreen` the overlay draws "YOU DIED" and the two prompts in the
+    // grey of PauseTimer (`deathGrey`, the ramp 0 .. 200 and back to 100 of the loop).
+    bool deathScreen = false;
+    int deathGrey = 0;
     // --- DEBUG tools of step 5.1 (debug builds and this phase; removed at release)
     bool debugShown = true;
     std::int32_t seed = 0;
@@ -37,6 +55,11 @@ struct RunHud {
     std::uint32_t tick = 0;
     int floorsBuilt = 0;
     int glimpses = 0;
+    // DEBUG (step 5.2): the enemies. `enemyCount` live of `enemyCapacity`; the first kHudEnemies in creation order.
+    int restarts = 0;
+    int enemyCount = 0, enemyCapacity = 0, enemyShown = 0;
+    const char *enemyPreset = ""; // the preset Select + R spawns (a literal of run.cpp)
+    EnemyHud enemies[kHudEnemies];
     // The pad as the run sees it (console finding of 2026-12-03): raw bytes of both sticks, the dead-zoned values, and
     // whether the game was given a movement key.
     std::uint8_t rawLX = 128, rawLY = 128, rawRX = 128, rawRY = 128;

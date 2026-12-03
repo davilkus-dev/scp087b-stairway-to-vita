@@ -1843,7 +1843,89 @@ on the console: anything of 5.2-5.4 (enemies, death and restart, floor events, i
 
 ## Proposed
 
-None at the moment (2026-12-03).
+### D-143 Enemies, glimpses, death and restart (M5 step 5.2)
+**Proposed by the M5 step 5.2 worker on 2026-12-03; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang
+against the Vita headers, the vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of the same
+functions (`tests/test_hunt_loop.py`, `tests/hunt_twin.py`, the extended `tests/bb_interp.py`; what is and is not proven is in
+[ARCHITECTURE.md](ARCHITECTURE.md#enemies-glimpses-death-and-restart-m5-step-52-d-143-proposed)). It applies D-012, D-015, D-104, D-105, D-116, D-123,
+D-126, D-127, D-138 to D-142 and the layering rule: no vitaGL outside `engine/render` (only `resources.cpp` reads a `render::Mesh`), no SoLoud
+outside `engine/audio`, no `<psp2/...>` in `game/`. The owner may change any item.
+
+**1. Enemy handles.** `CurrEnemy`, `EnemyMental`, `EnemyRedmist`, `EnemyClothwander` .. `4` are int handles of a `HandlePool<Enemy, 16>`
+(`game/entities.h`), -1 = Null. 5.1's `FixedList` shifted its indices when an element was erased, which would have broken every variable
+that points into it. The pool keeps Blitz's semantics (read from `bbruntime/basic.cpp`): creation order, a deleted object skipped by `Each` but
+still held by the variables that name it, equal to Null (`_bbObjCompare` compares `fields`), never handed out again while a variable can still
+point at it (a handle is a serial number that is never reused), `Delete` of Null or of a dead object does nothing. `EnemyOf(s, h)` is
+`If h <> Null`. The events must use `CreateEnemy(g, ...)`, `EnemyOf` and `DeleteEnemy` (docs in `game/enemies.h`).
+
+**2. Pool size and failure.** 16 enemies, as 5.1 (the 16 animators of the scene, D-140 item 4). Counted from the original with
+`tests/enemy_pool_report.py`: the events that never free their enemies (`CELL`, `CELL_2`, `TRICK1`, `TRICK2`, `BLUR`) leave at most 4 in the worst of
+357 generated maps, the largest event makes 6 (`ENDING_2`), two more events can run at once: **about 12 alive at once, an estimate from the
+source, not measured** (the global `CurrEnemy` can delete another event's enemy and orphan this one; three events delete every enemy). If the
+pool or the animators are full `CreateEnemy` answers Null and logs `GAME: FAIL CreateEnemy ...`; the event then goes on with Null (it must
+test `EnemyOf`). No fallback (D-015). If the owner sees that line, the pool and `kMaxSkinned` must grow together (snapshot size, D-140 item 4).
+
+**3. `CreateEnemy` and the mesh.** The mesh is `gfx/npc/mental.b3d.h` with its skin model (found at start, `BuildGameResources`: a missing one fails
+the run, no placeholder). Entities are made in the original's order, mesh, collider, sound emitter (the collision enumeration order decides ties).
+The model also gets `SetModelGeometry` with the rest-pose box, so that `EntityInView(enemy\obj, camera)` in the events tests the box the PC game
+tests (HANDOVER pitfall); the collider pivot is the only thing with a collision type (`hit_player`, radii 0.2 / 0.5).
+
+**4. `UpdateEnemies` and `UpdateGlimpses` facts** (checked by the proof): `And` / `Or` do not short-circuit, so `Rand(0,15)` is drawn for **every
+glimpse inside the floor window on every tick**, and `Rand(0,2)` for every glimpse that vanishes, whether or not it is visible; the only draw
+in `UpdateEnemies` is the step sound's `Rand(0,3)`; the loops move the player's collider up and down by 1 for each enemy (1960-1961, 1989-1990) with
+the engine's `MoveEntity`; the Ints `oldX`, `oldZ`, `playerlastx`, `playerlastz` hold rounded values (**ORIGINAL-BUG OB-017**, ported as is); the first
+`Animate2` of a new enemy jumps (D-140 quirk, unchanged). No operand-order decision of the x86 model is involved (no site has two draws).
+
+**5. The death screen is a state of the tick.** The original blocks the iteration inside `Kill` at KillTimer 241 in `While temp = False`
+(`Cls`, `RenderWorld`, `UpdateBlur(1.00)`, the texts, `Flip`, `Delay 20`). Here `GameState::DeathScreen` is set at that point; `Run::Tick` then runs
+one pass per 20 ms (50 per second, the first at once, like the pause screen) and nothing else; the pass that sees Start runs `RestartGame`
+and the same tick goes on with the rest of the iteration, as the original returns from `Kill`. The frame of a pass is published inside `UpdateBlur`
+(the main loop's convention, D-142 item 4). The text is drawn by `RunOverlay` from the state at the original's positions (5489-5504):
+`YOU DIED` in Pretext, `prompt.restart` ("Press {start} to restart", D-138 item 11) and `prompt.quit`. The grey is `PauseTimer` after the pass
+(one step ahead of the frame it belongs to; invisible). **DEVIATION:** `KeyDown(57)` (`End`) is the enter button and needs to have been up
+once since the screen opened (the same rule as the pause screen's quit, D-142 item 9, because Cross is also interact); it sets `QUIT = False`, and
+the host starts the next run (placeholder until the main menu, M6).
+
+**6. `RestartGame`** is the original's list and nothing else (see ARCHITECTURE): it frees the floors, enemies, glimpses and objects, resets the listed
+Globals, draws the new map and glimpses from the RNG that goes on (not reseeded, no extra `Rand`: proven by the RNG state after `CreateMap` and
+`CreateGlimpses` and the digest of `FloorActions` / `FloorTimer`), places the player per section, `PlayerFloor`, `MoveEntity 0, 0.1, 0`,
+`RotateEntity 0, -90, 0`, stops the music, voice and chase channels. The player ends 0.2 lower than at a first start (the original's pre-run
+pivot at -1.3 against `ColliderDefaultY` -1.0). What it keeps, the port keeps. The debug restart of 5.1 (Select + Cross, `StartRun`) stays a
+NEW run with a new seed and a full reset; the real restart is the death (Select + Start kills).
+**DEVIATIONS (no visible effect):** the sound emitter pivot of every enemy is freed (the original leaks it: `FreeEntity` of `collider` and
+`obj` only, in `RestartGame` and in every event), and the old door and label cubes are freed before `CreateMap` makes a new pair (D-142 item 11), because the
+entity pool is finite; `MapString` is not accumulated across restarts (the original appends to it forever and nothing reads it in solo). Index 210 of
+`FloorActions` is not reset by the original's loop (`0 To flooramount-1`) and not written by `CreateMap`: same result.
+
+**7. `Kill`'s multiplayer branch.** `PlayState = GAME_SERVER` (5453-5478: the respawn with `Rnd(StartX, EndX)`, the `LinePick` whose result is
+kept at `PickedY + 0.5`, the commented-out `ResetEntity`) is ported as `Kill<true>`, proven against the original text with `PlayState` set, and
+never instantiated by the game (the solo run has `PlayState = GAME_SOLO`, D-104). The task asked for the respawn pick "as in the original"; it is not
+in `RestartGame`, it is in this dead branch, and the HANDOVER note's `PickedY + 0.5` belongs to it. The owner may drop it (about 30 lines).
+
+**8. `TeleportToFloor`** is the same function as 5.1's, now a template (`death_loop.h`) with a wrapper; the debug floor jump calls the wrapper, so it is the
+real one, proven over 52 floors including 200.
+
+**9. The proof method.** `tests/bb_interp.py` learned `For v.T = Each T`, `Delete` inside the loop, the deleted object equal to Null, a field of a
+deleted object stopping the program, and the type of a field access taken from the field's declaration (`varnode.cpp:103-110`); five tests in
+`tests/test_bb_interp.py`. `tests/hunt_twin.py` runs the original text of the functions over a model world; `tests/test_hunt_loop.py` runs the real C++ templates with a
+recording host on the same scripts and compares the traces line by line: 12 tests, a few seconds. The comparison is not vacuous: a short-circuited
+`Rand(0,2)` and a float `KillTimer/2` both fail it (done by hand once). The scripts are generated from seeds in the test; nothing is stored.
+
+**10. Debug tools** (RUN mode, Select held; 5.1's chords are unchanged): Select + L the next enemy preset (mental 0.013, mental 0.035, mental
+0.0, 173 0.0, 173 0.01, 173 0.035, eyekiller, clothwander, unknown, REMOVE ALL), Select + R spawns it 2.5 units ahead at the level of the feet (or
+removes every enemy), Select + Start kills the player. **An enemy of the spawner kills the player on touch (Distance2 < 0.8 and KillTimer = 0 gives
+KillTimer = 1), checked right after `UpdateFloors` / `UpdateGlimpses` where the events run: not original logic** (nothing in `UpdateEnemies` kills; the events do, e.g.
+`game.bb:4896`), a debug aid so that the owner sees the kill before the events exist; it goes when 5.3 and 5.4 are in. The debug lines show the enemy count, the preset, `killtimer`, `restarts` and the first six
+enemies (handle, position, distance, speed, animation time, turning, SEES, `*` for `CurrEnemy`).
+
+**11. Not done here (steps 5.3 and 5.4).** No event handler file was filled; `src/game/events/` is untouched. The enemy variables the events need
+(`CurrEnemy`, `EnemyMental`, ..., `DO_ANIMATION`) and `CreateEnemy`, `DeleteEnemy`, `EnemyOf`, `CreateObject`, `TeleportToFloor` are ready.
+
+**Expected on the console (boot.log):** the 5.1 lines (`GAME: run ready`, `GAME: run start ...`) and then, per action, `GAME: debug enemy preset: ...`,
+`GAME: debug spawn <preset> at x y z (enemies n of 16)`, `GAME: debug: n enemies removed`, `GAME: debug kill ...`,
+`GAME: restart #1 (RestartGame, game.bb:5348) section=upper floors=168 glimpses=<n> entities=<n> player_floor=<n> started=<0|1>` followed by a `GAME: acts ...`
+line, and, only if something is wrong, `GAME: FAIL CreateEnemy ...`. `entities=` after a restart should equal the `entities=` of `GAME: run start`
+(the owner's check; the port frees everything the restart replaces). Owner's test steps are in the pull request.
 
 ## Open — owner decides
 

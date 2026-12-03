@@ -46,6 +46,10 @@ struct GameState {
     // --- the player and the floors (484)
     int PlayerFloor = 0;
     int KillTimer = 0;
+    // Not an original Global: the death screen's `While temp = False` loop (game.bb:5482-5530) blocks the iteration in
+    // the original; here it is a state of the tick. True from the tick that enters the loop until the restart key ends
+    // it.
+    bool DeathScreen = false;
 
     // --- the ending's settings (674-678)
     float EndingFogRange = 2.0f;
@@ -111,13 +115,18 @@ struct GameState {
                     door1 = scene::kNoEntity, door2 = scene::kNoEntity, platform1 = scene::kNoEntity,
                     platform2 = scene::kNoEntity, label = scene::kNoEntity;
     scene::EntityId spider = scene::kNoEntity; // 623
-    int CurrEnemy = -1;                        // index into `enemies`, -1 = Null (504)
-    int CurrObject = 0;                        // entity handle of the last CreateObject (504, 3510)
+    // Object variables of Type ENEMIES (504, 637-642): handles of `enemies` (HandlePool), -1 = Null. A handle of a
+    // deleted enemy stays in the variable and reads as Null, exactly as in Blitz (`If CurrEnemy <> Null` is `EnemyOf(s,
+    // h) != nullptr`, game/enemies.h). The original names `EnemyClothWander` and `EnemyClothwander` for the first of
+    // the four (case-insensitive): one variable.
+    int CurrEnemy = -1;
+    int CurrObject = 0; // entity handle of the last CreateObject (504, 3510)
     int EnemyMental = -1, EnemyRedmist = -1, EnemyClothwander = -1, EnemyClothwander2 = -1, EnemyClothwander3 = -1,
-        EnemyClothwander4 = -1; // 637-642: indices into `enemies`, -1 = Null
+        EnemyClothwander4 = -1;
+    bool DO_ANIMATION = true; // 37 `Global DO_ANIMATION% = True`: the events switch the enemies' Animate2 off and on
 
     // --- the Types (444-470)
-    FixedList<Enemy, kMaxEnemies> enemies;
+    HandlePool<Enemy, kMaxEnemies> enemies;
     FixedList<Glimpse, kMaxGlimpseEntries> glimpses;
     FixedList<GameObject, kMaxObjects> objects;
 

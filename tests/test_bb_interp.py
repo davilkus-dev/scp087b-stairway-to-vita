@@ -389,7 +389,7 @@ Delete a
             run("Global a = 1\nGlobal b = Nonsense(2)")
         self.assertIn("<string>:2", str(cm.exception))
         self.assertIn("nonsense", str(cm.exception))
-        for text, what in (("Goto skip", "Goto"), ("Global a\nFor a = Each T\nNext", "Each"),
+        for text, what in (("Goto skip", "Goto"), ("Global x = First T", "First"),
                            ("Global x = Handle y", "Handle"), ("Dim A(2,2)", "multi-dimensional")):
             with self.assertRaises(NotImplementedError) as cm:
                 run(text)
@@ -614,6 +614,79 @@ class TestDriver(unittest.TestCase):
         self.assertEqual(differing, {"glimpse"})
         once = generation_twin.generate(9, "upper", for_bound_once=True)
         self.assertNotEqual(once.split("\n")[3:], x86[3:])
+
+
+class TestObjects(unittest.TestCase):
+    """M5 step 5.2: For ... Each, Delete inside the loop and what a variable that still holds a deleted object is."""
+
+    TYPE = "Type T\n\tField n\n\tField f#\nEnd Type\n"
+
+    def test_each_visits_live_objects_in_creation_order_and_survives_a_delete_of_the_current_one(self):
+        ticks = []
+        run(self.TYPE + """
+Local a.T, i
+For i = 1 To 5
+	a = New T
+	a\\n = i
+Next
+For a = Each T
+	Tick(a\\n)
+	If a\\n Mod 2 = 0 Then Delete a
+Next
+For a = Each T
+	Tick(a\\n * 10)
+Next
+""", ticks)
+        self.assertEqual(ticks, [1, 2, 3, 4, 5, 10, 30, 50])
+
+    def test_a_deleted_object_equals_null_but_the_variable_keeps_it(self):
+        it = run(self.TYPE + """
+Global keep.T
+Global r1
+Global r2
+Global r3
+keep = New T
+r1 = (keep <> Null)
+Delete keep
+r2 = (keep <> Null)
+Local x.T = New T
+r3 = (keep = x)          ; a live object is not the dead one
+""")
+        self.assertEqual((it.get_global("r1"), it.get_global("r2"), it.get_global("r3")), (1, 0, 0))
+        self.assertEqual(len(it.objects("T")), 1)
+
+    def test_a_field_of_a_deleted_object_stops_the_program(self):
+        with self.assertRaises(BlitzRuntimeError) as cm:
+            run(self.TYPE + "Local a.T = New T\nDelete a\nGlobal x = a\\n\n")
+        self.assertIn("does not exist", str(cm.exception))
+
+    def test_a_field_access_takes_the_fields_type_not_the_suffix_of_the_access(self):
+        # varnode.cpp:103-110: `a\n# = 2.5` on an Int field stores 2 (nearest even); `a\f = 1.5` on a float field stores 1.5
+        it = run(self.TYPE + """
+Global r1, r2#
+Local a.T = New T
+a\\n# = 2.5
+a\\f = 1.5
+r1 = a\\n
+r2 = a\\f
+""")
+        self.assertEqual(it.get_global("r1"), 2)
+        self.assertEqual(it.get_global("r2"), 1.5)
+
+    def test_objects_made_inside_each_are_visited_and_exit_keeps_the_variable(self):
+        ticks = []
+        run(self.TYPE + """
+Local a.T, b.T
+a = New T
+a\\n = 1
+For a = Each T
+	Tick(a\\n)
+	If a\\n < 3 Then b = New T : b\\n = a\\n + 1
+	If a\\n = 3 Then Exit
+Next
+Tick(a\\n)
+""", ticks)
+        self.assertEqual(ticks, [1, 2, 3, 3])
 
 
 if __name__ == "__main__":

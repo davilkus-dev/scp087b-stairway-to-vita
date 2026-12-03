@@ -11,7 +11,12 @@
 //         Select + Cross          restart the run (same section; the same seed when one is forced, else a new MilliSecs
 //         seed) Select + Circle         next seed preset (random, 1, 2, 3, 12345, 87087, 20261203) and restart Select +
 //         Square         next start section (upper, lower, second) and restart Select + Triangle       the debug lines
-//         on / off L + R + Triangle        to the RENDER TEST mode (and back)
+//         on / off
+//         Select + L / R / Start  (M5 step 5.2) L = next enemy preset (mental slow / fast / still, 173 still / trick /
+//                                 charge, eyekiller, clothwander, unknown, REMOVE ALL); R = spawn the preset 2.5 units
+//                                 in front of the player (or remove every enemy); Start = kill the player
+//                                 (KillTimer = max(1, KillTimer), the fall death's own line)
+//         L + R + Triangle        to the RENDER TEST mode (and back)
 //   TEST mode: the M3 / M4 test scene below with all its views (free camera, fly-through, sign view R + Select, WALK
 //       R + Triangle, animation view L + Triangle, 2D page L + Select, sound page L + R + Square, profile switch Start,
 //       overlay Select). No chord of either mode collides with the other: the run's chords need Select held, the test's
