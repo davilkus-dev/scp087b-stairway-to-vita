@@ -915,8 +915,7 @@ The run-time text follows the same choice of wording. Until decided, step 2 conv
 line of `GFX/scpdone.jpg` (EN and RU, the original files in `reference/` untouched) with black, and the game
 draws a Vita prompt with the baked font in the active language, naming the system's enter button (Cross, or
 Circle when the system uses it; D-105). The run-time "Press SPACEBAR to quit" texts (`game.bb:906-908`,
-`5502-5504`) get the same wording rule. `DEVIATION(D-123)` where coded. Not implemented yet: the converter
-change and the prompt text come with the 2D layer / UI work (M3 step 3.5 at the earliest, M6 at the latest).
+`5502-5504`) get the same wording rule. `DEVIATION(D-123)` where coded. Implemented in M3 step 3.5 (D-137 Proposed): converter rectangle, string table and prompts; not yet run on the Vita.
 
 ### D-108 Performance targets
 **Accepted by the owner on 2026-12-02:** the targets are the two clock profiles of the owner's direction
@@ -1029,10 +1028,128 @@ saver to Performance: the first 4x scene target took about 10,200 KiB of vitaGL 
 takes the same 4,080 KiB as the 1x target (TODO "MSAA after a live profile switch"). Start-up in Performance is not
 affected.
 
+### D-137 The 2D layer, screen effects and the Vita prompts (M3 step 3.5)
+Proposed by the M3 worker and **accepted by the owner on 2026-12-03** after the hardware pass below, including
+button-symbol option B (generated symbols in the HUD atlas) and the 2D layer drawn after the gamma pass.
+against the Vita headers and the vitaGL sources, and its rules are checked on the host by `tests/test_draw2d.py`,
+`tests/test_fonts.py`, `tests/test_textures.py`, `tests/test_loader_port.py` and a throwaway C++ harness that is not in
+the repository (D-110). It applies D-010, D-012, D-015, D-101, D-105, D-106, D-116, D-123 (accepted, option A), D-126,
+D-127, D-131, D-133 and D-135. The owner may change any item. Details:
+[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-proposed).
+
+**2D coordinates and drawing**
+1. **Coordinate rule.** The 2D layer is a 960 x 544 pixel grid, origin top left, y down: `GraphicsWidth()` is 960 and
+   `GraphicsHeight()` is 544 (the original used the options.ini size, 800 x 600). Positions are integer pixels. Game code
+   writes the original expressions (`GraphicsWidth()/2 - 197` with C integer division) and they land where the
+   original's did, relative to the screen centre, not to the corner. `engine/draw2d/layout.h` holds the arithmetic.
+   Examples (hand values from `game.bb`, tested): `Text GW/2-197, GH/2-115` for PAUSED (`game.bb:895`), YOU DIED at
+   `GW/2-227` (`game.bb:5491`), "Can't pause" at `(GW/2-151, GH-150)` (`game.bb:1846`), the scpdone prompt at
+   `(GW/2, GH/2+140)`.
+2. **Blitz semantics kept** (`engine/render/draw2d.*`, every function carries its Blitz file:line): `Text` centring with
+   C int division (`bbgraphics.cpp:596-601`); `DrawImage` subtracts the handle (`806-810`, `MidHandle` `877-881`), 1:1,
+   NEAREST, black colour key; `Color` packs `(r<<16)|(g<<8)|b` without clamping, so an out-of-range value overflows
+   into the next channel exactly as in Blitz (`547-549`); `Rect` solid or outline (`gxcanvas.cpp:365-390`); `Cls` uses
+   the `ClsColor` (`576`); black text is drawn as RGB(0,0,16) by `ui_text.frag` (already D-133).
+3. **Text is UTF-8.** `core/utf8.h` decodes; an invalid byte is one character with the byte value; a code point above
+   U+FFFF is the font's default character. ASCII strings measure and draw byte-identically to before (tested).
+4. **The 2D layer is drawn on the display after `post_final`**, not inside the scene target before it. The task order
+   "2D overlay -> post_final" was not followed literally, for two reasons: the display gamma then does not touch text,
+   fades and pictures, and the feedback-blur copy (a blit) must be the last operation on the scene target (see 8).
+   **Alternative** (overlay in the scene target, post_final last): gamma would also darken the HUD and the blur
+   history would contain the 2D layer; needs a Vita check whether drawing into an MSAA framebuffer after a blit
+   works in vitaGL. Not built.
+5. **Fades and flashes** are `draw2d::Fade(r, g, b, alpha)` and `Painter::FillRect` through the baked `fx_fade`
+   program; no game logic (when to fade is M4+). `FillRect` is also the black rectangle of the Blitz `Rect`.
+6. **Loading screen** (plan 14 as built): black, `gfx/scp.jpg.img` centred (original `DrawImage` idiom, `game.bb:385`),
+   a 3 px grey (160) bar at y = GH - 12 from the picture's left edge, width = picture width x progress; shown before the
+   packs load and between the loading steps; its own load failure only skips it (no fallback: the log says so).
+
+**Screen effects**
+7. **Vignette** (`scene/vignette.h`, `game.bb:659-668`): a camera-child sprite, `fog.jpg`, multiply blend, order -1000,
+   as the plan 7.5 says. **ORIGINAL-BUG(OB-003)** ported as is: scale 1.0 x 0.8 with the 800 x 600 aspect assumed.
+   **DEVIATION(D-137):** the horizontal scale is widened by (960/544)/(800/600) = 1.3235294 for the 16:9 screen
+   (Hor+); the vertical scale is the original's. The 3.3 debug widening moved from the debug screen into the helper.
+8. **Feedback blur** (`dreamfilter.bb`, plan 7.5): a 960 x 544 RGBA8 history texture behind its own framebuffer
+   (no MSAA, black at creation). Per rendered frame: `fx_blur` draws the history over the world with alpha =
+   power; then, if `UpdateBlur` was called, the scene target is copied into the history with
+   `glBlitNamedFramebuffer` (NEAREST); the new power is taken after the copy, so as in the original it applies
+   to the next frame. `glCopyTexSubImage2D` was rejected: in vitaGL it is a CPU readback. The copy is made before the 2D
+   layer is drawn, so the history never contains text (the original copied after `RenderWorld` too).
+   `Scene::UpdateBlur(power)` / `CreateBlurImage()` are the API; the snapshot carries `blurCreated`, `blurUpdates`
+   and `blurPower` (initial 1.0, as the original's initial alpha). Power >= 1 is clamped to 1 in the renderer
+   (`BlurShaderPower`): fully opaque history, a frozen picture, as the original's `EntityAlpha`. **ORIGINAL-BUG(OB-006)**
+   `UpdateBlur(camera)` (`game.bb:4312`) passes an entity handle as the power: the value is stored raw in `Scene`
+   and the renderer clamps it, so the call behaves as in the original (alpha 1). Cost: 2,040 KiB texture + 2,040 KiB
+   depth made by vitaGL at the first copy (the plan 11 estimate "2 history targets" is replaced; the row total stays
+   about 6 MiB).
+9. **Display gamma** (`SetDisplayGamma`): `post_final` raises rgb to `1/gamma`; 1.0 is the identity (default); clamped
+   to 0.5..2.5; the debug page can change it; **not saved** (the Settings menu is M6).
+
+**Strings, prompts, D-123 option A**
+10. **String table** (D-106): `assets/strings/en.txt` and `ru.txt`, UTF-8 `key=value` lines (loose files in the VPK
+   under `app0:assets/strings/`, not in the packs), `{enter}` is replaced by the enter-button symbol at load; errors
+   are reported with line numbers (BOM skipped, duplicate key, bad placeholder, not UTF-8). Keys so far:
+   `prompt.continue`, `prompt.quit`.
+11. **Enter button** is read once at boot in `platform/system_settings.cpp` (`sceAppUtilSystemParamGetInt
+    ENTER_BUTTON`); on failure Cross, and the log says `status`. It is not re-read while running (changing it
+    requires leaving the game anyway).
+12. **scpdone.jpg** (EN and RU): the converter covers a black rectangle at (56, 344)-(584, 416) of the 640 x 480
+    picture (a multiple of 4 so whole DXT blocks change); the measured text is x 96-527, y 362-398 (EN) and x 74-559,
+    y 368-399 (RU). `DEVIATION(D-123)`; the texture converter version is 3. The game draws
+    `Text(GW/2, GH/2+140, True, True)` with `prompt.continue`, which is where the original line sat (image y 380 + 32 =
+    272 + 140). Pictures: `build/d123/scpdone_{en,ru}_{before,after,diff,screen}.png` (made by
+    `python3 tests/d123_report.py`; not committed, `build/` is ignored).
+13. **"Press SPACEBAR to quit"** (`game.bb:906-908`, `5502-5504`): same wording rule (`prompt.quit`). The line is
+    centred at x = GW/2 - 12 (the original centred `-111 + 198/2` of the 800 px layout), shadow 3 px left of it,
+    y +21 / +19, as the original's pair of Text calls. The other English texts ("Press ESC to continue",
+    "Can't pause on this floor") stay as they are until the pause screen (M6); only the prompts that name a key
+    that the Vita does not have change.
+14. **Button symbol** (owner picks, `build/d123/symbols_x3.png`): A the font's own glyphs (x, o: small and the cross is
+    a multiplication sign); **B generated symbols baked into the HUD atlas as U+E000 (Cross) and U+E001 (Circle),
+    10 px, advance 12 (recommended, implemented)**; C words ("Press Cross to continue"); D coloured symbols (blue cross,
+    pink circle: needs a colour run, not supported by `Text`). B keeps one colour, one call and the exact `Text`
+    centring.
+15. **HUD font** (`gfx/courier.ttf.f18`): the full Russian alphabet (U+0410-044F, U+0401, U+0451) and the two symbols
+    added; 163 glyphs, atlas 128 x 256, 35,424 bytes (was 17,952, 128 x 128); the font converter version is 2. ASCII
+    metrics and bitmaps are byte-identical to before (tested). Pretext is unchanged (only the PAUSED / YOU DIED text).
+
+**MSAA after a live switch (TODO "MSAA after a live profile switch")**
+16. **Finding (static analysis, nothing measured by me):** in our vitaGL build the multisampled depth buffer of a
+    framebuffer is allocated lazily at the first scene begun on that framebuffer (`gxm.c:693`,
+    `init_depth_stencil_buffer`, which uses the framebuffer's `msaa_mode`); the colour texture stays 960 x 544 and 1x
+    (`MSAA_DOWNSCALE`). So the memory the owner measured immediately after the re-creation (4,080 KiB) cannot contain
+    the 4x depth buffer (8,160 KiB), the first target's 10,200 KiB was measured after its first frame. The code path
+    (`glGenFramebuffers` resets the mode, `glFramebufferTexture2DMultisample` sets it) shows no defect. vitaGL has no
+    `GL_SAMPLES` query. The renderer now logs `SCENE: target check` with the requested count, the measured and the
+    estimated KiB after the **first drawn frame** at start-up and after every switch.
+    Expected: 1x about 4,080 KiB, 4x about 10,200 KiB (+4,080 for the blur history at start-up).
+    **Proposed rule if the log still shows the 1x number after a 4x switch:** the sample count is applied at the next
+    launch only (the Settings menu says so); no second backend and no fallback.
+
+**Debug page** (L + Select over the floor scene, `debug/overlay_test.*`): Cross blur presets off / 0.4 / 0.7 / 0.93 /
+0.97 / 1.0; Circle gamma 1.0 / 0.8 / 1.25 / 1.5; Triangle picture none / intro / scpdone with prompt / loading screen;
+Square text none / PAUSED / YOU DIED / "Can't pause" and the quit prompt; Up fade to black and back (120 ticks); Down
+white flash (60 ticks); Left / Right English / Russian. One `OVERLAY:` log line per change; the per-second `RENDER_TEST:
+stats` line gets the 2D fields. While the page is open it takes every button except Start. Closing it resets blur and
+gamma.
+
+**Open about this proposal:** whether the order of item 4 looks right on the console (the owner compares with the PC
+game); the look of the blur trails at the preset powers; whether the symbol B is readable; whether the MSAA memory
+numbers are as item 16 expects.
+
+**Hardware result (2026-12-03, Vita Slim, owner):** the overlay page works: PAUSED / YOU DIED, the prompts,
+`scpdone.jpg` with the new prompt in both languages, the loading screen, the blur presets, fades, flash and gamma.
+`boot.log`: `SYSTEM: enter button Cross (read from the system, status 0)`, both string files ok, no `FAIL`;
+306 one-second samples at 59.9 fps. **MSAA after a live switch is verified:** every re-created 4x target
+measured 10,200 KiB after its first frame, equal to the estimate (colour 2,040 + 4x depth 8,160); 1x targets
+4,080 KiB. The 3.4 reading was taken before vitaGL made the 4x depth buffer. The owner also confirmed that
+pause/resume keeps the profile's MSAA state. Noted for the next batch: the pause line "Press ESC to continue"
+(`game.bb:901-903`) looks wrong on the Vita (TODO).
+
 ## Proposed
 
 None at the moment (2026-12-03).
 
 ## Open — owner decides
 
-None at the moment (2026-12-02).
+None at the moment (2026-12-03).

@@ -2,11 +2,13 @@
 
 #include "debug/fly_path.h"
 #include "debug/test_layout.h"
+#include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/painter.h"
 #include "engine/render/render_profile.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/view_cull.h"
+#include "engine/scene/vignette.h"
 #include "game/floor_placement.h"
 #include "platform/runtime.h"
 
@@ -164,6 +166,7 @@ struct RenderTest::Impl {
     scene::TripleBuffer<HudState> hud;
     LogQueue logQueue;
     render::SceneRenderer renderer;
+    OverlayTest overlay; // the 2D layer test page (L + Select), M3 step 3.5
     render::Mesh cube;
     bool cubeBuilt = false;
     const render::Font *font = nullptr;
@@ -208,6 +211,7 @@ struct RenderTest::Impl {
     HudState shownHud;
 
     ~Impl() {
+        overlay.Shutdown();
         if (cubeBuilt) {
             render::DestroyMesh(cube);
         }
@@ -400,15 +404,14 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         s.EntityColor(e, 255.0f, 0.0f, 0.0f);
     }
 
-    // Vignette (game.bb:663-668): a sprite of the camera, multiply blend, order -1000, 1 in front of it. The original's
-    // 800 x 600 gives ScaleSprite(Max(800/1240, 1), Max(600/960*0.8, 0.8)) = (1, 0.8). DEVIATION(D-135): the x scale
-    // is widened by the display's wider aspect ratio (960/544 over 800/600) so the vignette still reaches the sides.
-    vignette = s.CreateSprite(camera);
-    s.ScaleSprite(vignette, 1.0f * ((960.0f / 544.0f) / (800.0f / 600.0f)), 0.8f);
-    s.EntityTexture(vignette, fog);
-    s.EntityBlend(vignette, 2);
-    s.EntityOrder(vignette, -1000);
-    s.MoveEntity(vignette, 0.0f, 0.0f, 1.0f);
+    // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
+    vignette = scene::CreateVignette(s, camera, fog);
+
+    // dreamfilter.bb CreateBlurImage (game.bb:481): the scene side; the renderer's history is made in Init. The test
+    // scene calls UpdateBlur(0) once so that the history is never drawn until a blur preset is chosen (the game calls
+    // UpdateBlur(0.4) or more every frame).
+    s.CreateBlurImage();
+    s.UpdateBlur(0.0f);
 
     s.CameraFogMode(camera, 1);
     ApplyZoomAndRange();
@@ -450,6 +453,7 @@ void RenderTest::Impl::CullAndPublish() {
     h.place = endingShown ? "endingScene (floor 200)" : "floors 0..60";
     h.ambientPacked = scene->Ambient();
     h.visible = hudShown;
+    h.overlay = overlay.State();
     h.ticks = ticks;
     h.playerFloor = playerFloor;
     h.floors = floors.Stats();
@@ -559,7 +563,8 @@ void RenderTest::Impl::StepFreeCamera(const TestInput &in) {
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
-bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile) {
+bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+                      platform::EnterButton enterButton) {
     Impl &d = *impl_;
     d.log = &log;
     d.resources = &resources;
@@ -573,7 +578,7 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
         return false;
     }
     d.BuildScene(ok);
-    if (!ok) {
+    if (!ok || !d.renderer.CreateBlurImage() || !d.overlay.Init(resources, enterButton, log)) {
         log.Flush();
         return false;
     }
@@ -611,12 +616,20 @@ void RenderTest::Tick(const TestInput &in) {
     const char *what = nullptr;
     const bool flying = d.flyState == FlyState::Running;
 
-    if ((in.pressed & kButtonSelect) != 0) {
+    // The 2D test page (L + Select, M3 step 3.5) takes the buttons while it is open; the sticks still move the camera.
+    bool callUpdateBlur = false;
+    float blurPower = 0.0f;
+    const bool pageTookInput = d.overlay.Tick(in.pressed, in.lHeld, d.logQueue, callUpdateBlur, blurPower);
+    if (callUpdateBlur) {
+        d.scene->UpdateBlur(blurPower); // dreamfilter.bb UpdateBlur, once per tick
+    }
+    const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? (in.pressed & kButtonStart) : in.pressed;
+    if ((pressed & kButtonSelect) != 0) {
         d.hudShown = !d.hudShown;
         what = "overlay";
         changed = true;
     }
-    if ((in.pressed & kButtonUp) != 0) {
+    if ((pressed & kButtonUp) != 0) {
         if (flying) {
             d.StopFly(FlyState::Cancelled);
         } else {
@@ -626,7 +639,7 @@ void RenderTest::Tick(const TestInput &in) {
         // A run keeps its views: only Up (cancel) and Select are read.
         d.StepFly();
     } else {
-        if ((in.pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
+        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
             // D-108: switch the profile at once. The clocks are set from the simulation thread's loop (it owns
             // platform.log, like resume), then the render thread changes the vsync interval and the MSAA target.
             const int current = d.appliedProfile.load(std::memory_order_acquire);
@@ -639,37 +652,37 @@ void RenderTest::Tick(const TestInput &in) {
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
         }
-        if ((in.pressed & kButtonCross) != 0) {
+        if ((pressed & kButtonCross) != 0) {
             d.fogIndex = (d.fogIndex + 1) % kFogPresetCount;
             d.ApplyFog();
             what = "fog";
             changed = true;
         }
-        if ((in.pressed & kButtonCircle) != 0) {
+        if ((pressed & kButtonCircle) != 0) {
             d.ambientIndex = (d.ambientIndex + 1) % kAmbientPresetCount;
             d.ApplyAmbient();
             what = "ambient";
             changed = true;
         }
-        if ((in.pressed & kButtonTriangle) != 0) {
+        if ((pressed & kButtonTriangle) != 0) {
             d.StartView();
             what = "start view";
             changed = true;
         }
-        if ((in.pressed & kButtonSquare) != 0) {
+        if ((pressed & kButtonSquare) != 0) {
             d.endingShown = !d.endingShown;
             d.StartView();
             what = "place";
             changed = true;
         }
-        if ((in.pressed & kButtonDown) != 0) {
+        if ((pressed & kButtonDown) != 0) {
             d.zoomIndex = (d.zoomIndex + 1) % kZoomPresetCount;
             d.ApplyZoomAndRange();
             what = "zoom";
             changed = true;
         }
-        if ((in.pressed & (kButtonLeft | kButtonRight)) != 0) {
-            d.farIndex = (d.farIndex + ((in.pressed & kButtonRight) != 0 ? 1 : kFarPresetCount - 1)) % kFarPresetCount;
+        if ((pressed & (kButtonLeft | kButtonRight)) != 0) {
+            d.farIndex = (d.farIndex + ((pressed & kButtonRight) != 0 ? 1 : kFarPresetCount - 1)) % kFarPresetCount;
             d.ApplyZoomAndRange();
             what = "camera range";
             changed = true;
@@ -711,6 +724,7 @@ void RenderTest::ClocksApplied(platform::ClockProfile profile, bool verified) {
 }
 
 void RenderTest::Impl::DrawOverlay() {
+    overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
     if (!shownHud.visible || font == nullptr) {
         return;
     }
@@ -792,13 +806,17 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         "RENDER_TEST: stats profile=%s msaa=%d vsync=%d fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f "
         "draws=%.0f tris=%.0f | floors active=%.1f drawn=%.1f window_hidden=%.1f span=%.1f frustum=%.1f fog=%.1f "
         "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
-        "skipped=%u dropped=%u log_dropped=%u\n",
+        "skipped=%u dropped=%u log_dropped=%u | 2d page=%d blur=%.2f gamma=%.2f picture=%d text=%d lang=%s fade=%.2f "
+        "blur_drawn=%d history_copied=%d\n",
         platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
         static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0, static_cast<double>(a.maxUs) / 1000.0,
         a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive), a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow),
         a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog), a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum),
         a.Avg(a.culledFog), shownHud.playerFloor, shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState),
-        st.surfacesSkipped, st.itemsDropped, logQueue.Dropped());
+        st.surfacesSkipped, st.itemsDropped, logQueue.Dropped(), shownHud.overlay.open ? 1 : 0,
+        static_cast<double>(kBlurPresets[shownHud.overlay.blur]), static_cast<double>(renderer.DisplayGamma()),
+        shownHud.overlay.picture, shownHud.overlay.text, shownHud.overlay.russian ? "ru" : "en",
+        static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0, st.historyCopied ? 1 : 0);
     log->Flush();
 }
 
@@ -876,6 +894,7 @@ void RenderTest::Frame() {
         d.shownHud = d.hud.Front();
     }
     d.FollowProfileSwitch();
+    d.renderer.SetDisplayGamma(kGammaPresets[d.shownHud.overlay.gamma]);
     render::FrameHooks hooks;
     hooks.overlay = &Impl::OverlayThunk;
     hooks.user = &d;

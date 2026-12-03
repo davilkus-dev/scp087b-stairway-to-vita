@@ -1,0 +1,5 @@
+# SCP-087-B Extended Edition, Vita port: texts of the port itself (M3 step 3.5, D-106, D-123, D-137).
+# UTF-8. One "key = text" per line. {enter} becomes the symbol of the system's enter button (Cross or Circle).
+# The Russian version of assets/strings/en.txt: the same keys.
+prompt.continue = Нажмите {enter}, чтобы продолжить
+prompt.quit = Нажмите {enter}, чтобы выйти

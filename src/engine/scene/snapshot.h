@@ -50,6 +50,13 @@ struct Snapshot {
     std::uint32_t itemCount = 0;
     std::uint32_t cameraCount = 0;
     std::uint32_t itemsDropped = 0;
+    // The feedback blur of dreamfilter.bb (M3 step 3.5, D-137 Proposed): CreateBlurImage sets `blurCreated`;
+    // every UpdateBlur(power) adds one to `blurUpdates` and sets `blurPower`. The renderer draws the history with the
+    // power of the previous update, copies the frame to the history when `blurUpdates` changed since the last frame it
+    // drew, then takes `blurPower` for the next frame (UpdateBlur follows RenderWorld in the original).
+    bool blurCreated = false;
+    std::uint32_t blurUpdates = 0;
+    float blurPower = 1.0f; // an entity's alpha starts at 1 (EntityAlpha not yet called)
     DrawItem items[kMaxItems];
     CameraItem cameras[kMaxCameras];
 };

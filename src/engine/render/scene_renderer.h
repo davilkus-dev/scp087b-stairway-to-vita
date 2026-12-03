@@ -9,10 +9,14 @@
 //   1. the scene target: an RGBA8 960 x 544 texture rendered through a framebuffer object with MSAA (sample count is
 //      the Init parameter, not tied to a clock profile, D-108 stays Open);
 //   2. per camera, highest EntityOrder first: clear, then the models in Blitz order (see DrawCamera);
-//   3. FrameHooks::afterWorld with the scene target still bound (M3 step 3.5 draws the history blur there);
-//   4. post_final (gamma 1.0) from the scene texture to the display;
-//   5. FrameHooks::overlay on the display (2D: texts, fades, the debug overlay);
-//   6. vglSwapBuffers.
+//   3. FrameHooks::afterWorld with the scene target still bound (world-space extras; the game has none yet);
+//   4. the feedback blur (M3 step 3.5): the history drawn over the world with fx_blur, then, if UpdateBlur was called,
+//      the scene copied into the history (a blit: the last use of the scene target in the frame);
+//   5. post_final from the scene texture to the display, with the display gamma (1.0 = identity);
+//   6. FrameHooks::overlay on the display (the 2D layer: Blitz Text / DrawImage, fades, the debug overlay);
+//   7. vglSwapBuffers.
+// The 2D layer is on the display, after post_final, so display gamma does not touch it (D-137 Proposed, see
+// docs/ARCHITECTURE.md "2D layer").
 // Everything is preallocated by Init; a frame allocates nothing.
 //
 // Programs: world_ffp (one texture stage) and world_ffp_lm (two stages, the second on UV set 1) for models, and
@@ -37,11 +41,13 @@ struct FrameStats {
     unsigned transparentQueued = 0;
     unsigned itemsDropped = 0;  // snapshot overflow (scene::kMaxItems)
     bool reconfiguring = false; // this frame was a black frame of a profile switch: nothing was drawn
+    bool blurDrawn = false;     // the history was drawn over the world (power > 0)
+    bool historyCopied = false; // UpdateBlur was seen: the frame was copied to the history
 };
 
 struct FrameHooks {
-    void (*afterWorld)(void *user) = nullptr; // scene target bound, all cameras drawn
-    void (*overlay)(void *user) = nullptr;    // display bound, after post_final; 960 x 544
+    void (*afterWorld)(void *user) = nullptr; // scene target bound, all cameras drawn, before the blur
+    void (*overlay)(void *user) = nullptr;    // display bound, after post_final; 960 x 544: the 2D layer (draw2d.h)
     void *user = nullptr;
 };
 
@@ -66,6 +72,15 @@ class SceneRenderer {
     void RequestReconfigure(int msaaSamples, int vsyncInterval);
     bool Reconfiguring() const;
 
+    // dreamfilter.bb CreateBlurImage: makes the history target (960 x 544, black). Once, from the thread that owns the
+    // GL context, before the first frame that has a snapshot with blurCreated. False if it is incomplete.
+    bool CreateBlurImage();
+    // Display gamma (post_final: rgb ^ (1 / gamma), InverseGamma in engine/draw2d/layout.h). 1.0 is the identity; the
+    // value is clamped to draw2d::kGammaMin..kGammaMax. Render thread only; takes effect with the next frame; not
+    // saved.
+    void SetDisplayGamma(float gamma);
+    float DisplayGamma() const { return gamma_; }
+
     // Draws the frame and swaps. Must be called on the thread that owns the GL context.
     void DrawFrame(const scene::Snapshot &snapshot, const FrameHooks &hooks);
     const FrameStats &Stats() const { return stats_; }
@@ -76,6 +91,7 @@ class SceneRenderer {
     Impl *impl_ = nullptr;
     FrameStats stats_;
     int samples_ = 1;
+    float gamma_ = 1.0f;
     bool ready_ = false;
 };
 

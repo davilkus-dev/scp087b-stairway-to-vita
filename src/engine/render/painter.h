@@ -28,7 +28,13 @@ void Begin2d();
 // Image at (x, y); width and height 0 mean the texture's own size (a native-size copy).
 void DrawImage(const render::Texture &texture, float x, float y, float width = 0.0f, float height = 0.0f,
                const Color &tint = {1.0f, 1.0f, 1.0f, 1.0f});
-// Text as Blitz Text(): the pen starts at x, the line top is y. Returns the string width in pixels.
+// Clears the bound target's colour buffer (Blitz Cls).
+void Clear(const Color &color);
+// A solid rectangle (fx_fade: colour x alpha, blended with the engine's SRC_ALPHA / ONE_MINUS_SRC_ALPHA). Fades,
+// flashes and Blitz's filled Rect use it.
+void FillRect(float x, float y, float width, float height, const Color &color);
+// Text as Blitz Text(): the pen starts at x, the line top is y. The text is UTF-8 (core/utf8.h). Returns the string
+// width in pixels.
 int DrawText(const render::Font &font, const char *text, int x, int y, const Color &color);
 
 } // namespace painter

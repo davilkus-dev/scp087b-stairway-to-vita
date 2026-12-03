@@ -1,5 +1,6 @@
 #include "painter.h"
 
+#include "core/utf8.h"
 #include "engine/render/shader_registry.h"
 
 #include <vitaGL.h>
@@ -27,6 +28,9 @@ UNIFORM_IS(Id::UiText, kUiScreen, "screen");
 UNIFORM_IS(Id::UiText, kUiTex0, "tex0");
 UNIFORM_IS(Id::UiText, kUiTint, "tint");
 UNIFORM_IS(Id::UiText, kUiTextEdge, "textEdge");
+enum FadeUniform { kFadeScreen = 0, kFadeColor = 1 };
+UNIFORM_IS(Id::FxFade, kFadeScreen, "screen");
+UNIFORM_IS(Id::FxFade, kFadeColor, "fadeColor");
 #undef UNIFORM_IS
 
 // Blitz 0xFF is 128 / 255 in the alpha test of the Pretext font (ui_text.frag header).
@@ -66,7 +70,7 @@ void BindUnit(GLuint texture, unsigned unit) {
 } // namespace
 
 bool Ready() {
-    return Program(Id::Ui2d) != 0 && Program(Id::UiText) != 0;
+    return Program(Id::Ui2d) != 0 && Program(Id::UiText) != 0 && Program(Id::FxFade) != 0;
 }
 
 void Begin2d() {
@@ -93,6 +97,28 @@ void DrawImage(const render::Texture &texture, float x, float y, float width, fl
     DrawQuad(quad);
 }
 
+void Clear(const Color &color) {
+    glDisable(GL_SCISSOR_TEST);
+    glClearColor(color.r, color.g, color.b, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+}
+
+void FillRect(float x, float y, float width, float height, const Color &color) {
+    if (Program(Id::FxFade) == 0) {
+        return;
+    }
+    glUseProgram(Program(Id::FxFade));
+    glUniform4f(Uniform(Id::FxFade, kFadeScreen), 2.0f / kScreenWidth, -2.0f / kScreenHeight, -1.0f, 1.0f);
+    glUniform4f(Uniform(Id::FxFade, kFadeColor), color.r, color.g, color.b, color.a);
+    const float quad[8] = {x, y, x + width, y, x, y + height, x + width, y + height};
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), quad);
+    glEnableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+}
+
 int DrawText(const render::Font &font, const char *text, int x, int y, const Color &color) {
     if (!font.Valid() || Program(Id::UiText) == 0) {
         return 0;
@@ -111,8 +137,8 @@ int DrawText(const render::Font &font, const char *text, int x, int y, const Col
     const float atlasW = static_cast<float>(font.view.atlasWidth);
     const float atlasH = static_cast<float>(font.view.atlasHeight);
     int pen = x;
-    for (std::size_t i = 0; i < length; ++i) {
-        const assets::FontGlyph g = font.view.Find(static_cast<unsigned char>(text[i]));
+    for (std::size_t i = 0; i < length;) {
+        const assets::FontGlyph g = font.view.Find(core::DecodeUtf8(text, length, i)); // UTF-8, core/utf8.h
         if (g.w != 0) {
             const float x0 = static_cast<float>(pen + g.xoff);
             const float y0 = static_cast<float>(y + g.yoff);

@@ -46,24 +46,24 @@ chat, `UpdateLights`) is MP-only.
 | 12–37 | Version `v4.1`, button sound, menu fonts, `Include "server.bb"` (26) | yes | `game/menu` |
 | 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/config` |
 | 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
-| 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot` |
+| 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load) |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources`; fonts are baked entries `gfx/pretext.ttf.f128`, `gfx/courier.ttf.f18` (M2 step 6, D-131) |
 | 395–400 | Collision type constants `hit_*` | yes | `game/collision_types` |
 | 402 | `SeedRnd MilliSecs()` | yes | `core/blitz_primitives.cpp` (`Random::Seed`), called by the future game startup |
 | 405–442 | Mouse-look tuning, player/stamina/collider constants | yes | `game/player` |
 | 444–470 | `Type ENEMIES`, `GLIMPSES`, `FLOORS`, `OBJECTS` | yes | `game/` structs |
 | 472–478 | Camera: range 0.001–10, linear fog 1–2.5 black, listener on camera | yes | `engine/scene/camera`, `engine/scene/scene` (`CreateCamera`, `CameraRange/FogMode/FogRange/FogColor`; ported M3 step 3.3, D-135), `engine/audio` (listener, later) |
-| 479–481 | Includes; `CreateBlurImage()` | yes | `engine/fx_blur` (shader `fx_blur`, D-133) |
+| 479–481 | Includes; `CreateBlurImage()` | yes | `Scene::CreateBlurImage` + `SceneRenderer::CreateBlurImage` (history target, shader `fx_blur`, D-133; ported M3 step 3.5, D-137) |
 | 484–503 | Ambient light (`AmbientLight`, 486: `Scene::AmbientLight` and the packing of gxscene.cpp:307-310 are ported in M3 step 3.3), player collider pivot, floor-number textures, brick/white/sign textures, map/button entity handles | yes | `game/resources`, `game/player` |
 | 504 | `CurrEnemy`, `CurrObject`, `SoundEmitter` | yes | `game/` |
 | 507–514 | `ACT_*` constants (see table below) | yes | `game/events` |
 | 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | `game/sound_bank` |
 | 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | `game/resources`, `game/enemies` |
-| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14) |
+| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14); M3 step 3.5: the sprite is built by `scene/vignette.h` `CreateVignette` (ORIGINAL-BUG(OB-003) kept, horizontal Hor+ widening DEVIATION(D-137)) |
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | `game/finale` |
 | 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | `game/state` |
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | `game/generation` |
-| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro` |
+| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 |
 | 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | `game/intro` |
 | 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | `game/start_run`, `core/fixed_tick` |
 
@@ -73,7 +73,7 @@ chat, `UpdateLights`) is MP-only.
 |---|---|---|---|
 | 853–857 | `UpdateServer()` | MP | — |
 | 870–885 | Intro match-light (`IntroTimer`) | yes | `game/intro` |
-| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | `game/pause` |
+| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | `game/pause`; M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6 |
 | 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | `game/pause` |
 | 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | main loop |
 | 997–1006 | FPS counter, `timerlowfps` (computed, never read) | dead-ish | skip |
@@ -126,7 +126,14 @@ chat, `UpdateLights`) is MP-only.
 | 5746–5800 | `MouseOn`, `rInput`, `InputBox` | launcher, MP chat | launcher | `game/menu` if kept |
 | 5802–5945 | `Download` (auto-update) | only itself | dead | — |
 
-`dreamfilter.bb`: `CreateBlurImage` 3–33, `UpdateBlur` 35–39.
+`dreamfilter.bb`: `CreateBlurImage` 3–33, `UpdateBlur` 35–39. Port target (M3 step 3.5, D-137): `Scene::CreateBlurImage`, `Scene::UpdateBlur`
+(power kept raw; OB-006) and the renderer's `DrawBlurAndCopy` (`fx_blur` draw of the history with alpha = power, blit copy of the
+scene into the history per rendered frame).
+
+2D commands of `game.bb` (M3 step 3.5): ported as `render/draw2d` (`Text`, `DrawImage`, `Color`, `Cls`, `ClsColor`, `Rect`, `SetFont`,
+`StringWidth`, `StringHeight`, `FontHeight`, `GraphicsWidth/Height`); each carries its Blitz file:line, see
+[ARCHITECTURE.md](ARCHITECTURE.md#the-2d-layer-and-screen-effects-m3-step-35-d-137-proposed). Call sites of the game stay with their
+blocks above (death screen 5487-5504 with "YOU DIED" 5491-5493, "Can't pause" 1846).
 
 ## Floor events (`ACT_*`)
 

@@ -25,7 +25,13 @@ def pretext_chars():
 
 
 def liberation_chars():
+    """The HUD font's ASCII range alone: what the atlas held before M3 step 3.5."""
     return ''.join(chr(c) for c in range(32, 127))
+
+
+def hud_chars():
+    """What the HUD font bakes now: ASCII, the Russian alphabet and the two generated button symbols."""
+    return ''.join(fonts.char_set('gfx/courier.ttf', {}))
 
 
 @unittest.skipUnless(HAVE_REF, 'reference/original not present')
@@ -163,8 +169,7 @@ class TestConvertedFonts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         cls.pre_blob = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
-        cls.mono_blob = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf',
-                                      liberation_chars())
+        cls.mono_blob = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf', hud_chars())
         cls.pre = font_reader.read_entry(cls.pre_blob['data'], (1024, 1024))
         cls.mono = font_reader.read_entry(cls.mono_blob['data'],
                                           (cls.mono_blob['width'], cls.mono_blob['height']))
@@ -177,8 +182,9 @@ class TestConvertedFonts(unittest.TestCase):
                          (15, 18, 13, 5, 3))
         self.assertEqual((p.glyph_count, p.atlas_w, p.atlas_h, p.mips, p.antialiased),
                          (91, 1024, 1024, 11, False))
-        self.assertEqual((m.glyph_count, m.mips, m.antialiased), (95, 1, True))
+        self.assertEqual((m.glyph_count, m.mips, m.antialiased), (95 + 68, 1, True))   # + 66 Russian, 2 symbols
         self.assertEqual((p.first_char, p.last_char, p.default_char), (32, 122, 32))
+        self.assertEqual((m.first_char, m.last_char, m.default_char), (32, 0xE001, 32))
 
     def test_widths_and_font_height_through_the_reader(self):
         p, m = self.pre, self.mono
@@ -277,7 +283,7 @@ class TestConvertedFonts(unittest.TestCase):
     def test_determinism(self):
         again = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
         self.assertEqual(again['data'], self.pre_blob['data'])
-        again = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf', liberation_chars())
+        again = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf', hud_chars())
         self.assertEqual(again['data'], self.mono_blob['data'])
 
     def test_same_output_for_any_number_of_jobs(self):
@@ -416,8 +422,7 @@ class TestDerivation(unittest.TestCase):
                   'Created by JackFastGame', 'Thank you for playing'):
             self.assertTrue(set(s) <= chars, s)
         self.assertTrue(all(32 <= ord(c) <= 126 for c in chars))
-        self.assertEqual(fonts.char_set('gfx/courier.ttf', self.report['font_chars']),
-                         list(liberation_chars()))
+        self.assertEqual(fonts.char_set('gfx/courier.ttf', self.report['font_chars']), list(hud_chars()))
 
     def test_uses_and_the_unbaked_launcher_font(self):
         uses = self.report['font_uses']
@@ -498,3 +503,75 @@ class TestDerivationRules(unittest.TestCase):
 
 if __name__ == '__main__':
     unittest.main()
+
+
+@unittest.skipUnless(HAVE_REF, 'reference/original not present')
+class TestHudFontExtension(unittest.TestCase):
+    """M3 step 3.5 (D-123, D-137): Cyrillic and the button symbols join the HUD atlas; the ASCII glyphs of
+    D-131 must not change."""
+
+    @classmethod
+    def setUpClass(cls):
+        data = LIBERATION.read_bytes()
+        cls.face = ttf.TTF(data)
+        old = fonts.convert(data, 18, 'gfx/courier.ttf', liberation_chars())
+        new = fonts.convert(data, 18, 'gfx/courier.ttf', hud_chars())
+        cls.old = font_reader.read_entry(old['data'], (old['width'], old['height']))
+        cls.new = font_reader.read_entry(new['data'], (new['width'], new['height']))
+
+    @staticmethod
+    def ink(font, code):
+        g = font.glyphs[code]
+        data, aw, _ = font.levels[0]
+        return bytes(data[(g.y + r) * aw + g.x + c] for r in range(g.h) for c in range(g.w))
+
+    def test_ascii_metrics_and_bitmaps_are_unchanged(self):
+        o, n = self.old, self.new
+        for field in ('ppem', 'cell_height', 'ascent', 'descent', 'internal_leading', 'external_leading',
+                      'default_char', 'antialiased', 'mips'):
+            self.assertEqual(getattr(o, field), getattr(n, field), field)
+        for code in range(32, 127):
+            a, b = o.glyphs[code], n.glyphs[code]
+            self.assertEqual((a.w, a.h, a.xoff, a.yoff, a.advance), (b.w, b.h, b.xoff, b.yoff, b.advance),
+                             chr(code))
+            self.assertEqual(self.ink(o, code), self.ink(n, code), chr(code))
+        text = "Can't pause on this floor Press SPACEBAR to quit 0123456789.-"
+        self.assertEqual(o.string_width(text), n.string_width(text))
+
+    def test_liberation_mono_covers_every_russian_letter(self):
+        letters = [0x401] + list(range(0x410, 0x450)) + [0x451]
+        self.assertEqual(len(letters), 66)
+        self.assertTrue(all(self.face.has_char(c) for c in letters))
+        self.assertEqual(fonts.CYRILLIC, ''.join(map(chr, letters)))
+        for c in letters:
+            g = self.new.glyphs[c]
+            self.assertGreater(g.w * g.h, 0, hex(c))
+            # monospace 9, except where Blitz widens the cell for a glyph that hangs over it (D-131 item 2: '%'
+            # is 10 and '_' 11 in ASCII; here Л and ъ are 10)
+            self.assertEqual(g.advance, 10 if c in (0x41B, 0x44A) else 9, hex(c))
+            self.assertTrue(0 <= g.yoff and g.yoff + g.h <= 18, hex(c))
+
+    def test_symbols_are_generated_not_taken_from_the_font(self):
+        self.assertFalse(self.face.has_char(fonts.ICON_CROSS) or self.face.has_char(fonts.ICON_CIRCLE))
+        self.assertFalse(self.face.has_char(0x2715))       # no cross symbol in the font: why they are drawn
+        for code in fonts.ICON_CODES:
+            g = self.new.glyphs[code]
+            self.assertEqual((g.w, g.h, g.advance), (10, 10, 12))
+            self.assertEqual(g.yoff + g.h, 13)             # sits on the baseline (ascent 13)
+            self.assertEqual(g.xoff, 1)                    # one pixel of space each side
+        cross, circle = self.ink(self.new, fonts.ICON_CROSS), self.ink(self.new, fonts.ICON_CIRCLE)
+        for pixels in (cross, circle):
+            rows = [pixels[r * 10:(r + 1) * 10] for r in range(10)]
+            self.assertEqual(rows, [row[::-1] for row in rows])                    # mirror symmetric
+            self.assertEqual(rows, rows[::-1])                                     # and upside down
+        self.assertEqual(circle[4 * 10 + 4:4 * 10 + 6], b'\x00\x00')              # a ring: empty middle
+        self.assertGreater(max(circle), 200)
+        self.assertGreater(cross[4 * 10 + 4], 100)                                 # a cross: ink in the middle
+
+    def test_widths_with_a_symbol_and_russian(self):
+        n = self.new
+        self.assertEqual(n.string_width('Press \ue000 to quit'), 6 * 9 + 12 + 8 * 9)           # 138
+        self.assertEqual(n.string_width('\u041d\u0430\u0436\u043c\u0438\u0442\u0435'), 7 * 9)  # Нажмите
+
+    def test_no_character_outside_the_table_changes_the_default(self):
+        self.assertEqual(self.new.glyph('\u4e2d').code, 32)      # still the default character, as Blitz does

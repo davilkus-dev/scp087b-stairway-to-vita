@@ -227,8 +227,9 @@ Mips: width and height halve (minimum 1) down to 1x1: 1024x1024 has 11 levels, 1
 * **Size of a 2D image:** native, except the images the code `ScaleImage`s to the whole screen
   (`intro1-5.jpg` 1920x1080, `scplogo.png` 1280x720, `game.bb:390, 738`): area-averaged down to
   960x540 (plan 12.1). Non-power-of-two DXT works on the Vita (S-2), so no padding. `scp.jpg` and
-  `scpdone.jpg` stay 640x480. `scpdone.jpg` is converted as it is, including its "Press SPACEBAR"
-  line (D-123, Open).
+  `scpdone.jpg` stay 640x480. `scpdone.jpg` has the "Press SPACEBAR to continue" line covered with
+  black by the converter (texture converter version 3, D-123 option A, `DEVIATION(D-123)`, see "Fonts" below and
+  D-137): rectangle (56, 344)-(584, 416) of the 640x480 picture, both languages.
 * **Colour space of all averaging (mips and the area average): the stored 8-bit values, not
   linear light.** This is what Blitz3D does (`buildMipMaps`), so every mip level matches the
   original; a linear-light average would make distant surfaces brighter than the game ever
@@ -1029,7 +1030,7 @@ range does not hold):
   JackFastGame"`, `"Thank you for playing"` (`game.bb:4336`, `4348`; see "Findings"), plus the
   multiplayer texts that are not ported. They need 63 characters; the whole printable ASCII range
   is baked because it is cheap (17,952 bytes) and the new menus or player input may use more.
-  In-game text is English in both languages, so there is no Cyrillic.
+  In-game text is English in both languages, so the original needs no Cyrillic; the Vita prompts do (next section).
 * A character that is not in an entry draws as `default_char` (32, the space): Blitz's own rule for
   a character outside the font's range (`gxfont.cpp:41-43`). The value is the converter's choice,
   nothing in the game reaches it.
@@ -1107,6 +1108,24 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
   so those texts will sit a few pixels differently.
 * `GFX/Pretext.TTF` has glyphs for all of 33-122; no random sign character falls back to a missing
   glyph. `DrawFloorMarkers` and `WordWrap` (`game.bb:5601`) are never called.
+
+#### Step 3.5 additions: Cyrillic, button symbols, the covered prompt (D-123, D-137 Proposed)
+
+* **HUD font** (`gfx/courier.ttf.f18`, font converter version 2): the 95 ASCII characters, the Russian alphabet
+  (U+0401, U+0410-044F, U+0451: 66 characters) and two generated symbols, U+E000 (Cross) and U+E001 (Circle). 163
+  glyphs, atlas 128 x 256 (was 128 x 128), 35,424 bytes (was 17,952). The Russian glyphs follow the same Liberation
+  Mono rules as the Latin ones; the symbols are drawn by `fonts.icon_pixels` (10 px, advance 12: a cross of two
+  anti-aliased diagonals, a ring). ASCII widths, advances and bitmaps are byte-identical to the earlier bake
+  (`tests/test_fonts.py` TestHudFontExtension). Pretext is unchanged. `EXTRA_CHARS` in `tools/assets/fonts.py` holds
+  the additions; they are not read from `game.bb`.
+* **`gfx/scpdone.jpg` (EN and RU)**: `textures.PROMPT_COVERS` paints the rectangle (56, 344)-(584, 416) of the
+  640 x 480 picture black before DXT compression; the numbers are multiples of 4, so only whole DXT blocks change. The
+  measured prompt text spans x 96-527, y 362-398 (EN) and x 74-559, y 368-399 (RU), inside the rectangle. Nothing
+  else changes (`tests/test_textures.py` TestPromptCover). Pictures: `python3 tests/d123_report.py` writes
+  `build/d123/scpdone_{en,ru}_{before,after,diff,screen}.png` and `symbols_x3.png`. The converter versions are in
+  the manifest (`texture` 3, `font` 2), so a cached build is rebuilt once.
+* **String tables** are not converted: `assets/strings/en.txt` and `ru.txt` are plain UTF-8 files packaged as
+  `app0:assets/strings/` (D-106). Format and rules: `core/string_table.h`.
 
 #### Determinism and checks
 

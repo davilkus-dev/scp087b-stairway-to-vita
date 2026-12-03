@@ -84,15 +84,6 @@ game fully (LiveArea, hold and drag the page off) before deploying; if C1-2755-9
 restart the Vita first. If it ever happens after a restart, collect the build log, `arm-vita-eabi-nm -u` of
 `game.elf` and a Vita3K log before changing code.
 
-## MSAA after a live profile switch (found 2026-12-03, M3 step 3.4 logs)
-In the owner's run, the first Performance scene target (4x MSAA) used about 10,200 KiB of vitaGL VRAM, but each target
-re-created by a live switch Battery saver -> Performance used about 4,080 KiB, the same as the 1x Battery saver
-target, although the log said `msaa=4x`. So after switching back, Performance probably renders without MSAA until the
-game restarts. Start-up in Performance is fine. Check in M3 step 3.5: how `SceneRenderer` re-creates the target and
-whether vitaGL can make a multisampled FBO after `vglInitExtended` with a different setting; log the real sample count
-(`GL_SAMPLES`) after creation; the owner compares edges before and after a switch. The setting only changes from the
-Settings menu (M6), so this is not urgent but must be fixed before release.
-
 ## Post-port improvements over the original (owner, 2026-12-03; decide later)
 Not part of the faithful port (D-126): built after the game behaves like the original, each with its own
 decision entry and the owner's test. Listed also in plan §21.

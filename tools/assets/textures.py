@@ -32,8 +32,34 @@ MAX_TEXTURE = 1024          # plan 12.1: power of two, maximum 1024
 SIZE_OVERRIDES = {(567, 567): (512, 512), (434, 529): (512, 512)}
 
 
+# D-123 option A (owner, 2026-12-02): the Vita has no Space key, so the baked "Press SPACEBAR to continue"
+# line of GFX/scpdone.jpg (English and the Russian overlay, both 640 x 480) is covered with black and the game
+# draws its own prompt. DEVIATION(D-123). Measured on both files (pixels above luma 0, JPEG noise
+# included): English text x 96-527, y 362-398; Russian x 74-559, y 368-399. Nothing but black lies between the
+# tagline (last row 301) and the text (rows 303-359 are at most luma 8). The rectangle is a multiple of 4
+# in every coordinate, so it covers whole DXT blocks: [x0, x1) x [y0, y1) in source pixels.
+PROMPT_COVERS = {'gfx/scpdone.jpg': ((640, 480), (56, 344, 584, 416))}
+
+
 class ConversionError(ValueError):
     pass
+
+
+def cover_prompt(decoded, base):
+    """``decoded`` as ``decode`` returns it, with the prompt rectangle of ``base`` (a normalised path such
+    as ``gfx/scpdone.jpg``) set to black. Any other path is returned as it is."""
+    cover = PROMPT_COVERS.get(base)
+    if cover is None:
+        return decoded
+    rgba, w, h, trans = decoded
+    (cw, ch), (x0, y0, x1, y1) = cover
+    if (w, h) != (cw, ch):
+        raise ConversionError(f'{base}: expected {cw}x{ch} for the D-123 cover, got {w}x{h}')
+    out = bytearray(rgba)
+    black_row = b'\x00\x00\x00\xff' * (x1 - x0)
+    for y in range(y0, y1):
+        out[(y * w + x0) * 4:(y * w + x1) * 4] = black_row
+    return bytes(out), w, h, trans
 
 
 def decode(path):
@@ -196,7 +222,7 @@ def convert_file(job):
             res = convert_texture(source, flags, decoded)
             path = f'{base}.t{flags}'
         else:
-            res = convert_image(source, size, False, decoded)
+            res = convert_image(source, size, False, cover_prompt(decoded, base))
             path = f'{base}.img'
         res.update(path=path, kind=kind)
         out.append(res)

@@ -128,6 +128,30 @@ void ResourceSet::Unload() {
     loaded_ = false;
 }
 
+bool LoadLanguageTexture(Language language, const char *name, Texture &out, const char *&error) {
+    error = nullptr;
+    assets::Pack pack;
+    const char *path = language == Language::English ? "app0:assets/en.pak" : "app0:assets/ru.pak";
+    const assets::Status status = pack.Open(path, language == Language::English ? kEnPackId : kRuPackId);
+    if (status != assets::Status::Ok) {
+        error = assets::StatusText(status);
+        return false;
+    }
+    const std::uint32_t index = pack.Find(name);
+    const assets::Entry *entry = index == assets::Pack::kNotFound ? nullptr : pack.At(index);
+    if (entry == nullptr || entry->type != kEntryTexture) {
+        error = "no such texture entry in the language pack";
+        return false;
+    }
+    std::vector<std::uint8_t> buffer(entry->dataSize);
+    const assets::Status read = pack.Read(index, buffer.data(), buffer.size());
+    if (read != assets::Status::Ok) {
+        error = assets::StatusText(read);
+        return false;
+    }
+    return CreateTexture(*entry, buffer.data(), buffer.size(), out, error);
+}
+
 bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
     Unload();
     const std::uint64_t startUs = platform::MonotonicMicros();

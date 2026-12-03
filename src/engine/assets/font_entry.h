@@ -58,7 +58,8 @@ struct FontView {
     FontGlyph Glyph(unsigned index) const;
     // Binary search; a code the font does not have gives the default character (gxfont.cpp:22-25).
     FontGlyph Find(unsigned code) const;
-    // Blitz StringWidth: sum of the advances, one per byte.
+    // Blitz StringWidth: the sum of the advances, one per character of the UTF-8 text (core/utf8.h; bytes that are
+    // not valid UTF-8 count one each, so ASCII and the old one-byte texts are unchanged).
     int StringWidth(const char *text, std::size_t length) const;
 };
 

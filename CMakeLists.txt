@@ -59,15 +59,20 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 set(GAME_SOURCES
   src/main.cpp
   src/core/fixed_tick.cpp
+  src/core/string_table.cpp
   src/debug/fly_path.cpp
+  src/debug/overlay_test.cpp
   src/debug/render_test.cpp
   src/engine/assets/font_entry.cpp
+  src/engine/assets/string_file.cpp
   src/engine/assets/mesh_entry.cpp
   src/engine/assets/pack.cpp
   src/engine/assets/texture_entry.cpp
   src/engine/render/boot_renderer.cpp
+  src/engine/render/draw2d.cpp
   src/engine/render/font.cpp
   src/engine/render/gpu_memory.cpp
+  src/engine/render/loading_screen.cpp
   src/engine/render/mesh.cpp
   src/engine/render/painter.cpp
   src/engine/render/resource_set.cpp
@@ -86,6 +91,7 @@ set(GAME_SOURCES
   src/platform/log.cpp
   src/platform/memory_info.cpp
   src/platform/runtime.cpp
+  src/platform/system_settings.cpp
 )
 
 add_executable(game.elf ${GAME_SOURCES})
@@ -95,9 +101,10 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 target_link_options(game.elf PRIVATE -Wl,-q)
 
 # SceIofilemgr_stub: platform/file_reader.cpp (sceIoOpen / sceIoRead); SceSysmem_stub: platform/memory_info.cpp
-# (sceKernelGetFreeMemorySize). Both are VitaSDK stubs, as the other Sce*_stub libraries.
+# (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/system_settings.cpp (the enter button, M3 step 3.5). All are
+# VitaSDK stubs, as the other Sce*_stub libraries.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl pthread SceKernelThreadMgr_stub
-  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub)
+  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 
 if(GAME_UNSAFE)

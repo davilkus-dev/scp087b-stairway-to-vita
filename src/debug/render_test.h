@@ -19,13 +19,15 @@
 //   left stick move (squared response), right stick look, L down, R up (they speed up while held: about 6 floors/s)
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
 //   Square floor 0 / endingScene      Down   next CameraZoom           Left / Right CameraRange far 10 / 20 / 5
-//   Select overlay on / off
+//   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
 //   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; nothing is written to options.ini
 //   Up     start / cancel the fixed fly-through (walking speed; hold R while pressing Up for 4x). A run first puts the
 //   fog,
 //          ambient, zoom and range presets back to the game's defaults so that runs are comparable.
 
 #include "debug/log_queue.h"
+#include "debug/overlay_test.h"
+#include "debug/test_input.h"
 #include "engine/render/mesh.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/scene_renderer.h"
@@ -40,26 +42,6 @@
 
 namespace debug {
 
-enum TestButton : std::uint32_t {
-    kButtonCross = 1u << 0,
-    kButtonCircle = 1u << 1,
-    kButtonTriangle = 1u << 2,
-    kButtonSquare = 1u << 3,
-    kButtonUp = 1u << 4,
-    kButtonDown = 1u << 5,
-    kButtonLeft = 1u << 6,
-    kButtonRight = 1u << 7,
-    kButtonSelect = 1u << 8,
-    kButtonStart = 1u << 9
-};
-
-struct TestInput {
-    std::uint32_t pressed = 0;  // TestButton bits that went down since the previous tick
-    float moveX = 0, moveY = 0; // left stick, -1..1, y positive = stick down
-    float lookX = 0, lookY = 0; // right stick
-    bool lHeld = false, rHeld = false;
-};
-
 enum class FlyState : std::uint8_t { Idle, Running, Finished, Cancelled };
 
 // What the overlay shows; the simulation thread publishes it through its own triple buffer.
@@ -70,7 +52,8 @@ struct HudState {
     const char *ambient = "";
     const char *place = "";
     unsigned ambientPacked = 0;
-    bool visible = true; // the overlay text (Select)
+    bool visible = true;  // the overlay text (Select)
+    OverlayState overlay; // the 2D test page (L + Select)
     std::uint32_t ticks = 0;
     int playerFloor = 0;
     game::FloorStats floors;
@@ -92,7 +75,8 @@ class RenderTest {
     // Main thread, after the resources are loaded and before the simulation thread calls Tick. Builds the scene and the
     // renderer's target for `profile` (MSAA and vsync interval of render/render_profile.h) and logs the start view.
     // False (logged) if something is missing.
-    bool Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile);
+    bool Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+              platform::EnterButton enterButton);
     bool Ready() const { return ready_; }
 
     // Simulation thread, once per 60 Hz tick.
