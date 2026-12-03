@@ -19,9 +19,9 @@
 // docs/ARCHITECTURE.md "2D layer").
 // Everything is preallocated by Init; a frame allocates nothing.
 //
-// Programs: world_ffp (one texture stage) and world_ffp_lm (two stages, the second on UV set 1) for models, and
-// post_final. A surface that these cannot draw is skipped and counted (FrameStats::surfacesSkipped), see
-// docs/ARCHITECTURE.md "Render states".
+// Programs: world_ffp (one texture stage) and world_ffp_lm (two stages, the second on UV set 1) for models,
+// world_skinned for a model with a bone palette in the snapshot (M4 step 4.2, D-140), and post_final. A surface that
+// these cannot draw is skipped and counted (FrameStats::surfacesSkipped), see docs/ARCHITECTURE.md "Render states".
 
 #include "engine/scene/snapshot.h"
 #include "platform/log.h"
@@ -42,6 +42,8 @@ struct FrameStats {
     unsigned canvasTextsDrawn = 0; // floor signs whose glyph quads were drawn (M3 step 3.6; one draw call each)
     unsigned glyphQuads = 0;       // glyph quads drawn over all faces of those signs
     unsigned itemsDropped = 0;     // snapshot overflow (scene::kMaxItems)
+    unsigned skinnedDraws = 0;     // surfaces drawn with world_skinned (M4 step 4.2); each uploads one bone palette
+    unsigned bonesUploaded = 0; // animator objects (matrices) uploaded for them: skinnedDraws x anim::kMaxSkinObjects
     bool reconfiguring = false;    // this frame was a black frame of a profile switch: nothing was drawn
     bool blurDrawn = false;        // the history was drawn over the world (power > 0)
     bool historyCopied = false;    // UpdateBlur was seen: the frame was copied to the history

@@ -24,6 +24,10 @@
 // camera is, under the real collision world, and walks it with the left stick on the real floors; R + Triangle again
 // leaves. Its buttons are listed in walk_mode.h and in the overlay while it runs.
 //
+// ANIMATION view (M4 step 4.2, debug/anim_view.h): L + Triangle shows eight animated enemies (mental.b3d, the game's
+// Animate2 ranges and speeds, the five textures) and the spider on floor 0 in front of the camera; L + Triangle again
+// leaves. The free camera keeps the sticks; its buttons are listed in anim_view.h and in the overlay while it runs.
+//
 // Controls (the caller maps the Vita buttons):
 //   left stick move (squared response), right stick look, L down, R up (they speed up while held: about 6 floors/s)
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
@@ -36,6 +40,7 @@
 //   fog,
 //          ambient, zoom and range presets back to the game's defaults so that runs are comparable.
 
+#include "debug/anim_view.h"
 #include "debug/log_queue.h"
 #include "debug/overlay_test.h"
 #include "debug/test_input.h"
@@ -86,6 +91,8 @@ struct HudState {
     char signText[16] = {};
     // The WALK mode (R + Triangle, M4 step 4.1)
     WalkHud walk;
+    // The animation view (L + Triangle, M4 step 4.2)
+    AnimHud anim;
 };
 
 class RenderTest {

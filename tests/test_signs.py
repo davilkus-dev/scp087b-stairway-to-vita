@@ -325,26 +325,49 @@ class TestDepthBiasAndTextureFlags(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_REF, 'reference/original not present')
 class TestLogoCheck(unittest.TestCase):
-    """Task item 8: the logos of scp.jpg and scpdone.jpg are NOT pixel-identical above the label rectangle, so the
-    one-logo change was not made (D-138). If the originals ever turned out identical this test fails, which is the
-    signal to do the change."""
+    """The shared logo (M4 step 4.2, D-140, DEVIATION(D-123); approved by the owner on 2026-12-03). The logos of scp.jpg and
+    scpdone.jpg are NOT pixel-identical above the label rectangle (D-138 measured that and left both images in), but they differ
+    by JPEG noise only and the owner accepts it: with both label lines covered by the converter one logo ships for both screens
+    and both languages, the English scp.jpg in game.pak. These tests keep the facts that justify it (a different picture would
+    fail them) and check that the pipeline ships exactly that one image."""
 
     def test_logos_differ_by_jpeg_noise_only(self):
         for lang, max_peak in (('en', 10), ('ru', 15)):
             r = logo_report.compare(lang)
             self.assertTrue(r['sizes_equal'])
             self.assertEqual(r['size'], (640, 480))
-            self.assertGreater(r['differing'], 0, lang)                  # not identical
+            self.assertGreater(r['differing'], 0, lang)                  # not identical, and the owner accepted that
             self.assertEqual(r['max_difference'], max_peak, lang)         # noise, not a different picture
             self.assertGreater(r['psnr_db'], 45.0, lang)                  # far below the DXT1 error (about 38.7 dB)
             self.assertGreaterEqual(r['first_row'], 160, lang)            # the black rows above the logo are identical
             self.assertLess(r['last_row'], logo_report.COVER_TOP, lang)
 
-    def test_prompt_rectangle_of_the_converter(self):
+    def test_the_russian_player_sees_the_english_logo_within_noise(self):
+        r = logo_report.compare_shipped('ru')
+        self.assertLessEqual(r['max_difference'], 17)
+        self.assertGreater(r['psnr_db'], 45.0)                             # 47.7 dB measured
+        self.assertLess(r['last_row'], logo_report.COVER_TOP)
+        self.assertEqual(logo_report.compare_shipped('en')['differing'], 0)  # the shipped file against itself
+
+    def test_the_shipped_logo_is_the_largest_file(self):
+        sizes = logo_report.file_sizes()
+        self.assertEqual(max(sizes, key=sizes.get), ('en', 'scp.jpg'))
+
+    def test_both_label_lines_are_covered_by_one_rectangle(self):
         from assets import textures
-        size, rect = textures.PROMPT_COVERS['gfx/scpdone.jpg']
-        self.assertEqual((size, rect), ((640, 480), (56, 344, 584, 416)))
-        self.assertEqual(rect[1], logo_report.COVER_TOP)
+        for base in ('gfx/scpdone.jpg', 'gfx/scp.jpg'):
+            size, rect = textures.PROMPT_COVERS[base]
+            self.assertEqual((size, rect), ((640, 480), (56, 344, 584, 416)), base)
+            self.assertEqual(rect[1], logo_report.COVER_TOP)
+
+    def test_the_pipeline_ships_one_logo(self):
+        from assets import plan
+        items, report = plan.build_plan()
+        logos = [(it.pack, it.path, it.overlay) for it in items if it.path in ('gfx/scp.jpg', 'gfx/scpdone.jpg')]
+        self.assertEqual(logos, [('game', 'gfx/scp.jpg', False)])
+        self.assertIn('GFX/scpdone.jpg', report['excluded'])
+        self.assertIn('GFX/scp.jpg', report['overlay_unused'])
+        self.assertIn('GFX/scpdone.jpg', report['overlay_unused'])
 
 
 if __name__ == '__main__':

@@ -180,9 +180,13 @@ class TestStringTable(unittest.TestCase):
         for lang in ('en', 'ru'):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
-        self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart'})
+        self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart',
+                                              'loading.creating'})
         for lang, table in tables.items():
             for key, text in table.items():
+                if key == 'loading.creating':                                        # no button symbol in the label
+                    self.assertEqual([c for c in text if 0xE000 <= ord(c) <= 0xE002], [], lang)
+                    continue
                 symbol = d2.SYMBOL_START if key in ('prompt.resume', 'prompt.restart') else d2.SYMBOL_CROSS
                 self.assertEqual(text.count(symbol), 1, (lang, key))                 # exactly one {enter} or {start}
                 self.assertEqual(text.count(d2.SYMBOL_CIRCLE), 0, (lang, key))

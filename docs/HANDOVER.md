@@ -117,9 +117,8 @@ resources, D-134) passed on the Vita and are merged. Step 3.3 (Blitz scene graph
 Proposed) passed on the Vita (start view 1:1 with the PC, 59.9 fps at 4x MSAA) and is merged; 3.4 (stacked floors,
 culling, the live D-108 profile switch; D-136, accepted) passed on the Vita and is merged; 3.5 (2D layer and effects,
 D-137, accepted; MSAA after a live switch verified) passed on the Vita and is merged; 3.6 (floor signs, the Start
-prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** Left in TODO:
-the shared logo with the scp.jpg label as text (approved by the owner, not built yet). **Now: M4** (plan §22: 4.1
-collisions and picks, 4.2 animation and GPU skinning with the shared logo, 4.3 engine audio). 4.1 (D-139, accepted)
+prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** **Now: M4** (plan §22: 4.1
+collisions and picks, 4.2 animation and GPU skinning with the shared logo (implemented by a worker, D-140 Proposed, needs the owner's bake round and a live test), 4.3 engine audio). 4.1 (D-139, accepted)
 passed on the Vita and is merged; its follow-up (hidden floors in picks, two walker respawn bugs) is in `TODO.md`. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 

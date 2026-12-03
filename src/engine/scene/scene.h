@@ -21,6 +21,7 @@
 // CameraClsMode, PositionTexture, RotateTexture, RotateSprite, HandleSprite, SpriteViewMode.
 
 #include "core/b3d_geom.h"
+#include "engine/anim/anim_instance.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 #include "engine/scene/object_data.h"
@@ -37,6 +38,11 @@ constexpr TextureId kNoTexture = -1;
 
 constexpr int kMaxEntities = 1024; // D-135; the debug scene uses about 40, the game about 400 live at a time
 constexpr int kMaxTextures = 64;
+// Entities made by LoadAnimMesh that have an animator (mental.b3d). The game makes one per enemy (game.bb:2018) and
+// frees it with the enemy; the largest event creates four at once (game.bb:3677-3680, 3752-3755, 4086-4089) and an
+// enemy is freed when the player passes its floor, so 16 is the estimate of D-140 item 4 with a margin of two or three.
+// Equal to scene::kMaxSkinned, the number of bone palettes of a snapshot.
+constexpr int kMaxAnimInstances = static_cast<int>(kMaxSkinned);
 
 class Scene {
   public:
@@ -49,6 +55,26 @@ class Scene {
     EntityId CreateCamera(EntityId parent = kNoEntity); // viewport 960 x 544 (bbblitz3d.cpp:859-866)
     // A mesh model (LoadMesh, CopyMesh, CreateCube): the GPU mesh is shared, never copied (D-135).
     EntityId CreateModel(const render::Mesh *mesh, EntityId parent = kNoEntity);
+    // bbLoadAnimMesh (bbblitz3d.cpp:562-572; M4 step 4.2, D-140): a model of a mesh whose hierarchy was kept. With the
+    // skin model of the mesh (mental.b3d) it gets an animator in the state `animate(1, 0, 0, 0)` leaves: time 0, the
+    // pose at time 0, never advanced by itself. Without one (spider.x has no animation) it is a static hierarchy: Blitz
+    // makes no animator then, so SetAnimTime does nothing here (Blitz raises a runtime error) and AnimTime answers -1.
+    // The mesh and the skin model are shared by every instance. kNoEntity when the entity pool or the animator pool
+    // (kMaxAnimInstances) is full.
+    EntityId LoadAnimMesh(const render::Mesh *mesh, const anim::SkinModel *skin, EntityId parent = kNoEntity);
+    // bbSetAnimTime (bbblitz3d.cpp:1441-1448, animator.cpp:137-154); only sequence 0 exists. Simulation thread.
+    void SetAnimTime(EntityId e, float time);
+    // bbAnimTime (bbblitz3d.cpp:1495-1499): the float SetAnimTime stored, or -1 for an entity without an animator.
+    float AnimTime(EntityId e) const;
+    // Time spent building bone palettes in Publish() since the last call (the debug log; D-140 item 5).
+    struct SkinStats {
+        std::uint32_t poses = 0;           // palettes built
+        std::uint32_t publishes = 0;       // Publish() calls that built at least one
+        std::uint64_t totalNanos = 0;      // time of all builds
+        std::uint32_t maxPublishNanos = 0; // the longest single Publish() worth of builds
+        std::uint32_t animated = 0;        // live animated entities now
+    };
+    SkinStats TakeSkinStats();
     // Object::copy() (object.cpp:28-36): a deep copy including children; a mesh is shared.
     EntityId CopyEntity(EntityId e, EntityId parent = kNoEntity);
     void FreeEntity(EntityId e); // children first (entity.cpp:57-60)
@@ -186,6 +212,7 @@ class Scene {
         TextureId texture[kBrushTextures] = {kNoTexture, kNoTexture};
         const render::Mesh *mesh = nullptr;
         const draw2d::CanvasText *canvasText = nullptr;
+        std::int16_t anim = -1; // index into animPool_ (LoadAnimMesh with a skin model), or -1
         SpriteData sprite;
         CameraSettings camera;
         ObjectData object; // collision fields (M4 step 4.1)
@@ -222,12 +249,17 @@ class Scene {
     void SetWorldTform(EntityId e, const core::b3d::Transform &t);
     EntityId CopyRecursive(EntityId e);
     void FreeRecursive(EntityId e);
+    int AllocateAnim(const anim::SkinModel *model);
     void EnumEnabledWalk(EntityId e, EntityId *out, int capacity, int &count) const;
     void EnumAllWalk(EntityId e, EntityId *out, int capacity, int &count) const;
     void RefreshTexState(const Entity &e, int slot, TexState &out) const;
     void PublishWalk(EntityId e, Snapshot &out, std::uint32_t &sequence);
 
     Entity entities_[kMaxEntities];
+    anim::AnimInstance animPool_[kMaxAnimInstances];
+    bool animUsed_[kMaxAnimInstances] = {};
+    SkinStats skinStats_;
+    std::uint64_t publishNanos_ = 0;
     TextureObject textures_[kMaxTextures];
     EntityId firstOrphan_ = kNoEntity, lastOrphan_ = kNoEntity;
     int used_ = 0;

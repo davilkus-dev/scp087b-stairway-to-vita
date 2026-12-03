@@ -3,20 +3,6 @@
 Planned work that is agreed but not scheduled yet. Decisions behind these items are in
 [DECISIONS.md](DECISIONS.md).
 
-## Next batch: the loading-screen label (owner, 2026-12-03)
-(The pause and death prompts of this batch are done in M3 step 3.6, D-138, passed on the Vita: "Press {start} to
-continue / restart" with the generated Start symbol, EN and RU.)
-
-1. **`scp.jpg` label as text. Approved by the owner on 2026-12-03: one shared logo, both labels as text; do it later.**
-   The logos of `scp.jpg`
-   and `scpdone.jpg` differ outside the labels by JPEG noise (EN: 10.6% of the pixels above the covered rectangle, at most 10
-   levels, PSNR 51.0 dB; RU: at most 15 levels, 49.8 dB; the DXT1 error alone is 38.7 dB), so nothing was changed. Pictures:
-   `python3 tests/logo_report.py` (writes `build/d138/`). The owner accepts the noise (invisible, below the DXT error). To do: black out the baked "Creating stairwell . . ." line of `GFX/scp.jpg` (EN and RU) in
-   the converter, as D-123 does for `scpdone.jpg`, and draw the label with the same HUD font as the other texts,
-   in the active language. Then `scp.jpg` and `scpdone.jpg` show the same logo, so ship **one** logo image and
-   draw only the label (loading: "Creating stairwell . . .", done: the continue prompt). The logos are not
-   pixel-identical, and that is accepted; a decision entry records it (`DEVIATION(D-123)`). `TestLogoCheck` in
-   `tests/test_signs.py` then changes with it. Critical (packaging, 2D): the owner tests it on the Vita.
 
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured

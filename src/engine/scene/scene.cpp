@@ -2,6 +2,9 @@
 
 #include "engine/assets/texture_entry.h"
 
+#include <chrono>
+#include <cstring>
+
 namespace scene {
 
 using core::b3d::kColorToFloat;
@@ -142,6 +145,59 @@ EntityId Scene::CreateModel(const render::Mesh *mesh, EntityId parent) {
     return e;
 }
 
+// An animator for a new entity, or -1 if the pool is full.
+int Scene::AllocateAnim(const anim::SkinModel *model) {
+    for (int i = 0; i < kMaxAnimInstances; ++i) {
+        if (!animUsed_[i]) {
+            animUsed_[i] = true;
+            animPool_[i].Init(model);
+            return i;
+        }
+    }
+    return -1;
+}
+
+EntityId Scene::LoadAnimMesh(const render::Mesh *mesh, const anim::SkinModel *skin, EntityId parent) {
+    int anim = -1;
+    if (skin != nullptr) {
+        anim = AllocateAnim(skin);
+        if (anim < 0) {
+            return kNoEntity;
+        }
+    }
+    const EntityId e = CreateModel(mesh, parent);
+    if (e == kNoEntity) {
+        if (anim >= 0) {
+            animUsed_[anim] = false;
+        }
+        return kNoEntity;
+    }
+    entities_[e].anim = static_cast<std::int16_t>(anim);
+    return e;
+}
+
+void Scene::SetAnimTime(EntityId e, float time) {
+    const Entity *p = Get(e);
+    if (p != nullptr && p->anim >= 0) {
+        animPool_[p->anim].SetAnimTime(time);
+    }
+}
+
+float Scene::AnimTime(EntityId e) const {
+    const Entity *p = Get(e);
+    return (p != nullptr && p->anim >= 0) ? animPool_[p->anim].AnimTime() : -1.0f;
+}
+
+Scene::SkinStats Scene::TakeSkinStats() {
+    SkinStats s = skinStats_;
+    s.animated = 0;
+    for (int i = 0; i < kMaxAnimInstances; ++i) {
+        s.animated += animUsed_[i] ? 1 : 0;
+    }
+    skinStats_ = SkinStats();
+    return s;
+}
+
 EntityId Scene::CopyRecursive(EntityId src) {
     const Entity s = entities_[src]; // by value: the pool does not move, but Allocate rewrites a slot
     const EntityId copy = Allocate(s.kind, kNoEntity);
@@ -159,6 +215,14 @@ EntityId Scene::CopyRecursive(EntityId src) {
     c.succ = succ;
     c.pred = pred;
     c.invalid = kInvalidLocalTform | kInvalidWorldTform;
+    c.anim = -1;
+    if (s.anim >= 0) { // CopyEntity of an animated model: its own animator at the same time (animator.cpp:6-17)
+        c.anim =
+            static_cast<std::int16_t>(AllocateAnim(animPool_[s.anim].Valid() ? &animPool_[s.anim].Model() : nullptr));
+        if (c.anim >= 0) {
+            animPool_[c.anim].SetAnimTime(animPool_[s.anim].AnimTime());
+        }
+    }
     c.renderCulled = false; // a copy starts drawn; the culling layer decides again (M3 step 3.4)
     // Object::Object(const Object &) (object.cpp:11-16): type, radii and pick mode are copied; then reset() takes the
     // copy's own transform (not yet parented) as the old position and forgets collisions and velocity.
@@ -194,6 +258,9 @@ void Scene::FreeRecursive(EntityId id) {
     Remove(id);
     if (entities_[id].kind == Kind::Camera) {
         --cameras_;
+    }
+    if (entities_[id].anim >= 0) {
+        animUsed_[entities_[id].anim] = false;
     }
     entities_[id] = Entity{};
     --used_;
@@ -781,6 +848,24 @@ void Scene::PublishWalk(EntityId id, Snapshot &out, std::uint32_t &sequence) {
                 }
                 item.sprite = e.sprite;
                 item.canvasText = -1;
+                item.skin = -1;
+                if (e.anim >= 0 && e.kind == Kind::Mesh && out.skinCount < kMaxSkinned) {
+                    // The pose is built here, only for a model that is drawn and only if the time changed since its
+                    // last pose (SetAnimTime marks it): the palette stays in the animator, the snapshot gets a copy.
+                    anim::AnimInstance &instance = animPool_[e.anim];
+                    const auto begin = std::chrono::steady_clock::now();
+                    if (instance.Update()) {
+                        const auto nanos =
+                            static_cast<std::uint64_t>(std::chrono::duration_cast<std::chrono::nanoseconds>(
+                                                           std::chrono::steady_clock::now() - begin)
+                                                           .count());
+                        ++skinStats_.poses;
+                        skinStats_.totalNanos += nanos;
+                        publishNanos_ += nanos;
+                    }
+                    std::memcpy(&out.skins[out.skinCount], &instance.Palette(), sizeof(anim::BonePalette));
+                    item.skin = static_cast<std::int16_t>(out.skinCount++);
+                }
                 if (e.canvasText != nullptr && e.kind == Kind::Mesh) {
                     if (out.canvasTextCount < kMaxCanvasTexts) {
                         out.canvasTexts[out.canvasTextCount] =
@@ -819,9 +904,17 @@ void Scene::Publish(Snapshot &out) {
     out.itemsDropped = 0;
     out.canvasTextCount = 0;
     out.canvasTextsDropped = 0;
+    out.skinCount = 0;
+    publishNanos_ = 0;
     std::uint32_t sequence = 0;
     for (EntityId e = firstOrphan_; e != kNoEntity; e = entities_[e].succ) {
         PublishWalk(e, out, sequence);
+    }
+    if (publishNanos_ != 0) {
+        ++skinStats_.publishes;
+        if (publishNanos_ > skinStats_.maxPublishNanos) {
+            skinStats_.maxPublishNanos = static_cast<std::uint32_t>(publishNanos_);
+        }
     }
 }
 

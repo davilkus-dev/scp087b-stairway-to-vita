@@ -60,10 +60,13 @@ set(GAME_SOURCES
   src/main.cpp
   src/core/fixed_tick.cpp
   src/core/string_table.cpp
+  src/debug/anim_view.cpp
   src/debug/fly_path.cpp
   src/debug/overlay_test.cpp
   src/debug/render_test.cpp
   src/debug/walk_mode.cpp
+  src/engine/anim/anim_instance.cpp
+  src/engine/anim/skin_model.cpp
   src/engine/assets/font_entry.cpp
   src/engine/assets/string_file.cpp
   src/engine/assets/mesh_entry.cpp
@@ -101,10 +104,10 @@ set(GAME_SOURCES
 )
 
 add_executable(game.elf ${GAME_SOURCES})
-# The collision port must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
+# The collision and animation ports must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
 # (the Cortex-A9's VFPv3 has no FMA, so this only states it; a different target would not silently change the results).
 foreach(src IN LISTS GAME_SOURCES)
-  if(src MATCHES "^src/engine/collision/" OR src MATCHES "^src/engine/scene/scene\\.cpp$")
+  if(src MATCHES "^src/engine/collision/" OR src MATCHES "^src/engine/anim/" OR src MATCHES "^src/engine/scene/scene\\.cpp$")
     set_source_files_properties(${src} PROPERTIES COMPILE_OPTIONS -ffp-contract=off)
   endif()
 endforeach()

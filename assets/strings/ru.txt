@@ -7,3 +7,5 @@ prompt.quit = Нажмите {enter}, чтобы выйти
 # M3 step 3.6 (D-138): the same two lines as in en.txt (game.bb:901-903 and 5497-5499), with Start.
 prompt.resume = Нажмите {start}, чтобы продолжить
 prompt.restart = Нажмите {start}, чтобы начать заново
+# M4 step 4.2 (D-140): the Russian overlay's scp.jpg reads "Генерация лестницы ..." (read from the picture).
+loading.creating = Генерация лестницы ...

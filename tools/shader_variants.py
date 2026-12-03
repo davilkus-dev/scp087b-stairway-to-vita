@@ -26,7 +26,7 @@ TYPE_TEXTURE, TYPE_MESH = 1, 4
 # Programs that exist for the world pass (src/engine/render/shader_programs.h).
 WORLD_1TEX = 'world_ffp'
 WORLD_2TEX_UV2 = 'world_ffp_lm'
-WORLD_SKINNED = 'world_skinned (M4)'
+WORLD_SKINNED = 'world_skinned'
 
 # gxscene.h: texture blends the shaders implement through stage0Mode / stage1Mode, brush fx bits.
 SUPPORTED_TEXTURE_BLENDS = {1: 'alpha', 2: 'multiply', 3: 'add', 5: 'multiply x2'}

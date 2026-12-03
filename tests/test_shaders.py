@@ -55,6 +55,28 @@ def strip_comments(text):
     return re.sub(r'//[^\n]*', '', text)
 
 
+# Reserved words of the Vita's shader compiler (SceShaccCg, the compiler behind libshacccg.suprx that the Shader Baker runs).
+# Where the list comes from (nothing ships the compiler's own list): (1) the first bake of world_skinned (M4 step 4.2) failed with
+# "expected an identifier but found keyword 'row'" for a local variable called `row`, so `row` is one; (2) vitaGL renames `texture`,
+# `sampler` and `matrix` because they are "reserved keywords in CG" (third_party/vitaGL/source/custom_shaders.c:2882); (3) the
+# remaining words are the reserved words of NVIDIA's Cg language (Cg Toolkit reference manual, "Reserved words"; written from
+# memory, not checked against the text here), which SceShaccCg derives from. A word below is never legal in our sources, as an
+# identifier or otherwise: the dialect uses `float` types only (no `half` / `fixed`), no `discard`, no structs, no `matrix` types.
+FORBIDDEN_WORDS = (
+    'row', 'column', 'row_major', 'column_major', 'packed', 'sampler', 'texture', 'matrix', 'vector', 'string', 'half', 'fixed',
+    'double', 'technique', 'pass', 'interface', 'register', 'struct', 'class', 'template', 'typedef', 'namespace', 'asm',
+    'asm_fragment', 'auto', 'bool', 'break', 'case', 'catch', 'char', 'compile', 'const', 'const_cast', 'continue', 'decl',
+    'default', 'delete', 'discard', 'do', 'dword', 'emit', 'enum', 'explicit', 'extern', 'friend', 'get', 'goto', 'inline',
+    'long', 'mutable', 'new', 'operator', 'private', 'protected', 'public', 'reinterpret_cast', 'short', 'signed', 'sizeof',
+    'snorm', 'static', 'static_cast', 'switch', 'this', 'throw', 'try', 'typeid', 'typename', 'union', 'unorm', 'unsigned',
+    'using', 'virtual', 'volatile', 'while',
+)
+# Keywords our sources do use, only in their own place: the parameter qualifiers (`float4 out name : SEM`, never a name) and
+# the language words below. Everything else that looks like a word must not be one of FORBIDDEN_WORDS.
+ALLOWED_KEYWORDS = ('uniform', 'void', 'float', 'int', 'return', 'if', 'else', 'for', 'in', 'out', 'inout', 'true', 'false')
+TYPE_WORDS = r'(?:float[1-4]?(?:x[1-4])?|int[1-4]?|sampler2D)'
+
+
 def main_signature(text):
     """The parameter strings of main(...)."""
     start = text.index('main(') + len('main(')
@@ -158,9 +180,32 @@ class TestTableSourcesAndPackaging(unittest.TestCase):
 
     def test_all_programs_share_the_attribute_names_the_renderer_will_use(self):
         # position first (3 floats in the world programs, 2 in the 2D and full-screen ones), then uv0, then uv1.
+        # world_skinned (M4 step 4.2, D-140) has no second UV set: attributes 2 and 3 are the bone numbers and weights.
         order = ['position', 'uv0', 'uv1']
         for name, _, _, attrs, _ in self.table:
-            self.assertEqual(attrs, order[:len(attrs)], name)
+            if name == 'world_skinned':
+                self.assertEqual(attrs, ['position', 'uv0', 'boneIds', 'boneWeights'], name)
+            else:
+                self.assertEqual(attrs, order[:len(attrs)], name)
+
+    def test_no_shader_uses_a_reserved_word_of_the_vita_compiler_as_an_identifier(self):
+        # M4 step 4.2: `int row` stopped the first bake of world_skinned. The words are listed above with their source.
+        for path in sorted(SHADER_DIR.iterdir()):
+            if path.suffix not in ('.vert', '.frag'):
+                continue
+            code = strip_comments(path.read_text())
+            words = set(re.findall(r'[A-Za-z_][A-Za-z0-9_]*', code))
+            self.assertEqual(sorted(words & set(FORBIDDEN_WORDS)), [], path.name)
+            # `in`, `out`, `inout` are qualifiers: they may only stand next to a type (`float4 out name`, `in float x`), never
+            # as a name of their own.
+            for word in ('in', 'out', 'inout'):
+                for m in re.finditer(rf'\b{word}\b', code):
+                    before = code[:m.start()].rstrip()
+                    after = code[m.end():].lstrip()
+                    ok = re.search(TYPE_WORDS + r'$', before) or re.match(TYPE_WORDS + r'\b', after)
+                    self.assertTrue(ok, f'{path.name}: "{word}" is not next to a type')
+        # the checker catches the case of the first bake
+        self.assertIn('row', set(re.findall(r'[A-Za-z_]\w*', 'int row = 1;')) & set(FORBIDDEN_WORDS))
 
     def test_game_never_compiles_a_shader(self):
         for path in (ROOT / 'src').rglob('*'):
@@ -168,6 +213,10 @@ class TestTableSourcesAndPackaging(unittest.TestCase):
                 text = strip_comments(path.read_text())   # the comments say "no glCompileShader"
                 for call in ('glCompileShader', 'glShaderSource', 'glCreateShader', 'glBegin', 'GL_LIGHTING'):
                     self.assertNotIn(call, text, f'{path} uses {call} (D-101)')
+
+
+# Programs whose first bake is awaited (see TestStaleCheck.test_committed_bake_is_current). Empty once committed.
+PENDING_BAKE = ()
 
 
 class TestStaleCheck(unittest.TestCase):
@@ -291,7 +340,12 @@ class TestStaleCheck(unittest.TestCase):
             commit = check_shaders.pinned_vitagl_commit()
         except check_shaders.SubmoduleNotInitialised as error:
             self.skipTest(str(error))
-        self.assertEqual(check_shaders.check(vitagl_commit=commit), [])
+        problems = check_shaders.check(vitagl_commit=commit)
+        # Programs that are in the table but whose bake is not committed yet (the owner bakes on the Vita, the
+        # maintainer commits the files and then empties this set): M4 step 4.2 adds world_skinned. Anything else is stale.
+        unexpected = [(program, m) for program, m in problems
+                      if not (program in PENDING_BAKE and 'never baked' in m)]
+        self.assertEqual(unexpected, [])
 
     def test_uninitialised_submodule_is_reported_not_misread(self):
         # An empty folder inside this repository must not yield this repository's own commit.
@@ -416,7 +470,7 @@ class TestWorldVariantsOfTheRealData(unittest.TestCase):
         self.assertEqual(self.unsupported, [])
         programs = {p.name for p in check_shaders.read_table()}
         self.assertTrue({shader_variants.WORLD_1TEX, shader_variants.WORLD_2TEX_UV2} <= programs)
-        self.assertEqual(dict(self.counts), {'world_ffp': 115, 'world_ffp_lm': 17, 'world_skinned (M4)': 1})
+        self.assertEqual(dict(self.counts), {'world_ffp': 115, 'world_ffp_lm': 17, 'world_skinned': 1})
 
     def test_the_variants_that_are_not_baked_are_not_needed(self):
         # No texture is masked, none needs another blend than multiply, no surface has vertex colours,

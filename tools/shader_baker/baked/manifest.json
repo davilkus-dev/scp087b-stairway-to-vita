@@ -18,6 +18,8 @@
     {"name": "fx_fade", "binary": "fx_fade.bin", "size": 682, "sha256": "02cd62061dd8f0e2efdbd11e24744e189b4514db5b40a119ce389a3ed075f2f2",
      "sources": {"fx_fade.vert": "17f155ded05ad450de57e0cceec1b6d32db0a8ba7a14f270798abd2d026a656d", "fx_fade.frag": "d187a59faa2f31c6c7bb7ffa62e6a71b6f8f5245c1e030a7158986a8d33d5355"}},
     {"name": "post_final", "binary": "post_final.bin", "size": 830, "sha256": "3076cab1ac66797d3069170fd04110e5f1db19ee983fa8c2ebc4baf445b514b2",
-     "sources": {"fullscreen.vert": "ec4af5ca1025cf12a17ac82d23787863b984c5fd8b11a1a22ae55eb95c4a9a92", "post_final.frag": "ac35bada7de3df449f932897595b5bc7559f3d24d988db0ced36e1aa8b349611"}}
+     "sources": {"fullscreen.vert": "ec4af5ca1025cf12a17ac82d23787863b984c5fd8b11a1a22ae55eb95c4a9a92", "post_final.frag": "ac35bada7de3df449f932897595b5bc7559f3d24d988db0ced36e1aa8b349611"}},
+    {"name": "world_skinned", "binary": "world_skinned.bin", "size": 1758, "sha256": "6744bd162e99bc1717912515c32ac35e10876696828399c7bebc11b759d0f2fa",
+     "sources": {"world_skinned.vert": "aefa363da9c6204c8e246b7f9cc13dff744089fd5441919b779ae9f5fcbbd79f", "world_ffp.frag": "c20c66d203a28b3100a0a27eef3264a49eb7c4d76e52c2cf73d96a6de500f4a0"}}
   ]
 }
