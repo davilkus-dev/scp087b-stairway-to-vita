@@ -1266,16 +1266,15 @@ kept, the clip-space depth bias (item 8) is accepted. **Logo (items 15-16): the 
 shared logo and draw both labels as text; not built yet, scheduled in `TODO.md` ("Next batch"). **Mipmaps for the sign
 texture** are a post-port improvement over the original (plan §21, `TODO.md`), not part of the faithful port.
 
-## Proposed
-
 ### D-139 Collisions, picks, EntityVisible and EntityInView (M4 step 4.1)
-**Proposed** by the M4 worker on 2026-12-03; the owner has not run it on the Vita. As proposed, before the console test: the
+**Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 worker
+on 2026-12-03. As proposed, before the console test: the
 code is syntax-checked against the Vita headers and the vitaGL sources with the host clang, and the host maths and rules are
 tested (`tests/test_collision.py`, twin `tests/collision_port.py`); the real C++ was also compiled for the host and run by a
 throwaway harness that is not in the repository (D-110): 20000 random sweeps on the rooms of the test layout gave 0
 differences between the broad phase and a full scan, and its numbers are the golden values of the host test. Nothing was
 built for the Vita and nothing ran on it. It applies D-015, D-116, D-126, D-127, D-134 (item 3), D-135, D-136 and D-117. The
-owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#collision-picks-and-the-walker-m4-step-41-d-139-proposed).
+owner may change any item. Details: [ARCHITECTURE.md](ARCHITECTURE.md#collision-picks-and-the-walker-m4-step-41-d-139-accepted).
 No shader changed, so this step costs no bake round.
 
 1. **What is ported (`src/engine/collision`, `src/core/b3d_geom.h`).** `Collision` (`collision.cpp` "NEW VERSION":
@@ -1375,6 +1374,18 @@ walking along walls and around corners of many rooms and seeing no stuck or lost
 intermediates). The first console run should tell whether the walker slides along walls and over steps like the original
 player: any difference to the original's feel is a finding, not a tuning knob.
 
+**Hardware result and owner's choices (2026-12-03, Vita Slim, owner):** everything verified and works as intended: walking,
+sliding along walls, stairs, corners, sprint, the probes, Battery saver, pause/resume. `boot.log`: `COLLIDER: meshes=47
+without=2 triangles=30046 nodes=5159 bytes=1501028` (as the host numbers), no `FAIL`, no `nan`, `lim=0` throughout;
+`UpdateWorld` 61-210 us average per tick, at most 309 us (measured, Performance). **Item 6: the owner chose exactness**:
+picks and line-of-sight tests also test the floors the window hides (one box test each), so they see all floors as the
+original does; to be built in the step 4.1 follow-up (`TODO.md`). Items 7 (zero-area triangles) and 8 (float arithmetic)
+are accepted as proposed. Two bugs of the debug walker (not of the engine) were found and traced; they are in the same
+follow-up.
+
+## Proposed
+
+None at the moment (2026-12-03).
 
 ## Open — owner decides
 

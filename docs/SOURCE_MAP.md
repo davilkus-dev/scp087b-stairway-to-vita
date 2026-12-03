@@ -228,7 +228,7 @@ Facts the placement code and the debug fly-through rely on, checked against `gam
 - Port targets: `game/floor_placement` (placement), `game/floor_window.h` and `game/floor_stack` (window and culling, the
   plan §9 layers), `engine/scene/view_cull` (the culling rules), `debug/test_layout.h` (rooms per floor until M5).
 
-## Collision (M4 step 4.1, D-139 Proposed)
+## Collision (M4 step 4.1, D-139 accepted)
 
 What the game reaches, so that nothing unused is ported (grep over `game.bb`, line numbers as above):
 - `Collisions`: only the eight calls at 644-652 (the one at 516 is commented out). Methods 1 and 2, responses 2 and 3. Never method 3, response 1.
