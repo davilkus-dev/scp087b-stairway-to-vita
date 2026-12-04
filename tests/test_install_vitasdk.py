@@ -68,5 +68,19 @@ class TestApplyLayer(unittest.TestCase):
             self.apply([('usr/local/vitasdk/bin/l', '->etc/passwd')])
 
 
+class TestRedirect(unittest.TestCase):
+    def follow(self, old, new):
+        import urllib.request
+        req = urllib.request.Request(old, headers={'Authorization': 'Bearer t'})
+        out = iv._DropAuthOnRedirect().redirect_request(req, None, 307, 'x', {}, new)
+        return out.has_header('Authorization')
+
+    def test_token_dropped_on_other_host(self):
+        self.assertFalse(self.follow('https://registry-1.docker.io/v2/x/blobs/a', 'https://cdn.example.net/a?sig=1'))
+
+    def test_token_kept_on_same_host(self):
+        self.assertTrue(self.follow('https://registry-1.docker.io/v2/x/blobs/a', 'https://registry-1.docker.io/v2/x/blobs/b'))
+
+
 if __name__ == '__main__':
     unittest.main()

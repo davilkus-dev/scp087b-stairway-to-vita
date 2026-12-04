@@ -19,6 +19,7 @@ import shutil
 import sys
 import tarfile
 import tempfile
+import urllib.parse
 import urllib.request
 from pathlib import Path, PurePosixPath
 
@@ -35,9 +36,23 @@ class InstallError(Exception):
     pass
 
 
+class _DropAuthOnRedirect(urllib.request.HTTPRedirectHandler):
+    """Blob downloads redirect to a storage host with a signed URL; that host refuses (HTTP 400) a request that also
+    carries the registry's bearer token, so the token is sent only to the host it was issued for."""
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        new = super().redirect_request(req, fp, code, msg, headers, newurl)
+        if new is not None and urllib.parse.urlsplit(newurl).hostname != urllib.parse.urlsplit(req.full_url).hostname:
+            new.remove_header("Authorization")
+        return new
+
+
+_opener = urllib.request.build_opener(_DropAuthOnRedirect)
+
+
 def _get(url, headers=None):
     req = urllib.request.Request(url, headers=headers or {})
-    return urllib.request.urlopen(req, timeout=120)
+    return _opener.open(req, timeout=120)
 
 
 def token(image):
