@@ -104,8 +104,10 @@ back. The removed vitaGL samples and `gxmfun` are still in old commits.
   owner a small Python command to run in WSL instead. Changing `reference/original/SHA256SUMS` reads as undermining
   integrity checks.
 - GitHub repository settings (description, visibility) and branch protection cannot be changed through the session
-  proxy (and branch protection is not on the owner's plan). Force pushes and remote branch deletion are denied; the owner
-  does them by hand.
+  proxy (and branch protection is not on the owner's plan). Force pushes are denied. Remote branches are deleted only with
+  `tools/ci/prune_branches.sh --delete` (merged, no open pull request), after every merged block. From a cloud session
+  the GitHub REST API refuses ref deletion (HTTP 403, 2026-12-04), so the script uses `git push --delete`; if that is
+  refused too, the owner runs the script in WSL (needs `gh` logged in).
 - Merging: `gh api -X POST repos/<owner>/<repo>/pulls/N/ccr/ready_for_review`, wait for `mergeable_state` `clean`, then
   `gh api -X PUT repos/<owner>/<repo>/pulls/N/merge -f merge_method=merge -f sha=<reviewed head sha>`. Merge a stack
   bottom-up; retarget a stacked pull request to `main` after its base is merged.

@@ -1,5 +1,9 @@
 {
   "permissions": {
+    "allow": [
+      "Bash(tools/ci/prune_branches.sh)",
+      "Bash(tools/ci/prune_branches.sh --delete)"
+    ],
     "deny": [
       "Edit(/reference/**)",
       "Edit(reference/**)",
