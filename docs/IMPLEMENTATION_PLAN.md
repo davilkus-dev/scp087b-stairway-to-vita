@@ -695,8 +695,10 @@ allowed on that floor; otherwise it continues as the original would. Audio pause
   the text fading in from black); Start restarts, the enter button (after it was up once) quits; `RestartGame` resets what the original
   resets and keeps the rest; the RNG is not reseeded; no extra `Rand` (proven against the original text, D-143).
 - Intro (758–801) and the two endings (`ACT_ENDING`, `ACT_ENDING_2`) are ported as sequence
-  states (§5). Intro skippable by holding Cross for 1 s (prompt shown), only if the player has
-  seen it once or enabled Skip intro.
+  states (§5). **Intro skip (owner, 2026-12-04): both ways work, so players are not confused:** hold the
+  skip button for 1 s (a prompt with a filling bar), OR press it three times (after the first press a prompt
+  counts down the presses that remain). Only if the player has seen the intro once or enabled Skip intro.
+  Built in M6 step 6.5.
   **Step 5.4 (not built, not run; D-145):** the done screen and the intro (`intro_loop.h`), the first ending's white-out and the second
   ending's credits (`ending_loop.h`, sequences of passes on the original's clock, `sequence_clock.h`) are ported and proven against the original text;
   the skip by a held Cross and the saving of what the player has seen are M6 (no settings yet); the Russian voice needs the language switch of M6.
@@ -854,9 +856,10 @@ Compared with the original PC game:
 - Display gamma calibration on first launch.
 - Russian voices and texts in the same build with automatic detection.
 - System e-manual, update history, LiveArea (done).
-- Hold-to-skip intro, volume sliders, battery saver mode.
-- Debug builds: performance overlay (frame, tick, GPU time, CDRAM/RAM use), event/floor
-  inspector, fixed-seed start — never in release builds.
+- Intro skip by holding or by pressing three times (§15.5), volume sliders, battery saver mode.
+- Developer tools stay in the shipped game behind a hidden debug menu (D-146, M6 step 6.3):
+  performance overlay (frame, tick, GPU time, CDRAM/RAM use), event/floor inspector, fixed seed,
+  noclip, the test views.
 
 ---
 
@@ -970,6 +973,22 @@ each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only 
 | 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `TeleportToFloor` as a proven template, the enemy handles (`HandlePool`), `Animate2` call sites, debug spawner and kill chords. **Status:** passed on the Vita (2026-12-04, in the combined test), merged (PR 43); D-143 accepted |
 | 5.3 | The small floor events (38 pairs of files in `game/events/`, listed in ARCHITECTURE): every Case of PROCEED, RADIO2-4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN..RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1-3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP and SUDDEN_ATTACK, part A and part B, as templates over a host, proven against the original text of `UpdateFloors` (`tests/test_events_53.py`); debug chords Select + R + the D-pad force an event on the floor below the player. **Status:** passed on the Vita (2026-12-04), merged (PR 46); D-144 accepted |
 | 5.4 | The set pieces: elevators, transition, big stairs, illusions, the two endings, the intro sequence, the progress hook, debug tools (Select + L / R + a face button). **Status:** passed on the Vita (2026-12-04), merged (PR 45, combined with 5.3); D-145 accepted |
+
+### M6 worker steps (approved by the owner 2026-12-04)
+
+One worker session and one pull request per step; all critical (UI, input, boot, save data), so the owner tests each on
+the Vita before it is merged. Steps of the same wave run in parallel; a wave starts after the previous one is merged.
+
+| Wave | Step | Content |
+|---|---|---|
+| 1 | 6.1 | App flow and UI toolkit: the app states (boot, main menu, loading, intro, run, pause, death, credits) and their transitions (the pause screen's Quit and the end of the credits go to the menu); one menu toolkit (list, button, toggle, slider, confirmation dialog, button-prompt icons, D-pad/left-stick navigation, the system's enter button, optional touch in menus only, D-113); the menu font (Latin + Cyrillic, two sizes); menu strings through the EN/RU string table with a build check for missing keys; a placeholder menu that proves the flow. |
+| 1 | 6.2 | Save data (D-114, §19): the system save data API in the platform layer, A/B slots with CRC, the fixed versioned layout, write on change only, defaults plus one system dialog on a damaged or missing save; 5.4's progress hook (sections unlocked, endings and intro seen). No UI. |
+| 2 | 6.3 | Debug menu (D-146): hidden by default, a four-button combination opens it and a two-button one hides it (proposed to the owner, clear of PSVShell); overlays and modes (noclip, floor/seed/section, event force and milestones, enemy spawner, test views) replace the Select chords and the always-on debug text; fix the skinning view placing models in walls. |
+| 2 | 6.4 | Main menu and section selector (§15.1-15.2): Play, Multiplayer (disabled, D-104), Settings, Credits/licences, Manual (system e-manual); placeholder art and music until the owner's; locked sections as "???" from the progress, Play -> loading -> intro (upper) -> run. |
+| 2 | 6.5 | Settings and the pause menu (§15.3-15.4): every row applied at once and saved; language shown disabled in the pause screen; pause menu Resume / Settings / Controls / Quit to menu (confirm); the intro skip by holding OR pressing three times (§15.5). |
+| 3 | 6.6 | Language switch and the boot sequence (§16, TODO "Boot sequence"): automatic language, switch from the main menu (strings, menu images, `ru.pak`, the sound bank: the Russian intro voice, radio and ambients); first image under 1 s, prerequisite checks with system dialogs, splashes (Davilkus Games, the credits card), loading progress, suspend-safe at every step; first-playthrough control hints (D-105). |
+
+Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.
 
 ## 23. Verification
 

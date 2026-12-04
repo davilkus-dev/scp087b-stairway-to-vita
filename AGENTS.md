@@ -133,6 +133,10 @@ or re-describing the pull request, and the fixes and checks the maintainer asks 
   every message interrupts it. Collect small questions into one message, do not resend the same question, and
   do not send progress updates. Small choices you can settle yourself go into the pull request's "choices the
   docs do not settle", not into a message.
+- **Subagents for easy tasks.** You may launch Haiku 5.5 subagents at high effort (the Agent tool) for easy,
+  well-defined pieces of your step (a search, a mechanical edit, a small test, a docs table). Brief them fully,
+  keep them inside the same rules, and **verify everything they return yourself** (read the diff, run the
+  checks) before you commit it; you stay responsible for the result.
 - **Never message or ask the owner.** The owner reads your chat: write your progress and reports there for
   them to see, but direct every question and request to the maintainer session.
 
