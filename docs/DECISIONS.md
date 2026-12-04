@@ -1918,6 +1918,18 @@ KillTimer = 1), checked right after `UpdateFloors` / `UpdateGlimpses` where the 
 `game.bb:4896`), a debug aid so that the owner sees the kill before the events exist; it goes when 5.3 and 5.4 are in. The debug lines show the enemy count, the preset, `killtimer`, `restarts` and the first six
 enemies (handle, position, distance, speed, animation time, turning, SEES, `*` for `CurrEnemy`).
 
+**10b. Console findings (owner's first run, relayed by the maintainer).** The run was mostly fine: no `GAME: FAIL`, `entities=` after the restarts
+340 + glimpses (no leak). (1) About half of the spawned enemies fell through the floor: the spawner placed the collider at `EntityY(collider) - 0.5`,
+and the player's collider stands 0.724 above the floor, so the enemy's ellipsoid (y radius 0.5) started 0.276 inside it, where Blitz's sweep ignores the
+plane (`collision.cpp:205`). Fixed in the debug spawner only (`CreateEnemy` and `UpdateEnemies` are the original's): a `LinePick` straight down from
+`FloorY + 0.5` (`FloorY = -1-(PlayerFloor-1)*2`, game.bb:2893) over the spawn point, collider at `PickedY + 0.5 + 0.01` (CreateEnemy adds 0.2 itself), on a
+miss `FloorY - 0.5` as the events use; the log line names the height used. (2) One simulation stall of about 2.8 s (`late_ticks=4 dropped_ticks=167` in
+platform.log) is not explained: the code of the restart path has nothing that costs seconds (the entity allocation scans 1024 slots, `FloorStack::Find` is
+linear over 168 floors, the sign layout is one glyph list per floor; no file read and no GPU wait on the simulation thread). Timing diagnostics were added so the
+next run shows it: `GAME: restart #n took <ms> ms (free, CreateMap, glimpses, scene)` and `GAME: slow tick <ms> ms at tick <n> (state: alive|dying|death
+screen|restart, enemies n)` for every tick over 50 ms (20 lines per run). Not changed: the three `EntityVisible` calls per enemy per tick are the original's
+(each is a pick over all floors); caching them is a logic speed-up for the optimisation pass (D-126).
+
 **11. Not done here (steps 5.3 and 5.4).** No event handler file was filled; `src/game/events/` is untouched. The enemy variables the events need
 (`CurrEnemy`, `EnemyMental`, ..., `DO_ANIMATION`) and `CreateEnemy`, `DeleteEnemy`, `EnemyOf`, `CreateObject`, `TeleportToFloor` are ready.
 

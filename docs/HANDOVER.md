@@ -123,8 +123,10 @@ D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 3
 (PENDING_REVIEW). **Now: M5, the game logic** (plan §22: 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor
 events, 5.4 set pieces/endings/intro; 5.3 and 5.4 in parallel after 5.2). 5.1 (D-142, accepted) passed on the Vita and is
 merged: the game boots into a generated run; 5.2 is with a worker.
-Note for M5: the respawn pick at `game.bb:5467-5468` keeps `PickedY + 0.5` and the original's commented-out `ResetEntity`
-(the debug walker uses +1.0, D-139 step 4.1b, which is not the game). A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+Note: the respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer branch,
+never taken in solo (found by the 5.2 worker; ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the
+game. 5.2 (enemies, glimpses, death, restart; D-143 Proposed) is merged UNTESTED at the owner's request (PENDING_REVIEW); 5.3
+and 5.4 are with two parallel workers. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,
