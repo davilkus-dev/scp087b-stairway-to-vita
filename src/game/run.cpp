@@ -796,6 +796,7 @@ void Run::Tick(const GameInput &input) {
     Impl &d = *impl_;
     d.restartedThisTick = false;
     const collision::Stats picksBefore = d.world->PeekStats();
+    const audio::EngineStats audioBefore = d.audio.Active() ? d.audio.Engine()->Stats() : audio::EngineStats{};
     const std::uint64_t t0 = platform::MonotonicMicros();
     d.Tick(input);
     const std::uint64_t us = platform::MonotonicMicros() - t0;
@@ -816,6 +817,19 @@ void Run::Tick(const GameInput &input) {
                 now.visibilityTests - picksBefore.visibilityTests, now.picks - picksBefore.picks,
                 static_cast<double>(now.pickMicros - picksBefore.pickMicros) / 1000.0,
                 now.pickBoxTests - picksBefore.pickBoxTests, now.pickCandidates - picksBefore.pickCandidates);
+            // step 5.3 (console finding: one core at 100% during BLUR): the audio side of this tick. The calls are the
+            // plays this tick asked for (PlaySound, PlaySoundAt, EmitSound); refused and noSlot are the plays the
+            // engine could not start; failed are the ones the mixer gave no voice (counted so far, not per tick); the
+            // ring high-water mark is the most commands that ever waited at once
+            if (d.audio.Active()) {
+                const audio::EngineStats a = d.audio.Engine()->Stats();
+                d.log.Write(
+                    "GAME: slow tick audio: %u plays this tick, refused %u (+%u), no slot %u (+%u), voices failed "
+                    "%u (+%u), voices playing %u (mixed %u), command ring high-water %u of %u",
+                    a.plays - audioBefore.plays, a.refused, a.refused - audioBefore.refused, a.noSlot,
+                    a.noSlot - audioBefore.noSlot, a.playFailed, a.playFailed - audioBefore.playFailed, a.voices,
+                    a.activeVoices, a.queue.highWater, static_cast<unsigned>(audio::CommandQueue::kCapacity));
+            }
         } else if (d.slowTicksLogged == 20) {
             ++d.slowTicksLogged;
             d.log.Write("GAME: slow tick lines stop here (20 per run)");
