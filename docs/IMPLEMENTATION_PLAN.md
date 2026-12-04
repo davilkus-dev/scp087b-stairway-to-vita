@@ -863,6 +863,11 @@ Compared with the original PC game:
 button three times with a countdown prompt, and saving between floors with a save icon, two alternating
 files and deletion on death. Details and open questions: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later).
 
+**Distance cut-off for line-of-sight checks (owner, 2026-12-04).** `EntityVisible` between two entities further apart than
+the longest distance across one floor (start point to the opposite end point) answers "not visible" without geometry tests, so
+a far-away or fallen enemy cannot make the visibility checks expensive (step 5.3 found 51-57 ms ticks). A logic change: its own
+decision and the owner's test, after the port. Details: [TODO.md](TODO.md) post-port item 5.
+
 **Blur must not build up during the pause (owner, 2026-12-03).** In the original the pause loop (`game.bb:887-934`) calls `UpdateBlur(0.97)`
 on every pass (891) and sets `BlurTimer = 250` (892), so the longer the pause lasts the stronger the blur, and on resume it is very heavy and
 fades back over time (1285-1302). The port copies that. A post-port improvement: hold or reset the blur power on pause and resume. Presentation

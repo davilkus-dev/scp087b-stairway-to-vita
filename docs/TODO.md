@@ -122,6 +122,14 @@ decision entry and the owner's test. Listed also in plan §21.
    `UpdateBlur(0.7+(BlurTimer/1000.0))` while `BlurTimer` counts down from 250 (1295-1297) and ends with `UpdateBlur(0.4)` at 0 (1299-1300).
    Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
    tested by the owner after the port, with its own decision entry. Plan §21.
+5. **Distance cut-off for the line-of-sight checks (owner, 2026-12-04).** Found while testing step 5.3: an enemy that ends up far
+   from the player (the debug force put BLUR's eyekiller outside the building, where it fell forever) makes every tick's
+   `EntityVisible(enemy\collider, camera)` (`game.bb:1975, 1981, 1985`) test an ever longer, unobstructed line against every floor
+   (all 168, hidden ones included, D-139 item 6): 51-57 ms per tick instead of 16.7. Improvement: before the geometry test, if the
+   distance between the two entities is greater than the longest distance across one floor (from a floor's start point to the
+   opposite end point), skip the geometry checks and answer "not visible". This changes a logic result where the original could
+   see further (long open sight lines, e.g. the big rooms or the endings), so it is a post-port change with its own decision
+   entry, the exact distance measured from the rooms, and the owner's test. Plan §21.
 
 ## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 accepted, passed on the Vita)
 Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); plus a fixed **press
