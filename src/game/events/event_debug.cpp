@@ -50,6 +50,23 @@ constexpr DebugEvent kEvents[kDebugEventCount] = {
 
 } // namespace
 
+EventRule RuleOf(int act) {
+    switch (act) {
+    case ACT_SPIDER:     // 2395: Rand(52/2,90/2)*2
+    case ACT_UNKNOWN:    // 2441
+    case ACT_BROKENROOM: // 2448
+    case ACT_GORIGHT:    // 2455
+    case ACT_BLUR:       // 2475: `temp Mod 2 = 1` repeats
+        return {Parity::Even, false};
+    case ACT_HALLWAYTRAP: // 2513: even(Rand(142,146))
+        return {Parity::Even, true};
+    case ACT_TRICK3: // 2521: even(Rand(151,154))+1
+        return {Parity::Odd, true};
+    default:
+        return {Parity::Any, false};
+    }
+}
+
 const DebugEvent &DebugEventAt(int index) {
     const int n = ((index % kDebugEventCount) + kDebugEventCount) % kDebugEventCount;
     return kEvents[n];
@@ -58,17 +75,28 @@ const DebugEvent &DebugEventAt(int index) {
 ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
     ForcedEvent out;
     const DebugEvent &ev = DebugEventAt(index);
+    const EventRule rule = RuleOf(ev.act);
+    // The nearest floor below the player that CreateMap could give this event: PlayerFloor + 2 or + 3 for the parity.
     int f = playerFloor + 2;
-    int landing = playerFloor + 1;
+    if ((rule.parity == Parity::Even && f % 2 != 0) || (rule.parity == Parity::Odd && f % 2 == 0)) {
+        ++f;
+    }
+    int landing = f - 1;
     if (ev.act == ACT_PROCEED) {
         f = 1; // `FloorTimer(1)` of the opening: it counts down while the player is on floor 1
         landing = 1;
     }
     out.eventFloor = f;
     out.landingFloor = landing;
+    const bool playerInSecond = playerFloor >= 139;
+    if (ev.act != ACT_PROCEED && rule.secondArea != playerInSecond) {
+        out.why = rule.secondArea ? "is a second-area event: start that section first (Select + Square)"
+                                  : "is a first-area event: it is not forced in the second area";
+        return out;
+    }
     if (f < 1 || f > kFloorAmount || landing < 0 || plan.floors[landing].room == Room::None ||
         plan.floors[f].room == Room::None) {
-        out.why = "there is no floor below the player to put it on";
+        out.why = "has no floor of the right parity below the player";
         return out;
     }
     if (ev.act != ACT_PROCEED) {

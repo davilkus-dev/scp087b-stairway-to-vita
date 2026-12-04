@@ -89,7 +89,7 @@ struct Run::Impl {
     // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
     // touch)
     int enemyPreset = 0;
-    int forcedEvent = 0; // step 5.3: the event Select + L + Up forces (an index of game/events/event_debug.h)
+    int forcedEvent = 0; // step 5.3: the event Select + R + Up forces (an index of game/events/event_debug.h)
     // timing diagnostics (console finding of step 5.2: one simulation stall of 2.8 s): the phases of a RestartGame in
     // microseconds, and the slow ticks (over 50 ms) of the run
     std::uint64_t restartT0 = 0;
@@ -795,6 +795,7 @@ void Run::Tick(const GameInput &input) {
     }
     Impl &d = *impl_;
     d.restartedThisTick = false;
+    const collision::Stats picksBefore = d.world->PeekStats();
     const std::uint64_t t0 = platform::MonotonicMicros();
     d.Tick(input);
     const std::uint64_t us = platform::MonotonicMicros() - t0;
@@ -805,8 +806,16 @@ void Run::Tick(const GameInput &input) {
                                 : d.state.DeathScreen   ? "death screen"
                                 : d.state.KillTimer > 0 ? "dying"
                                                         : "alive";
-            d.log.Write("GAME: slow tick %.1f ms at tick %u (state: %s, enemies %d)", static_cast<double>(us) / 1000.0,
-                        static_cast<unsigned>(d.ticks), state, d.state.enemies.Size());
+            // step 5.3: what the picks cost in this tick (EntityVisible and LinePick calls, their time, the box tests
+            // and the candidates that reached a mesh)
+            const collision::Stats &now = d.world->PeekStats();
+            d.log.Write(
+                "GAME: slow tick %.1f ms at tick %u (state: %s, enemies %d; picks: %u EntityVisible + %u LinePick = "
+                "%.1f ms, %u box tests, %u candidates)",
+                static_cast<double>(us) / 1000.0, static_cast<unsigned>(d.ticks), state, d.state.enemies.Size(),
+                now.visibilityTests - picksBefore.visibilityTests, now.picks - picksBefore.picks,
+                static_cast<double>(now.pickMicros - picksBefore.pickMicros) / 1000.0,
+                now.pickBoxTests - picksBefore.pickBoxTests, now.pickCandidates - picksBefore.pickCandidates);
         } else if (d.slowTicksLogged == 20) {
             ++d.slowTicksLogged;
             d.log.Write("GAME: slow tick lines stop here (20 per run)");

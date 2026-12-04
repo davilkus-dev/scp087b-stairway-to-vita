@@ -75,7 +75,7 @@ class Run {
     void DebugSpawnEnemy();
     void DebugKill();
     const char *DebugEnemyPresetName() const;
-    // Step 5.3: Select + L + Left / Right choose one of the 38 small floor events, Select + L + Up forces it on the
+    // Step 5.3: Select + R + Left / Right choose one of the 38 small floor events, Select + R + Up forces it on the
     // floor below the player and goes there (game/events/event_debug.h).
     void DebugNextEvent(int step);
     void DebugForceEvent();

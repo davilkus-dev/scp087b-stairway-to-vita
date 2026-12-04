@@ -22,6 +22,8 @@ void ActTrick1PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
     [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    // ORIGINAL-BUG(OB-022): the trigger spheres below (radius 0.25 at FloorY-0.5) leave a disc of radius 0.11 in the
+    // plane
     if (s.FloorTimer(PlayerFloor) == 1) {
         if (env.even) { // parillinen
             if (Distance2(s, h, static_cast<float>(StartX) - 1.5f, FloorY - 0.5f, FloorZ - 5.0f) < 0.25f) {

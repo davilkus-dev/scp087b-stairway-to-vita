@@ -16,11 +16,11 @@
 //                                 charge, eyekiller, clothwander, unknown, REMOVE ALL); R = spawn the preset 2.5 units
 //                                 in front of the player (or remove every enemy); Start = kill the player
 //                                 (KillTimer = max(1, KillTimer), the fall death's own line)
-//         Select + L + Left / Right / Up  (M5 step 5.3) Left / Right = the previous / next of the 38 small floor
+//         Select + R + Left / Right / Up  (M5 step 5.3) Left / Right = the previous / next of the 38 small floor
 //         events,
 //                                 Up = force it on the floor below the player (FloorActions, FloorTimer and the room
 //                                 of that floor as CreateMap makes them) and teleport to the floor above it. With L
-//                                 held the D-pad does not jump floors, and L alone (step 5.2's preset) acts when L is
+//                                 held the D-pad does not jump floors, and R alone (step 5.2's spawn) acts when R is
 //                                 let go
 //         L + R + Triangle        to the RENDER TEST mode (and back)
 //   TEST mode: the M3 / M4 test scene below with all its views (free camera, fly-through, sign view R + Select, WALK

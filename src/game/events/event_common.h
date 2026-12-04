@@ -30,13 +30,14 @@ template <class S, class H> inline float DistanceTo(S &s, H &h, const Enemy &e) 
     return Distance2(s, h, h.EntityX(e.collider), h.EntityY(e.collider), h.EntityZ(e.collider));
 }
 
-// The enemy an object variable names (`CurrEnemy\field`). Blitz stops the program when the variable is Null or points
-// at a deleted object ("Object does not exist"); here the caller gets nullptr, the host logs the source line (once) and
-// the caller skips the statement (D-144 item 1). `line` is the game.bb line of the access.
+// DEVIATION(D-144): the skip below. Blitz stops the program on a field of Null; the port skips the statement and logs
+// it. The enemy an object variable names (`CurrEnemy\field`). Blitz stops the program when the variable is Null or
+// points at a deleted object ("Object does not exist"); here the caller gets nullptr, the host logs the source line
+// (once) and the caller skips the statement (D-144 item 1). `line` is the game.bb line of the access.
 template <class S, class H> inline Enemy *Obj(S &s, H &h, int handle, int line) {
     Enemy *e = s.enemies.Get(handle);
     if (e == nullptr) {
-        h.NullObject(line);
+        h.NullObject(line); // DEVIATION(D-144): skipped, not stopped
     }
     return e;
 }

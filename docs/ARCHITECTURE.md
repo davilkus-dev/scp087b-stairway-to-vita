@@ -838,11 +838,11 @@ tick, a `STATE` line every 25 ticks with the Globals, every enemy's fields, the 
 (`small_events_host.cpp`, `resources.cpp`) and the objects: inputs or one trace line each. The enemies' movement (`UpdateEnemies`, 5.2) is not run between the ticks: the script puts enemies
 and the player where the Case under test needs them.
 
-**Debug chords** (RUN mode, Select held): **Select + L + Left / Right** the previous / next of the 38 events (the HUD line `EVENT to force:` shows it), **Select + L + Up** forces it on the
+**Debug chords** (RUN mode, Select held): **Select + R + Left / Right** the previous / next of the 38 events (the HUD line `EVENT to force:` shows it), **Select + R + Up** forces it on the
 floor below the player and goes there: `FloorActions` / `FloorTimer` of floor PlayerFloor + 2 as CreateMap writes them, the room of floor PlayerFloor + 1 as `CreateMap` picks it for that event
 (the floors are rebuilt when the room changes: a second or so), the other event of that landing floor cleared, then `TeleportToFloor(PlayerFloor + 1)`, one flight above the event. PROCEED lives
-on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section with Select + Square). With L held the D-pad does not jump floors, so **L alone (step 5.2's
-enemy preset) now acts when L is let go**, unless a D-pad direction was pressed while it was held. Nothing else changed: R, Start, the face buttons, L + R + Triangle.
+on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section with Select + Square). With R held the D-pad does not jump floors, so **R alone (step 5.2's
+enemy spawn) now acts when R is let go**, unless a D-pad direction was pressed while it was held. Nothing else changed: L (the preset) is as 5.2 had it. Select + L / R + face buttons stay free (step 5.4). Select + L + D-pad is PSVShell's on the owner's console, so these chords are on R. The event goes on PlayerFloor + 2, or + 3 when CreateMap gives the event only even (SPIDER, UNKNOWN, BROKENROOM, GORIGHT, BLUR, HALLWAYTRAP) or odd (TRICK3) floors; a first-area event is refused in the second area and the other way round.
 
 ## Mapping from the original
 

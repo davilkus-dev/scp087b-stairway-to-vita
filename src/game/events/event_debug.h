@@ -1,6 +1,6 @@
 #pragma once
 
-// DEBUG tools of M5 step 5.3 (RUN mode, Select + L + the D-pad): force one of the small floor events on the floor below
+// DEBUG tools of M5 step 5.3 (RUN mode, Select + R + the D-pad): force one of the small floor events on the floor below
 // the player, so that the owner can try each one without searching a map for it. Plain C++ over the MapPlan, no scene:
 // tests/test_events_53.py compiles it with generation.cpp and checks the table against what CreateMap makes.
 //
@@ -33,6 +33,17 @@ struct ForcedEvent {
     bool roomChanged = false;
     Room oldRoom = Room::None, newRoom = Room::None;
 };
+
+// Where CreateMap can put an event (game.bb:2293-2535): the parity of its floor and the area. The Cases place things
+// with coordinates written for that parity (ACT_BLUR creates the eyekiller at (1.55, FloorY+0.8, -15.45) on both
+// branches), so an event on the other parity is built outside its room. Other ranges of CreateMap (e.g. floors 52..90)
+// are not enforced: no Case reads the floor number except through its parity and FloorY.
+enum class Parity { Any, Even, Odd };
+struct EventRule {
+    Parity parity;
+    bool secondArea; // floors 141..170 (second area) instead of 8..135 (first area)
+};
+EventRule RuleOf(int act);
 
 // Writes the event into `plan` for a player on `playerFloor`: FloorActions / FloorTimer of f, FloorActions / FloorTimer
 // of f-1 cleared (that floor's own event would not match the room), the room of f-1. The caller rebuilds the floors

@@ -512,6 +512,7 @@ int main() {
     for (int k = 0; k < kDebugEventCount; ++k) {
         const DebugEvent &e = DebugEventAt(k);
         std::printf("T %s %d %d %s\n", e.name, e.act, e.timer, R(e.room));
+        std::printf("R %d %d %d\n", e.act, static_cast<int>(RuleOf(e.act).parity), RuleOf(e.act).secondArea ? 1 : 0);
     }
     for (int sec = 0; sec < 3; ++sec) {
         for (int seed = 1; seed <= 80; ++seed) {
@@ -528,7 +529,7 @@ int main() {
     CreateMap(*new core::blitz::Random(), Section::Upper, plan);
     for (int k = 0; k < kDebugEventCount; ++k) {
         copy_ = plan;
-        const int player = 20;
+        const int player = RuleOf(DebugEventAt(k).act).secondArea ? 150 : 20;
         const ForcedEvent f = ForceEventOnPlan(copy_, player, k);
         std::printf("F %d ok=%d f=%d landing=%d changed=%d act=%d timer=%d landact=%d landtimer=%d room=%s old=%s\n", k, f.ok,
                     f.eventFloor, f.landingFloor, f.roomChanged, copy_.floorActions[f.eventFloor],
@@ -564,6 +565,7 @@ class DebugTable53(unittest.TestCase):
         for _, name, act, timer, room in table:
             self.assertEqual(int(act), ACT[name], name)
             by_act[int(act)] = (name, int(timer), room)
+        rules = {int(l.split()[1]): (int(l.split()[2]), int(l.split()[3])) for l in out if l.startswith('R ')}
         seen = {}
         for l in out:
             if not l.startswith('M '):
@@ -573,6 +575,9 @@ class DebugTable53(unittest.TestCase):
                 continue
             name, t0, expect_room = by_act[int(act)]
             seen[name] = seen.get(name, 0) + 1
+            parity, second = rules[int(act)]
+            self.assertTrue(parity == 0 or (int(floor) % 2 == (0 if parity == 1 else 1)), f'{name} on floor {floor}: parity rule')
+            self.assertEqual(int(floor) >= 139, second == 1, f'{name} on floor {floor}: area rule')
             if name in ('RADIO2', 'RADIO3', 'RADIO4'):
                 self.assertTrue(1 <= int(timer) <= 150, f'{name} timer {timer}')
             elif name == 'FLASH':
@@ -594,10 +599,15 @@ class DebugTable53(unittest.TestCase):
             d = forced[k]
             self.assertEqual(d['ok'], '1', name)
             self.assertEqual(int(d['act']), ACT[name], name)
+            parity, second = rules[ACT[name]]
             if name == 'PROCEED':
                 self.assertEqual((d['f'], d['landing']), ('1', '1'))
             else:
-                self.assertEqual((int(d['f']), int(d['landing'])), (22, 21), name)
+                f = int(d['f'])
+                self.assertEqual(int(d['landing']), f - 1, name)
+                self.assertIn(f, (152, 153) if second else (22, 23), name)
+                if parity:
+                    self.assertEqual(f % 2, 0 if parity == 1 else 1, f'{name}: parity of the forced floor')
                 self.assertEqual((d['landact'], d['landtimer']), ('0', '0'), name)
             if by_act[ACT[name]][2] != '-' and name != 'PROCEED':
                 self.assertEqual(d['room'], by_act[ACT[name]][2], name)
