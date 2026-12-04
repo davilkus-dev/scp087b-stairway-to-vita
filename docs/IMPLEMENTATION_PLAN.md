@@ -917,7 +917,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
 | M4 | Engine physics, animation, audio | Ported collisions, picks, `EntityInView`, animation + GPU skinning, engine audio (SoLoud). **Done 2026-12-03** (steps 4.1-4.3, all passed on a Vita Slim; D-139, D-140, D-141). |
 | M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below. **Done 2026-12-04** (all steps passed on a Vita Slim; D-142 to D-145). |
-| M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
+| M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data; **the debug menu (D-146)**: all developer tools stay in the game, hidden by default, enabled by a four-button and disabled by a two-button combination, one menu for overlays and modes (noclip, floor jump, event force, enemy spawner, test views) instead of the Select chords and the always-on debug text; fix the skinning view placing models in the walls |
 | M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
 | M8 | Release candidate | Full playthroughs EN/RU on hardware in both power modes; credits and licences complete |
 
@@ -941,7 +941,7 @@ owner's Vita by the Shader Baker (D-101), so each new or changed shader costs a 
 | 3.6 | Floor signs (§10): shared `sign.jpg`, `CreateCube` UVs, Pretext glyph quads with `sign_text`, exact fog; also the Vita pause / death prompts (Start symbol) and the logo check. **Status:** passed on the Vita (2026-12-03), merged; D-138 accepted. The shared logo with text labels is approved and left in TODO |
 
 Not in M3: collisions, picks, `EntityInView` and animation (M4); generation and game logic (M5);
-menus and settings (M6). The M3 test camera is a debug free camera, removed later.
+menus and settings (M6). The M3 test camera is a debug free camera; it stays in the game behind the debug menu (D-146).
 
 ### M4 worker steps (agreed with the owner 2026-12-03)
 

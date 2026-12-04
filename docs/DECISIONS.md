@@ -2089,6 +2089,27 @@ CreateMap), then retested in the combined build of steps 5.3 + 5.4 (PR 45) after
 the event's parity and area, the chords moved off PSVShell's Select + L + Up/Down, OB-022 for TRICK1/2's trigger): everything
 passes. The owner accepted D-144.
 
+### D-146 Developer tools stay in the game, hidden behind a debug menu (owner, 2026-12-04)
+**Accepted by the owner on 2026-12-04** (decided and accepted at once; built in M6).
+1. **Keep every development and debug tool in the shipped game**, nothing stripped at release: the run's debug tools of M5
+   (floor jump, seed, section, enemy spawner, event force and milestones for every event, endings, intro), the render test,
+   WALK mode, the sign view, the 2D page, the sound page, and the GPU-skinning view that places every enemy model with each of
+   its textures (the M4 step 4.2 animation view). This replaces the earlier plan to remove the debug tools at release
+   (plan §22 note, D-142 item 15).
+2. **Fix the skinning view**: it placed models inside the walls. Place each model on the floor surface (pick down, as the
+   M5 step 5.2 spawner does) and clear of walls.
+3. **Restore noclip**: a free-flying camera mode inside the real run (no collision, no gravity), toggled from the debug menu.
+4. **A debug menu** replaces the current chord system and the always-on debug text: one screen to switch overlays on and
+   off (the HUD lines, stats, pick and audio counters, input values) and to pick the tool or mode needed (noclip, floor
+   jump, event force, enemy spawner, the test views). It must be more convenient than the current Select chords.
+5. **Hidden by default.** A normal player sees nothing of it. A **four-button combination held together** enables debug
+   mode (and opens the menu); a **two-button combination** disables it again and hides everything. The exact buttons are
+   chosen in M6 and shown to the owner; they must not collide with the game's controls (D-105), the system (PS button,
+   PSVShell's Select + L + Up/Down and similar overlays) or each other. Debug state is not saved by default (a fresh launch
+   starts hidden), unless the owner decides otherwise in M6.
+6. **No effect on the game when hidden**: no debug drawing, no extra logging beyond the normal boot and error lines, and the
+   game logic untouched (D-126); the tools only act when debug mode is on.
+
 ## Proposed
 
 None at the moment (2026-12-04).
