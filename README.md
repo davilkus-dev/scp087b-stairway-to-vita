@@ -31,6 +31,7 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `./build.sh` | RelWithDebInfo build → `build/vita/` (`game.vpk`, `eboot.bin`, unstripped `game.elf`). The game target first runs the asset pipeline into `build/vita/assets/` (cached: `[OK] assets up to date` when nothing changed). The probe targets do not |
 | `./build.sh --release` / `--debug` | `build/vita-release/` / `build/vita-debug/` |
 | `./build.sh --clean` | Delete the preset's build folder first (the converted assets are rebuilt too) |
+| `tools/ci/check.sh` | Every check in one go (reference checksums, tool tests, asset inventory, clean build, no project warnings); GitHub Actions runs it on each pull request and push to `main` and keeps the VPK as artifact `game-vpk` (D-147). `bash tools/ci/cloud_setup.sh` prepares a cloud session (pinned VitaSDK) |
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
 | `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline and its cache, converters, the pack reader's rules; about 120 s) |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
