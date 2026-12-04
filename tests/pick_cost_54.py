@@ -83,6 +83,11 @@ static void Case(const char *name, Section sec, std::uint32_t seed, int act, int
                 RoomName(plan.floors[f - 1].room), f, plan.floors[f].room == Room::None ? "-" : RoomName(plan.floors[f].room));
     Build(f);
     Measure("initial wanderer positions", f, kWander, 4, 0.0f);
+    for (int k = 0; k < 4; ++k) {   // ground under each: a LinePick down from where CreateEnemy puts it (FloorY - 0.5 + 0.2)
+        const float y0 = FloorYOf(f) - 0.5f + 0.2f;
+        const bool hit = world->LinePick(kWander[k][0], y0, kWander[k][1], 0.0f, -8.0f, 0.0f) != scene::kNoEntity;
+        std::printf("   wanderer %d at (%.1f, %.1f): ground %s\n", k + 1, (double)kWander[k][0], (double)kWander[k][1], hit ? "yes" : "NONE (falls)");
+    }
     char tag[96];
     for (float dy : {-2.0f, -6.0f, -12.0f, -26.0f, -52.0f}) {
         std::snprintf(tag, sizeof tag, "the 4 fallen %.0f below (no ground)", (double)-dy);
