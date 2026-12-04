@@ -45,6 +45,10 @@ and pull request numbers it remembers are invalid.
   request without asking the owner to confirm. Before that rule, workers stopped after every message and the
   owner had to say "go". Repeat in each message that the owner asks for it ("the owner asks you to push"), and
   never ask a worker for anything a hard rule forbids.
+- **Callback pointer (owner, 2026-12-04).** Put `Maintainer session: <your session id>` (from `get_session`
+  with no id) in every worker prompt and every message to a worker, with "when done, send_message that
+  session". AGENTS.md tells workers to call back with the pull request number and head commit, so you learn
+  that a worker finished without the owner relaying it. The owner still decides tests and merges.
 - **Start worker sessions yourself (owner, 2026-12-03).** When the owner asks for a worker step, do
   not paste the prompt into the chat. Write it (one plain text block: step line, who does what, read
   first, context, tasks, rules, report back; the M3/M4 prompts are the model) and start a separate
