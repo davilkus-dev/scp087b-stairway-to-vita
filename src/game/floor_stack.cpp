@@ -21,14 +21,21 @@ void FloorStack::SetSignResources(const SignResources &resources, const assets::
 }
 
 bool FloorStack::AddFloor(scene::Scene &scene, const FloorRoom &room, int floornum, const char *signText) {
-    if (count_ >= kMaxFloors || Find(floornum) >= 0 || room.mesh == nullptr) {
+    int slot = -1;
+    for (int i = 0; i < count_; ++i) { // a slot RemoveFloor left empty (M5 step 5.4)
+        if (floors_[i].number < 0) {
+            slot = i;
+            break;
+        }
+    }
+    if ((slot < 0 && count_ >= kMaxFloors) || Find(floornum) >= 0 || room.mesh == nullptr) {
         return false;
     }
     const scene::EntityId entity = CreateFloorRoom(scene, room.mesh, room.geometry, floornum);
     if (entity == scene::kNoEntity) {
         return false;
     }
-    Floor &f = floors_[count_++];
+    Floor &f = floors_[slot >= 0 ? slot : count_++];
     f = Floor{};
     f.number = floornum;
     f.entity = entity;
@@ -111,8 +118,26 @@ void FloorStack::SetNoFog(int floornum, bool noFog) {
     }
 }
 
+bool FloorStack::RemoveFloor(scene::Scene &scene, int floornum) {
+    const int i = Find(floornum);
+    if (i < 0) {
+        return false;
+    }
+    if (floors_[i].sign != scene::kNoEntity) {
+        scene.FreeEntity(floors_[i].sign);
+    }
+    scene.FreeEntity(floors_[i].entity);
+    floors_[i] = Floor{};
+    floors_[i].number = -1; // an empty slot: Find never matches it, Update and Clear skip it
+    floors_[i].entity = scene::kNoEntity;
+    return true;
+}
+
 void FloorStack::Clear(scene::Scene &scene) {
     for (int i = 0; i < count_; ++i) {
+        if (floors_[i].number < 0) {
+            continue;
+        }
         if (floors_[i].sign != scene::kNoEntity) {
             scene.FreeEntity(floors_[i].sign); // FreeEntity room\sign
         }
@@ -142,11 +167,14 @@ bool FloorStack::IsRenderCulled(int floornum) const {
 void FloorStack::Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor) {
     window_.Update(playerFloor);
     FloorStats s;
-    s.total = count_;
     s.windowLo = window_.Lo();
     s.windowHi = window_.Hi();
     for (int i = 0; i < count_; ++i) {
         Floor &f = floors_[i];
+        if (f.number < 0) {
+            continue; // an empty slot (RemoveFloor)
+        }
+        ++s.total;
         scene::CullTarget target;
         target.depthTested = true;
         target.noFog = f.noFog;

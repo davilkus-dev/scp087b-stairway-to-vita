@@ -12,15 +12,22 @@
 #include "game/collision_types.h"
 #include "game/death.h"
 #include "game/death_loop.h"
+#include "game/debug_events.h"
 #include "game/enemies.h"
+#include "game/events/act_ending.h"
+#include "game/events/act_ending_2.h"
 #include "game/floor_placement.h"
 #include "game/game_audio.h"
 #include "game/game_context.h"
 #include "game/generation.h"
 #include "game/glimpses.h"
+#include "game/intro_host.h"
+#include "game/intro_loop.h"
 #include "game/player_loop.h"
 #include "game/resources.h"
 #include "game/scene_host.h"
+#include "game/screen_state.h"
+#include "game/sequence_clock.h"
 #include "game/sounds.h"
 #include "game/state.h"
 #include "game/teleport.h"
@@ -85,6 +92,25 @@ struct Run::Impl {
     int deathAccum = 0;
     bool deathQuitArmed = false; // DEVIATION(D-143, as D-142 item 9): the enter button must be up once before it quits
     int restarts = 0;            // RestartGame calls of this run (the log and the HUD)
+    // M5 step 5.4: the blocking loops of the original as sequences (docs/ARCHITECTURE.md "Sequences")
+    ScreenState screen; // what the 2D side shows: the last Flip of a sequence (the intro, the credits)
+    bool seqActive =
+        false; // a handler of UpdateFloors began a loop (white-out or credits): the rest of its tick is owed
+    int seqResumeFloor = 0;   // the floor whose handler began it
+    SequenceClock seqClock;   // the clock of the loop's passes (game/sequence_clock.h)
+    int seqPasses = 0;        // passes run (the HUD)
+    bool introActive = false; // the "SCP done" screen / the intro (game.bb:742-801)
+    IntroState intro;
+    SequenceClock introClock;
+    bool introArmed = false, introPrevHeld = false, introKeyLatch = false;
+    bool russian = false; // the language of the intro pictures
+    int eventPreset = 0;  // the debug tools: the event Select + L + Cross forces
+    bool SequenceTick();
+    void BeginSequence();
+    void BeginIntro(bool playIntro);
+    void IntroTick(const GameInput &in);
+    void AfterFloors(const GameInput &in);
+    static void PublishThunk(void *user);
     // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
     // touch)
     int enemyPreset = 0;
@@ -138,11 +164,11 @@ struct Run::Impl {
         void FreeEnemyEmitter(scene::EntityId e) { FreeEntity(e); }
         void FreeDoorAndLabel() { d.FreeDoorAndLabel(); }
         void CreateMap() {
-            game::CreateMap(d.rng, d.section, d.state.plan);
+            game::CreateMap(d.rng, d.state.section, d.state.plan);
             d.BuildFloors();
         }
         void CreateGlimpses() {
-            game::CreateGlimpses(d.rng, d.section, d.state.plan);
+            game::CreateGlimpses(d.rng, d.state.section, d.state.plan);
             GameContext g = d.Context();
             CreateGlimpseSprites(g);
         }
@@ -335,6 +361,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     TearDown();
     ResetState();
     section = sec;
+    state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
     seed = sd;
     seedForced = forced;
     ticks = 0;
@@ -348,6 +375,11 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     quitRequested = false;
     cantPauseShown = false;
     pauseLoopEntered = false;
+    screen = ScreenState{}; // M5 step 5.4: no sequence, no intro
+    seqActive = false;
+    seqClock.Start();
+    seqPasses = 0;
+    introActive = false;
     GameContext g = Context();
     audio.SetGamePaused(false);
 
@@ -372,8 +404,10 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     CreateGlimpses(rng, section, state.plan);
     CreateGlimpseSprites(g);
 
-    // 729-801: the intro (the "Press SPACEBAR" screen and the intro pictures) is step 5.4; the run starts as with
-    // skipintro on (the original does the same when the launcher's "Skip intro" is set, 761).
+    // 729-801: the "SCP done" screen and the intro run BEFORE the first tick, after the map is made: the host starts
+    // them with Run::BeginIntro right after this call (M5 step 5.4); without it the run starts as with skipintro on,
+    // and without the done screen (the main menu of M6 owns that flow). Neither draws a random number, so the order of
+    // the RNG (the match timer below) is the original's either way.
     // 805-823: the start position
     scene->EntityType(state.collider, hit_map);
     scene->PositionEntity(state.collider, kStartX, state.ColliderDefaultY, kStartZ);
@@ -475,6 +509,30 @@ void Run::Impl::Tick(const GameInput &in) {
     GameContext g = Context();
     ++ticks;
     startHit = startHit || in.pauseHit;
+    s.MouseDown1 = in.interact; // M5 step 5.4: MouseDown(1), read by the events
+
+    // 742-801 (M5 step 5.4): the "SCP done" screen and the intro run before the first tick of the run.
+    if (introActive) {
+        IntroTick(in);
+        return;
+    }
+    // 4012-4017, 4294-4357 (M5 step 5.4): a blocking loop of an ending started inside UpdateFloors on an earlier tick.
+    // The original does nothing else while it runs; when it is over the handler carries on after it, UpdateFloors goes
+    // on with the floors after that one and part B, and the rest of the iteration follows.
+    if (seqActive) {
+        if (!SequenceTick()) {
+            audio.EndTick();
+            return;
+        }
+        UpdateFloors(g, seqResumeFloor);
+        if (SequencePending(s)) {
+            BeginSequence();
+            audio.EndTick();
+            return;
+        }
+        AfterFloors(in);
+        return;
+    }
 
     // 5482-5530: the iteration is inside Kill's death-screen loop. Only the loop's pass runs (one per 20 ms); the pass
     // that ends in a restart goes on with the rest of the iteration, the code after `If KillTimer>0 Then Kill()` (1283
@@ -548,8 +606,22 @@ void Run::Impl::Tick(const GameInput &in) {
     UpdateEnemies(g);
     // 1213-1262: the input history, gravity, the floor contact, ambient sounds, the fall
     GravityAndSounds(s, host, snd, speedMultiplier);
-    // 1264-1267
+    // 1264
     UpdateFloors(g);
+    if (SequencePending(s)) { // M5 step 5.4: a handler began a blocking loop; the rest of this iteration waits for it
+        BeginSequence();
+        audio.EndTick();
+        return;
+    }
+    AfterFloors(in);
+}
+
+// 1265-1283: what follows UpdateFloors in the iteration. Split out of Tick in M5 step 5.4: after a blocking loop of an
+// ending the iteration goes on here.
+void Run::Impl::AfterFloors(const GameInput &in) {
+    GameState &s = state;
+    GameContext g = Context();
+    // 1266-1267
     UpdateGlimpses(g);
     DebugTouchKills();
     // 1269
@@ -565,6 +637,103 @@ void Run::Impl::Tick(const GameInput &in) {
         }
     }
     AfterKill(in);
+}
+
+// --- M5 step 5.4: the blocking loops of the original as sequences (docs/ARCHITECTURE.md "Sequences")
+
+void Run::Impl::PublishThunk(void *user) {
+    static_cast<Impl *>(user)->PublishFrame();
+}
+
+// UpdateFloors returned because a handler began a loop: remember where to carry on and start the loop's clock. The
+// first pass runs on the next tick (the loop's first statements ran in this tick's handler).
+void Run::Impl::BeginSequence() {
+    seqActive = true;
+    seqClock.Start();
+    seqPasses = 0;
+    seqResumeFloor = state.events.ending.whiteout ? state.events.ending.floor : state.events.ending_2.floor;
+    log.Write("GAME: sequence begins: %s on floor %d (the original's blocking loop of %s)",
+              state.events.ending.whiteout ? "white-out" : "credits", seqResumeFloor,
+              state.events.ending.whiteout ? "game.bb:4012-4017" : "game.bb:4294-4357");
+}
+
+// One tick of a loop's clock: the passes that are due run, each on the original's own times (its Delays, and the
+// vertical blank of each Flip, game/sequence_clock.h). True once the last pass has run and its Delay has passed: the
+// iteration goes on.
+bool Run::Impl::SequenceTick() {
+    GameContext g = Context();
+    const bool done = seqClock.Tick([&]() {
+        PassTiming timing;
+        bool over;
+        if (state.events.ending.whiteout) {
+            over = EndingWhiteoutStep(g, timing); // 4012-4017: Cls, UpdateWorld, RenderWorld, Delay 20 (31 passes)
+        } else {
+            FramePublisher publisher;
+            publisher.publish = &Impl::PublishThunk;
+            publisher.user = this;
+            over = Ending2CreditsStep(g, screen, publisher, timing); // 4294-4357: one pass of the credits, Delay 16
+        }
+        PassCost cost;
+        cost.delayMs = timing.delayMs;
+        cost.flips = timing.flips;
+        cost.over = over;
+        return cost;
+    });
+    seqPasses = seqClock.Passes();
+    if (!done) {
+        return false;
+    }
+    seqActive = false;
+    if (!state.QUIT) { // 4352: the credits are over, `While QUIT` of the main loop ends with this iteration
+        quitRequested = true;
+        log.Write(
+            "GAME: the credits are over (QUIT = False, game.bb:4352): the host decides what follows (M6: the menu)");
+    } else {
+        log.Write("GAME: sequence over after %d passes: the handler carries on (game.bb:4018)", seqPasses);
+    }
+    return true;
+}
+
+// --- M5 step 5.4: the "SCP done" screen and the intro (game.bb:742-801), before the first tick of the run
+
+void Run::Impl::BeginIntro(bool playIntro) {
+    intro = IntroState{};
+    intro.playIntro = playIntro;
+    introActive = true;
+    introClock.Start();
+    introArmed = false;
+    introPrevHeld = false;
+    introKeyLatch = false;
+    screen = ScreenState{};
+    screen.kind = ScreenKind::Black; // the screen before the first Flip of 748
+    log.Write("GAME: intro begins: the done screen%s, language %s (game.bb:742-801)",
+              playIntro ? " and the intro" : " only", russian ? "ru" : "en");
+}
+
+void Run::Impl::IntroTick(const GameInput &in) {
+    // KeyHit(57): the enter button went down. DEVIATION(D-142 item 9, as the pause screen's quit): it must have been up
+    // once since the screen came up, so that the button that started the run does not skip the screen.
+    if (!in.quitHeld) {
+        introArmed = true;
+    }
+    if (in.quitHeld && introArmed && !introPrevHeld) {
+        introKeyLatch = true;
+    }
+    introPrevHeld = in.quitHeld;
+    const bool finished = introClock.Tick([&]() {
+        IntroHost host(audio, screen, introKeyLatch);
+        PassCost cost;
+        cost.over = IntroStep(intro, state, host, snd); // runs up to the next Delay of the original
+        cost.delayMs = host.delayMs;
+        cost.flips = host.flips;
+        return cost;
+    });
+    if (finished) {
+        introActive = false;
+        screen = ScreenState{}; // the world again
+        log.Write("GAME: intro over: the first tick of the run follows");
+    }
+    audio.EndTick();
 }
 
 // DEBUG (step 5.2): nothing in UpdateEnemies kills the player, the events do (`If
@@ -604,7 +773,7 @@ bool Run::Impl::DeathPass(const GameInput &in) {
     }
     const bool keyHit = KeyHitStart();
     const bool quitKey = in.quitHeld && deathQuitArmed;
-    const DeathStep result = DeathScreenPass(state, host, snd, section, cfg.Brightness, keyHit, quitKey);
+    const DeathStep result = DeathScreenPass(state, host, snd, state.section, cfg.Brightness, keyHit, quitKey);
     if (result == DeathStep::Quit) { // 5527 If KeyDown(57) Then End: QUIT = False, the host decides (M6: the main menu)
         state.QUIT = false;
         quitRequested = true;
@@ -615,7 +784,7 @@ bool Run::Impl::DeathPass(const GameInput &in) {
         deathAccum = 0;
         log.Write("GAME: restart #%d (RestartGame, game.bb:5348) section=%s floors=%d glimpses=%d entities=%d "
                   "player_floor=%d started=%d",
-                  restarts, SectionName(section), floorsBuilt, state.glimpses.Size(), scene->EntityCount(),
+                  restarts, SectionName(state.section), floorsBuilt, state.glimpses.Size(), scene->EntityCount(),
                   state.PlayerFloor, state.GameStarted ? 1 : 0);
         LogActs();
         return true;
@@ -771,6 +940,24 @@ void Run::Tick(const GameInput &input) {
     impl_->Tick(input);
 }
 
+void Run::BeginIntro(bool playIntro) {
+    if (impl_->ready) {
+        impl_->BeginIntro(playIntro);
+    }
+}
+
+bool Run::IntroActive() const {
+    return impl_->introActive;
+}
+
+void Run::SetRussian(bool russian) {
+    impl_->russian = russian;
+}
+
+bool Run::Russian() const {
+    return impl_->russian;
+}
+
 void Run::SetSuspended(bool suspended) {
     Impl &d = *impl_;
     d.suspended = suspended;
@@ -902,6 +1089,77 @@ void Run::DebugKill() {
     d.log.Write("GAME: debug kill (KillTimer = max(1, KillTimer), game.bb:1238)");
 }
 
+// --- the debug tools of step 5.4 (simulation thread)
+
+const char *Run::DebugEventPresetName() const {
+    return EventPresetAt(impl_->eventPreset).name;
+}
+
+void Run::DebugNextEventPreset() {
+    Impl &d = *impl_;
+    d.eventPreset = (d.eventPreset + 1) % kEventPresetCount;
+    d.log.Write("GAME: debug event preset: %s", EventPresetAt(d.eventPreset).name);
+}
+
+void Run::DebugForceEvent() {
+    Impl &d = *impl_;
+    if (!d.ready || d.introActive || d.seqActive) {
+        return;
+    }
+    GameContext g = d.Context();
+    game::DebugForceEvent(g, d.eventPreset);
+}
+
+void Run::DebugJumpToEnding(int which) {
+    Impl &d = *impl_;
+    if (!d.ready || d.introActive || d.seqActive) {
+        return;
+    }
+    d.eventPreset = which == 2 ? 9 : 8; // ENDING, ENDING_2 of the presets
+    GameContext g = d.Context();
+    game::DebugForceEvent(g, d.eventPreset);
+}
+
+void Run::DebugAdvanceEvent() {
+    Impl &d = *impl_;
+    if (!d.ready || d.introActive || d.seqActive) {
+        return;
+    }
+    GameContext g = d.Context();
+    game::DebugAdvanceEvent(g);
+}
+
+void Run::DebugPlayIntro() {
+    Impl &d = *impl_;
+    if (!d.ready || d.seqActive) {
+        return;
+    }
+    d.BeginIntro(true);
+}
+
+void Run::DebugToggleLanguage() {
+    Impl &d = *impl_;
+    d.russian = !d.russian;
+    d.log.Write("GAME: debug language of the intro pictures: %s (the voice stays English until M6)",
+                d.russian ? "ru" : "en");
+}
+
+// Select + R + Triangle: skip what blocks. The intro ends at once (its last state), the white-out has one pass left,
+// the credits end in two passes (FloorTimer 9259 -> QUIT = False at 9260).
+void Run::DebugSkipSequence() {
+    Impl &d = *impl_;
+    if (d.introActive) {
+        d.intro.pc = 99;
+        d.log.Write("GAME: debug: the intro is skipped");
+    } else if (d.seqActive && d.state.events.ending.whiteout) {
+        d.state.events.ending.pass = 30;
+        d.log.Write("GAME: debug: the white-out has one pass left");
+    } else if (d.seqActive && d.state.events.ending_2.credits) {
+        d.state.FloorTimer(d.state.events.ending_2.floor) = 9259;
+        d.log.Write("GAME: debug: the credits end in two passes");
+    }
+}
+
 void Run::DebugSetHudShown(bool shown) {
     impl_->debugHud = shown;
 }
@@ -911,7 +1169,7 @@ bool Run::DebugHudShown() const {
 }
 
 Section Run::CurrentSection() const {
-    return impl_->section;
+    return impl_->state.section;
 }
 
 std::int32_t Run::CurrentSeed() const {
@@ -940,7 +1198,7 @@ void Run::FillHud(RunHud &out) const {
     out.debugShown = d.debugHud;
     out.seed = d.seed;
     out.seedForced = d.seedForced;
-    out.section = d.section;
+    out.section = d.state.section;
     out.playerFloor = s.PlayerFloor;
     const bool inRange = s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount;
     out.floorAction = inRange ? s.plan.floorActions[s.PlayerFloor] : 0;
@@ -965,6 +1223,12 @@ void Run::FillHud(RunHud &out) const {
     out.enemyCount = s.enemies.Size();
     out.enemyCapacity = HandlePool<Enemy, kMaxEnemies>::Capacity();
     out.enemyPreset = kEnemyPresets[d.enemyPreset].name;
+    // step 5.4
+    out.screen = d.screen;
+    out.russian = d.russian;
+    out.sequence = d.introActive ? 3 : (d.seqActive ? (s.events.ending.whiteout ? 1 : 2) : 0);
+    out.sequencePasses = d.seqPasses;
+    out.eventPreset = EventPresetAt(d.eventPreset).name;
     out.enemyShown = 0;
     if (d.scene != nullptr && s.collider != scene::kNoEntity) {
         const float cx = out.colliderX, cy = out.colliderY, cz = out.colliderZ;

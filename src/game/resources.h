@@ -27,6 +27,11 @@ struct GameResources {
     // 496-499, 625-629: LoadTexture("GFX\\brickwall.jpg") ... (the NPC textures are 512 x 512 in the packs, D-118)
     scene::TextureId brickwalltexture = scene::kNoTexture, brickwalltexture_a2 = scene::kNoTexture,
                      whitetexture = scene::kNoTexture;
+    // M5 step 5.4: what the set pieces load with LoadTexture in their own lines: `LoadTexture("GFX\\sign.jpg")` of the
+    // buttons (a file texture with the pack entry's flags, not the sign canvas) and the brick of the elevator's doors,
+    // loaded anew and `ScaleTexture`d 2 x 1 (game.bb:2910-2911, 2966-2967); a shared texture each (the original leaks
+    // one per call).
+    scene::TextureId signButton = scene::kNoTexture, elevatorBrick = scene::kNoTexture;
     scene::TextureId mental = scene::kNoTexture, tex173 = scene::kNoTexture, eyekiller = scene::kNoTexture,
                      clothwandertex = scene::kNoTexture, unknownTex = scene::kNoTexture;
     // 631-635: LoadTexture("GFX\\npc\\glimpseN.png", 1 + 2)

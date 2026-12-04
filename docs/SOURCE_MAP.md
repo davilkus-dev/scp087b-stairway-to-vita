@@ -63,8 +63,8 @@ chat, `UpdateLights`) is MP-only.
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | **Ported (M5 step 5.1)**: `GameState` fields (the ending's code is step 5.4) |
 | 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | **Ported (M5 step 5.1)**: `game/state.h`; `Sensitivity` starts at the options.ini value 0.75, not saved before M6 |
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | **Ported (M5 step 5.1)**: `game/generation.cpp` (the Rand part, proven) and `Run::StartRun` (the scene part) |
-| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 |
-| 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | `game/intro` |
+| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (743-757 as states; the Delays and the key wait go to the run's clock), driven by `Run::BeginIntro`; the picture and the Vita prompt are `game/run_overlay.cpp` `DrawScreen`. Earlier: `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 |
+| 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (cases 4-11), proven against the original text (`tests/test_events_54.py`); the pictures follow the language of `Run::SetRussian`, the voice is English until M6 |
 | 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | **Ported (M5 step 5.1)**: `Run::StartRun` (`game/run.cpp`); the timer is `core/fixed_tick` (M1) |
 
 ## Main loop `game.bb:852–1865` (`While QUIT`, one iteration = one 1/60 s tick)
@@ -72,7 +72,7 @@ chat, `UpdateLights`) is MP-only.
 | Lines | Step | Solo? | Port target |
 |---|---|---|---|
 | 853–857 | `UpdateServer()` | MP | — |
-| 870–885 | Intro match-light (`IntroTimer`) | yes | **Ported (M5 step 5.1)**: `IntroLight` in `game/player_loop.h` (the run's first 150 ticks; the intro pictures are step 5.4) |
+| 870–885 | Intro match-light (`IntroTimer`) | yes | **Ported (M5 step 5.1)**: `IntroLight` in `game/player_loop.h` (the run's first 150 ticks; checked again in step 5.4 against the original: unchanged) |
 | 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6 |
 | 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick` |
 | 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick`, `doRender = ticks % updateWorldEveryNthTick == 0` (the D-108 profile) |
@@ -115,7 +115,7 @@ chat, `UpdateLights`) is MP-only.
 | 2219–2797 | **`CreateMap`** — load first-area rooms 2221–2257 and second-area rooms 2259–2268; door/label 2273–2288 (**ported**: `game::CreateDoorAndLabel`); assign `FloorActions`/`FloorTimer` with `Rand`: upper sector 2290–2385, lower sector 2386–2481, fixed events 2482–2509, second area 2510–2553; build first-area floors 2554–2697 (`i > 135` exits), second-area floors 2698–2797 | 716 | yes | **Ported (M5 step 5.1)**: `game/generation.cpp` (every `Rand` in the original's order, proven by `tests/test_generation.py`) and `Run::StartRun` / `Run::Impl::BuildFloors` (door, label, floors) |
 | 2799–2868 | `DrawFloorMarkers` | nowhere | dead | — |
 | 2871–2883 | `CheckHit` | nowhere | dead | — |
-| 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files") |
+| 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files"). **Step 5.4 filled** ELEVATOR_START 2906-3001, 173_2 3390-3435 / 4612-4672, BIGSTAIRSROOM 3451-3500, TRANSITION 3590-3673, ILLUSIONS 3674-3748, ILLUSIONS_2 3749-3823, ENDING 3824-4081, ENDING_2 4082-4375 and ELEVATOR 5230-5301 as templates in `game/events/{elevator,room_events,ending}_loop.h` (D-145); the dispatcher got the resume hook for the endings' loops |
 | 5341–5346 | `Distance2` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` `Distance2` |
 | 5348–5427 | `RestartGame` | `Kill` | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `RestartGame` (template), driven by `Run::Impl::DeathPass` through `Run::Impl::RunHost` (the floors, the door and the label, `CreateMap` / `CreateGlimpses` with `Run::Impl::BuildFloors`). Resets what 5349-5426 resets and nothing else |
 | 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
@@ -166,24 +166,24 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 22 | WAIT | 2368 | 2590 | 3519 | 5003 | |
 | 23 | BEHIND | 2377 | 2592 | — | 5030 | |
 | 24 | CHARGE173 | 2429 | 2588 | — | 5061 | |
-| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale |
+| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). |
 | 26 | LIGHT | 2327 | 2562 | 3119 | — | |
-| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | |
+| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer`. |
 | 28 | BLUR | 2478, 2502 | 2596 | — | 5154 | |
 | 29 | BROKENROOM | 2442 | 2598 | 3436 | 5172 | |
-| 30 | 173_2 | 2469 | 2576, 2602 | 3390 | 4612 | |
-| 31 | BIGSTAIRSROOM | 2506 | 2600 | 3451 | — | |
+| 30 | 173_2 | 2469 | 2576, 2602 | 3390 | 4612 | **Ported (5.4)**: `room_events_loop.h` `Act173_2All` / `Act173_2Player`. |
+| 31 | BIGSTAIRSROOM | 2506 | 2600 | 3451 | — | **Ported (5.4)**: `room_events_loop.h` `BigStairsRoomAll`. |
 | 32 | MAZE | 2459 | 2606 | — | 5193 | |
-| 33 | NOTHING | 2496, 2498, 2532, 2534 | 2610, 2715 | — | — | Empty room |
+| 33 | NOTHING | 2496, 2498, 2532, 2534 | 2610, 2715 | — | — | Empty room **5.4: no handler, nothing to port.** |
 | 34–37 | RUN, RUN_2, RUN_3, RUN_4 | 2359, 2382, 2432 (+`Rand(0,3)`) | 2588, 2612 | 3131, 3231, 3287, 3180 | 4565, 4583, 4592, 4574 | |
-| 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+) |
+| 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+). **Ported (5.4)**: `room_events_loop.h` `IllusionsBody` |
 | 40 | HALLWAYTRAP | 2514 | 2709 | — | 5302 | |
 | 41 | TRICK3 | 2522 | 2711 | — | 4926 | |
-| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale |
-| 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector |
+| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041). |
+| 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector **Ported (5.4)**: `room_events_loop.h` `TransitionAll` (OB-040). |
 | 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
-| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 |
-| 46 | ELEVATOR_END | 2490 | 2622 | — | — | Fixed floor 126; room only |
+| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (OB-042). |
+| 46 | ELEVATOR_END | 2490 | 2622 | — | — | Fixed floor 126; room only **5.4: no handler, nothing to port.** |
 | 47 | FLASH_2 | — | — | — | — | MP spook only |
 | 48 | CELL_2 | 2411 | 2580 | — | 4777 | |
 | 49 | CORNER_TRAP | 2401 | 2582 | — | 5081 | |

@@ -678,7 +678,7 @@ Sizes (original lines) and a proposed split for the parallel steps; the maintain
 | Step | Events |
 |---|---|
 | 5.3 small events | PROCEED, RADIO2, RADIO3, RADIO4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN, RUN_2, RUN_3, RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1, TRICK2, TRICK3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP, SUDDEN_ATTACK (all under about 75 lines per part) |
-| 5.4 set pieces | ELEVATOR_START (96), ELEVATOR (72), 173_2 (46 + 61), BIGSTAIRSROOM (50), TRANSITION (84), ILLUSIONS (75), ILLUSIONS_2 (75), ENDING (258), ENDING_2 (294) and the intro, the endings' sequences |
+| 5.4 set pieces (**done: [Set pieces](#set-pieces-endings-and-intro-m5-step-54-d-145-proposed)**) | ELEVATOR_START (96), ELEVATOR (72), 173_2 (46 + 61), BIGSTAIRSROOM (50), TRANSITION (84), ILLUSIONS (75), ILLUSIONS_2 (75), ENDING (258), ENDING_2 (294) and the intro, the endings' sequences |
 
 ## Input (M5 step 5.1, D-105, D-142)
 
@@ -785,6 +785,51 @@ of the feet through `CreateEnemy` (`CurrEnemy` is set, as the events do) or remo
 the preset, and for the first six enemies the handle, position, distance, speed, animation time, turning and whether it sees the player
 (`*` = `CurrEnemy`); `DEAD` while the death screen is up. No chord collides with another: L and R alone are sprint and interact, Start alone
 the pause, none of them is read with Select held, and L + R + Triangle (the mode switch) is checked first.
+
+## Set pieces, endings and intro (M5 step 5.4, D-145 Proposed)
+
+Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL sources and the SoLoud stubs, and
+the logic is proven on the host against the original's text (below). Decisions and the choices the docs did not settle: [D-145](DECISIONS.md).
+
+**Files** (`src/game/` unless noted)
+
+| File | Role |
+|---|---|
+| `events/event_common.h` | `Ctx<H>` (the state, the host, the sounds, the textures, `BRIGHTNESS`), `Distance2` of the original, `KillTimer = max(...)`, the list of host commands. |
+| `events/elevator_loop.h`, `events/room_events_loop.h`, `events/ending_loop.h` | The handlers as templates (every statement with its `game.bb` line): `ElevatorStartAll`, `ElevatorPlayer`, `Act173_2All/Player`, `BigStairsRoomAll`, `TransitionAll`, `IllusionsAll`, `Illusions2All`, `EndingAll` (+ `EndingTail`, `EndingWhiteoutPass`), `Ending2All` (+ `Ending2Fade`, `Ending2CreditsPass`). |
+| `events/event_host.{h,cpp}` | `EventHost`: `SceneHost` + the commands of the events (textures, objects, enemies, 2D frame building, progress); `EventRun` bundles it for the wrappers. |
+| `events/act_<name>.{h,cpp}` | The dispatcher's entry (a wrapper) and the event's state (`ActEndingState`, `ActEnding2State` hold the loops' flags). |
+| `events/sequence_types.h`, `sequence_clock.h`, `screen_state.h` | `PassTiming` / `FramePublisher`, the clock of a loop (1/3 ms units), what a loop's last `Flip` shows. |
+| `intro_loop.h`, `intro_host.h` | The done screen and the intro as a state machine; its host. |
+| `progress.{h,cpp}` | The `PutINIValue` hook: in memory, logged `GAME: progress`. |
+| `debug_events.{h,cpp}` | The debug presets and milestones (force an event with its room, jump to an ending, go on). |
+| `run.cpp`, `run_overlay.cpp`, `run_hud.h`, `update_floors.cpp`, `floor_stack.*`, `resources.*`, `state.h` | Small hooks: see "Sequences" and D-145. |
+
+**Sequences** (plan section 5, "Blocking sequences"). The original blocks inside one iteration in three places that belong to this step: the intro (game.bb:742-801, before the first iteration), the white-out of the
+first ending (4012-4017, inside `UpdateFloors` part A) and the credits (4294-4357, inside part A). Each is a state of the run, not a freeze:
+* `Run::Impl::Tick` checks, first, whether the intro runs (`IntroTick`: `IntroStep` runs up to the next `Delay` of the original, the clock lets that time pass, the screen is `ScreenState`), then whether a loop of
+  `UpdateFloors` runs (`SequenceTick`: the clock runs the passes that are due: `EndingWhiteoutStep` / `Ending2CreditsStep`).
+* A handler that reaches its loop sets its flag and returns; `UpdateFloors` returns (`SequencePending`) and `Tick` records the resume floor (`BeginSequence`); the original does nothing else while the loop runs, and neither does the port.
+* When the last pass has run and its Delay has passed, `Tick` calls `UpdateFloors(g, resumeFloor)`: floors before it are skipped, its handler (with `resume` set) carries on with the statements after the loop (4018 and on / 4360), the later floors and
+  part B run, and `AfterFloors` (glimpses, `Kill`, `UpdateWorld`, the blur, the camera) finishes the iteration. A new loop in the same pass would begin again.
+* The clock (`sequence_clock.h`): a tick is 50 units, a `Delay n` 3n, a `Flip` 50. The first pass runs at once. Passes are the original's statements; only the waiting between them is the clock's.
+* The white-out passes call `UpdateWorld` and the audio's `RenderWorld` but publish no frame (the original does not `Flip` there: the screen keeps the last frame); the credits' passes with `RenderWorld` publish it, and what their `Flip`s show
+  (world, black, the logo, a text in a grey) is `RunHud::screen`, drawn over the world by `RunOverlay::DrawScreen` (a black rectangle, then the picture or text: the logo `gfx/scplogo.png.img`, the credits' HUD font, the done
+  picture `gfx/scp.jpg.img` with `prompt.continue`, the intro pictures `gfx/intro1-5.jpg.img`, Russian from `ru.pak`).
+* When the credits end (`QUIT = False`), `Run::QuitRequested` is set; the debug host starts a new run.
+
+**Proof on the host** (`python3 -m unittest tests.test_events_54`; `tests/events_twin_54.py` is the twin): the real templates, the real `update_floors.cpp` and `floor_env.cpp` are compiled with a recording host; the twin interprets the original text of
+`UpdateFloors` (all of it) and the functions it calls with `tests/bb_interp.py`. The scenarios read the twin's state to choose the stimulus (where a button is, which enemy exists) and the script they produce is replayed by the C++ side.
+Compared line by line: every command with its float arguments as bit patterns, every `Rand` / `Rnd`, the sounds, the 2D commands, the `STATE` lines (the Globals the events write, the enemies' fields, the objects, a digest of FloorActions and FloorTimer).
+Covered: every event of this step from its first FloorTimer to its last on both even and odd floors; the first ending through the five buttons (or from the jumps), the white-out (31 passes, the commands inline in the twin, as passes plus the resume in
+C++) and the second area; the second ending through the buttons, the walk, the teleport to floor 200 and the credits to FloorTimer 9261 (3761 passes); the done screen and the intro with the key at several polls and with and without the intro.
+The interpreter assigns the type of every variable of `UpdateFloors` from its first use, and a test asserts the locals it gave the function (an undeclared Global would silently be a local).
+**Not provable on the host:** collisions, picks, visibility, the animation, the audio and the drawing (inputs here: a model world and hash oracles), the clock's relation to the display (tested for its arithmetic only), what `RunOverlay::DrawScreen`
+draws, the build itself.
+
+**Debug chords** (RUN mode; the player stands still while Select is held; none uses the D-pad): **Select + L + Cross** the next event preset (11 presets), **+ L + Circle** force it on the floor below the player (or its own floor: 50, 92, 126, 127, 163) with
+its room, **+ L + Square** / **+ L + Triangle** the first / second ending (floor 127 / 163), **Select + R + Cross** the next milestone of the running event (FloorTimer, e.g. 3799 and 5499), **+ R + Circle** the done screen and intro,
+**+ R + Square** the language of the pictures, **+ R + Triangle** skip the loop or intro. Step 5.1's face chords act only without L / R; 5.2's L (preset) and R (spawn) act when the shoulder is let go if nothing else was pressed meanwhile.
 
 ## Mapping from the original
 

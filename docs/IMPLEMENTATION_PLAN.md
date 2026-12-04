@@ -697,6 +697,9 @@ allowed on that floor; otherwise it continues as the original would. Audio pause
 - Intro (758–801) and the two endings (`ACT_ENDING`, `ACT_ENDING_2`) are ported as sequence
   states (§5). Intro skippable by holding Cross for 1 s (prompt shown), only if the player has
   seen it once or enabled Skip intro.
+  **Step 5.4 (not built, not run; D-145):** the done screen and the intro (`intro_loop.h`), the first ending's white-out and the second
+  ending's credits (`ending_loop.h`, sequences of passes on the original's clock, `sequence_clock.h`) are ported and proven against the original text;
+  the skip by a held Cross and the saving of what the player has seen are M6 (no settings yet); the Russian voice needs the language switch of M6.
 
 ---
 
@@ -908,7 +911,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 | M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13  **Done 2026-12-02** (steps 1-7; packs checked on a Vita Slim, D-132). |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
 | M4 | Engine physics, animation, audio | Ported collisions, picks, `EntityInView`, animation + GPU skinning, engine audio (SoLoud). **Done 2026-12-03** (steps 4.1-4.3, all passed on a Vita Slim; D-139, D-140, D-141). |
-| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below; none done |
+| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below; 5.1 done, 5.2 merged, 5.3 and 5.4 open |
 | M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
 | M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
 | M8 | Release candidate | Full playthroughs EN/RU on hardware in both power modes; credits and licences complete |
@@ -959,7 +962,7 @@ each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only 
 | 5.1 | The run: map generation in the original's exact Rand order (`CreateMap`, the sign texts, `CreateGlimpses`, proven against the original text for hundreds of seeds), the three section starts, the main loop in the original's order (pause, framelimit rhythm, music, fog breathing, sprint, stamina, head bob, zoom, gravity, ambient sounds, fall-death call site, blur, MouseLook, camera), the input layer (fixed stick dead zone, eight-sector directions, right stick as mouse speed), the `UpdateFloors` dispatcher with empty event files, debug tools (floor jump, seed, section). **Status:** passed on the Vita (2026-12-03), merged (PR 41); D-142 accepted |
 | 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `TeleportToFloor` as a proven template, the enemy handles (`HandlePool`), `Animate2` call sites, debug spawner and kill chords. **Status:** pull request open, proven on the host against the original text, not built, not run on a Vita; D-143 Proposed |
 | 5.3 | The small floor events (about 38 files in `game/events/`, listed in ARCHITECTURE). Not started |
-| 5.4 | The set pieces: elevators, transition, illusions, the two endings, the intro sequence. Not started |
+| 5.4 | The set pieces: elevators, transition, big stairs, illusions, the two endings, the intro sequence, the progress hook, debug tools (Select + L / R + a face button). **Status:** pull request open, proven on the host against the original text (the whole `UpdateFloors`, the intro), not built, not run on a Vita; D-145 Proposed |
 
 ## 23. Verification
 

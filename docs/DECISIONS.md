@@ -1927,6 +1927,76 @@ enemies (handle, position, distance, speed, animation time, turning, SEES, `*` f
 line, and, only if something is wrong, `GAME: FAIL CreateEnemy ...`. `entities=` after a restart should equal the `entities=` of `GAME: run start`
 (the owner's check; the port frees everything the restart replaces). Owner's test steps are in the pull request.
 
+### D-145 The set pieces, the endings and the intro: events as proven templates, blocking loops as sequences (M5 step 5.4)
+**Proposed by the M5 step 5.4 worker on 2026-12-04; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the
+Vita headers, the vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of the same code
+(`tests/test_events_54.py`, `tests/events_twin_54.py`; what is and is not proven is in [ARCHITECTURE.md](ARCHITECTURE.md#set-pieces-endings-and-intro-m5-step-54-d-145-proposed)).
+It applies D-012, D-015, D-104, D-105, D-106, D-116, D-123, D-126, D-127, D-137, D-138, D-140 to D-143 and the layering rule. The owner may change any item.
+
+**1. The events are templates over a host, like 5.1 and 5.2.** `ELEVATOR_START` (game.bb:2906-3001), `ELEVATOR` (5230-5301), `173_2` (3390-3435, 4612-4672),
+`BIGSTAIRSROOM` (3451-3500), `TRANSITION` (3590-3673), `ILLUSIONS` / `ILLUSIONS_2` (3674-3822), `ENDING` (3824-4081) and `ENDING_2` (4082-4375) are function
+templates in `src/game/events/{elevator,room_events,ending}_loop.h`; `act_<name>.cpp` instantiates them with `EventHost` (`events/event_host.h`: the scene, the audio, the
+RNG, the enemy and object helpers of 5.1 / 5.2). Every statement carries its `game.bb` line. `ELEVATOR_END` and `NOTHING` have no handler (rooms only, as the
+original). The Rand order is the original's: the three-draw `TurnEntity` sites draw yaw, roll, pitch (PORTING_GUIDE 2b) and the proof compares every draw.
+
+**2. The proof runs the WHOLE original `UpdateFloors`.** A Blitz variable's type is fixed by its first use in the function, so a copy of one Case would type `angle` wrongly
+(`angle# =` at 3033 makes it a Float for every later `angle = ...`). The twin therefore interprets all of game.bb:2885-5339 (every event of it) with every `Global`, `Const`, `Dim`
+and `Type` line of game.bb and the solo part of server.bb, and a test asserts the locals the interpreter gave the function (an undeclared name is silently a new local). The C++ side
+links the real `update_floors.cpp` (with the other 36 handlers empty) so the resume hook of item 3 is under the proof as well.
+
+**3. Blocking loops are sequences of passes.** Two loops of the original block inside `UpdateFloors`: the white-out of the first ending (`For j = 0 To 30 : Cls : UpdateWorld :
+RenderWorld : Delay 20 : Next`, 4012-4017) and the credits of the second (`While QUIT ... Delay 16 ... Wend`, 4294-4357, until `FloorTimer` 9260). The handler starts the loop
+(`ActEndingState::whiteout`, `ActEnding2State::credits`) and returns; `UpdateFloors` returns at once (`SequencePending`); `game::Run` runs the passes on the loop's clock and then calls
+`UpdateFloors(g, resumeFloor)`, which goes on from the floor whose handler started the loop (the handler continues after the loop, `resume` set), over the floors after it and part
+B, and the rest of the iteration follows (`Run::Impl::AfterFloors`). The original returns from the loop into the same iteration; so does the port. **The two hooks in the 5.1 core**
+(named for the maintainer): `UpdateFloors(g, resumeFloor = -1)` (a skip of the floors before it, and an early return after a case that began a loop) and `Run::Impl::Tick`
+(`AfterFloors` split out, the sequence and the intro checked at the top). Nothing else of the dispatcher changed.
+
+**4. The clock of a loop (`game/sequence_clock.h`).** Units of 1/3 ms: a tick is 50, `Delay n` costs 3n, a `Flip` costs one vertical blank (50). The first pass runs at once; after a pass the
+clock owes its cost. White-out: 31 passes of 20 ms = 37 ticks; credits: one pass per 16 ms (3761 passes, about 60 s), plus 16.7 ms for each pass that flips (the 120 passes of
+`FloorTimer` 5500-5619 about 33 ms: about 3.9 s). **Chosen, not measured:** the original's iteration also took its render time and, on Windows, `Delay`'s timer granularity (15.6 ms) can double a
+short Delay; the owner may change the constants. The white-out passes **publish no frame** (the original has no `Flip` in the loop, so its screen shows the last flipped frame: the screen
+freezes for 0.62 s, then the white of the first frame after the loop); the credits' world passes publish (their `Flip`s show them).
+
+**5. `UpdateBlur(camera)` of the credits (OB-006, OB-041).** Blitz entity handles are never 0, the port's ids start at 0, so `EntityHandle(e)` is `id + 1` (**DEVIATION**, keeps the
+alpha >= 1 the original has). By the source the history copy is taken after `Cls`, so it is black; the host marks a `UpdateBlur` after a `Cls` as a black cover of that alpha
+(`ScreenState::blackAlpha`, drawn by the run overlay): the credits' first 120 passes are black, not a frozen picture. **This reading of the source is not verified on a PC; the owner compares
+at the end** (OB-041).
+
+**6. The launcher's `area` / `sector` are the run's `section`.** `GameState::section` (set by `StartRun`) is what `TRANSITION` (3646, `sector = "Lower"`) and `ENDING` (4040, `area =
+"The Second"`) write and what `RestartGame` reads (5402, 5410): a death after the transition restarts in the lower sector, after the first ending in the second area, as the original does.
+The two `PutINIValue` lines (3647, 4041) call `PutProgress` (`game/progress.*`): kept in memory for the process and logged as `GAME: progress sector=Lower` / `GAME: progress area=The Second`;
+nothing is written to a file (saving is M6).
+
+**7. Textures.** The original leaks a `LoadTexture` per call. `EventHost::LoadTexture` returns one shared texture per file: `sign.jpg` (a file texture with the pack's flags, not the sign canvas),
+`white.jpg`, `map\door.jpg`, and for `brickwall.jpg` a dedicated texture scaled 2 x 1 (game.bb:2910-2911, 2966-2967), so the 64 texture slots of the scene are not used up by restarts
+(`GameResources::signButton`, `elevatorBrick`, two small additive hunks in `resources.*`).
+
+**8. The done screen and the intro (game.bb:742-801).** A state machine (`intro_loop.h`, proven against the original text: the Delays 50, 30, 1500, 70, 80, 200, 30, the images, both sounds, OB-013)
+driven by `Run::BeginIntro(playIntro)` right after `StartRun`: the done screen is always shown and waits for the enter button (an edge, after the button was up once: DEVIATION, as D-142 item 9); the
+intro only if `playIntro` (the host's `skipintro` and the upper sector). Not wired to a menu (M6): the debug chord starts it. The pictures are the packs' (English from the set, Russian loaded from
+`ru.pak` as the 2D test page does, `LoadLanguageTexture`); **the voice is the sound bank's, English until M6's language switch**, so Russian pictures with the English voice is what the chord shows.
+The skip by a held Cross (plan 15.5) needs the settings of M6 and is not built. The match light (870-885) was ported in 5.1 (`IntroLight`) and is unchanged.
+
+**9. The credits end the run.** `QUIT = False` at `FloorTimer` 9260 (4352): the iteration finishes, `Run::QuitRequested` is set and the host decides (debug host: a new run, as for the pause screen's quit; M6: the menu).
+
+**10. Null enemies.** A field of a deleted enemy stops the original; here `NullEnemy` logs `GAME: FAIL <where>: an enemy variable is Null` (at most 12 lines) and the statement is left out. The proof asserts it never
+happens in its scenarios.
+
+**11. Debug tools** (RUN mode, Select held; every chord is Select + L or R + a face button, none uses the D-pad): **+ L + Cross** the next event preset (ELEVATOR_START, ELEVATOR, ELEVATOR_END, 173_2,
+BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2, NOTHING), **+ L + Circle** force it on the floor below the player (its FloorActions / FloorTimer and neighbours as CreateMap writes them, its
+room replaced at the floor above as `Select FloorActions(i+1)` builds it, then `TeleportToFloor`; the fixed events use their own floors 50, 92 (+ 126), 127, 163), **+ L + Square** / **+ L + Triangle** jump to the first /
+second ending, **+ R + Cross** the next milestone of the running event (sets its FloorTimer, e.g. 3799 for the white-out, 5499 for the credits), **+ R + Circle** the done screen and the intro, **+ R + Square** the
+language of the pictures, **+ R + Triangle** skip the loop or intro that runs. To keep the chords apart: the face-button chords of 5.1 now act only without L / R, and the shoulder chords of 5.2 (Select + L preset,
+Select + R spawn) act when the shoulder is **let go**, if nothing else was pressed while it was held. `FloorStack::RemoveFloor` leaves an empty slot (the glyph lists the scene points at never move).
+
+**12. Not done here.** The two Vita prompts of the skip (M6), the Russian voice (M6), the options saving (M6), the removal of 5.2's debug touch kills (the events kill now: the maintainer may drop `DebugTouchKills`), the other events (5.3).
+
+**Expected on the console (boot.log):** `GAME: run overlay pictures ok, Russian intro ok`; per chord `GAME: debug event preset: ...`, `GAME: debug force <EVENT> on floor <f> (FloorActions .., FloorTimer .., room .. at floor ..)`,
+`GAME: debug advance <EVENT> on floor <f>: FloorTimer a -> b`; for a loop `GAME: sequence begins: white-out on floor 127 (the original's blocking loop of game.bb:4012-4017)` and `GAME: sequence over after 31 passes: ...`, the credits
+`GAME: sequence begins: credits ...` and `GAME: the credits are over (QUIT = False, game.bb:4352)`; `GAME: intro begins: ...` / `GAME: intro over`; `GAME: progress sector=Lower (kept in memory, saving is M6)`; `GAME: progress area=The Second ...`; and only if
+something is wrong `GAME: FAIL ...`. Owner's test steps are in the pull request.
+
 ## Open — owner decides
 
 None at the moment (2026-12-03).

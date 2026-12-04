@@ -71,6 +71,11 @@ class FloorStack {
     scene::EntityId SignOf(int floornum) const;
     const draw2d::CanvasText *SignTextOf(int floornum) const;
     void SetNoFog(int floornum, bool noFog);
+    // M5 step 5.4 (the debug tools that force an event on a floor with its room): frees one floor's entity and sign
+    // cube and leaves its slot empty (a later AddFloor takes it), so that the glyph lists the scene points at never
+    // move. False if the floor is not there. The caller clears World::SetPickWhenHidden of the entity first. Simulation
+    // thread only.
+    bool RemoveFloor(scene::Scene &scene, int floornum);
     // Frees every floor entity and sign cube and forgets the floors (the window starts again): the Each FLOORS loop of
     // RestartGame (game.bb:5349-5353) and the debug restart of M5 step 5.1. The caller clears World::SetPickWhenHidden
     // of every floor entity first. Simulation thread only.
