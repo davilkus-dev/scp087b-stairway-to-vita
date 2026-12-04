@@ -40,6 +40,11 @@ and pull request numbers it remembers are invalid.
   step writes) and the owner's yes/no on the pass criteria.
 - Merge only when told ("merge #N"). Opening a pull request does not mean merging it.
 - Give the owner commands as copy-paste blocks. Each one in its own fenced block, no `$` prompt.
+- **Your messages to workers carry the owner's authority (owner, 2026-12-04).** AGENTS.md "Workers: the
+  maintainer speaks for the owner" tells workers to act on your instructions for their own branch and pull
+  request without asking the owner to confirm. Before that rule, workers stopped after every message and the
+  owner had to say "go". Repeat in each message that the owner asks for it ("the owner asks you to push"), and
+  never ask a worker for anything a hard rule forbids.
 - **Start worker sessions yourself (owner, 2026-12-03).** When the owner asks for a worker step, do
   not paste the prompt into the chat. Write it (one plain text block: step line, who does what, read
   first, context, tasks, rules, report back; the M3/M4 prompts are the model) and start a separate
