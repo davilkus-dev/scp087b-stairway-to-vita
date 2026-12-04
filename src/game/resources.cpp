@@ -34,12 +34,17 @@ bool BuildGameResources(const render::ResourceSet &set, scene::Scene &scene, con
     out.brickwalltexture = MakeTexture(set, scene, "gfx/brickwall.jpg.t9", log, m);       // 496
     out.brickwalltexture_a2 = MakeTexture(set, scene, "gfx/brickwall_a2.jpg.t9", log, m); // 497
     out.whitetexture = MakeTexture(set, scene, "gfx/white.jpg.t9", log, m);               // 498
-    out.mental = MakeTexture(set, scene, "gfx/npc/mental.jpg.t9", log, m);                // 625
-    out.tex173 = MakeTexture(set, scene, "gfx/npc/173.jpg.t9", log, m);                   // 626
-    out.eyekiller = MakeTexture(set, scene, "gfx/npc/eyekiller.jpg.t9", log, m);          // 627
-    out.clothwandertex = MakeTexture(set, scene, "gfx/npc/clothwander.jpg.t9", log, m);   // 628
-    out.unknownTex = MakeTexture(set, scene, "gfx/npc/unknown.jpg.t9", log, m);           // 629
-    for (int k = 0; k < 4; ++k) {                                                         // 631-635
+    out.signButton = MakeTexture(set, scene, "gfx/sign.jpg.t9", log, m); // LoadTexture("GFX\sign.jpg"), the events
+    out.elevatorBrick = MakeTexture(set, scene, "gfx/brickwall.jpg.t9", log, m); // 2910: brickwall.jpg, scaled 2 x 1
+    if (out.elevatorBrick != scene::kNoTexture) {
+        scene.ScaleTexture(out.elevatorBrick, 2.0f, 1.0f); // 2911, 2967 (the event calls it again: the same values)
+    }
+    out.mental = MakeTexture(set, scene, "gfx/npc/mental.jpg.t9", log, m);              // 625
+    out.tex173 = MakeTexture(set, scene, "gfx/npc/173.jpg.t9", log, m);                 // 626
+    out.eyekiller = MakeTexture(set, scene, "gfx/npc/eyekiller.jpg.t9", log, m);        // 627
+    out.clothwandertex = MakeTexture(set, scene, "gfx/npc/clothwander.jpg.t9", log, m); // 628
+    out.unknownTex = MakeTexture(set, scene, "gfx/npc/unknown.jpg.t9", log, m);         // 629
+    for (int k = 0; k < 4; ++k) {                                                       // 631-635
         char name[48];
         std::snprintf(name, sizeof name, "gfx/npc/glimpse%d.png.t11", k + 1);
         out.GlimpseTextures[k] = MakeTexture(set, scene, name, log, m);

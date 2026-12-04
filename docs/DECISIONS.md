@@ -1424,6 +1424,19 @@ tests it).** Stays Accepted.
   (`PlayerFloorAtY` of the collider minus 1, clamped to 0..60), not `PlayerFloor` (room + 1 on a floor), so entering in room
   0 logs `floor=0` and Cross respawns at the game start instead of floor 1's landing.
 
+- **Speed-up with identical results (M5 step 5.4, console finding B; the owner allows it because the slow ticks block playing).**
+  `MeshCollider::Collide` skips a node or a triangle whose box overlaps the axis-aligned sweep box but is missed by the sweep
+  itself: the RAY of the line (from minus infinity to its end, because Collision::Update accepts a contact up to 1 mm behind
+  the start) against the box grown by `radius + 1 cm`. A swept sphere that touches a triangle has its centre within `radius`
+  of it, so on that ray and inside that box; where the ray misses, `TriangleCollide` could only have answered false. The
+  order of the remaining tests, the ties, the times and the normals are the same bit for bit. NOT applied to slivers (twice
+  the area under 5% of the square of the longest edge): their plane is rounding noise and the original's "hits" of them can
+  lie anywhere (the first version of the test found 17 in 276,000 queries); a node with one is not rejected either.
+  `MeshCollider::CollideReference` is the unchanged traversal, FOR TESTS ONLY. `tests/test_pick_prune_54.py` compares the two
+  over the real rooms (47 meshes, translated, y-scaled, rotated and skewed transforms, radii 0 to 1, grazing and axis-parallel
+  sweeps, starts 2 mm behind a surface, a nearer hit already kept): 2,760,000 queries with other seeds, 783,000 hits, 44,000
+  of them behind the start, 0 differences. Effect (host counts): `TriangleCollide` calls -51%, leaf triangles visited -16%.
+
 ### D-140 Animation, GPU skinning, the animation view and the shared logo (M4 step 4.2)
 **Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 step
 4.2 worker on 2026-12-03. As proposed, before the bake and the console test: syntax-checked with the host clang against
@@ -1984,6 +1997,83 @@ unless a D-pad key was pressed while it was held. The spawner's touch kill (`Run
 
 **Expected on the console (boot.log):** the 5.1 / 5.2 lines, and per chord `GAME: debug event to force: <NAME> (<n> of 38)`, `GAME: debug force <NAME>: <ACT>(<id>) FloorTimer(<f>) = <t>, room of floor <f-1> <old> -> <new> (floors rebuilt | same room), teleport to floor <f-1> (<ms> ms)`,
 `GAME: debug force <NAME> refused: ...` where there is no floor below; and only if something is wrong `GAME: event touched a deleted enemy at game.bb:<line> ...`, `GAME: FAIL gfx/map/spider.x.h ...`.
+
+### D-145 The set pieces, the endings and the intro: events as proven templates, blocking loops as sequences (M5 step 5.4)
+**Proposed by the M5 step 5.4 worker on 2026-12-04; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the
+Vita headers, the vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of the same code
+(`tests/test_events_54.py`, `tests/events_twin_54.py`; what is and is not proven is in [ARCHITECTURE.md](ARCHITECTURE.md#set-pieces-endings-and-intro-m5-step-54-d-145-proposed)).
+It applies D-012, D-015, D-104, D-105, D-106, D-116, D-123, D-126, D-127, D-137, D-138, D-140 to D-143 and the layering rule. The owner may change any item.
+
+**1. The events are templates over a host, like 5.1 and 5.2.** `ELEVATOR_START` (game.bb:2906-3001), `ELEVATOR` (5230-5301), `173_2` (3390-3435, 4612-4672),
+`BIGSTAIRSROOM` (3451-3500), `TRANSITION` (3590-3673), `ILLUSIONS` / `ILLUSIONS_2` (3674-3822), `ENDING` (3824-4081) and `ENDING_2` (4082-4375) are function
+templates in `src/game/events/{elevator,room_events,ending}_loop.h`; `act_<name>.cpp` instantiates them with `EventHost` (`events/event_host.h`: the scene, the audio, the
+RNG, the enemy and object helpers of 5.1 / 5.2). Every statement carries its `game.bb` line. `ELEVATOR_END` and `NOTHING` have no handler (rooms only, as the
+original). The Rand order is the original's: the three-draw `TurnEntity` sites draw yaw, roll, pitch (PORTING_GUIDE 2b) and the proof compares every draw.
+
+**2. The proof runs the WHOLE original `UpdateFloors`.** A Blitz variable's type is fixed by its first use in the function, so a copy of one Case would type `angle` wrongly
+(`angle# =` at 3033 makes it a Float for every later `angle = ...`). The twin therefore interprets all of game.bb:2885-5339 (every event of it) with every `Global`, `Const`, `Dim`
+and `Type` line of game.bb and the solo part of server.bb, and a test asserts the locals the interpreter gave the function (an undeclared name is silently a new local). The C++ side
+links the real `update_floors.cpp` (with the other 36 handlers empty) so the resume hook of item 3 is under the proof as well.
+
+**3. Blocking loops are sequences of passes.** Two loops of the original block inside `UpdateFloors`: the white-out of the first ending (`For j = 0 To 30 : Cls : UpdateWorld :
+RenderWorld : Delay 20 : Next`, 4012-4017) and the credits of the second (`While QUIT ... Delay 16 ... Wend`, 4294-4357, until `FloorTimer` 9260). The handler starts the loop
+(`ActEndingState::whiteout`, `ActEnding2State::credits`) and returns; `UpdateFloors` returns at once (`SequencePending`); `game::Run` runs the passes on the loop's clock and then calls
+`UpdateFloors(g, resumeFloor)`, which goes on from the floor whose handler started the loop (the handler continues after the loop, `resume` set), over the floors after it and part
+B, and the rest of the iteration follows (`Run::Impl::AfterFloors`). The original returns from the loop into the same iteration; so does the port. **The two hooks in the 5.1 core**
+(named for the maintainer): `UpdateFloors(g, resumeFloor = -1)` (a skip of the floors before it, and an early return after a case that began a loop) and `Run::Impl::Tick`
+(`AfterFloors` split out, the sequence and the intro checked at the top). Nothing else of the dispatcher changed.
+
+**4. The clock of a loop (`game/sequence_clock.h`).** Units of 1/3 ms: a tick is 50, `Delay n` costs 3n, a `Flip` costs one vertical blank (50). The first pass runs at once; after a pass the
+clock owes its cost. White-out: 31 passes of 20 ms = 37 ticks; credits: one pass per 16 ms (3761 passes, about 60 s), plus 16.7 ms for each pass that flips (the 120 passes of
+`FloorTimer` 5500-5619 about 33 ms: about 3.9 s). **Chosen, not measured:** the original's iteration also took its render time and, on Windows, `Delay`'s timer granularity (15.6 ms) can double a
+short Delay; the owner may change the constants. The white-out passes **publish no frame** (the original has no `Flip` in the loop, so its screen shows the last flipped frame: the screen
+freezes for 0.62 s, then the white of the first frame after the loop); the credits' world passes publish (their `Flip`s show them).
+
+**5. `UpdateBlur(camera)` of the credits (OB-006, OB-041).** Blitz entity handles are never 0, the port's ids start at 0, so `EntityHandle(e)` is `id + 1` (**DEVIATION**, keeps the
+alpha >= 1 the original has). By the source the history copy is taken after `Cls`, so it is black; the host marks a `UpdateBlur` after a `Cls` as a black cover of that alpha
+(`ScreenState::blackAlpha`, drawn by the run overlay): the credits' first 120 passes are black, not a frozen picture. **This reading of the source is not verified on a PC; the owner compares
+at the end** (OB-041).
+
+**6. The launcher's `area` / `sector` are the run's `section`.** `GameState::section` (set by `StartRun`) is what `TRANSITION` (3646, `sector = "Lower"`) and `ENDING` (4040, `area =
+"The Second"`) write and what `RestartGame` reads (5402, 5410): a death after the transition restarts in the lower sector, after the first ending in the second area, as the original does.
+The two `PutINIValue` lines (3647, 4041) call `PutProgress` (`game/progress.*`): kept in memory for the process and logged as `GAME: progress sector=Lower` / `GAME: progress area=The Second`;
+nothing is written to a file (saving is M6).
+
+**7. Textures.** The original leaks a `LoadTexture` per call. `EventHost::LoadTexture` returns one shared texture per file: `sign.jpg` (a file texture with the pack's flags, not the sign canvas),
+`white.jpg`, `map\door.jpg`, and for `brickwall.jpg` a dedicated texture scaled 2 x 1 (game.bb:2910-2911, 2966-2967), so the 64 texture slots of the scene are not used up by restarts
+(`GameResources::signButton`, `elevatorBrick`, two small additive hunks in `resources.*`).
+
+**8. The done screen and the intro (game.bb:742-801).** A state machine (`intro_loop.h`, proven against the original text: the Delays 50, 30, 1500, 70, 80, 200, 30, the images, both sounds, OB-013)
+driven by `Run::BeginIntro(playIntro)` right after `StartRun`: the done screen is always shown and waits for the enter button (an edge, after the button was up once: DEVIATION, as D-142 item 9); the
+intro only if `playIntro` (the host's `skipintro` and the upper sector). Not wired to a menu (M6): the debug chord starts it. The pictures are the packs' (English from the set, Russian loaded from
+`ru.pak` as the 2D test page does, `LoadLanguageTexture`); **the voice is the sound bank's, English until M6's language switch**, so Russian pictures with the English voice is what the chord shows.
+The skip by a held Cross (plan 15.5) needs the settings of M6 and is not built. The match light (870-885) was ported in 5.1 (`IntroLight`) and is unchanged.
+
+**9. The credits end the run.** `QUIT = False` at `FloorTimer` 9260 (4352): the iteration finishes, `Run::QuitRequested` is set and the host decides (debug host: a new run, as for the pause screen's quit; M6: the menu).
+
+**10. Null enemies (the combined build of PR 45: ONE policy with D-144 item 1).** A field of a Null or deleted enemy stops the original; both steps skip that statement and log it once per place: 5.3's `Obj(s, h, handle, line)` calls `h.NullObject(line)`, 5.4's `Ctx::Need(handle, where)` calls `h.NullEnemy(where)`, and both hosts write `GAME: event touched a deleted enemy at <where> (the original stops there; the statement is skipped)` (a deleted enemy reads as Null in both: `s.enemies.Get(handle)` answers nullptr). Before the merge 5.4 wrote `GAME: FAIL <where>: an enemy variable is Null` (12 lines at most); that line is gone. The proof asserts it never
+happens in its scenarios.
+
+**11. Debug tools** (RUN mode, Select held; every chord is Select + L or R + a face button, none uses the D-pad): **+ L + Cross** the next event preset (ELEVATOR_START, ELEVATOR, ELEVATOR_END, 173_2,
+BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2, NOTHING), **+ L + Circle** force it on the floor below the player (its FloorActions / FloorTimer and neighbours as CreateMap writes them, its
+room replaced at the floor above as `Select FloorActions(i+1)` builds it, then `TeleportToFloor`; the fixed events use their own floors 50, 92 (+ 126), 127, 163), **+ L + Square** / **+ L + Triangle** jump to the first /
+second ending, **+ R + Cross** the next milestone of the running event (sets its FloorTimer, e.g. 3799 for the white-out, 5499 for the credits), **+ R + Circle** the done screen and the intro, **+ R + Square** the
+language of the pictures, **+ R + Triangle** skip the loop or intro that runs. To keep the chords apart: the face-button chords of 5.1 now act only without L / R, and the shoulder chords of 5.2 (Select + L preset,
+Select + R spawn) act when the shoulder is **let go**, if nothing else was pressed while it was held (5.3's own chords, Select + R + Left / Right / Up, count as pressed, so they never also spawn). In the combined build 5.1's D-pad floor jumps act only without L or R (nothing uses Select + L + Up / Down, the owner's PSVShell overlay key); the final table is in `src/debug/render_test.h`. `FloorStack::RemoveFloor` leaves an empty slot (the glyph lists the scene points at never move).
+
+**12. Not done here.** The two Vita prompts of the skip (M6), the Russian voice (M6), the options saving (M6), the removal of 5.2's debug touch kills (the events kill now: the maintainer may drop `DebugTouchKills`), the other events (5.3).
+
+**Expected on the console (boot.log):** `GAME: run overlay pictures ok, Russian intro ok`; per chord `GAME: debug event preset: ...`, `GAME: debug force <EVENT> on floor <f> (FloorActions .., FloorTimer .., room .. at floor ..)`,
+`GAME: debug advance <EVENT> on floor <f>: FloorTimer a -> b`; for a loop `GAME: sequence begins: white-out on floor 127 (the original's blocking loop of game.bb:4012-4017)` and `GAME: sequence over after 31 passes: ...`, the credits
+`GAME: sequence begins: credits ...` and `GAME: the credits are over (QUIT = False, game.bb:4352)`; `GAME: intro begins: ...` / `GAME: intro over`; `GAME: progress sector=Lower (kept in memory, saving is M6)`; `GAME: progress area=The Second ...`; and only if
+something is wrong `GAME: FAIL ...`. Owner's test steps are in the pull request.
+
+**Console findings 2 (owner's run of the combined build, 2026-12-04; fixes in PR 45).**
+(A) **The force tool respects area, floor and section.** The log showed ILLUSIONS on floor 2, ELEVATOR on floor 2, ENDING_2 in the first area. `EventFloorLegal` (`game/event_floors.cpp`, compared with CreateMap over 12,000 maps: 0 differences, every floor used) gives ELEVATOR and 173_2 floors 52..90, BIGSTAIRSROOM an even floor of 52..80, ILLUSIONS / ILLUSIONS_2 the floors 149, 151, 157, 159, 161, the fixed events their own floors. A second-area event is forced only in the second section and a first-area event only outside it; otherwise `GAME: debug force NAME refused: why`. A first-area event above floor 50 sets the section to Lower, as the transition does (3646). A step-5.4 event still running on another floor is ended first (`ACT_173_2 3394` in the log: the force reset the enemy variables that floor's event still read; in normal play CreateMap's floors keep it from happening, and 173_2 deletes its enemy when the player passes it).
+(B) **ILLUSIONS slow ticks.** `tests/pick_cost_54.py` (host, real rooms): the four wanderers of the log's case fell through the first-area room (no ground at their second-area coordinates) and the line to the camera crossed more floors every tick (9 candidate floors and 1,700 triangles per call at 52 below, 92 us on the host; the console's 4.1 ms per call is 13 floors: the ratio host to Vita of about 40 follows from that line, an ESTIMATE). In the right case (second area, the floors above) a call costs 3 to 5 us on the host before the speed-up and 3 us after it (about 1.5 ms per tick estimated for 12 calls, 2.3 ms before). The exact rejection of D-139 (above) halves the triangle tests.
+(C) **The fall through the elevator's floor was the floor window, not the original.** The ride's end puts the collider at y = -251.3 by a sweep from -250.8 (`EntityType` resets it): it lands at the rest height (-251.276, surface -252.0) when the floor under it collides. The floor of that room (125) was hidden by the window of floor 92 for the first ticks, so the collider fell 2 cm through the void and started inside the floor, which Blitz's sweep ignores (collision.cpp:205): it fell on and died of the fall (host, real rooms: it lands with the floor shown and falls with it hidden). `FloorStack::Follow` now shows the window around the collider's floor before every UpdateWorld, and the snapshot uses the collider's floor, not the one computed at the start of the tick. Affects every teleport (TeleportToFloor at 2020 of ENDING_2 too). Not run on a Vita.
+(D) **ENDING (first).** At 260 (3891) the original creates EnemyMental (0.008) and EnemyRedmist (the 173, speed 0, 0.1 when it is within 3.0 of the player, or out of view and on his level, with the player at x < 8); from 300 to 3800 either within 0.8 kills (4063-4077). A player survives by keeping the 173 in view and pressing the buttons; after button 5 (3500) it can still kill until 3800. So the kills are the original's. The milestones are now: 260 the monsters appear, 3500 button 5 pressed, 3799 the tick before the white-out, 4979, 5019; the two after 260 make sure the monsters exist and the player cannot be killed until the event ends (debug only).
+(E) **ENDING_2.** Forced in the first area it was not the original's state (A). The original's chain after the escape is automatic: 300 at the door (0, FloorY-4, 14) starts 1000, which counts to 2020 by itself, then TeleportToFloor(200), the walk 2920..5500, the credits. The milestones now are 260 (both buttons), the escape (the player put at the door, the handler's own test fires), 2019, 2919 and 5499 (credits), each through the steps the original needs (monsters deleted by the escape, the teleport run, the walk's monsters made); the player cannot be killed during them.
 
 ## Open — owner decides
 

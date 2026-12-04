@@ -1,12 +1,14 @@
 #include "engine/collision/mesh_collider.h"
 
 #include <algorithm>
+#include <cmath>
 #include <utility>
 
 namespace collision {
 
 using core::b3d::Box;
 using core::b3d::Line;
+using core::b3d::Matrix;
 using core::b3d::Transform;
 using core::b3d::Vec3;
 
@@ -56,6 +58,19 @@ bool MeshCollider::Build(const SurfaceSource *surfaces, unsigned surfaceCount) {
         }
     }
 
+    // The rejection of Collide is exact only for a triangle whose plane is not rounding noise: twice its area at least
+    // 5% of the square of its longest edge (about 20:1 at the most). The others are always handed to
+    // Collision::TriangleCollide when their box overlaps the sweep box, as in the reference.
+    for (Tri &t : tris_) {
+        const Vec3 &v0 = verts_[static_cast<std::size_t>(t.v[0])];
+        const Vec3 &v1 = verts_[static_cast<std::size_t>(t.v[1])];
+        const Vec3 &v2 = verts_[static_cast<std::size_t>(t.v[2])];
+        const Vec3 e0 = v1 - v0, e1 = v2 - v1, e2 = v0 - v2;
+        const float longest2 = std::fmax(e0.dot(e0), std::fmax(e1.dot(e1), e2.dot(e2)));
+        const float cross2 = e0.cross(v2 - v0).dot(e0.cross(v2 - v0)); // |2 * area|^2
+        t.robust = cross2 >= 0.05f * 0.05f * longest2 * longest2;      // NaN and zero area: false
+    }
+
     // meshcollider.cpp:37-52: the centre of each triangle, then the tree over all triangles in order.
     std::vector<Vec3> centres;
     std::vector<std::int32_t> ts;
@@ -96,6 +111,11 @@ std::int32_t MeshCollider::CreateNode(const std::vector<std::int32_t> &tris, con
         leaf.first = static_cast<std::uint32_t>(leafTris_.size());
         leaf.count = static_cast<std::uint32_t>(tris.size());
         leafTris_.insert(leafTris_.end(), tris.begin(), tris.end());
+        bool robust = true;
+        for (std::int32_t k : tris) {
+            robust = robust && tris_[static_cast<std::size_t>(k)].robust;
+        }
+        nodes_[static_cast<std::size_t>(self)].robust = robust;
         return self;
     }
 
@@ -141,37 +161,113 @@ std::int32_t MeshCollider::CreateNode(const std::vector<std::int32_t> &tris, con
     const std::int32_t right = CreateNode(newTris, centres);
     nodes_[static_cast<std::size_t>(self)].left = left;
     nodes_[static_cast<std::size_t>(self)].right = right;
+    nodes_[static_cast<std::size_t>(self)].robust =
+        nodes_[static_cast<std::size_t>(left)].robust && nodes_[static_cast<std::size_t>(right)].robust;
     return self;
 }
 
+namespace {
+
+constexpr float kPruneMargin = 0.01f; // 1 cm on top of the radius: far above the rounding of the float arithmetic
+
+// Does the ray `o + d * t`, t <= 1, touch `box` grown by `margin` on every side? The slab method. A direction component
+// that is exactly 0 is a slab the ray stays in or out of; NaN anywhere answers "no", as the box overlap test of the
+// caller does for the same values.
+bool RayTouchesBox(const Vec3 &o, const Vec3 &d, const Box &box, float margin) {
+    float tmin = -3.0e38f, tmax = 3.0e38f;
+    for (int k = 0; k < 3; ++k) {
+        const float lo = box.a[k] - margin, hi = box.b[k] + margin;
+        if (d[k] == 0.0f) {
+            if (!(o[k] >= lo && o[k] <= hi)) {
+                return false;
+            }
+        } else {
+            const float inv = 1.0f / d[k];
+            float t1 = (lo - o[k]) * inv, t2 = (hi - o[k]) * inv;
+            if (t1 > t2) {
+                std::swap(t1, t2);
+            }
+            if (t1 > tmin) {
+                tmin = t1;
+            }
+            if (t2 < tmax) {
+                tmax = t2;
+            }
+            if (!(tmin <= tmax)) {
+                return false;
+            }
+        }
+    }
+    return tmin <= 1.0f;
+}
+
+} // namespace
+
 // meshcollider.cpp:66-77
-bool MeshCollider::Collide(const Line &line, float radius, const Transform &tform, Collision &curr,
-                           QueryStats &stats) const {
+template <bool kPrune>
+bool MeshCollider::CollideImpl(const Line &line, float radius, const Transform &tform, Collision &curr,
+                               QueryStats &stats) const {
     if (nodes_.empty()) {
         return false;
     }
     // create local box
     Box box(line);
     box.expand(radius);
-    const Box localBox = tform.inverse() * box; // -t * box
-    return CollideNode(localBox, line, radius, tform, curr, stats, 0);
+    const Transform inv = tform.inverse();
+    const Box localBox = inv * box; // -t * box
+    LocalRay ray;
+    if (kPrune) {
+        // The sweep in the mesh's space. The world ball of radius R is inside the ball of radius R * ||M|| there (M =
+        // the linear part of the inverse); ||M|| <= sqrt(largest column sum * largest row sum) of the absolute values.
+        const Matrix &m = inv.m;
+        const float col = std::fmax(std::fabs(m.i.x) + std::fabs(m.i.y) + std::fabs(m.i.z),
+                                    std::fmax(std::fabs(m.j.x) + std::fabs(m.j.y) + std::fabs(m.j.z),
+                                              std::fabs(m.k.x) + std::fabs(m.k.y) + std::fabs(m.k.z)));
+        const float row = std::fmax(std::fabs(m.i.x) + std::fabs(m.j.x) + std::fabs(m.k.x),
+                                    std::fmax(std::fabs(m.i.y) + std::fabs(m.j.y) + std::fabs(m.k.y),
+                                              std::fabs(m.i.z) + std::fabs(m.j.z) + std::fabs(m.k.z)));
+        const float norm = std::sqrt(col * row);
+        ray.o = inv * line.o;
+        ray.d = inv.m * line.d;
+        ray.margin = (radius + kPruneMargin) * norm * 1.001f;
+        ray.valid = std::isfinite(norm) && std::isfinite(ray.margin) && std::isfinite(ray.o.x) &&
+                    std::isfinite(ray.o.y) && std::isfinite(ray.o.z) && std::isfinite(ray.d.x) &&
+                    std::isfinite(ray.d.y) && std::isfinite(ray.d.z);
+    }
+    return CollideNode<kPrune>(localBox, line, radius, tform, ray, curr, stats, 0);
+}
+
+bool MeshCollider::Collide(const Line &line, float radius, const Transform &tform, Collision &curr,
+                           QueryStats &stats) const {
+    return CollideImpl<true>(line, radius, tform, curr, stats);
+}
+
+bool MeshCollider::CollideReference(const Line &line, float radius, const Transform &tform, Collision &curr,
+                                    QueryStats &stats) const {
+    return CollideImpl<false>(line, radius, tform, curr, stats);
 }
 
 // meshcollider.cpp:79-122
+template <bool kPrune>
 bool MeshCollider::CollideNode(const Box &lineBox, const Line &line, float radius, const Transform &tform,
-                               Collision &curr, QueryStats &stats, std::int32_t nodeIndex) const {
+                               const LocalRay &ray, Collision &curr, QueryStats &stats, std::int32_t nodeIndex) const {
     const Node &node = nodes_[static_cast<std::size_t>(nodeIndex)];
     if (!lineBox.overlaps(node.box)) {
+        return false;
+    }
+    if (kPrune && ray.valid && node.robust && !RayTouchesBox(ray.o, ray.d, node.box, ray.margin)) {
+        ++stats.nodesPruned; // no triangle of this subtree can be hit: every one lies inside the node's box
         return false;
     }
 
     bool hit = false;
     if (!node.count) {
         if (node.left >= 0) {
-            hit |= CollideNode(lineBox, line, radius, tform, curr, stats, node.left); // `|=`: both sides always run
+            hit |= CollideNode<kPrune>(lineBox, line, radius, tform, ray, curr, stats,
+                                       node.left); // `|=`: both sides always run
         }
         if (node.right >= 0) {
-            hit |= CollideNode(lineBox, line, radius, tform, curr, stats, node.right);
+            hit |= CollideNode<kPrune>(lineBox, line, radius, tform, ray, curr, stats, node.right);
         }
         return hit;
     }
@@ -189,6 +285,10 @@ bool MeshCollider::CollideNode(const Box &lineBox, const Line &line, float radiu
         triBox.update(t1);
         triBox.update(t2);
         if (!triBox.overlaps(lineBox)) {
+            continue;
+        }
+        if (kPrune && ray.valid && tri.robust && !RayTouchesBox(ray.o, ray.d, triBox, ray.margin)) {
+            ++stats.trianglesPruned;
             continue;
         }
 

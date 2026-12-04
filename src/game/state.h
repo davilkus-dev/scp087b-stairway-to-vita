@@ -17,6 +17,7 @@
 #include "game/entities.h"
 #include "game/events/event_state.h"
 #include "game/generation.h"
+#include "game/section.h"
 
 namespace game {
 
@@ -95,6 +96,12 @@ struct GameState {
     // --- the movement flags and the 60-tick history (server.bb:56-63)
     int MoveForw = 0, MoveBack = 0, MoveLeft = 0, MoveRight = 0, MoveShift = 0;
     int MouseHit1 = 0, MouseHit2 = 0; // game.bb:33: set only by the launcher's Button(); 0 here (D-142 item 14)
+    // M5 step 5.4: `MouseDown(1)` of this tick (interact: R or Cross, D-105), set by Run::Tick; the events read it
+    bool MouseDown1 = false;
+    // M5 step 5.4: the launcher's `area$` and `sector$` of game.bb:50-51 as the run's section. The events change them
+    // (3646 `sector = "Lower"`, 4040 `area = "The Second"`) and RestartGame reads them (5402, 5410): a death after the
+    // transition restarts in the lower sector, after the first ending in the second area. Set by Run::StartRun.
+    Section section = Section::Upper;
     int DirListShift = 0;
     int DirList[60] = {};
     float DirListAngle[60] = {};

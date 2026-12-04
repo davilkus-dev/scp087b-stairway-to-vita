@@ -71,6 +71,11 @@ class FloorStack {
     scene::EntityId SignOf(int floornum) const;
     const draw2d::CanvasText *SignTextOf(int floornum) const;
     void SetNoFog(int floornum, bool noFog);
+    // M5 step 5.4 (the debug tools that force an event on a floor with its room): frees one floor's entity and sign
+    // cube and leaves its slot empty (a later AddFloor takes it), so that the glyph lists the scene points at never
+    // move. False if the floor is not there. The caller clears World::SetPickWhenHidden of the entity first. Simulation
+    // thread only.
+    bool RemoveFloor(scene::Scene &scene, int floornum);
     // Frees every floor entity and sign cube and forgets the floors (the window starts again): the Each FLOORS loop of
     // RestartGame (game.bb:5349-5353) and the debug restart of M5 step 5.1. The caller clears World::SetPickWhenHidden
     // of every floor entity first. Simulation thread only.
@@ -78,6 +83,13 @@ class FloorStack {
 
     // Once per tick, after the camera moved and before Publish. `view` was Begin()-ed with the camera of this tick.
     void Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor);
+
+    // M5 step 5.4 (console finding C): shows the floors of the window around `playerFloor` and hides nothing, so that
+    // the collisions of the coming UpdateWorld see the floor under the player. A hidden floor does not collide, and the
+    // original has no window: after a jump of the player (the end of the elevator ride, TeleportToFloor) the floor he
+    // lands on was hidden for the first ticks, and a collider that fell 2 cm through it in that time started inside
+    // the floor, which Blitz's sweep ignores (collision.cpp:205): it fell through. Update decides the rest as before.
+    void Follow(scene::Scene &scene, int playerFloor);
 
     int Count() const { return count_; }
     const FloorStats &Stats() const { return stats_; }

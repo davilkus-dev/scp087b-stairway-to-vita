@@ -5,14 +5,23 @@
 
 namespace game {
 
+// M5 step 5.4's hook (docs/ARCHITECTURE.md "Sequences"): a handler has started a blocking loop of the original.
+bool SequencePending(const GameState &s) {
+    return s.events.ending.whiteout || s.events.ending_2.credits;
+}
+
 // game.bb:2885-5339 Function UpdateFloors(). The only place that knows which event runs when; the handlers live in
 // game/events/act_<name>.cpp (one pair of files per event, docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// NEVER edited by the event steps.
-void UpdateFloors(GameContext &g) {
+// The event steps never edit it, except step 5.4's two small hooks for the endings' blocking loops (`resumeFloor` and
+// the early return after a case).
+void UpdateFloors(GameContext &g, int resumeFloor) {
     GameState &s = g.s;
 
     // --- Part A, game.bb:2889-4378: every floor whose timer is running
     for (int i = 0; i <= kFloorAmount - 1; ++i) { // For i = 0 To flooramount-1
+        if (i < resumeFloor) {
+            continue; // M5 step 5.4: the floors before the one whose blocking loop just ended ran before the loop
+        }
         if (s.FloorTimer(i) > 0) {
             const FloorEnv env = MakeFloorEnvAll(i); // 2891-2903
             switch (s.FloorActions(i)) {             // 2905
@@ -81,6 +90,9 @@ void UpdateFloors(GameContext &g) {
                 break;
             default:
                 break;
+            }
+            if (SequencePending(s)) {
+                return; // M5 step 5.4: the handler began a blocking loop; the run owes the rest of this tick
             }
         }
     }

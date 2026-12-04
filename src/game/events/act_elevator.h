@@ -1,15 +1,15 @@
 #pragma once
 
-// ACT_ELEVATOR: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_elevator.h
-// and act_elevator.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files"). Original
-// code: game.bb:5230-5301 (the player's floor, part B); about 72 lines.
+// ACT_ELEVATOR: M5 step 5.1 left this event as a stub; M5 step 5.4 filled it (the handler is a template in
+// events/elevator_loop.h, this pair of files is the dispatcher's entry and the event's state). Original code:
+// game.bb:5230-5301 (the player's floor, part B).
 
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+// What this event keeps between ticks: nothing outside FloorTimer and the Globals of game/state.h (the original keeps
+// nothing else).
 struct ActElevatorState {};
 
 // Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_ELEVATOR; `env.floor`

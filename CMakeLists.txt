@@ -98,10 +98,13 @@ set(GAME_SOURCES
   # M5 step 5.1 (D-142): the run, the generation, the player's loop; events/ holds one pair of files per floor event
   src/game/act.cpp
   src/game/death.cpp
+  src/game/debug_events.cpp
+  src/game/event_floors.cpp
   src/game/enemies.cpp
   src/game/generation.cpp
   src/game/glimpses.cpp
   src/game/objects.cpp
+  src/game/progress.cpp
   src/game/resources.cpp
   src/game/run.cpp
   src/game/run_overlay.cpp
@@ -155,6 +158,7 @@ set(GAME_SOURCES
   src/game/events/act_turnaround.cpp
   src/game/events/act_unknown.cpp
   src/game/events/act_wait.cpp
+  src/game/events/event_host.cpp
   src/game/events/event_debug.cpp
   src/game/events/floor_env.cpp
   src/game/events/small_events_host.cpp

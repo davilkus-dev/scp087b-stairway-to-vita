@@ -32,6 +32,17 @@ int Min(int a, int b) {
 
 } // namespace
 
+RunOverlay::~RunOverlay() {
+    Shutdown();
+}
+
+void RunOverlay::Shutdown() {
+    for (render::Texture &tex : introRu_) {
+        render::DestroyTexture(tex);
+    }
+    ruLoaded_ = false;
+}
+
 bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButton enterButton, platform::Log &log) {
     hud_ = resources.FindFont("gfx/courier.ttf.f18");
     pretext_ = resources.FindFont("gfx/pretext.ttf.f128");
@@ -44,7 +55,95 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
         return false;
     }
     strings_.SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle : core::kSymbolCross);
-    return true;
+
+    // M5 step 5.4: the pictures of the intro and of the credits
+    static const char *const kIntroNames[5] = {"gfx/intro1.jpg.img", "gfx/intro2.jpg.img", "gfx/intro3.jpg.img",
+                                               "gfx/intro4.jpg.img", "gfx/intro5.jpg.img"};
+    bool ok = true;
+    for (int i = 0; i < 5; ++i) {
+        intro_[i] = resources.FindTexture(kIntroNames[i]);
+        if (intro_[i] == nullptr) {
+            log.Write("GAME: FAIL texture %s is not in the loaded set\n", kIntroNames[i]);
+            ok = false;
+        }
+    }
+    logo_ = resources.FindTexture("gfx/scplogo.png.img");
+    done_ = resources.FindTexture("gfx/scp.jpg.img");
+    if (logo_ == nullptr || done_ == nullptr) {
+        log.Write("GAME: FAIL texture %s is not in the loaded set\n",
+                  logo_ == nullptr ? "gfx/scplogo.png.img" : "gfx/scp.jpg.img");
+        ok = false;
+    }
+    // The Russian side: the intro pictures of ru.pak and the Russian prompt. If ru.pak or ru.txt cannot be read the
+    // Russian intro is simply not available (the chord says so); the English one is complete (D-106; no second
+    // backend).
+    ruLoaded_ = assets::LoadStringTable("app0:assets/strings/ru.txt", stringsRu_, log);
+    for (int i = 0; i < 5 && ruLoaded_; ++i) {
+        const char *error = nullptr;
+        if (!render::LoadLanguageTexture(render::Language::Russian, kIntroNames[i], introRu_[i], error)) {
+            log.Write("GAME: the Russian intro picture %s is not available: %s\n", kIntroNames[i],
+                      error != nullptr ? error : "?");
+            ruLoaded_ = false;
+        }
+    }
+    if (ruLoaded_) {
+        stringsRu_.SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle
+                                                                               : core::kSymbolCross);
+    } else {
+        Shutdown();
+    }
+    log.Write("GAME: run overlay pictures %s, Russian intro %s\n", ok ? "ok" : "FAIL",
+              ruLoaded_ ? "ok" : "not available");
+    return ok;
+}
+
+// M5 step 5.4: what the last Flip of a blocking loop of the original showed (game.bb:748, 770, 782, 4303-4349): a black
+// screen with a picture or a centred text, drawn over the world; or the world itself under a black history (OB-006).
+void RunOverlay::DrawScreen(const RunHud &h) const {
+    const ScreenState &sc = h.screen;
+    if (sc.kind == ScreenKind::World) {
+        if (sc.blackAlpha > 0.0f) {
+            draw2d::Fade(0, 0, 0, sc.blackAlpha); // the black copy of a cleared back buffer drawn over the frame
+        }
+        return;
+    }
+    draw2d::Fade(0, 0, 0, 1.0f); // Cls
+    const int cx = draw2d::GraphicsWidth() / 2;
+    const int cy = draw2d::GraphicsHeight() / 2;
+    const auto centred = [&](const render::Texture *image) {
+        if (image != nullptr && image->Valid()) {
+            const draw2d::Point at = draw2d::CentredImage(draw2d::ImageWidth(*image), draw2d::ImageHeight(*image));
+            draw2d::DrawImage(*image, at.x, at.y);
+        }
+    };
+    switch (sc.kind) {
+    case ScreenKind::Logo: // 4302: DrawImage(LogoImg, ...)
+        centred(logo_);
+        break;
+    case ScreenKind::Text: { // 4332-4336, 4344-4348: the credits, in the HUD font (D-131)
+        const char *text = sc.textId == kTextThankYou ? "Thank you for playing" : "Created by JackFastGame";
+        draw2d::SetFont(hud_);
+        draw2d::Color(sc.grey, sc.grey, sc.grey);
+        draw2d::Text(cx, cy, text, true, false);
+        break;
+    }
+    case ScreenKind::Done: { // 747: scpdone.jpg (the shared logo) and the Vita prompt (D-123 option A)
+        centred(done_);
+        const bool ru = h.russian && ruLoaded_;
+        const char *prompt = (ru ? stringsRu_ : strings_).Get("prompt.continue");
+        draw2d::SetFont(hud_);
+        draw2d::Color(255, 255, 255);
+        draw2d::Text(cx, cy + 140, prompt != nullptr ? prompt : "?", true, true);
+        break;
+    }
+    case ScreenKind::Intro: { // 769, 781: introimg(i)
+        const int i = sc.image < 5 ? sc.image : 4;
+        centred(h.russian && ruLoaded_ ? &introRu_[i] : intro_[i]);
+        break;
+    }
+    default:
+        break;
+    }
 }
 
 void RunOverlay::Draw(const RunHud &h) const {
@@ -61,6 +160,8 @@ void RunOverlay::Draw(const RunHud &h) const {
         const char *t = strings_.Get(key);
         return t != nullptr ? t : "?";
     };
+
+    DrawScreen(h); // M5 step 5.4: the 2D screen of a blocking loop covers the world, under everything else
 
     if (h.paused) {
         const int grey = h.pauseTimer;
@@ -156,6 +257,12 @@ void RunOverlay::Draw(const RunHud &h) const {
                           static_cast<double>(e.anim), e.dorotation ? "turns" : "fixed", e.seen ? " SEES" : "");
             put(255, 200, 200);
         }
+        // step 5.4: the event preset the chord forces and the blocking loop that runs
+        static const char *const kSequenceNames[4] = {"-", "WHITE-OUT (4012)", "CREDITS (4294)",
+                                                      "DONE SCREEN / INTRO (742)"};
+        std::snprintf(line, sizeof line, "EVENT preset: %s   sequence: %s passes %d   language %s", h.eventPreset,
+                      kSequenceNames[h.sequence & 3], h.sequencePasses, h.russian ? "ru" : "en");
+        put(200, 255, 200);
         std::snprintf(line, sizeof line, "PAD L raw %u,%u dz %.2f,%.2f mag %.2f  R raw %u,%u dz %.2f,%.2f  moving %d",
                       static_cast<unsigned>(h.rawLX), static_cast<unsigned>(h.rawLY), static_cast<double>(h.leftX),
                       static_cast<double>(h.leftY), static_cast<double>(h.leftMag), static_cast<unsigned>(h.rawRX),
@@ -171,9 +278,14 @@ void RunOverlay::Draw(const RunHud &h) const {
         std::snprintf(line, sizeof line,
                       "L enemy preset  R spawn it 2.5 ahead (last: remove all; they kill on touch)  Start kill me");
         draw2d::Text(8, GraphicsHeight() - 3 * step - 4, line);
+        std::snprintf(
+            line, sizeof line,
+            "+L: X next set piece  O force it below  [] ending 1  /\\ ending 2   +R: X next step  O intro  [] "
+            "language  /\\ skip");
+        draw2d::Text(8, GraphicsHeight() - 4 * step - 4, line);
         std::snprintf(line, sizeof line,
                       "R alone (let go) spawn   Select+R+Left/Right event -/+  +Up force it on the floor below");
-        draw2d::Text(8, GraphicsHeight() - 4 * step - 4, line);
+        draw2d::Text(8, GraphicsHeight() - 5 * step - 4, line);
     }
 }
 

@@ -1,15 +1,15 @@
 #pragma once
 
-// ACT_ILLUSIONS_2: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only
-// (act_illusions_2.h and act_illusions_2.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the
-// event files"). Original code: game.bb:3749-3823 (every floor whose FloorTimer is above 0, part A); about 75 lines.
+// ACT_ILLUSIONS_2: M5 step 5.1 left this event as a stub; M5 step 5.4 filled it (the handler is a template in
+// events/room_events_loop.h, this pair of files is the dispatcher's entry and the event's state). Original code:
+// game.bb:3749-3823 (every floor whose FloorTimer is above 0, part A).
 
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+// What this event keeps between ticks: nothing outside FloorTimer and the Globals of game/state.h (the original keeps
+// nothing else).
 struct ActIllusions2State {};
 
 // Part A: called once per tick for every floor `env.floor` with FloorTimer > 0 and FloorActions = ACT_ILLUSIONS_2, in

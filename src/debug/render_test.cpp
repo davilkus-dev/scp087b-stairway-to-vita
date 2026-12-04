@@ -244,10 +244,10 @@ struct RenderTest::Impl {
     // countdown.
     std::uint8_t chordPadMask = 0;
     bool prevLHeld = false, prevRHeld = false; // edges of L and R for the chords of step 5.2 (TestInput has no bit)
-    // Step 5.3: R alone (spawn the enemy preset, step 5.2) acts when R is LET GO, unless a D-pad direction was pressed
-    // while it was held (Select + R + the D-pad chooses and forces the small floor events: the press cannot tell the
-    // two apart).
-    bool rArmed = false, rChordUsed = false;
+    // Step 5.4: Select + L / R + a face button. A shoulder that went down with Select held acts on its RELEASE (the
+    // enemy preset, the spawn of step 5.2), and only if no other button went down while it was held: so the face
+    // buttons can join it without the shoulder's own chord firing first.
+    bool lTouched = false, rTouched = false;
     TestInput lastInput;
     bool lastMoving = false;
     int inputLogCountdown = 0;
@@ -1040,8 +1040,9 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
         if ((in.pressed & kButtonLeft) != 0) {
             delta = -10; // up
         }
-        // Step 5.3: with R held the D-pad belongs to the event chords (Left / Right choose the event, Up forces it on
-        // the floor below the player and goes there) and does not jump floors.
+        // Step 5.3 (the combined build keeps its chords as they are): with R held the D-pad belongs to the event chords
+        // (Left / Right choose the event, Up forces it on the floor below the player and goes there) and does not jump
+        // floors.
         if (in.rHeld) {
             if ((in.pressed & kButtonRight) != 0) {
                 gameRun->DebugNextEvent(1);
@@ -1052,47 +1053,95 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
             if ((in.pressed & kButtonUp) != 0) {
                 gameRun->DebugForceEvent();
             }
-            if ((in.pressed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0) {
-                rChordUsed = true;
-            }
+            delta = 0;
+        }
+        // The D-pad floor jumps are step 5.1's chords: only without L or R (Select + L + Up / Down is also the PSVShell
+        // overlay's key on the owner's console).
+        if (in.lHeld) {
             delta = 0;
         }
         if (delta != 0) {
             gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
         }
-        if ((in.pressed & kButtonCross) != 0) {
-            StartGameRun("debug restart");
+        // The face buttons alone are step 5.1's chords; with L or R they are step 5.4's (below).
+        const bool shoulder = in.lHeld || in.rHeld;
+        const std::uint32_t faces = kButtonCross | kButtonCircle | kButtonSquare | kButtonTriangle;
+        if (!shoulder) {
+            if ((in.pressed & kButtonCross) != 0) {
+                StartGameRun("debug restart");
+            }
+            if ((in.pressed & kButtonCircle) != 0) {
+                seedPreset = (seedPreset + 1) % kSeedPresetCount;
+                StartGameRun("debug seed");
+            }
+            if ((in.pressed & kButtonSquare) != 0) {
+                runSection = static_cast<game::Section>((static_cast<int>(runSection) + 1) % game::kSectionCount);
+                StartGameRun("debug section");
+            }
+            if ((in.pressed & kButtonTriangle) != 0) {
+                gameRun->DebugSetHudShown(!gameRun->DebugHudShown());
+            }
         }
-        if ((in.pressed & kButtonCircle) != 0) {
-            seedPreset = (seedPreset + 1) % kSeedPresetCount;
-            StartGameRun("debug seed");
+        // Step 5.4: Select + L + a face button: the events of the set pieces (the next preset, force it on the floor
+        // below with its room, the first and the second ending); Select + R + a face button: the next milestone of the
+        // running event, the "SCP done" screen and the intro, the language of the pictures, skip what blocks. (L + R
+        // together with Triangle is the mode switch above.)
+        if (in.lHeld && !in.rHeld) {
+            if ((in.pressed & kButtonCross) != 0) {
+                gameRun->DebugNextEventPreset();
+            }
+            if ((in.pressed & kButtonCircle) != 0) {
+                gameRun->DebugForceSetPiece();
+            }
+            if ((in.pressed & kButtonSquare) != 0) {
+                gameRun->DebugJumpToEnding(1);
+            }
+            if ((in.pressed & kButtonTriangle) != 0) {
+                gameRun->DebugJumpToEnding(2);
+            }
         }
-        if ((in.pressed & kButtonSquare) != 0) {
-            runSection = static_cast<game::Section>((static_cast<int>(runSection) + 1) % game::kSectionCount);
-            StartGameRun("debug section");
+        if (in.rHeld && !in.lHeld) {
+            if ((in.pressed & kButtonCross) != 0) {
+                gameRun->DebugAdvanceEvent();
+            }
+            if ((in.pressed & kButtonCircle) != 0) {
+                gameRun->DebugPlayIntro();
+            }
+            if ((in.pressed & kButtonSquare) != 0) {
+                gameRun->DebugToggleLanguage();
+            }
+            if ((in.pressed & kButtonTriangle) != 0) {
+                gameRun->DebugSkipSequence();
+            }
         }
-        if ((in.pressed & kButtonTriangle) != 0) {
-            gameRun->DebugSetHudShown(!gameRun->DebugHudShown());
+        // Step 5.2: Select + L the next enemy preset, Select + R spawn it, Select + Start kill the player. Since
+        // step 5.4 they act when the shoulder is let go, if nothing else was pressed while it was held. (L + R together
+        // with Triangle is the mode switch above, and Start alone is the pause; neither is read with Select held.)
+        if (in.lHeld &&
+            ((in.pressed & (faces | kButtonStart | kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0 ||
+             in.rHeld)) {
+            lTouched = true;
         }
-        // Step 5.2: Select + L the next enemy preset, Select + R spawn it, Select + Start kill the player. (L + R
-        // together with Triangle is the mode switch above, and Start alone is the pause; neither is read with Select
-        // held.)
-        if (in.lHeld && !prevLHeld) {
+        if (in.rHeld &&
+            ((in.pressed & (faces | kButtonStart | kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0 ||
+             in.lHeld)) {
+            rTouched = true;
+        }
+        if (prevLHeld && !in.lHeld && !lTouched) {
             gameRun->DebugNextEnemyPreset();
         }
-        if (in.rHeld && !prevRHeld) {
-            rArmed = true; // acts when R is let go (below), as step 5.3 needs R held for its own chords
-            rChordUsed = false;
+        if (prevRHeld && !in.rHeld && !rTouched) {
+            gameRun->DebugSpawnEnemy();
         }
         if ((in.pressed & kButtonStart) != 0) {
             gameRun->DebugKill();
         }
     }
-    if (rArmed && !in.rHeld) {
-        rArmed = false;
-        if (!rChordUsed) {
-            gameRun->DebugSpawnEnemy(); // Select + R, step 5.2
-        }
+    if (!in.lHeld) {
+        lTouched = false;
+    }
+    if (!in.rHeld) {
+        rTouched = false;
     }
     prevLHeld = in.lHeld;
     prevRHeld = in.rHeld;

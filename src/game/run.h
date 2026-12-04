@@ -58,6 +58,17 @@ class Run {
     void StartRun(Section section, std::int32_t seed, bool forced);
     static std::int32_t MilliSecs(); // game.bb:402: the system clock, milliseconds
 
+    // M5 step 5.4: the "SCP done" screen and the intro sequence of game.bb:742-801, which the original runs after the
+    // map is made and before the first tick: call it right after StartRun (the host's start flow; M6's menu owns it
+    // later). `playIntro` is the condition of line 761 (the player did not ask to skip it, and the start is the first
+    // area's upper sector); the done screen is always shown, and waits for the enter button (D-105). While it runs,
+    // Tick only advances it (the original's Delays pass on the clock of the ticks) and the run's first tick follows.
+    // The pictures follow SetRussian; the voice is the sound bank's, English until M6's language switch.
+    void BeginIntro(bool playIntro);
+    bool IntroActive() const;
+    void SetRussian(bool russian);
+    bool Russian() const;
+
     // Simulation thread, once per 60 Hz tick: one pass of `While QUIT` (game.bb:852-1865), solo.
     void Tick(const GameInput &input);
 
@@ -75,6 +86,18 @@ class Run {
     void DebugSpawnEnemy();
     void DebugKill();
     const char *DebugEnemyPresetName() const;
+    // Step 5.4 (Select + L / R + a face button, see docs/ARCHITECTURE.md "Sequences"): the next preset of the events of
+    // this step, force it on the floor below the player with its room and teleport there, jump straight to either
+    // ending, go on to the next milestone of the running event, play the "SCP done" screen and the intro, switch the
+    // language of the pictures, and skip the loop or intro that is running.
+    void DebugNextEventPreset();
+    void DebugForceSetPiece();
+    void DebugJumpToEnding(int which); // 1: the first area's (floor 127), 2: the second area's (floor 163)
+    void DebugAdvanceEvent();
+    void DebugPlayIntro();
+    void DebugToggleLanguage();
+    void DebugSkipSequence();
+    const char *DebugEventPresetName() const;
     // Step 5.3: Select + R + Left / Right choose one of the 38 small floor events, Select + R + Up forces it on the
     // floor below the player and goes there (game/events/event_debug.h).
     void DebugNextEvent(int step);

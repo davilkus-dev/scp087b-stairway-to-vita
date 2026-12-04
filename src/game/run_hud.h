@@ -4,6 +4,7 @@
 // fills one per tick (Run::FillHud) and publishes it through the host's triple buffer. Plain data, no pointers.
 // M5 step 5.1.
 
+#include "game/screen_state.h"
 #include "game/section.h"
 
 #include <cstdint>
@@ -67,6 +68,14 @@ struct RunHud {
     float leftX = 0, leftY = 0, rightX = 0, rightY = 0;
     float leftMag = 0;
     bool moving = false;
+    // M5 step 5.4: the 2D side of the blocking loops (the intro, the credits): what the last Flip showed, the language
+    // of the pictures, and what runs (0 nothing, 1 the first ending's white-out, 2 the credits, 3 the done screen /
+    // intro).
+    ScreenState screen;
+    bool russian = false;
+    int sequence = 0;
+    int sequencePasses = 0;
+    const char *eventPreset = ""; // DEBUG: the preset Select + L + Cross forces (a literal of debug_events.cpp)
 };
 
 } // namespace game
