@@ -13,7 +13,7 @@ and the pitfalls. Then read `docs/DECISIONS.md` (index first), `docs/IMPLEMENTAT
 - **You and the workers** run in Claude Code cloud sessions with only this repository. The environment's setup script
   installs the pinned VitaSDK, so every session **can build the game** (D-147), but none can run it: the console test
   is the owner's. A cloud session pushes only to the branch it was given, hence one step per worker session.
-- **GitHub Actions** builds every push and pull request (`.github/workflows/build.yml`); the run's artifact `game-vpk`
+- **GitHub Actions** builds every pull request and push to `main` (`.github/workflows/build.yml`); the run's artifact `game-vpk`
   is the VPK the owner can deploy without building.
 
 ## How the owner works

@@ -62,7 +62,7 @@ mean the rules were followed.
 
 ## Build, test, verify
 Cloud sessions get the pinned VitaSDK from the environment's setup script; if `~/vitasdk` is missing, run
-`bash tools/ci/cloud_setup.sh` (D-147). GitHub Actions runs the same checks on every push and pull request.
+`bash tools/ci/cloud_setup.sh` (D-147). GitHub Actions runs the same checks on every pull request and push to `main`.
 ```bash
 tools/ci/check.sh                            # everything below in one go (clean build, ~10 min)
 ./build.sh                                   # default preset; --release / --debug / --clean / --target <app>

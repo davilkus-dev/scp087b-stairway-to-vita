@@ -970,7 +970,7 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
   Docker needed. Pin on 2026-12-04: VitaSDK channel 2026.08, GCC 15.2.0, `sha256:1502c659…` (full digest in the script).
   Change the SDK only by changing that pin. The owner's WSL keeps its own `~/vitasdk`; a CI failure the owner cannot
   reproduce may be an SDK difference.
-- **GitHub Actions** (`.github/workflows/build.yml`, ubuntu-24.04): on every push and pull request runs `tools/ci/check.sh`:
+- **GitHub Actions** (`.github/workflows/build.yml`, ubuntu-24.04): on every pull request, every push to `main` and by hand (`workflow_dispatch`) runs `tools/ci/check.sh`:
   `reference/` checksums, tool tests, asset inventory, `./build.sh --clean`, fails on any warning from `src/`, `tools/`,
   `cmake/` (third-party warnings are ignored), lists the VPK. Uploads `game.vpk` and `game.elf` as artifact `game-vpk`
   (14 days). VitaSDK cached by the installer's hash.

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The checks of AGENTS.md "Build, test, verify", in one command (D-147). GitHub Actions runs this on every
-# push and pull request; a cloud session runs it after tools/ci/cloud_setup.sh.
+# pull request and push to main; a cloud session runs it after tools/ci/cloud_setup.sh.
 #
 #   tools/ci/check.sh            reference checksums, tool tests, asset inventory, clean game build,
 #                                no project warnings, package listing

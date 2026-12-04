@@ -1,9 +1,9 @@
-# Build the game VPK and run every host check on each push and pull request (D-147).
+# Build the game VPK and run every host check on each pull request and push to main (D-147).
 # The VPK is uploaded as the run's artifact "game-vpk": download it from the run page and deploy it.
 name: build
 on:
   push:
-    branches: ["**"]
+    branches: [main]      # branches are built through their pull request (one run per commit)
   pull_request:
   workflow_dispatch:
 permissions:
