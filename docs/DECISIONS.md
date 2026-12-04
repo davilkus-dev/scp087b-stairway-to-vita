@@ -2038,12 +2038,10 @@ the floors around the collider before every `UpdateWorld` (the elevator fall-thr
 `MeshCollider::Collide` (identical results, D-139) keeps ILLUSIONS cheap; the ending milestones land where the original's sequence
 does. The owner verified every set piece, both endings with the white-out and the credits, and the intro, and accepted D-145.
 
-## Proposed
-
 ### D-144 The small floor events (M5 step 5.3)
-**Proposed by the M5 step 5.3 worker on 2026-12-04; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the Vita headers, the
+**Accepted by the owner on 2026-12-04** after the console tests (result at the end of this entry). Proposed by the M5 step 5.3 worker on 2026-12-04. As proposed, before the console test: Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the Vita headers, the
 vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of `UpdateFloors` (`tests/test_events_53.py`, `tests/events_twin_53.py`,
-`tests/events_harness_53.py`; what is and is not proven is in [ARCHITECTURE.md](ARCHITECTURE.md#the-small-floor-events-m5-step-53-d-144-proposed)). It applies D-012, D-015, D-105, D-106, D-123, D-126,
+`tests/events_harness_53.py`; what is and is not proven is in [ARCHITECTURE.md](ARCHITECTURE.md#the-small-floor-events-m5-step-53-d-144-accepted)). It applies D-012, D-015, D-105, D-106, D-123, D-126,
 D-127, D-128, D-135 to D-143 and the layering rule. The owner may change any item.
 
 **1. A Null or deleted enemy is skipped, logged once.** Several events write the same globals (`CurrEnemy`, `EnemyRedmist`, ...), so a handler can read a field of an enemy that another event deleted
@@ -2085,6 +2083,15 @@ unless a D-pad key was pressed while it was held. The spawner's touch kill (`Run
 
 **Expected on the console (boot.log):** the 5.1 / 5.2 lines, and per chord `GAME: debug event to force: <NAME> (<n> of 38)`, `GAME: debug force <NAME>: <ACT>(<id>) FloorTimer(<f>) = <t>, room of floor <f-1> <old> -> <new> (floors rebuilt | same room), teleport to floor <f-1> (<ms> ms)`,
 `GAME: debug force <NAME> refused: ...` where there is no floor below; and only if something is wrong `GAME: event touched a deleted enemy at game.bb:<line> ...`, `GAME: FAIL gfx/map/spider.x.h ...`.
+
+**Hardware result (2026-12-04, Vita Slim, owner):** 37 of the 38 events tested on the console (TRAP is never assigned by
+CreateMap), then retested in the combined build of steps 5.3 + 5.4 (PR 45) after the console findings (the debug force follows
+the event's parity and area, the chords moved off PSVShell's Select + L + Up/Down, OB-022 for TRICK1/2's trigger): everything
+passes. The owner accepted D-144.
+
+## Proposed
+
+None at the moment (2026-12-04).
 
 ## Open — owner decides
 
