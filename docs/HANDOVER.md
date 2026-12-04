@@ -27,7 +27,7 @@ and the pitfalls. Then read `docs/DECISIONS.md` (index first), `docs/IMPLEMENTAT
 ## Starting a worker
 When the owner asks for a worker step, start it yourself; do not paste the prompt into the chat.
 1. `get_session` (no id) gives your session id.
-2. `create_session`: `model` `claude-sonnet-5-5`, `effort` `high`, `source_url` this repository, title `Worker: M6 step
+2. `create_session`: `model` `claude-sonnet-5-5`, `effort` `medium`, `high` or `xhigh` (your pick for the step's difficulty; never `low` or `max`), `source_url` this repository, title `Worker: M6 step
    6.x`, the prompt as first message.
 3. In the chat give the owner only the title, session id and what the step does. Check on it with `get_session` /
    `list_events` when the owner asks or a callback arrives; review its pull request as usual.
