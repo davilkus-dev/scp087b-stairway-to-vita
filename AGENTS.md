@@ -14,7 +14,7 @@ maintainer's how-to, not rules.
 | Role | What | Model, effort |
 |---|---|---|
 | **Owner** | Decides, tests on the Vita, says "merge #N" | — |
-| **Maintainer** (orchestrator) | Plans, writes worker prompts, starts worker sessions, reviews, merges what the owner allows | Opus 5.5, effort **High** always |
+| **Maintainer** (orchestrator) | Plans, writes worker prompts, starts worker sessions, reviews, merges what the owner allows | Opus 5.5, effort Medium or High (never Low, Extra or Max) |
 | **Worker** | One plan step per separate Claude Code session, own branch, one pull request | Sonnet 5.5; the maintainer picks effort Medium, High or Extra (xhigh) per step, never Low |
 | **Subagent** | An easy, well-defined piece (search, mechanical edit, small test, docs table) launched with the Agent tool by the maintainer or a worker inside its own session; never a new session | Haiku 5.5 (Agent tool `model: haiku`); the launcher picks `effort` low, medium, high or xhigh (Extra) |
 
