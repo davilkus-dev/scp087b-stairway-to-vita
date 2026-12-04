@@ -131,8 +131,9 @@ collisions and picks with its follow-up, 4.2 animation and GPU skinning with the
 D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 34) and the sound-page fix (PR 39) are merged untested
 (PENDING_REVIEW). **M5 is done (2026-12-04)** (plan §22: 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor
 events, 5.4 set pieces/endings/intro; all passed on the Vita and merged; D-142 to D-145 accepted).
-The whole solo game runs, from the intro to both endings. **Next: M6** (boot sequence, main menu, section selector, settings,
-save data, the language switch at run time), when the owner says so.
+The whole solo game runs, from the intro to both endings. **Now: M6** (plan §22 "M6 worker steps": wave 1 = 6.1 app flow and UI
+toolkit + 6.2 save data; wave 2 = 6.3 debug menu + 6.4 main menu and sections + 6.5 settings and pause; wave 3 = 6.6 language
+switch and boot sequence). A new maintainer session took over on 2026-12-04 for M6.
 Note: the respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer branch,
 never taken in solo (found by the 5.2 worker; ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the
 game. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and

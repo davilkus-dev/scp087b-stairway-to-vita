@@ -95,8 +95,8 @@ decision entry and the owner's test. Listed also in plan §21.
    launcher's "Skip intro" option (`skipintro`, game.bb:49, 336-339, 761); a running intro cannot be skipped.
    Owner's idea: press the same button three times to skip, with an on-screen prompt after the first press
    counting down the presses that remain (wording, button, timeout between presses and whether the count
-   resets are to be decided). This replaces the plan's earlier "hold Cross for 1 s" idea (plan §15.5, §20):
-   decide which one when the intro is ported.
+   resets are to be decided). **Decided 2026-12-04: both ways in M6 step 6.5** (hold for 1 s, or press three
+   times with the countdown), so players are not confused; plan §15.5. No longer a post-port item.
 2. **Saving progress between floors.** The original has no mid-run saves (plan §19). Owner's design:
    - Save after a floor is completed (peacefully or after its encounters), in the stretch where no encounter
      can happen any more: the floor ID, the needed game state and the generated staircase (the whole map
