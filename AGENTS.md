@@ -126,6 +126,15 @@ or re-describing the pull request, and the fixes and checks the maintainer asks 
   (`Maintainer session: session_...`). When you finish a task (pull request opened or updated, or you are
   blocked), send that session one short message with `send_message`: the pull request number and head commit,
   done or blocked, and one line on what to look at. Then stop; do not wait for an answer in a loop.
+- **Questions and blockers go to the maintainer, not the owner.** If you have a question, are unsure about a
+  choice that matters, something critically fails, or something blocks the step, send the maintainer session
+  ONE message saying what it is, what you tried and what you need, then continue with any work that does not
+  depend on the answer (or stop if nothing can go on). Do not spam: the maintainer works in the meantime and
+  every message interrupts it. Collect small questions into one message, do not resend the same question, and
+  do not send progress updates. Small choices you can settle yourself go into the pull request's "choices the
+  docs do not settle", not into a message.
+- **Never message or ask the owner.** The owner reads your chat: write your progress and reports there for
+  them to see, but direct every question and request to the maintainer session.
 
 ## Maintainer duties (orchestrator and reviewer only, not workers)
 Applies to the agent that reviews and merges pull requests for the owner. Workers never merge.
