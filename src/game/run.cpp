@@ -16,6 +16,7 @@
 #include "game/enemies.h"
 #include "game/events/act_ending.h"
 #include "game/events/act_ending_2.h"
+#include "game/events/event_debug.h"
 #include "game/floor_placement.h"
 #include "game/game_audio.h"
 #include "game/game_context.h"
@@ -114,6 +115,7 @@ struct Run::Impl {
     // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
     // touch)
     int enemyPreset = 0;
+    int forcedEvent = 0; // step 5.3: the event Select + R + Up forces (an index of game/events/event_debug.h)
     // timing diagnostics (console finding of step 5.2: one simulation stall of 2.8 s): the phases of a RestartGame in
     // microseconds, and the slow ticks (over 50 ms) of the run
     std::uint64_t restartT0 = 0;
@@ -962,6 +964,8 @@ void Run::Tick(const GameInput &input) {
     }
     Impl &d = *impl_;
     d.restartedThisTick = false;
+    const collision::Stats picksBefore = d.world->PeekStats();
+    const audio::EngineStats audioBefore = d.audio.Active() ? d.audio.Engine()->Stats() : audio::EngineStats{};
     const std::uint64_t t0 = platform::MonotonicMicros();
     d.Tick(input);
     const std::uint64_t us = platform::MonotonicMicros() - t0;
@@ -972,8 +976,29 @@ void Run::Tick(const GameInput &input) {
                                 : d.state.DeathScreen   ? "death screen"
                                 : d.state.KillTimer > 0 ? "dying"
                                                         : "alive";
-            d.log.Write("GAME: slow tick %.1f ms at tick %u (state: %s, enemies %d)", static_cast<double>(us) / 1000.0,
-                        static_cast<unsigned>(d.ticks), state, d.state.enemies.Size());
+            // step 5.3: what the picks cost in this tick (EntityVisible and LinePick calls, their time, the box tests
+            // and the candidates that reached a mesh)
+            const collision::Stats &now = d.world->PeekStats();
+            d.log.Write(
+                "GAME: slow tick %.1f ms at tick %u (state: %s, enemies %d; picks: %u EntityVisible + %u LinePick = "
+                "%.1f ms, %u box tests, %u candidates)",
+                static_cast<double>(us) / 1000.0, static_cast<unsigned>(d.ticks), state, d.state.enemies.Size(),
+                now.visibilityTests - picksBefore.visibilityTests, now.picks - picksBefore.picks,
+                static_cast<double>(now.pickMicros - picksBefore.pickMicros) / 1000.0,
+                now.pickBoxTests - picksBefore.pickBoxTests, now.pickCandidates - picksBefore.pickCandidates);
+            // step 5.3 (console finding: one core at 100% during BLUR): the audio side of this tick. The calls are the
+            // plays this tick asked for (PlaySound, PlaySoundAt, EmitSound); refused and noSlot are the plays the
+            // engine could not start; failed are the ones the mixer gave no voice (counted so far, not per tick); the
+            // ring high-water mark is the most commands that ever waited at once
+            if (d.audio.Active()) {
+                const audio::EngineStats a = d.audio.Engine()->Stats();
+                d.log.Write(
+                    "GAME: slow tick audio: %u plays this tick, refused %u (+%u), no slot %u (+%u), voices failed "
+                    "%u (+%u), voices playing %u (mixed %u), command ring high-water %u of %u",
+                    a.plays - audioBefore.plays, a.refused, a.refused - audioBefore.refused, a.noSlot,
+                    a.noSlot - audioBefore.noSlot, a.playFailed, a.playFailed - audioBefore.playFailed, a.voices,
+                    a.activeVoices, a.queue.highWater, static_cast<unsigned>(audio::CommandQueue::kCapacity));
+            }
         } else if (d.slowTicksLogged == 20) {
             ++d.slowTicksLogged;
             d.log.Write("GAME: slow tick lines stop here (20 per run)");
@@ -1155,7 +1180,7 @@ void Run::DebugNextEventPreset() {
     d.log.Write("GAME: debug event preset: %s", EventPresetAt(d.eventPreset).name);
 }
 
-void Run::DebugForceEvent() {
+void Run::DebugForceSetPiece() {
     Impl &d = *impl_;
     if (!d.ready || d.introActive || d.seqActive) {
         return;
@@ -1238,6 +1263,47 @@ const FloorStats &Run::Floors() const {
     return impl_->floors.Stats();
 }
 
+// --- the debug tools of step 5.3 (simulation thread): force one of the small floor events on the floor below the
+// player. The same things CreateMap does for an event (game/events/event_debug.h): FloorActions / FloorTimer of the
+// event's floor and the room of the floor above it; the player is put one flight above, as the original has him arrive.
+// A new room means rebuilding the floors (the restart's FreeFloors / CreateMap path, without a new plan).
+const char *Run::DebugEventName() const {
+    return DebugEventAt(impl_->forcedEvent).name;
+}
+
+void Run::DebugNextEvent(int step) {
+    Impl &d = *impl_;
+    d.forcedEvent = ((d.forcedEvent + step) % kDebugEventCount + kDebugEventCount) % kDebugEventCount;
+    d.log.Write("GAME: debug event to force: %s (%d of %d)", DebugEventAt(d.forcedEvent).name, d.forcedEvent + 1,
+                kDebugEventCount);
+}
+
+void Run::DebugForceEvent() {
+    Impl &d = *impl_;
+    if (!d.ready || d.state.DeathScreen || d.state.KillTimer > 0) {
+        return;
+    }
+    const DebugEvent &ev = DebugEventAt(d.forcedEvent);
+    const ForcedEvent f = ForceEventOnPlan(d.state.plan, d.state.PlayerFloor, d.forcedEvent);
+    if (!f.ok) {
+        d.log.Write("GAME: debug force %s refused: %s (player floor %d)", ev.name, f.why, d.state.PlayerFloor);
+        return;
+    }
+    const std::uint64_t t0 = platform::MonotonicMicros();
+    if (f.roomChanged) {
+        d.FreeFloorsOnly();
+        d.FreeDoorAndLabel();
+        d.BuildFloors();
+    }
+    GameContext g = d.Context();
+    TeleportToFloor(g, f.landingFloor);
+    d.log.Write("GAME: debug force %s: %s(%d) FloorTimer(%d) = %d, room of floor %d %s -> %s%s, teleport to floor %d "
+                "(%.1f ms)",
+                ev.name, ActName(ev.act), ev.act, f.eventFloor, ev.timer, f.landingFloor, RoomName(f.oldRoom),
+                RoomName(f.newRoom), f.roomChanged ? " (floors rebuilt)" : " (same room)", f.landingFloor,
+                static_cast<double>(platform::MonotonicMicros() - t0) / 1000.0);
+}
+
 void Run::FillHud(RunHud &out) const {
     const Impl &d = *impl_;
     const GameState &s = d.state;
@@ -1283,6 +1349,8 @@ void Run::FillHud(RunHud &out) const {
     out.sequence = d.introActive ? 3 : (d.seqActive ? (s.events.ending.whiteout ? 1 : 2) : 0);
     out.sequencePasses = d.seqPasses;
     out.eventPreset = EventPresetAt(d.eventPreset).name;
+    // step 5.3
+    out.debugEvent = DebugEventAt(d.forcedEvent).name;
     out.enemyShown = 0;
     if (d.scene != nullptr && s.collider != scene::kNoEntity) {
         const float cx = out.colliderX, cy = out.colliderY, cz = out.colliderZ;

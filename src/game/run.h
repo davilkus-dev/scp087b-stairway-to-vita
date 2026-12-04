@@ -91,13 +91,18 @@ class Run {
     // ending, go on to the next milestone of the running event, play the "SCP done" screen and the intro, switch the
     // language of the pictures, and skip the loop or intro that is running.
     void DebugNextEventPreset();
-    void DebugForceEvent();
+    void DebugForceSetPiece();
     void DebugJumpToEnding(int which); // 1: the first area's (floor 127), 2: the second area's (floor 163)
     void DebugAdvanceEvent();
     void DebugPlayIntro();
     void DebugToggleLanguage();
     void DebugSkipSequence();
     const char *DebugEventPresetName() const;
+    // Step 5.3: Select + R + Left / Right choose one of the 38 small floor events, Select + R + Up forces it on the
+    // floor below the player and goes there (game/events/event_debug.h).
+    void DebugNextEvent(int step);
+    void DebugForceEvent();
+    const char *DebugEventName() const;
     void DebugSetHudShown(bool shown);
     bool DebugHudShown() const;
     Section CurrentSection() const;

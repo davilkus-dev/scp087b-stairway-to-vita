@@ -1939,6 +1939,52 @@ screen|restart, enemies n)` for every tick over 50 ms (20 lines per run). Not ch
 line, and, only if something is wrong, `GAME: FAIL CreateEnemy ...`. `entities=` after a restart should equal the `entities=` of `GAME: run start`
 (the owner's check; the port frees everything the restart replaces). Owner's test steps are in the pull request.
 
+### D-144 The small floor events (M5 step 5.3)
+**Proposed by the M5 step 5.3 worker on 2026-12-04; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the Vita headers, the
+vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of `UpdateFloors` (`tests/test_events_53.py`, `tests/events_twin_53.py`,
+`tests/events_harness_53.py`; what is and is not proven is in [ARCHITECTURE.md](ARCHITECTURE.md#the-small-floor-events-m5-step-53-d-144-proposed)). It applies D-012, D-015, D-105, D-106, D-123, D-126,
+D-127, D-128, D-135 to D-143 and the layering rule. The owner may change any item.
+
+**1. A Null or deleted enemy is skipped, logged once.** Several events write the same globals (`CurrEnemy`, `EnemyRedmist`, ...), so a handler can read a field of an enemy that another event deleted
+or replaced; Blitz stops the program there. The port skips that statement and goes on (`Obj`, `event_common.h`), and `small_events_host.cpp` writes `GAME: event touched a deleted enemy at
+game.bb:<line> (the original stops there; the statement is skipped)` once per source line. A full enemy pool (`CreateEnemy` answers -1, D-143 item 2) ends in the same place. Not a fallback: nothing
+replaces the missing enemy. If the owner sees the line, that is a path where the PC game would have crashed; send the line. In the proof both sides stop on the same statement (354 of 1,584 injected states,
+14 of 24 mixed maps).
+
+**2. One implementation, proven.** Every event is a template over the state and a host in its header (`Act<Name>AllT`, `Act<Name>PlayerT`); the `.cpp` instantiates it with `SmallEventsHost`; the proof instantiates it with a
+recording host and compares the trace with the interpreter running the original text. The 38 files of step 5.1 are the only places of the events; `update_floors.cpp`, `floor_env.*`, `event_state.h` are untouched. Shared
+files changed by small additive hunks: `CMakeLists.txt` (two sources), `resources.{h,cpp}` (item 5), `run.{h,cpp}`, `run_hud.h`, `run_overlay.cpp`, `debug/render_test.{h,cpp}` (item 8).
+
+**3. Facts the interpreter settled** (corrections or confirmations of the docs): the draws of `TranslateEntity(collider, Rnd(-0.005,0.005) x3)` (4456, 4997) go y, z, x like the nine `TurnEntity` sites (PORTING_GUIDE 2b); `Abs(...) < 0.05 And Rand(300) = 1`
+(CELL 4750, CELL_2 4793) draws `Rand(300)` on every tick the enemy exists (no short circuit); `r = FloorTimer(PlayerFloor)/10.0` (LOCK 4848) is an Int, so `r` is rounded to nearest even; `StartX` / `EndX` are the Ints of OB-015, which moves
+every position written with them half a unit out; `Mod 150 < Rand(50)` (STEPS 4546) draws `Rand(50)` = `Rand(50,1)` every tick the player is within 6 of the end.
+
+**4. Original bugs.** Logged and ported as they are (D-127): **OB-020** (`ACT_MENTAL_TRAP` 3077: a chained comparison that is always true, so the scare sound has no distance test) and **OB-021** (`ACT_WAIT` part A: two increments index the timer by
+`PlayerFloor`, not `i`). Marked at their sites: OB-014 (the three plain `PlaySound` of 3D sounds in `ACT_LOCK`, 4863-4872), OB-015 (the Int `StartX` / `EndX`), OB-017 (the Int `playerlastx` / `playerlastz` of `ACT_ATTENTION`, `ACT_MENTAL_TRAP`, `ACT_WAIT`). OB-012
+(`EntityInView` with the 4:3 logic frustum) applies to `ACT_BROKENROOM`, `ACT_MAZE`, `ACT_BEHIND`, `ACT_173`.
+
+**5. Three loads.** `LoadAnimMesh("GFX\map\spider.x")` (`ACT_SPIDER`, no animator, D-140), `LoadMesh("GFX\map\radio.x")` (`ACT_BROKENROOM`, with its collider for `EntityType Radio, hit_map`) and
+`brick = LoadTexture("GFX\brickwall.jpg") : ScaleTexture brick,2.5,2` (`ACT_WAIT`) use pack entries made at load: `GameResources::spiderMesh`, `radioMesh` / `radioGeometry`, `brickwallWait`
+(the scaled texture is made once; the original makes a new one per run of the event, the picture is the same). A missing entry fails the run start like the other resources (D-015: no placeholder). Doors,
+walls and buttons are `CreateObject()` (128 slots, 5.1), the enemies `CreateEnemy` (D-143).
+
+**6. Entity Globals nobody set.** `spider`, `Radio`, `door`, `wall` are `kNoEntity` (-1) in `GameState`, Blitz's 0 in the original; the scene ignores both. Only an event entered at a state it cannot have in play reads them (the proof's injected states).
+
+**7. `UpdateBlur(0.95)` in `ACT_LIGHT` (3126)** is called where the original calls it, inside `UpdateFloors`, before the loop's own `UpdateBlur` of the same tick; the engine's `Scene::UpdateBlur` keeps the last power and counts the calls, so the later call decides the frame. If
+the owner sees a difference from the PC game around the light that goes out (floor timer 100-340), this is the place to look.
+
+**8. Debug tools** (RUN mode, Select held): **Select + R + Left / Right** choose the event, **Select + R + Up** forces it on the floor below and goes there (`event_debug.cpp`: FloorActions / FloorTimer of PlayerFloor + 2 (+ 3 for the parity CreateMap gives the event, and only in its area) as `CreateMap` writes them, the room of PlayerFloor + 1 as `CreateMap` picks it for that event, the
+landing floor's own event cleared, `TeleportToFloor(PlayerFloor + 1)`; the floors are rebuilt, as a restart does, when the room changes). **A change to 5.2's chord:** with R held the D-pad does not jump floors and R alone (the enemy spawn) acts when R is let go
+unless a D-pad key was pressed while it was held. The spawner's touch kill (`Run::Impl::DebugTouchKills`, D-143 item 10) is not removed: step 5.4's events are not in yet. Events with no fixed room (RADIO2..4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, STEPS, BREATH, ROAR, PROCEED) keep the floor's own. Timers are 1
+(CreateMap uses `Rand(150)` for RADIO2 / RADIO3 and `Rand(1,3)` for FLASH). `LIGHT` takes `Map2` (CreateMap draws Map2, Map4 or Map13).
+
+**9. Not done here.** The Cases of step 5.4 (ELEVATOR_START, ELEVATOR, 173_2, BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2), `ACT_DARKNESS` (multiplayer, never assigned). Nothing of the 38 events is left out: every part A and part B of the list is ported.
+
+**Console findings of 2026-12-04 (owner's run of 37 of the 38 events; fixes in the same pull request).** (a) The debug force respects CreateMap's parity and area: SPIDER, UNKNOWN, BROKENROOM, GORIGHT, BLUR and HALLWAYTRAP only on even floors, TRICK3 only on odd, HALLWAYTRAP and TRICK3 only in the second area (refused with a log line otherwise); the table is checked against 240 generated maps. (b) The chords moved to Select + R + Left / Right / Up (Select + L + D-pad is PSVShell's); 5.2's L chord is as it was, and R alone (the spawn) acts when R is let go unless a D-pad key was pressed. (c) `GAME: slow tick` now carries the picks of the tick (EntityVisible and LinePick calls, their time, box tests, candidates). (d) Host measurements with the real rooms (`tests/pick_cost_53.py`, host numbers, Vita not measured): an eyekiller on the wrong parity has no ground under it (it falls forever) but costs 5 us per EntityVisible and 1.5 us per UpdateWorld on the host, so the picks and the sweep do not explain the 51-57 ms ticks; every enemy a Case creates at a fixed position has ground under it on CreateMap's parity. (e) TRICK1 / TRICK2 can fire in the original on both parities but only within 0.11 of the spot: OB-022. TRICK3 is reachable (tolerance 0.45) in the second area. (f) The two `GAME: event touched a deleted enemy` lines (3521 WAIT, 4525 UNKNOWN) came from forced events overwriting the shared `CurrEnemy`; the skip carries `DEVIATION(D-144)`. (g) BLUR's `EmitSound` is called once per 26.6 s in normal play (host model `tests/test_blur_audio_53.py` over step 4.3's channel twin: a channel started in tick n reads playing in tick n+1); every-tick plays only follow from a failed voice, a full ring or a dead enemy. `GAME: slow tick audio:` logs the plays, refusals, failed voices, voices and ring high-water of the slow tick. Logic unchanged.
+
+**Expected on the console (boot.log):** the 5.1 / 5.2 lines, and per chord `GAME: debug event to force: <NAME> (<n> of 38)`, `GAME: debug force <NAME>: <ACT>(<id>) FloorTimer(<f>) = <t>, room of floor <f-1> <old> -> <new> (floors rebuilt | same room), teleport to floor <f-1> (<ms> ms)`,
+`GAME: debug force <NAME> refused: ...` where there is no floor below; and only if something is wrong `GAME: event touched a deleted enemy at game.bb:<line> ...`, `GAME: FAIL gfx/map/spider.x.h ...`.
+
 ### D-145 The set pieces, the endings and the intro: events as proven templates, blocking loops as sequences (M5 step 5.4)
 **Proposed by the M5 step 5.4 worker on 2026-12-04; not accepted.** Not built and not run on a Vita. The C++ is syntax-checked with the host clang against the
 Vita headers, the vitaGL sources and the SoLoud stubs, and its logic is proven on the host against the ORIGINAL text of the same code
@@ -1992,7 +2038,7 @@ The skip by a held Cross (plan 15.5) needs the settings of M6 and is not built. 
 
 **9. The credits end the run.** `QUIT = False` at `FloorTimer` 9260 (4352): the iteration finishes, `Run::QuitRequested` is set and the host decides (debug host: a new run, as for the pause screen's quit; M6: the menu).
 
-**10. Null enemies.** A field of a deleted enemy stops the original; here `NullEnemy` logs `GAME: FAIL <where>: an enemy variable is Null` (at most 12 lines) and the statement is left out. The proof asserts it never
+**10. Null enemies (the combined build of PR 45: ONE policy with D-144 item 1).** A field of a Null or deleted enemy stops the original; both steps skip that statement and log it once per place: 5.3's `Obj(s, h, handle, line)` calls `h.NullObject(line)`, 5.4's `Ctx::Need(handle, where)` calls `h.NullEnemy(where)`, and both hosts write `GAME: event touched a deleted enemy at <where> (the original stops there; the statement is skipped)` (a deleted enemy reads as Null in both: `s.enemies.Get(handle)` answers nullptr). Before the merge 5.4 wrote `GAME: FAIL <where>: an enemy variable is Null` (12 lines at most); that line is gone. The proof asserts it never
 happens in its scenarios.
 
 **11. Debug tools** (RUN mode, Select held; every chord is Select + L or R + a face button, none uses the D-pad): **+ L + Cross** the next event preset (ELEVATOR_START, ELEVATOR, ELEVATOR_END, 173_2,
@@ -2000,7 +2046,7 @@ BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2, NOTHING), *
 room replaced at the floor above as `Select FloorActions(i+1)` builds it, then `TeleportToFloor`; the fixed events use their own floors 50, 92 (+ 126), 127, 163), **+ L + Square** / **+ L + Triangle** jump to the first /
 second ending, **+ R + Cross** the next milestone of the running event (sets its FloorTimer, e.g. 3799 for the white-out, 5499 for the credits), **+ R + Circle** the done screen and the intro, **+ R + Square** the
 language of the pictures, **+ R + Triangle** skip the loop or intro that runs. To keep the chords apart: the face-button chords of 5.1 now act only without L / R, and the shoulder chords of 5.2 (Select + L preset,
-Select + R spawn) act when the shoulder is **let go**, if nothing else was pressed while it was held. `FloorStack::RemoveFloor` leaves an empty slot (the glyph lists the scene points at never move).
+Select + R spawn) act when the shoulder is **let go**, if nothing else was pressed while it was held (5.3's own chords, Select + R + Left / Right / Up, count as pressed, so they never also spawn). In the combined build 5.1's D-pad floor jumps act only without L or R (nothing uses Select + L + Up / Down, the owner's PSVShell overlay key); the final table is in `src/debug/render_test.h`. `FloorStack::RemoveFloor` leaves an empty slot (the glyph lists the scene points at never move).
 
 **12. Not done here.** The two Vita prompts of the skip (M6), the Russian voice (M6), the options saving (M6), the removal of 5.2's debug touch kills (the events kill now: the maintainer may drop `DebugTouchKills`), the other events (5.3).
 

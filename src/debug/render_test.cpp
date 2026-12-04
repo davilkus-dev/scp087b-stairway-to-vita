@@ -1040,6 +1040,26 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
         if ((in.pressed & kButtonLeft) != 0) {
             delta = -10; // up
         }
+        // Step 5.3 (the combined build keeps its chords as they are): with R held the D-pad belongs to the event chords
+        // (Left / Right choose the event, Up forces it on the floor below the player and goes there) and does not jump
+        // floors.
+        if (in.rHeld) {
+            if ((in.pressed & kButtonRight) != 0) {
+                gameRun->DebugNextEvent(1);
+            }
+            if ((in.pressed & kButtonLeft) != 0) {
+                gameRun->DebugNextEvent(-1);
+            }
+            if ((in.pressed & kButtonUp) != 0) {
+                gameRun->DebugForceEvent();
+            }
+            delta = 0;
+        }
+        // The D-pad floor jumps are step 5.1's chords: only without L or R (Select + L + Up / Down is also the PSVShell
+        // overlay's key on the owner's console).
+        if (in.lHeld) {
+            delta = 0;
+        }
         if (delta != 0) {
             gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
         }
@@ -1071,7 +1091,7 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
                 gameRun->DebugNextEventPreset();
             }
             if ((in.pressed & kButtonCircle) != 0) {
-                gameRun->DebugForceEvent();
+                gameRun->DebugForceSetPiece();
             }
             if ((in.pressed & kButtonSquare) != 0) {
                 gameRun->DebugJumpToEnding(1);

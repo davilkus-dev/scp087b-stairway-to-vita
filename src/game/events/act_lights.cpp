@@ -1,17 +1,17 @@
 #include "game/events/act_lights.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_LIGHTS part A, game.bb:3094-3118.
-void ActLightsAll(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActLightsAll(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActLightsAllT(g.s, h, g.snd, env);
 }
 
-// ACT_LIGHTS part B, game.bb:4530-4538.
-void ActLightsPlayer(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActLightsPlayer(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActLightsPlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

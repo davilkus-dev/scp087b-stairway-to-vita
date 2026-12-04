@@ -1,17 +1,17 @@
 #include "game/events/act_brokenroom.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_BROKENROOM part A, game.bb:3436-3450.
-void ActBrokenRoomAll(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActBrokenRoomAll(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActBrokenRoomAllT(g.s, h, g.snd, env);
 }
 
-// ACT_BROKENROOM part B, game.bb:5172-5192.
-void ActBrokenRoomPlayer(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActBrokenRoomPlayer(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActBrokenRoomPlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

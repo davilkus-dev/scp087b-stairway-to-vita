@@ -5,6 +5,7 @@
 // original's (each `If` sees what the one before it did in the same tick).
 
 #include "game/events/event_common.h"
+#include "game/state.h"
 
 namespace game::set_pieces {
 

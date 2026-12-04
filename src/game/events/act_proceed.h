@@ -1,19 +1,37 @@
 #pragma once
 
-// ACT_PROCEED: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_proceed.h and
-// act_proceed.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:4396-4404 (the player's floor, part B); about 9 lines.
+// ACT_PROCEED: M5 step 5.3. Original code: 4396-4404 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_proceed.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins
+// are game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActProceedState {};
 
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_PROCEED; `env.floor`
-// is PlayerFloor (game.bb:4396).
-void ActProceedPlayer(GameContext &g, const FloorEnv &env);
+// part B: game.bb:4396-4404.
+template <class S, class H>
+void ActProceedPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    // 4397-4400: FloorTimer(1) (the first floor), not PlayerFloor: the opening radio call counts down on floor 1
+    if (s.FloorTimer(1) > 0) {
+        s.FloorTimer(1) = s.FloorTimer(1) + 1;
+        h.ChannelVolume(s.MusicChannel, core::blitz::Max(static_cast<float>(s.FloorTimer(1) - 50), 0.0f) / 100.0f);
+    }
+    if (s.FloorTimer(1) == 200) { // 4401-4404
+        h.PlaySound(snd.RadioSFX[0]);
+        s.FloorTimer(1) = 0;
+    }
+}
+
+void ActProceedPlayer(GameContext &g, const FloorEnv &env);
 } // namespace game

@@ -64,6 +64,24 @@ bool BuildGameResources(const render::ResourceSet &set, scene::Scene &scene, con
         out.mentalGeometry = render::MeshGeometry(*out.mentalMesh);
     }
 
+    // M5 step 5.3: the meshes and the texture the small events load while they run (ACT_SPIDER, ACT_BROKENROOM,
+    // ACT_WAIT).
+    out.spiderMesh = set.FindMesh("gfx/map/spider.x.h"); // 4428 LoadAnimMesh("GFX\\map\\spider.x")
+    out.radioMesh = set.FindMesh("gfx/map/radio.x.m");   // 5174 LoadMesh("GFX\\map\\radio.x")
+    if (out.spiderMesh == nullptr || out.radioMesh == nullptr) {
+        log.Write("GAME: FAIL %s is not in the loaded set",
+                  out.spiderMesh == nullptr ? "gfx/map/spider.x.h" : "gfx/map/radio.x.m");
+        ++m;
+    }
+    if (out.radioMesh != nullptr) {
+        out.radioGeometry = render::MeshGeometry(*out.radioMesh);
+    }
+    out.brickwallWait =
+        MakeTexture(set, scene, "gfx/brickwall.jpg.t9", log, m); // 5016 LoadTexture("GFX\\brickwall.jpg")
+    if (out.brickwallWait != scene::kNoTexture) {
+        scene.ScaleTexture(out.brickwallWait, 2.5f, 2.0f); // 5017 ScaleTexture brick,2.5,2
+    }
+
     // The shared sign (D-138): one texture and the Pretext atlas.
     const render::Texture *signGpu = set.FindTexture("gfx/sign.jpg.t9");
     const render::Font *signFont = set.FindFont("gfx/pretext.ttf.f128");

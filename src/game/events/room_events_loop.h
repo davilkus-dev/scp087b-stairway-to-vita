@@ -6,6 +6,7 @@
 
 #include "game/animate2.h"
 #include "game/events/event_common.h"
+#include "game/state.h"
 
 namespace game::set_pieces {
 

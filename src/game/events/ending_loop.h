@@ -15,6 +15,7 @@
 // The statements of a pass are the original's, in its order, with the original's Blitz commands going to the host.
 
 #include "game/events/event_common.h"
+#include "game/state.h"
 
 namespace game::set_pieces {
 

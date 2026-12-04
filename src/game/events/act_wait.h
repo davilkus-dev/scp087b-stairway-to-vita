@@ -1,23 +1,122 @@
 #pragma once
 
-// ACT_WAIT: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_wait.h and
-// act_wait.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:3519-3563 (every floor whose FloorTimer is above 0, part A) and game.bb:5003-5029 (the
-// player's floor, part B); about 72 lines.
+// ACT_WAIT: M5 step 5.3. Original code: 3519-3563 (part A), 5003-5029 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_wait.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActWaitState {};
 
-// Part A: called once per tick for every floor `env.floor` with FloorTimer > 0 and FloorActions = ACT_WAIT, in the
-// order of `For i = 0 To flooramount-1` (game.bb:3519).
-void ActWaitAll(GameContext &g, const FloorEnv &env);
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_WAIT; `env.floor`
-// is PlayerFloor (game.bb:5003).
-void ActWaitPlayer(GameContext &g, const FloorEnv &env);
+// part A: game.bb:3519-3563.
+template <class S, class H>
+void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (s.FloorTimer(i) > 1) { // 3520
+        if (Enemy *e = Obj(s, h, s.CurrEnemy, 3521)) {
+            if (DistanceTo(s, h, *e) < 0.7f) { // 3521
+                KillPlayer(s);                 // 3522
+            }
+
+            if (h.EntityVisible(e->collider, s.camera)) { // 3526
+                e->dorotation = 1;
+            } else {
+                e->dorotation = 0;
+                const float angle =
+                    core::blitz::Atan2(-(static_cast<float>(e->playerlastx) - h.EntityX(e->collider)),
+                                       static_cast<float>(e->playerlastz) - h.EntityZ(e->collider)); // 3530
+                h.RotateEntity(e->collider, 0.0f, angle, 0.0f);                                      // 3531
+
+                const float dx = static_cast<float>(e->playerlastx) - h.EntityX(e->collider); // 3533
+                const float dz = static_cast<float>(e->playerlastz) - h.EntityZ(e->collider); // 3534
+                const float distance = std::sqrt(dx * dx + dz * dz);                          // 3535
+                if (distance < 0.1f) {                                                        // 3536
+                    // ORIGINAL-BUG(OB-017): Int fields, whole units
+                    e->playerlastx = core::blitz::ToInt(h.EntityX(s.collider));
+                    e->playerlastz = core::blitz::ToInt(h.EntityZ(s.collider));
+                }
+            }
+        }
+    }
+
+    if (s.FloorTimer(i) > 0 && s.PlayerFloor > i) { // 3544
+        if (s.enemies.Alive(s.CurrEnemy)) {         // 3546
+            FreeEnemy(s, h, s.CurrEnemy, 3547);     // 3547-3549
+        }
+        s.FloorTimer(i) = 0; // 3551
+    }
+
+    // ORIGINAL-BUG(OB-021): the two increments below (3555, 3562) index FloorTimer by PlayerFloor, not by i (part B's
+    // text, where the two are the same, was copied). With the player on floor i nothing differs; when he is on another
+    // floor they change THAT floor's timer.
+    if (s.FloorTimer(i) == 2) { // 3554
+        if (Enemy *e = Obj(s, h, s.CurrEnemy, 3555)) {
+            if (DistanceTo(s, h, *e) < 2.0f) { // 3555
+                s.FloorTimer(s.PlayerFloor) = s.FloorTimer(s.PlayerFloor) + 1;
+            }
+        }
+    }
+    if (s.FloorTimer(i) == 3) { // 3557
+        h.PlaySound(snd.HorrorSFX[3]);
+        h.PlaySound(snd.StoneSFX);
+    }
+    if (s.FloorTimer(i) > 2 && s.FloorTimer(i) < 399) { // 3561
+        s.FloorTimer(s.PlayerFloor) = s.FloorTimer(s.PlayerFloor) + 1;
+    }
+}
+
+// part B: game.bb:5003-5029.
+template <class S, class H>
+void ActWaitPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+
+    s.DO_ANIMATION = true; // 5004
+
+    if (s.FloorTimer(PlayerFloor) > 2 && s.FloorTimer(PlayerFloor) < 70) { // 5006
+        h.MoveEntity(s.CurrObject, 0.0f, -0.015f, 0.0f);                   // 5007
+    }
+
+    if (s.FloorTimer(PlayerFloor) == 1) {              // 5010
+        s.CurrObject = h.CreateObject();               // 5011
+        h.ScaleEntity(s.CurrObject, 0.5f, 0.5f, 0.1f); // 5012
+        if (env.even) {                                // 5013 parillinen
+            h.PositionEntity(s.CurrObject, static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ - 1.6f); // 5014
+            s.CurrEnemy =
+                h.CreateEnemy(static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ - 2.0f, h.TexMental()); // 5015
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, 5016)) {
+                e->speed = 0.0f;
+            }
+        } else { // 5017 pariton
+            h.PositionEntity(s.CurrObject, static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ + 1.6f); // 5018
+            s.CurrEnemy =
+                h.CreateEnemy(static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ + 2.0f, h.TexMental()); // 5019
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, 5020)) {
+                e->speed = 0.0f;
+            }
+        }
+        const scene::TextureId brick = h.LoadBrickwallScaled(); // 5022-5023 LoadTexture + ScaleTexture brick,2.5,2
+        h.EntityTexture(s.CurrObject, brick);                   // 5024
+        h.EntityType(s.CurrObject, hit_map);                    // 5025
+        s.FloorTimer(PlayerFloor) = 2;                          // 5026
+    } else if (s.FloorTimer(PlayerFloor) == 70) {               // 5027
+        if (Enemy *e = Obj(s, h, s.CurrEnemy, 5028)) {
+            e->speed = 0.022f;
+        }
+    }
+}
+
+void ActWaitAll(GameContext &g, const FloorEnv &env);
+void ActWaitPlayer(GameContext &g, const FloorEnv &env);
 } // namespace game

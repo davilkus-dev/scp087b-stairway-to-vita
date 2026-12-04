@@ -16,6 +16,28 @@
 //                                 charge, eyekiller, clothwander, unknown, REMOVE ALL); R = spawn the preset 2.5 units
 //                                 in front of the player (or remove every enemy); Start = kill the player
 //                                 (KillTimer = max(1, KillTimer), the fall death's own line)
+//         Select + R + Left / Right / Up  (M5 step 5.3) Left / Right = the previous / next of the 38 small floor
+//                                 events, Up = force it on the floor below the player (FloorActions, FloorTimer and
+//                                 the room of that floor as CreateMap makes them) and teleport to the floor above it
+//         Select + L + Cross / Circle / Square / Triangle  (M5 step 5.4) next set-piece preset / force it on the floor
+//                                 below with its room / jump to the first ending (floor 127) / to the second (163)
+//         Select + R + Cross / Circle / Square / Triangle  (M5 step 5.4) next milestone of the running event / the
+//                                 "SCP done" screen and the intro / language of the pictures / skip the loop or intro
+//
+//       THE COMBINED TABLE (steps 5.1 to 5.4; nothing here uses Select + L + Up / Down, the PSVShell overlay's key):
+//         held with Select          D-pad Up/Down/Left/Right   Cross          Circle        Square         Triangle
+//         none                      5.1 floor -1/+1/-10/+10    5.1 restart    5.1 seed      5.1 section   5.1 HUD
+//         L (and not R)             nothing                    5.4 next set   5.4 force it  5.4 ending 1  5.4 ending 2
+//                                                              piece                        (floor 127)   (floor 163)
+//         R (and not L)             5.3 Left/Right event -/+,  5.4 next       5.4 SCP done  5.4 language  5.4 skip
+//                                   Up force it; Down nothing  milestone      + intro
+//         L + R                     nothing                    nothing        nothing       nothing       mode switch
+//         Start                     5.2 kill the player (with or without a shoulder)
+//         L alone, then let go      5.2 next enemy preset       R alone, then let go   5.2 spawn it
+//       The two let-go chords of 5.2 act only when NOTHING else was pressed while the shoulder was held (no face
+//       button, no D-pad, no Start, not the other shoulder), so Select + R + Up (5.3) or Select + R + Cross (5.4) never
+//       also spawns, and no face-button chord with L or R reaches 5.1's restart / seed / section / HUD (those run only
+//       when neither shoulder is held).
 //         L + R + Triangle        to the RENDER TEST mode (and back)
 //   TEST mode: the M3 / M4 test scene below with all its views (free camera, fly-through, sign view R + Select, WALK
 //       R + Triangle, animation view L + Triangle, 2D page L + Select, sound page L + R + Square, profile switch Start,

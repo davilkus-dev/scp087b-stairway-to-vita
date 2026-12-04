@@ -15,6 +15,7 @@
 #include "game/progress.h"
 #include "game/scene_host.h"
 #include "game/screen_state.h"
+#include "game/state.h"
 #include "game/teleport.h"
 
 #include <algorithm>

@@ -1,19 +1,51 @@
 #pragma once
 
-// ACT_ROAR: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_roar.h and
-// act_roar.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:4987-5002 (the player's floor, part B); about 16 lines.
+// ACT_ROAR: M5 step 5.3. Original code: 4987-5002 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_roar.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActRoarState {};
 
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_ROAR; `env.floor`
-// is PlayerFloor (game.bb:4987).
-void ActRoarPlayer(GameContext &g, const FloorEnv &env);
+// part B: game.bb:4987-5002.
+template <class S, class H>
+void ActRoarPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (s.FloorTimer(PlayerFloor) == 1) {                                    // 4988
+        if (Distance2(s, h, EndX, FloorY, FloorZ) < 6.0f) {                  // 4989
+            h.PositionEntity(s.SoundEmitter, FloorX, FloorY - 3.0f, FloorZ); // 4990
+            h.EmitSound(snd.RoarSFX, s.SoundEmitter);                        // 4991
+            s.FloorTimer(PlayerFloor) = 51;                                  // 4992
+        }
+    } else {                                                       // 4994
+        s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1; // 4995
+        if (s.FloorTimer(PlayerFloor) < 370) {                     // 4996
+            // 4997 TranslateEntity(collider, Rnd(-0.005,0.005) x3): y, z, x are drawn in this order (PORTING_GUIDE 2b)
+            const float ty = h.Rnd(-0.005f, 0.005f);
+            const float tz = h.Rnd(-0.005f, 0.005f);
+            const float tx = h.Rnd(-0.005f, 0.005f);
+            h.TranslateEntity(s.collider, tx, ty, tz);
+            // 4998 TurnEntity(camera, Rnd(-1,1) x3): yaw, roll, pitch
+            const float yaw = h.Rnd(-1.0f, 1.0f);
+            const float roll = h.Rnd(-1.0f, 1.0f);
+            const float pitch = h.Rnd(-1.0f, 1.0f);
+            h.TurnEntity(s.camera, pitch, yaw, roll);
+        } else {
+            s.FloorTimer(PlayerFloor) = 0; // 5000
+        }
+    }
+}
+
+void ActRoarPlayer(GameContext &g, const FloorEnv &env);
 } // namespace game

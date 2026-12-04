@@ -1,12 +1,12 @@
 #include "game/events/act_radio3.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_RADIO3 part B, game.bb:4412-4418.
-void ActRadio3Player(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActRadio3Player(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActRadio3PlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

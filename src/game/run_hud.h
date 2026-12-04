@@ -60,6 +60,7 @@ struct RunHud {
     int restarts = 0;
     int enemyCount = 0, enemyCapacity = 0, enemyShown = 0;
     const char *enemyPreset = ""; // the preset Select + R spawns (a literal of run.cpp)
+    const char *debugEvent = "";  // step 5.3: the event Select + R + Up forces (a literal of event_debug.cpp)
     EnemyHud enemies[kHudEnemies];
     // The pad as the run sees it (console finding of 2026-12-03): raw bytes of both sticks, the dead-zoned values, and
     // whether the game was given a movement key.
