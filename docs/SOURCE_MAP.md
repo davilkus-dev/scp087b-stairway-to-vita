@@ -199,7 +199,7 @@ Ids 5, 10 and 14 are not defined. The web port's ledger
 (`reference/web-port/reports/singleplayer-source-coverage.json`) is a second opinion on which
 handlers are reachable; trust this table and the source over it when they differ.
 
-### Port targets of the small events (M5 step 5.3, D-144 proposed)
+### Port targets of the small events (M5 step 5.3, D-144 accepted)
 
 Each event is a template pair `Act<Name>AllT` (part A) / `Act<Name>PlayerT` (part B) over a state and a host in the header, instantiated in
 the `.cpp` (docs/ARCHITECTURE.md "The small floor events"). The lines are the original's; the Cases of ELEVATOR_START, ELEVATOR, 173_2,

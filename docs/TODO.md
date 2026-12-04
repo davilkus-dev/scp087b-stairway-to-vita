@@ -130,6 +130,11 @@ decision entry and the owner's test. Listed also in plan §21.
    opposite end point), skip the geometry checks and answer "not visible". This changes a logic result where the original could
    see further (long open sight lines, e.g. the big rooms or the endings), so it is a post-port change with its own decision
    entry, the exact distance measured from the rooms, and the owner's test. Plan §21.
+6. **Credits of the second ending: add Davilkus Games and Regalis (owner, 2026-12-04).** The original's credits
+   (`ACT_ENDING_2`, `game.bb:4294-4357`, ported in M5 step 5.4) show the logo and the text "Created by JackFastGame". Add
+   "Davilkus Games" (this Extended Edition and the port) and "Regalis" (the creator of the original SCP-087-B) to them, in the
+   same style, timing and font, EN and RU. Presentation only (D-126); the wording, order and placement to be shown to the owner
+   first, with its own decision entry and the owner's test.
 
 ## Stick dead zone (owner, 2026-12-03) - implemented in M5 step 5.1 (D-142 accepted, passed on the Vita)
 Done in `src/platform/stick.h` once for both sticks: inner 0.12, outer 0.05, always on (`tests/test_stick.py`); plus a fixed **press

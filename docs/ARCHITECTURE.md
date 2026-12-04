@@ -788,7 +788,7 @@ the pause, none of them is read with Select held, and L + R + Triangle (the mode
 (combined build, PR 45): the D-pad chords of 5.1 only without L or R, 5.3's Select + R + Left / Right / Up, 5.4's Select + L / R + a face button, and 5.2's
 let-go chords (L alone: preset, R alone: spawn), which act only when nothing else was pressed while the shoulder was held.
 
-## The small floor events (M5 step 5.3, D-144 Proposed)
+## The small floor events (M5 step 5.3, D-144 accepted)
 
 Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL sources and
 the SoLoud stubs, and the logic is proven on the host against the ORIGINAL text of `UpdateFloors` (below). Decisions and the choices the docs
