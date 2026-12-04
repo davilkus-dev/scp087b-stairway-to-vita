@@ -145,6 +145,9 @@ void RunOverlay::Draw(const RunHud &h) const {
         std::snprintf(line, sizeof line, "ENEMIES %d/%d  killtimer %d  restarts %d  preset: %s", h.enemyCount,
                       h.enemyCapacity, h.killTimer, h.restarts, h.enemyPreset);
         put(255, 160, 160);
+        std::snprintf(line, sizeof line, "EVENT to force: %s   (Select + R + Left / Right choose, + Up force it below)",
+                      h.debugEvent);
+        put(255, 200, 120);
         for (int k = 0; k < h.enemyShown; ++k) {
             const EnemyHud &e = h.enemies[k];
             std::snprintf(line, sizeof line, " %s#%d  %.2f %.2f %.2f  dist %.2f spd %.3f anim %.1f %s%s",
@@ -168,6 +171,9 @@ void RunOverlay::Draw(const RunHud &h) const {
         std::snprintf(line, sizeof line,
                       "L enemy preset  R spawn it 2.5 ahead (last: remove all; they kill on touch)  Start kill me");
         draw2d::Text(8, GraphicsHeight() - 3 * step - 4, line);
+        std::snprintf(line, sizeof line,
+                      "R alone (let go) spawn   Select+R+Left/Right event -/+  +Up force it on the floor below");
+        draw2d::Text(8, GraphicsHeight() - 4 * step - 4, line);
     }
 }
 

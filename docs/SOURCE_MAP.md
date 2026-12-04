@@ -199,6 +199,54 @@ Ids 5, 10 and 14 are not defined. The web port's ledger
 (`reference/web-port/reports/singleplayer-source-coverage.json`) is a second opinion on which
 handlers are reachable; trust this table and the source over it when they differ.
 
+### Port targets of the small events (M5 step 5.3, D-144 proposed)
+
+Each event is a template pair `Act<Name>AllT` (part A) / `Act<Name>PlayerT` (part B) over a state and a host in the header, instantiated in
+the `.cpp` (docs/ARCHITECTURE.md "The small floor events"). The lines are the original's; the Cases of ELEVATOR_START, ELEVATOR, 173_2,
+BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2 (and the multiplayer DARKNESS) are step 5.4's or not played. A dash: the
+event has no code in that part. Ported but not built, not run on a Vita.
+
+| Event | Files | Part A (all floors) | Part B (player's floor) |
+|---|---|---|---|
+| PROCEED | `events/act_proceed.{h,cpp}` | — | 4396-4404 |
+| RADIO2 | `events/act_radio2.{h,cpp}` | — | 4405-4411 |
+| RADIO3 | `events/act_radio3.{h,cpp}` | — | 4412-4418 |
+| RADIO4 | `events/act_radio4.{h,cpp}` | — | 4419-4425 |
+| SPIDER | `events/act_spider.{h,cpp}` | — | 4426-4437 |
+| RANDOM_SOUND | `events/act_random_sound.{h,cpp}` | — | 4438-4465 |
+| FLASH | `events/act_flash.{h,cpp}` | — | 4466-4495 |
+| TURNAROUND | `events/act_turnaround.{h,cpp}` | — | 4496-4507 |
+| UNKNOWN | `events/act_unknown.{h,cpp}` | — | 4508-4529 |
+| LIGHTS | `events/act_lights.{h,cpp}` | 3094-3118 | 4530-4538 |
+| LIGHT | `events/act_light.{h,cpp}` | 3119-3130 | — |
+| STEPS | `events/act_steps.{h,cpp}` | — | 4539-4551 |
+| BREATH | `events/act_breath.{h,cpp}` | — | 4552-4564 |
+| RUN | `events/act_run.{h,cpp}` | 3131-3179 | 4565-4573 |
+| RUN_4 | `events/act_run_4.{h,cpp}` | 3180-3230 | 4574-4582 |
+| RUN_2 | `events/act_run_2.{h,cpp}` | 3231-3286 | 4583-4591 |
+| RUN_3 | `events/act_run_3.{h,cpp}` | 3287-3342 | 4592-4600 |
+| 173 | `events/act_173.{h,cpp}` | 3343-3389 | 4601-4611 |
+| GORIGHT | `events/act_goright.{h,cpp}` | — | 4673-4733 |
+| CELL | `events/act_cell.{h,cpp}` | — | 4734-4776 |
+| CELL_2 | `events/act_cell_2.{h,cpp}` | — | 4777-4812 |
+| LOCK | `events/act_lock.{h,cpp}` | — | 4813-4877 |
+| TRICK1 | `events/act_trick1.{h,cpp}` | — | 4878-4901 |
+| TRICK2 | `events/act_trick2.{h,cpp}` | — | 4902-4925 |
+| TRICK3 | `events/act_trick3.{h,cpp}` | — | 4926-4966 |
+| TRAP | `events/act_trap.{h,cpp}` | 3501-3518 | 4967-4986 |
+| ROAR | `events/act_roar.{h,cpp}` | — | 4987-5002 |
+| WAIT | `events/act_wait.{h,cpp}` | 3519-3563 | 5003-5029 |
+| BEHIND | `events/act_behind.{h,cpp}` | — | 5030-5060 |
+| CHARGE173 | `events/act_charge173.{h,cpp}` | — | 5061-5080 |
+| CORNER_TRAP | `events/act_corner_trap.{h,cpp}` | — | 5081-5110 |
+| BLUR | `events/act_blur.{h,cpp}` | — | 5154-5171 |
+| BROKENROOM | `events/act_brokenroom.{h,cpp}` | 3436-3450 | 5172-5192 |
+| MAZE | `events/act_maze.{h,cpp}` | — | 5193-5229 |
+| HALLWAYTRAP | `events/act_hallwaytrap.{h,cpp}` | — | 5302-5335 |
+| ATTENTION | `events/act_attention.{h,cpp}` | 3002-3045 | — |
+| MENTAL_TRAP | `events/act_mental_trap.{h,cpp}` | 3046-3093 | — |
+| SUDDEN_ATTACK | `events/act_sudden_attack.{h,cpp}` | 3564-3589 | — |
+
 ## Input actually read by the solo game
 
 | Blitz | Key | Use |

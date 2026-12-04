@@ -1,19 +1,48 @@
 #pragma once
 
-// ACT_CHARGE173: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_charge173.h
-// and act_charge173.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files"). Original
-// code: game.bb:5061-5080 (the player's floor, part B); about 20 lines.
+// ACT_CHARGE173: M5 step 5.3. Original code: 5061-5080 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_charge173.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins
+// are game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActCharge173State {};
 
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_CHARGE173; `env.floor`
-// is PlayerFloor (game.bb:5061).
-void ActCharge173Player(GameContext &g, const FloorEnv &env);
+// part B: game.bb:5061-5080.
+template <class S, class H>
+void ActCharge173PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    s.DO_ANIMATION = true;                                                           // 5062
+    if (s.FloorTimer(PlayerFloor) == 1) {                                            // 5063
+        if (Distance2(s, h, FloorX, FloorY, FloorZ) < 2.0f) {                        // 5064
+            s.CurrEnemy = h.CreateEnemy(EndX, FloorY - 0.5f, FloorZ, h.TexTex173()); // 5065
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, 5066)) {
+                e->speed = 0.1f;       // 5066
+                h.EntityFX(e->obj, 8); // 5067
+            }
+            h.PlaySound(snd.HorrorSFX[h.Rand(0, 2)]); // 5068
+            s.FloorTimer(PlayerFloor) = 2;            // 5069
+        }
+    }
+    if (s.FloorTimer(PlayerFloor) == 2) { // 5072
+        if (Enemy *e = Obj(s, h, s.CurrEnemy, 5073)) {
+            if (DistanceTo(s, h, *e) < 0.8f) {      // 5073
+                FreeEnemy(s, h, s.CurrEnemy, 5074); // 5074-5076
+                s.FloorTimer(PlayerFloor) = 0;      // 5078
+            }
+        }
+    }
+}
+
+void ActCharge173Player(GameContext &g, const FloorEnv &env);
 } // namespace game

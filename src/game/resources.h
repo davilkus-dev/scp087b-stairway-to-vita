@@ -42,6 +42,14 @@ struct GameResources {
     const anim::SkinModel *mentalSkin =
         nullptr; // mentalMesh->skinModel (resources.cpp reads it: no render header here)
     scene::ModelGeometry mentalGeometry;
+    // M5 step 5.3: what the small events load while they run. `LoadAnimMesh("GFX\\map\\spider.x")` (4428, ACT_SPIDER;
+    // no animator), `LoadMesh("GFX\\map\\radio.x")` (5174, ACT_BROKENROOM) with its collider, and the `brick =
+    // LoadTexture( "GFX\\brickwall.jpg") : ScaleTexture brick,2.5,2` of ACT_WAIT (5016-5017), made once at load: the
+    // same picture.
+    const render::Mesh *spiderMesh = nullptr;
+    const render::Mesh *radioMesh = nullptr;
+    scene::ModelGeometry radioGeometry;
+    scene::TextureId brickwallWait = scene::kNoTexture;
     // Blitz CreateCube (the door, the label, the signs, CreateObject): made by the Run, owned by it.
     const render::Mesh *cube = nullptr;
     scene::ModelGeometry cubeGeometry;

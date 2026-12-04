@@ -1,17 +1,17 @@
 #include "game/events/act_wait.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_WAIT part A, game.bb:3519-3563.
-void ActWaitAll(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActWaitAll(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActWaitAllT(g.s, h, g.snd, env);
 }
 
-// ACT_WAIT part B, game.bb:5003-5029.
-void ActWaitPlayer(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActWaitPlayer(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActWaitPlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

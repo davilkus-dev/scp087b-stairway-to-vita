@@ -40,6 +40,7 @@ constexpr unsigned kMaxActiveVoices =
 struct EngineStats {
     // simulation side
     unsigned liveChannels = 0;
+    std::uint32_t plays = 0;      // PlaySound / PlaySoundAt / EmitSound calls that reached a loaded sound
     std::uint32_t noSlot = 0;     // PlaySound found every channel slot live
     std::uint32_t refused = 0;    // a control command could not be queued (ring full)
     std::uint32_t staleCalls = 0; // StopChannel / ChannelVolume on a finished or unknown channel (harmless)
@@ -158,7 +159,7 @@ class Engine {
     std::atomic<float> masterVolume_{1.0f};
 
     // simulation-thread counters
-    std::uint32_t refused_ = 0, staleCalls_ = 0;
+    std::uint32_t refused_ = 0, staleCalls_ = 0, plays_ = 0;
 
     // audio-control-thread state (written by the worker only)
     AudioChannel channels_[kChannelSlots];

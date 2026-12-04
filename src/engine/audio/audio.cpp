@@ -88,6 +88,7 @@ ChannelId Engine::StartChannel(SoundId sound, const float *position) {
     if (info == nullptr) {
         return 0; // bbaudio.cpp:58
     }
+    ++plays_;
     const ChannelId channel = table_.Allocate(sound);
     if (channel == 0) {
         return 0; // gxaudio.cpp:197: FMOD had no free channel
@@ -202,6 +203,7 @@ EngineStats Engine::Stats() const {
     EngineStats s;
     s.liveChannels = table_.LiveCount();
     s.noSlot = table_.NoSlotCount();
+    s.plays = plays_;
     s.refused = refused_;
     s.staleCalls = staleCalls_;
     s.queue = queue_.Stats();

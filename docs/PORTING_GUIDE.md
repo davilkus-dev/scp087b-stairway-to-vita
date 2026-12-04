@@ -53,6 +53,10 @@ Both change the sequence of random numbers, so both change the map and every eve
 | `f(a, b, c)`, `a + b`, `a And b` where two operands draw numbers | The x86 back end (`compiler/codegen_x86/tile.cpp:92-135`, Sethi-Ullman) evaluates the **right** child first when its register "need" is larger, and a call's arguments are a right-nested chain (`compiler/exprnode.cpp:83-110`). Operands with equal need run left to right | Ask `tests/bb_interp.py`: `python3 tests/generation_twin.py <seed> <section> --explain-order` prints `order_log`, or use `Interp(...).order_log` on a snippet. Sites known so far: `CreateGlimpse(...)` (2177) draws z, texture, x; `PositionEntity(SoundEmitter, EntityX(collider)+Rand(-1,1), EntityY(collider)+Rand(-1,-5), EntityZ(collider)+Rand(-1,1))` (1229) draws y, z, x; the `Or` at 2091 runs left to right |
 | An expression with only one side effect | Order cannot matter | Write it in any order |
 
+**Step 5.3 checked the same shape on `TranslateEntity(collider, Rnd(-0.005,0.005), Rnd(-0.005,0.005), Rnd(-0.005,0.005))`** (game.bb:4456
+and 4997): the interpreter and the C++ draw **y, z, x**, the same order as the `TurnEntity` sites; the traces of `tests/test_events_53.py`
+are equal for it, and a swapped argument list is caught (its mutation check).
+
 **Sites in the events with three draws in one call** (`TurnEntity camera, a, b, c`: game.bb:2999, 3606, 4003, 4026, 4369, 4457, 4851,
 4853, 4998; the model gives needs [1, 2, 2, 2] for them, the same as the ambient sound's `PositionEntity`): the draws run **yaw
 first, roll second, pitch third** (arguments 2, 3, 1). So the first number drawn goes to the yaw argument `b`, the second to the roll

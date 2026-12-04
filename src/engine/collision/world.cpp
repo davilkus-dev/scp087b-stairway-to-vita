@@ -3,6 +3,7 @@
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
 
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -550,9 +551,23 @@ int World::EnumPickable() {
     return count;
 }
 
+namespace {
+// Adds the microseconds of its scope to a counter (the picks of one tick, logged when the tick is slow).
+struct PickTimer {
+    explicit PickTimer(std::uint32_t &sink) : sink_(sink), start_(std::chrono::steady_clock::now()) {}
+    ~PickTimer() {
+        sink_ += static_cast<std::uint32_t>(
+            std::chrono::duration_cast<std::chrono::microseconds>(std::chrono::steady_clock::now() - start_).count());
+    }
+    std::uint32_t &sink_;
+    std::chrono::steady_clock::time_point start_;
+};
+} // namespace
+
 // bbblitz3d.cpp:955-959 (doPick) and world.cpp:121-139 (traceRay)
 EntityId World::LinePick(float x, float y, float z, float dx, float dy, float dz, float radius) {
     ++stats_.picks;
+    const PickTimer timer(stats_.pickMicros);
     picked_.collision.time = 1;
     const Line line(Vec3(x, y, z), Vec3(dx, dy, dz));
 
@@ -599,6 +614,7 @@ EntityId World::LinePick(float x, float y, float z, float dx, float dy, float dz
 // world.cpp:99-119
 bool World::EntityVisible(EntityId src, EntityId dest) {
     ++stats_.visibilityTests;
+    const PickTimer timer(stats_.pickMicros);
     if (!scene_.Alive(src) || !scene_.Alive(dest)) {
         return false;
     }

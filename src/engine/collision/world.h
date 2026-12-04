@@ -76,7 +76,8 @@ struct Stats {
     std::uint32_t recordOverflow = 0;   // collisions not recorded because the record pool was full (never in the game)
     std::uint32_t rejectedRules = 0;    // Collisions() calls for a method or response that is not ported
     std::uint32_t unsupportedPicks = 0; // entities skipped by a pick because their pick mode is not ported
-    std::uint32_t inViewNoBox = 0;      // EntityInView on a mesh entity without a rest box (a missing SetModelGeometry)
+    std::uint32_t pickMicros = 0;  // microseconds spent in LinePick and EntityVisible (step 5.3, the slow-tick line)
+    std::uint32_t inViewNoBox = 0; // EntityInView on a mesh entity without a rest box (a missing SetModelGeometry)
 };
 
 class World {
