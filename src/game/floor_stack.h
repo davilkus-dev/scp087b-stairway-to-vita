@@ -84,6 +84,13 @@ class FloorStack {
     // Once per tick, after the camera moved and before Publish. `view` was Begin()-ed with the camera of this tick.
     void Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor);
 
+    // M5 step 5.4 (console finding C): shows the floors of the window around `playerFloor` and hides nothing, so that
+    // the collisions of the coming UpdateWorld see the floor under the player. A hidden floor does not collide, and the
+    // original has no window: after a jump of the player (the end of the elevator ride, TeleportToFloor) the floor he
+    // lands on was hidden for the first ticks, and a collider that fell 2 cm through it in that time started inside
+    // the floor, which Blitz's sweep ignores (collision.cpp:205): it fell through. Update decides the rest as before.
+    void Follow(scene::Scene &scene, int playerFloor);
+
     int Count() const { return count_; }
     const FloorStats &Stats() const { return stats_; }
     scene::EntityId EntityOf(int floornum) const;

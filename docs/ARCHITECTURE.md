@@ -891,6 +891,13 @@ draws, the build itself.
 its room, **+ L + Square** / **+ L + Triangle** the first / second ending (floor 127 / 163), **Select + R + Cross** the next milestone of the running event (FloorTimer, e.g. 3799 and 5499), **+ R + Circle** the done screen and intro,
 **+ R + Square** the language of the pictures, **+ R + Triangle** skip the loop or intro. Step 5.1's face chords act only without L / R; 5.2's L (preset) and R (spawn) act when the shoulder is let go if nothing else was pressed meanwhile.
 
+**Console findings 2 (PR 45): what changed in the engine and the tools.** `FloorStack::Follow` (before every `UpdateWorld`, and the snapshot uses
+the collider's floor): the floors of the window around where the collider IS collide, so a jump of the player (the end of the elevator ride,
+`TeleportToFloor`) never lands on a hidden floor. `MeshCollider::Collide` rejects what the sweep cannot touch (the ray of the line against the box
+grown by the radius) with identical results; `CollideReference` is the old traversal for the comparison test (D-139 note). The debug force of the
+set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (Select + R + Cross) run chains
+(`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
+
 ## Mapping from the original
 
 See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.

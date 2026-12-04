@@ -106,6 +106,9 @@ struct Run::Impl {
     bool introArmed = false, introPrevHeld = false, introKeyLatch = false;
     bool russian = false; // the language of the intro pictures
     int eventPreset = 0;  // the debug tools: the event Select + L + Cross forces
+    AdvanceState advance; // Select + R + Cross: the milestone chain in progress (debug_events.h)
+    bool debugNoKill =
+        false; // the milestones in the middle of a chase: the player cannot be killed until the event is over
     bool SequenceTick();
     void BeginSequence();
     void BeginIntro(bool playIntro);
@@ -339,7 +342,9 @@ bool Run::Impl::BuildFloors() {
 void Run::Impl::PublishFrame() {
     audio.RenderWorld(*scene);
     view.Begin(scene->WorldTransform(state.camera), *scene->Camera(state.camera), scene->CameraCount());
-    floors.Update(*scene, view, state.PlayerFloor);
+    // The window follows where the collider IS (M5 step 5.4, console finding C): PlayerFloor was computed at the start
+    // of the tick, before a teleport of this tick moved the player.
+    floors.Update(*scene, view, PlayerFloorAtY(scene->EntityY(state.collider)));
     if (exchange != nullptr) {
         scene->Publish(exchange->Back());
         exchange->Publish();
@@ -389,6 +394,8 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     slowTicksLogged = 0;
     restarts = 0;
     debugEnemyCount = 0;
+    advance = AdvanceState{};
+    debugNoKill = false;
     startHit = false;
     quitArmed = false;
     quitRequested = false;
@@ -627,6 +634,7 @@ void Run::Impl::Tick(const GameInput &in) {
     GravityAndSounds(s, host, snd, speedMultiplier);
     // 1264
     UpdateFloors(g);
+    DebugAdvanceTick(g, advance, debugNoKill); // the debug milestone chain: what it waited for may have happened
     if (SequencePending(s)) { // M5 step 5.4: a handler began a blocking loop; the rest of this iteration waits for it
         BeginSequence();
         audio.EndTick();
@@ -643,6 +651,9 @@ void Run::Impl::AfterFloors(const GameInput &in) {
     // 1266-1267
     UpdateGlimpses(g);
     DebugTouchKills();
+    if (debugNoKill) {
+        s.KillTimer = 0; // the debug milestones that land in a chase (game/debug_events.h)
+    }
     // 1269
     if (s.KillTimer > 0) {
         Kill(g);
@@ -823,6 +834,8 @@ void Run::Impl::AfterKill(const GameInput &in) {
     // 1283: If DoRender Then UpdateWorld : RenderWorld
     const bool renderedThisTick = doRender;
     if (doRender) {
+        // The floor under the player must collide, wherever UpdateFloors or an event just put him (FloorStack::Follow).
+        floors.Follow(*scene, PlayerFloorAtY(scene->EntityY(state.collider)));
         world->UpdateWorld();
     }
     // 1285-1302 comes right after RenderWorld; the snapshot is taken after it so that it carries this tick's UpdateBlur
@@ -1186,6 +1199,8 @@ void Run::DebugForceSetPiece() {
         return;
     }
     GameContext g = d.Context();
+    d.advance = AdvanceState{};
+    d.debugNoKill = false;
     game::DebugForceEvent(g, d.eventPreset);
 }
 
@@ -1196,6 +1211,8 @@ void Run::DebugJumpToEnding(int which) {
     }
     d.eventPreset = which == 2 ? 9 : 8; // ENDING, ENDING_2 of the presets
     GameContext g = d.Context();
+    d.advance = AdvanceState{};
+    d.debugNoKill = false;
     game::DebugForceEvent(g, d.eventPreset);
 }
 
@@ -1205,7 +1222,7 @@ void Run::DebugAdvanceEvent() {
         return;
     }
     GameContext g = d.Context();
-    game::DebugAdvanceEvent(g);
+    game::DebugAdvanceEvent(g, d.advance, d.debugNoKill);
 }
 
 void Run::DebugPlayIntro() {

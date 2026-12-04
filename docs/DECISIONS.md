@@ -1424,6 +1424,19 @@ tests it).** Stays Accepted.
   (`PlayerFloorAtY` of the collider minus 1, clamped to 0..60), not `PlayerFloor` (room + 1 on a floor), so entering in room
   0 logs `floor=0` and Cross respawns at the game start instead of floor 1's landing.
 
+- **Speed-up with identical results (M5 step 5.4, console finding B; the owner allows it because the slow ticks block playing).**
+  `MeshCollider::Collide` skips a node or a triangle whose box overlaps the axis-aligned sweep box but is missed by the sweep
+  itself: the RAY of the line (from minus infinity to its end, because Collision::Update accepts a contact up to 1 mm behind
+  the start) against the box grown by `radius + 1 cm`. A swept sphere that touches a triangle has its centre within `radius`
+  of it, so on that ray and inside that box; where the ray misses, `TriangleCollide` could only have answered false. The
+  order of the remaining tests, the ties, the times and the normals are the same bit for bit. NOT applied to slivers (twice
+  the area under 5% of the square of the longest edge): their plane is rounding noise and the original's "hits" of them can
+  lie anywhere (the first version of the test found 17 in 276,000 queries); a node with one is not rejected either.
+  `MeshCollider::CollideReference` is the unchanged traversal, FOR TESTS ONLY. `tests/test_pick_prune_54.py` compares the two
+  over the real rooms (47 meshes, translated, y-scaled, rotated and skewed transforms, radii 0 to 1, grazing and axis-parallel
+  sweeps, starts 2 mm behind a surface, a nearer hit already kept): 2,760,000 queries with other seeds, 783,000 hits, 44,000
+  of them behind the start, 0 differences. Effect (host counts): `TriangleCollide` calls -51%, leaf triangles visited -16%.
+
 ### D-140 Animation, GPU skinning, the animation view and the shared logo (M4 step 4.2)
 **Accepted by the owner on 2026-12-03** after the console test (result at the end of this entry). Proposed by the M4 step
 4.2 worker on 2026-12-03. As proposed, before the bake and the console test: syntax-checked with the host clang against
@@ -2054,6 +2067,13 @@ Select + R spawn) act when the shoulder is **let go**, if nothing else was press
 `GAME: debug advance <EVENT> on floor <f>: FloorTimer a -> b`; for a loop `GAME: sequence begins: white-out on floor 127 (the original's blocking loop of game.bb:4012-4017)` and `GAME: sequence over after 31 passes: ...`, the credits
 `GAME: sequence begins: credits ...` and `GAME: the credits are over (QUIT = False, game.bb:4352)`; `GAME: intro begins: ...` / `GAME: intro over`; `GAME: progress sector=Lower (kept in memory, saving is M6)`; `GAME: progress area=The Second ...`; and only if
 something is wrong `GAME: FAIL ...`. Owner's test steps are in the pull request.
+
+**Console findings 2 (owner's run of the combined build, 2026-12-04; fixes in PR 45).**
+(A) **The force tool respects area, floor and section.** The log showed ILLUSIONS on floor 2, ELEVATOR on floor 2, ENDING_2 in the first area. `EventFloorLegal` (`game/event_floors.cpp`, compared with CreateMap over 12,000 maps: 0 differences, every floor used) gives ELEVATOR and 173_2 floors 52..90, BIGSTAIRSROOM an even floor of 52..80, ILLUSIONS / ILLUSIONS_2 the floors 149, 151, 157, 159, 161, the fixed events their own floors. A second-area event is forced only in the second section and a first-area event only outside it; otherwise `GAME: debug force NAME refused: why`. A first-area event above floor 50 sets the section to Lower, as the transition does (3646). A step-5.4 event still running on another floor is ended first (`ACT_173_2 3394` in the log: the force reset the enemy variables that floor's event still read; in normal play CreateMap's floors keep it from happening, and 173_2 deletes its enemy when the player passes it).
+(B) **ILLUSIONS slow ticks.** `tests/pick_cost_54.py` (host, real rooms): the four wanderers of the log's case fell through the first-area room (no ground at their second-area coordinates) and the line to the camera crossed more floors every tick (9 candidate floors and 1,700 triangles per call at 52 below, 92 us on the host; the console's 4.1 ms per call is 13 floors: the ratio host to Vita of about 40 follows from that line, an ESTIMATE). In the right case (second area, the floors above) a call costs 3 to 5 us on the host before the speed-up and 3 us after it (about 1.5 ms per tick estimated for 12 calls, 2.3 ms before). The exact rejection of D-139 (above) halves the triangle tests.
+(C) **The fall through the elevator's floor was the floor window, not the original.** The ride's end puts the collider at y = -251.3 by a sweep from -250.8 (`EntityType` resets it): it lands at the rest height (-251.276, surface -252.0) when the floor under it collides. The floor of that room (125) was hidden by the window of floor 92 for the first ticks, so the collider fell 2 cm through the void and started inside the floor, which Blitz's sweep ignores (collision.cpp:205): it fell on and died of the fall (host, real rooms: it lands with the floor shown and falls with it hidden). `FloorStack::Follow` now shows the window around the collider's floor before every UpdateWorld, and the snapshot uses the collider's floor, not the one computed at the start of the tick. Affects every teleport (TeleportToFloor at 2020 of ENDING_2 too). Not run on a Vita.
+(D) **ENDING (first).** At 260 (3891) the original creates EnemyMental (0.008) and EnemyRedmist (the 173, speed 0, 0.1 when it is within 3.0 of the player, or out of view and on his level, with the player at x < 8); from 300 to 3800 either within 0.8 kills (4063-4077). A player survives by keeping the 173 in view and pressing the buttons; after button 5 (3500) it can still kill until 3800. So the kills are the original's. The milestones are now: 260 the monsters appear, 3500 button 5 pressed, 3799 the tick before the white-out, 4979, 5019; the two after 260 make sure the monsters exist and the player cannot be killed until the event ends (debug only).
+(E) **ENDING_2.** Forced in the first area it was not the original's state (A). The original's chain after the escape is automatic: 300 at the door (0, FloorY-4, 14) starts 1000, which counts to 2020 by itself, then TeleportToFloor(200), the walk 2920..5500, the credits. The milestones now are 260 (both buttons), the escape (the player put at the door, the handler's own test fires), 2019, 2919 and 5499 (credits), each through the steps the original needs (monsters deleted by the escape, the teleport run, the walk's monsters made); the player cannot be killed during them.
 
 ## Open — owner decides
 

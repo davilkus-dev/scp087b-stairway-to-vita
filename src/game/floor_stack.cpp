@@ -164,6 +164,21 @@ bool FloorStack::IsRenderCulled(int floornum) const {
     return i >= 0 && floors_[i].culled;
 }
 
+void FloorStack::Follow(scene::Scene &scene, int playerFloor) {
+    window_.Update(playerFloor);
+    for (int i = 0; i < count_; ++i) {
+        Floor &f = floors_[i];
+        if (f.number < 0 || f.active || !window_.Contains(f.number)) {
+            continue;
+        }
+        f.active = true;
+        scene.ShowEntity(f.entity);
+        if (f.sign != scene::kNoEntity) {
+            scene.ShowEntity(f.sign);
+        }
+    }
+}
+
 void FloorStack::Update(scene::Scene &scene, const scene::ViewCull &view, int playerFloor) {
     window_.Update(playerFloor);
     FloorStats s;

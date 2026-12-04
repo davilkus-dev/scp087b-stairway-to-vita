@@ -982,5 +982,75 @@ int main(int, char **argv) {
         self.assertAlmostEqual(ticks / 60.0, 120 * (0.016 + 1 / 60.0), delta=0.3)   # the 5500-5620 passes: about 3.9 s
 
 
+class ForceRules54(unittest.TestCase):
+    """Console findings 2, item A: the debug force only puts an event where CreateMap could have put it.
+
+    src/game/event_floors.cpp (EventFloorLegal) is compiled with the real src/game/generation.cpp. Over many seeds and
+    the three sections: every floor CreateMap gives one of this step's events is legal for it (the rule never refuses a
+    place the original uses), and every floor the rule calls legal is used by some seed (the rule is not wider than
+    CreateMap: ranges and parities are exact)."""
+
+    HARNESS = r'''
+#include "game/act.h"
+#include "game/event_floors.h"
+#include "game/generation.h"
+#include <cstdio>
+#include <set>
+#include <map>
+using namespace game;
+int main() {
+    const int acts[] = {ACT_ELEVATOR_START, ACT_ELEVATOR, ACT_ELEVATOR_END, ACT_173_2, ACT_BIGSTAIRSROOM, ACT_TRANSITION,
+                        ACT_ILLUSIONS, ACT_ILLUSIONS_2, ACT_ENDING, ACT_ENDING_2};
+    std::map<int, std::set<int>> seen;
+    static MapPlan plan;
+    int bad = 0;
+    for (int sec = 0; sec < 3; ++sec) {
+        for (int seed = 1; seed <= 4000; ++seed) {
+            core::blitz::Random rng;
+            rng.Seed(seed);
+            plan = MapPlan{};
+            CreateMap(rng, static_cast<Section>(sec), plan);
+            for (int f = 0; f <= kFloorAmount; ++f) {
+                const int a = plan.floorActions[f];
+                for (int act : acts) {
+                    if (a == act && plan.floorTimer[f] != 0) {
+                        seen[act].insert(f);
+                        if (!EventFloorLegal(act, f)) { ++bad; std::printf("ILLEGAL act %d floor %d section %d seed %d\n", act, f, sec, seed); }
+                    }
+                }
+            }
+        }
+    }
+    for (int act : acts) {
+        for (int f = 0; f <= kFloorAmount; ++f) {
+            if (EventFloorLegal(act, f) && !seen[act].count(f)) { ++bad; std::printf("NEVER USED act %d floor %d\n", act, f); }
+        }
+        std::printf("act %d: %zu floors\n", act, seen[act].size());
+    }
+    std::printf("NEXT %d %d %d %d\n", NextLegalEventFloor(ACT_ELEVATOR, 1), NextLegalEventFloor(ACT_ELEVATOR, 60), NextLegalEventFloor(ACT_BIGSTAIRSROOM, 61), NextLegalEventFloor(ACT_ILLUSIONS, 152));
+    std::printf("bad %d\n", bad);
+    return bad == 0 ? 0 : 1;
+}
+'''
+
+    def test_the_rule_is_what_createmap_does(self):
+        if CXX is None:
+            self.skipTest('no C++ compiler')
+        with tempfile.TemporaryDirectory(prefix='rules54_') as tmp:
+            src = Path(tmp) / 'h.cpp'
+            src.write_text(self.HARNESS)
+            exe = Path(tmp) / 'h'
+            cmd = [CXX, '-std=c++17', '-O1', f'-I{SRC}', str(src), str(SRC / 'game/event_floors.cpp'),
+                   str(SRC / 'game/generation.cpp'), str(SRC / 'core/blitz_primitives.cpp'), '-o', str(exe)]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-2000:])
+            out = subprocess.run([str(exe)], capture_output=True, text=True)
+            self.assertEqual(out.returncode, 0, out.stdout[-3000:])
+            self.assertIn('bad 0', out.stdout)
+            # the first legal floor below the player: ELEVATOR from 1 -> 52, from 60 -> 60; BIGSTAIRSROOM from 61 -> 62;
+            # ILLUSIONS from 152 -> 157 (the floors are 149, 151, 157, 159, 161)
+            self.assertIn('NEXT 52 60 62 157', out.stdout)
+
+
 if __name__ == '__main__':
     unittest.main()
