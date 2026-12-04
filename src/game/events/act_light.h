@@ -1,19 +1,48 @@
 #pragma once
 
-// ACT_LIGHT: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_light.h and
-// act_light.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:3119-3130 (every floor whose FloorTimer is above 0, part A); about 12 lines.
+// ACT_LIGHT: M5 step 5.3. Original code: 3119-3130 (part A).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_light.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActLightState {};
 
-// Part A: called once per tick for every floor `env.floor` with FloorTimer > 0 and FloorActions = ACT_LIGHT, in the
-// order of `For i = 0 To flooramount-1` (game.bb:3119).
-void ActLightAll(GameContext &g, const FloorEnv &env);
+// part A: game.bb:3119-3130.
+template <class S, class H>
+void ActLightAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (Distance2(s, h, FloorX, FloorY, FloorZ) < 3.0f && s.FloorTimer(i) == 1) { // 3120 (And: plain reads)
+        s.FloorTimer(i) = 2;                                                      // 3121
+    }
+    if (s.FloorTimer(i) > 1) {                 // 3123
+        s.FloorTimer(i) = s.FloorTimer(i) + 1; // 3124
+
+        h.UpdateBlur(0.95f);          // 3126
+        if (s.FloorTimer(i) == 100) { // 3127
+            h.AmbientLight(0.0f, 0.0f, 0.0f);
+            h.PlaySound(snd.FireOff);
+            s.BlurTimer = 200.0f;
+        }
+        if (s.FloorTimer(i) == 290) { // 3128
+            h.PlaySound(snd.FireOn);
+        }
+        if (s.FloorTimer(i) == 340) { // 3129
+            AmbientBrightness(h);
+            s.FloorTimer(i) = 0;
+        }
+    }
+}
+
+void ActLightAll(GameContext &g, const FloorEnv &env);
 } // namespace game

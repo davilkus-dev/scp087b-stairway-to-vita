@@ -1,23 +1,106 @@
 #pragma once
 
-// ACT_173: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_173.h and
-// act_173.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:3343-3389 (every floor whose FloorTimer is above 0, part A) and game.bb:4601-4611 (the
-// player's floor, part B); about 58 lines.
+// ACT_173: M5 step 5.3. Original code: 3343-3389 (part A), 4601-4611 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_173.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct Act173State {};
 
-// Part A: called once per tick for every floor `env.floor` with FloorTimer > 0 and FloorActions = ACT_173, in the
-// order of `For i = 0 To flooramount-1` (game.bb:3343).
-void Act173All(GameContext &g, const FloorEnv &env);
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_173; `env.floor`
-// is PlayerFloor (game.bb:4601).
-void Act173Player(GameContext &g, const FloorEnv &env);
+// part A: game.bb:3343-3389.
+template <class S, class H>
+void Act173AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (s.FloorTimer(i) > 1) {                 // 3344
+        s.DO_ANIMATION = true;                 // 3345
+        s.FloorTimer(i) = s.FloorTimer(i) + 1; // 3346
+
+        if (Enemy *r = Obj(s, h, s.EnemyRedmist, 3348)) {
+            const bool visible = h.EntityVisible(r->collider, s.camera); // 3348 (And: plain reads on both sides)
+            if (visible && s.FloorTimer(i) > 150) {
+                if (h.EntityInView(r->collider, s.camera)) { // 3349
+                    r->speed = 0.0f;                         // 3350
+                    if (s.FloorTimer(i) < 10000) {           // 3352
+                        h.PlaySound(snd.HorrorSFX[2]);
+                        s.FloorTimer(i) = 10001;
+                    }
+                } else {
+                    r->speed = 0.05f; // 3354
+                }
+                if (DistanceTo(s, h, *r) < 0.8f) { // 3356
+                    KillPlayer(s);                 // 3357
+                    s.FloorTimer(i) = 0;           // 3359
+                }
+                if (DistanceTo(s, h, *r) < 2.3f) { // 3361
+                    r->speed = 0.1f;               // 3362
+                }
+            } else {
+                r->speed = 0.0f; // 3365
+            }
+        }
+
+        if (Enemy *r = Obj(s, h, s.EnemyRedmist, 3368)) {
+            const float dist = DistanceTo(s, h, *r); // 3368
+
+            if (dist < 13.0f && s.PlayerFloor < i + 1) { // 3370 (And: plain reads)
+                if (!h.ChannelPlaying(s.SoundChannel)) { // 3371
+                    s.SoundChannel = h.EmitSound(snd.DontlookSFX, r->collider);
+                }
+                if (!h.ChannelPlaying(s.SoundChannelReverb)) { // 3372
+                    s.SoundChannelReverb = h.EmitSound(snd.DontlookSFXReverb, r->obj);
+                }
+                h.ChannelVolume(s.SoundChannel, core::blitz::Max(0.0f, 25.0f / (dist * dist)));       // 3373
+                h.ChannelVolume(s.SoundChannelReverb, core::blitz::Max(0.2f, 0.01f * (dist * dist))); // 3374
+                if (dist > 8.0f) {                                                                    // 3375
+                    h.ChannelVolume(s.SoundChannelReverb,
+                                    core::blitz::Max(0.0f, 0.01f * (dist * dist) - ((dist / 8.0f) - 1.0f))); // 3376
+                }
+            }
+        }
+
+        if (s.PlayerFloor > i) {                       // 3380
+            if (s.enemies.Alive(s.EnemyRedmist)) {     // 3381
+                FreeEnemy(s, h, s.EnemyRedmist, 3382); // 3382-3385
+            }
+            s.FloorTimer(i) = 0; // 3387
+        }
+    }
+}
+
+// part B: game.bb:4601-4611.
+template <class S, class H>
+void Act173PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+
+    if (s.FloorTimer(PlayerFloor) == 1) { // 4602
+        if (env.even) {                   // 4603 parillinen
+            s.EnemyRedmist =
+                h.CreateEnemy(static_cast<float>(StartX) - 1.8f, FloorY - 0.5f, FloorZ - 6.0f, h.TexTex173()); // 4604
+        } else {
+            s.EnemyRedmist =
+                h.CreateEnemy(static_cast<float>(StartX) + 1.8f, FloorY - 0.5f, FloorZ + 6.0f, h.TexTex173()); // 4606
+        }
+        if (Enemy *r = Obj(s, h, s.EnemyRedmist, 4608)) {
+            h.EntityFX(r->obj, 8); // 4608
+            r->speed = 0.0f;       // 4609
+        }
+        s.FloorTimer(PlayerFloor) = 2; // 4610
+    }
+}
+
+void Act173All(GameContext &g, const FloorEnv &env);
+void Act173Player(GameContext &g, const FloorEnv &env);
 } // namespace game

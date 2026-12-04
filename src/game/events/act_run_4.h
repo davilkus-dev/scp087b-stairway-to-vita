@@ -1,23 +1,108 @@
 #pragma once
 
-// ACT_RUN_4: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_run_4.h and
-// act_run_4.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:3180-3230 (every floor whose FloorTimer is above 0, part A) and game.bb:4574-4582 (the
-// player's floor, part B); about 60 lines.
+// ACT_RUN_4: M5 step 5.3. Original code: 3180-3230 (part A), 4574-4582 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_run_4.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActRun4State {};
 
-// Part A: called once per tick for every floor `env.floor` with FloorTimer > 0 and FloorActions = ACT_RUN_4, in the
-// order of `For i = 0 To flooramount-1` (game.bb:3180).
-void ActRun4All(GameContext &g, const FloorEnv &env);
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_RUN_4; `env.floor`
-// is PlayerFloor (game.bb:4574).
-void ActRun4Player(GameContext &g, const FloorEnv &env);
+// part A: game.bb:3180-3230.
+template <class S, class H>
+void ActRun4AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (s.FloorTimer(i) > 1) { // 3181
+        s.DO_ANIMATION = true;
+        s.FloorTimer(i) = s.FloorTimer(i) + 1;
+
+        int first_angle;
+        if (env.even) {
+            first_angle = 180;
+        } else {
+            first_angle = 0;
+        }
+
+        if (s.FloorTimer(i) > 100) { // 3191
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, 3192)) {
+                if (DistanceTo(s, h, *e) < 1.4f) {
+                    e->dorotation = 1;
+                }
+                if (DistanceTo(s, h, *e) < 0.8f) {
+                    s.FloorTimer(i) = 451;
+                    KillPlayer(s);
+                    e->speed = 0.00f;
+                }
+            }
+        }
+
+        if (s.FloorTimer(i) == 254) { // 3200
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, 3200)) {
+                e->dorotation = 1;
+            }
+        }
+
+        if (s.FloorTimer(i) == 130) {
+            h.PlaySound(snd.HorrorSFX[0]);
+        }
+        if (s.FloorTimer(i) == 100) { // 3205
+            if (env.even) {
+                s.CurrEnemy =
+                    h.CreateEnemy(static_cast<float>(StartX) - 0.3f, FloorY + 1.2f, FloorZ + 6.0f, h.TexMental());
+            } else {
+                s.CurrEnemy =
+                    h.CreateEnemy(static_cast<float>(StartX) + 0.3f, FloorY + 1.2f, FloorZ - 6.0f, h.TexMental());
+            }
+            if (Enemy *e = Obj(s, h, s.CurrEnemy, env.even ? 3207 : 3209)) {
+                e->speed = 0.035f;
+                e->dorotation = 0;
+                h.RotateEntity(e->collider, 0.0f, static_cast<float>(first_angle), 0.0f);
+                if (DistanceTo(s, h, *e) < 2.0f) {
+                    e->dorotation = 1;
+                }
+            }
+        } else if (s.FloorTimer(i) == 130 || s.FloorTimer(i) == 260 || s.FloorTimer(i) == 380) { // the lights come on
+            h.CameraFogRange(1.0f, 15.0f);
+            AmbientBrightness(h);
+        } else if (s.FloorTimer(i) == 170 || s.FloorTimer(i) == 300) { // the lights go out
+            h.CameraFogRange(1.0f, 2.8f);
+            AmbientDim(h);
+        } else if (s.FloorTimer(i) == 450) {
+            h.CameraFogRange(1.0f, 2.8f);
+            AmbientBrightness(h);
+            FreeEnemy(s, h, s.CurrEnemy, 3223); // 3223-3225
+            s.FloorTimer(i) = 0;
+        }
+    }
+}
+
+// part B: game.bb:4574-4582.
+template <class S, class H>
+void ActRun4PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+
+    if (s.FloorTimer(PlayerFloor) == 1) { // 4574+1
+        if (Distance2(s, h, FloorX - 1.0f, FloorY, FloorZ) < 1.0f) {
+            h.PlaySound(snd.HorrorSFX[1]);
+            h.PlaySound(snd.FireOff);
+            s.FloorTimer(PlayerFloor) = 2;
+            AmbientDim(h); // AmbientLight Max(BRIGHTNESS-50,10) x 3
+        }
+    }
+}
+
+void ActRun4All(GameContext &g, const FloorEnv &env);
+void ActRun4Player(GameContext &g, const FloorEnv &env);
 } // namespace game

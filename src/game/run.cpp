@@ -13,6 +13,7 @@
 #include "game/death.h"
 #include "game/death_loop.h"
 #include "game/enemies.h"
+#include "game/events/event_debug.h"
 #include "game/floor_placement.h"
 #include "game/game_audio.h"
 #include "game/game_context.h"
@@ -88,6 +89,7 @@ struct Run::Impl {
     // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
     // touch)
     int enemyPreset = 0;
+    int forcedEvent = 0; // step 5.3: the event Select + L + Up forces (an index of game/events/event_debug.h)
     int debugEnemies[kMaxEnemies] = {};
     int debugEnemyCount = 0;
     void DebugTouchKills();
@@ -926,6 +928,47 @@ const FloorStats &Run::Floors() const {
     return impl_->floors.Stats();
 }
 
+// --- the debug tools of step 5.3 (simulation thread): force one of the small floor events on the floor below the
+// player. The same things CreateMap does for an event (game/events/event_debug.h): FloorActions / FloorTimer of the
+// event's floor and the room of the floor above it; the player is put one flight above, as the original has him arrive.
+// A new room means rebuilding the floors (the restart's FreeFloors / CreateMap path, without a new plan).
+const char *Run::DebugEventName() const {
+    return DebugEventAt(impl_->forcedEvent).name;
+}
+
+void Run::DebugNextEvent(int step) {
+    Impl &d = *impl_;
+    d.forcedEvent = ((d.forcedEvent + step) % kDebugEventCount + kDebugEventCount) % kDebugEventCount;
+    d.log.Write("GAME: debug event to force: %s (%d of %d)", DebugEventAt(d.forcedEvent).name, d.forcedEvent + 1,
+                kDebugEventCount);
+}
+
+void Run::DebugForceEvent() {
+    Impl &d = *impl_;
+    if (!d.ready || d.state.DeathScreen || d.state.KillTimer > 0) {
+        return;
+    }
+    const DebugEvent &ev = DebugEventAt(d.forcedEvent);
+    const ForcedEvent f = ForceEventOnPlan(d.state.plan, d.state.PlayerFloor, d.forcedEvent);
+    if (!f.ok) {
+        d.log.Write("GAME: debug force %s refused: %s (player floor %d)", ev.name, f.why, d.state.PlayerFloor);
+        return;
+    }
+    const std::uint64_t t0 = platform::MonotonicMicros();
+    if (f.roomChanged) {
+        d.FreeFloorsOnly();
+        d.FreeDoorAndLabel();
+        d.BuildFloors();
+    }
+    GameContext g = d.Context();
+    TeleportToFloor(g, f.landingFloor);
+    d.log.Write("GAME: debug force %s: %s(%d) FloorTimer(%d) = %d, room of floor %d %s -> %s%s, teleport to floor %d "
+                "(%.1f ms)",
+                ev.name, ActName(ev.act), ev.act, f.eventFloor, ev.timer, f.landingFloor, RoomName(f.oldRoom),
+                RoomName(f.newRoom), f.roomChanged ? " (floors rebuilt)" : " (same room)", f.landingFloor,
+                static_cast<double>(platform::MonotonicMicros() - t0) / 1000.0);
+}
+
 void Run::FillHud(RunHud &out) const {
     const Impl &d = *impl_;
     const GameState &s = d.state;
@@ -965,6 +1008,7 @@ void Run::FillHud(RunHud &out) const {
     out.enemyCount = s.enemies.Size();
     out.enemyCapacity = HandlePool<Enemy, kMaxEnemies>::Capacity();
     out.enemyPreset = kEnemyPresets[d.enemyPreset].name;
+    out.debugEvent = DebugEventAt(d.forcedEvent).name;
     out.enemyShown = 0;
     if (d.scene != nullptr && s.collider != scene::kNoEntity) {
         const float cx = out.colliderX, cy = out.colliderY, cz = out.colliderZ;

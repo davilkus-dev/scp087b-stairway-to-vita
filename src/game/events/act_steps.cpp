@@ -1,12 +1,12 @@
 #include "game/events/act_steps.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_STEPS part B, game.bb:4539-4551.
-void ActStepsPlayer(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActStepsPlayer(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActStepsPlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

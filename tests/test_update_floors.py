@@ -85,6 +85,11 @@ class Dispatcher(unittest.TestCase):
     def test_stubs_are_empty_and_touch_nothing_shared(self):
         for p in EVENTS.glob('act_*.cpp'):
             text = p.read_text()
+            if re.search(r'\bAct\w+(All|Player)T\(g\.s, h, g\.snd, env\);', text):
+                # an event that step 5.3 / 5.4 filled: one line per handler instantiating its template (tests/test_events_53.py)
+                self.assertEqual(len(re.findall(r'\bAct\w+(All|Player)T\(g\.s, h, g\.snd, env\);', text)),
+                                 len(re.findall(r'^void Act', text, re.M)), p.name)
+                continue
             self.assertIn('stub', text.lower(), p.name)
             self.assertEqual(len(re.findall(r'\{\n    //', text)), len(re.findall(r'^void Act', text, re.M)), p.name)
 

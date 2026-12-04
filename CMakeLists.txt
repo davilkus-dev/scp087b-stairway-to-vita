@@ -155,7 +155,9 @@ set(GAME_SOURCES
   src/game/events/act_turnaround.cpp
   src/game/events/act_unknown.cpp
   src/game/events/act_wait.cpp
+  src/game/events/event_debug.cpp
   src/game/events/floor_env.cpp
+  src/game/events/small_events_host.cpp
   src/platform/clock_profile.cpp
   src/platform/file_reader.cpp
   src/platform/log.cpp

@@ -1,19 +1,34 @@
 #pragma once
 
-// ACT_RADIO4: M5 step 5.1 left this event as an empty stub; its step fills THIS pair of files only (act_radio4.h and
-// act_radio4.cpp) and touches no shared file (docs/ARCHITECTURE.md "UpdateFloors and the event files").
-// Original code: game.bb:4419-4425 (the player's floor, part B); about 7 lines.
+// ACT_RADIO4: M5 step 5.3. Original code: 4419-4425 (part B).
+// The logic is a template over the state `S` and the host `H` (events/small_events_host.h): the game instantiates it in
+// act_radio4.cpp, tests/test_events_53.py with a recording host against the original text of the same Case. Origins are
+// game.bb line numbers.
 
+#include "game/events/event_common.h"
 #include "game/events/floor_env.h"
 
 namespace game {
 
-// What this event keeps between ticks. The original keeps it in Globals or in the FloorTimer; anything that has to
-// survive a tick and is not in game/state.h goes here, and is reset by RestartGame like the rest of the game state.
+struct GameContext;
+
+// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
 struct ActRadio4State {};
 
-// Part B: called once per tick when the player's floor has FloorTimer > 0 and FloorActions = ACT_RADIO4; `env.floor`
-// is PlayerFloor (game.bb:4419).
-void ActRadio4Player(GameContext &g, const FloorEnv &env);
+// part B: game.bb:4419-4425.
+template <class S, class H>
+void ActRadio4PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
+    [[maybe_unused]] const int PlayerFloor = env.floor;
+    [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
+    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
 
+    if (s.FloorTimer(PlayerFloor) == 150) { // 4420
+        h.PlaySound(snd.RadioSFX[3]);       // 4421
+        s.FloorTimer(PlayerFloor) = 0;
+    } else if (s.FloorTimer(PlayerFloor) > 0) { // 4423
+        s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1;
+    }
+}
+
+void ActRadio4Player(GameContext &g, const FloorEnv &env);
 } // namespace game

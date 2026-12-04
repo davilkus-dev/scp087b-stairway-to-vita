@@ -1,12 +1,12 @@
 #include "game/events/act_behind.h"
 
-#include "game/game_context.h"
+#include "game/events/small_events_host.h"
 
 namespace game {
 
-// ACT_BEHIND part B, game.bb:5030-5060.
-void ActBehindPlayer(GameContext &, const FloorEnv &) {
-    // M5 step 5.1: stub. Port the original block here, with its origin comment.
+void ActBehindPlayer(GameContext &g, const FloorEnv &env) {
+    SmallEventsHost h(g);
+    ActBehindPlayerT(g.s, h, g.snd, env);
 }
 
 } // namespace game

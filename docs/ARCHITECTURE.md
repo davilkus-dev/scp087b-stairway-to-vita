@@ -786,6 +786,64 @@ the preset, and for the first six enemies the handle, position, distance, speed,
 (`*` = `CurrEnemy`); `DEAD` while the death screen is up. No chord collides with another: L and R alone are sprint and interact, Start alone
 the pause, none of them is read with Select held, and L + R + Triangle (the mode switch) is checked first.
 
+## The small floor events (M5 step 5.3, D-144 Proposed)
+
+Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL sources and
+the SoLoud stubs, and the logic is proven on the host against the ORIGINAL text of `UpdateFloors` (below). Decisions and the choices the docs
+did not settle: [D-144](DECISIONS.md).
+
+**Files** (`src/game/events/` unless noted)
+
+| File | Role |
+|---|---|
+| `act_<name>.{h,cpp}` (38 pairs) | One event: `Act<Name>AllT` (part A) and / or `Act<Name>PlayerT` (part B), function templates over the state `S` (`GameState`) and the host `H`, in the header; the `.cpp` holds `Act<Name>All` / `Act<Name>Player` of the dispatcher, each one line: `SmallEventsHost h(g); Act<Name>AllT(g.s, h, g.snd, env);`. Origins in the comments are game.bb line numbers ([SOURCE_MAP.md](SOURCE_MAP.md) lists them per event). |
+| `event_common.h` | `KillPlayer` (`KillTimer = max(KillTimer,1)`), `Distance2` / `DistanceTo`, `Obj` (an enemy variable's field: nullptr for Null, see below), `FreeEnemy` (`FreeEntity E\collider : FreeEntity E\obj : Delete E` in the site's own order), `AmbientBrightness`, `AmbientDim`. |
+| `small_events_host.{h,cpp}` | `SmallEventsHost`: `SceneHost` (5.2) plus `TurnEntity`, `EntityFX`, `ChannelPlaying`, `EmitSound` that returns the channel, `CreateEnemy`, `CreateObject`, the three loads (`LoadSpider`, `LoadRadio`, `LoadBrickwallScaled`), the textures of the original's Globals, `Brightness`, `NullObject`. The only file of the events that reads `render::` types is the `.cpp` (through `GameResources`). |
+| `event_debug.{h,cpp}` | The debug tool: the table of the 38 events (act, the timer CreateMap gives, the room it gives the floor above) and `ForceEventOnPlan`. Plain C++, host-tested. |
+| `resources.{h,cpp}` (5.1's, additive) | `spiderMesh`, `radioMesh` + `radioGeometry`, `brickwallWait` (the `LoadTexture("GFX\brickwall.jpg") : ScaleTexture brick,2.5,2` of `ACT_WAIT`, made once at load). |
+
+A template instead of `GameContext &g` in the handler because the same source has to run in the game and in the proof (as `enemy_loop.h` and
+`player_loop.h` do); `S` and `H` are template parameters so that the headers, which `state.h` includes through `event_state.h`, need nothing from
+`state.h`. No handler touches a file outside its own pair except through the host.
+
+**Reading an event.** `FloorEnv` carries the locals of 2891-2903 / 4386-4394 (`StartX`, `EndX` Ints, OB-015). `Floor(i/2.0)=Ceil(i/2.0)` is
+`env.even`. A handler reads `s.FloorTimer(i)`, `s.CurrEnemy`, `h.CreateEnemy(...)`, `h.PlaySound(snd.HorrorSFX[h.Rand(0, 2)])`; every `Rand` /
+`Rnd` is drawn where the original draws it (the `And` / `Or` that hold a `Rand` evaluate both sides; the three-draw `TranslateEntity` and
+`TurnEntity` sites draw y, z, x / yaw, roll, pitch, PORTING_GUIDE 2b). `r = FloorTimer/10.0` (LOCK 4848) is an Int, so the quotient is rounded to nearest
+even. Float math is 32-bit and in the original's operand order (`-ffp-contract=off`).
+
+**A deleted or Null enemy.** The events keep enemies in the global object variables (`CurrEnemy`, `EnemyRedmist`, `EnemyClothwander`, ...), and
+several events write `CurrEnemy` at once, so a handler can read a field of a variable that another event deleted: the original stops there
+("Object does not exist"). `Obj(s, h, handle, line)` answers nullptr, calls `h.NullObject(line)` (one `GAME: event touched a deleted enemy at
+game.bb:<line>` line to `boot.log` per source line) and the handler skips that statement; the tick goes on. The proof stops both sides at the
+same statement instead (below).
+
+**Proof on the host** (`python3 -m unittest tests.test_events_53`, about 2 minutes): `tests/events_harness_53.py` compiles the real templates with a
+recording host (`CreateEnemy` is the template of `enemy_loop.h` over the same host; the dispatcher of the harness is generated from
+`update_floors.cpp`, so it is the real order of the cases and the two parts); `tests/events_twin_53.py` interprets the original text of
+`UpdateFloors` (2885-5339, the Cases of step 5.4 emptied), `CreateEnemy`, `CreateObject`, `Distance2`, `min`, `max` with `tests/bb_interp.py`. The traces
+(every command that changes something with float arguments as bit patterns, every `Rand` / `Rnd`, the sound commands with channel numbers, one `FT` line per
+tick, a `STATE` line every 25 ticks with the Globals, every enemy's fields, the objects, a digest of all floors and the RNG state) are compared line by line.
+- 375 one-floor scenarios (273,200 ticks, 698,730 trace lines): every event, both parities of its floor (PROCEED: floor 1), five behaviours of the player (left alone,
+  hunted: put on the enemies' places, walks downstairs, upstairs, wanders between floors), positions drawn from the points the original's own `Distance2` calls name
+  (read from its text) and from the floor, a new salt per tick for `EntityVisible` / `EntityInView` / `ChannelPlaying`. Each event reaches the end of its sequence in
+  some scenario (the timer back to 0) and, where its Case has a kill rule, the kill (`test_b_sequences_run_through` prints the table).
+- 1,584 injected states: the timer constants of every Case (each, one below, one above) entered at once, with and without live enemies in the variables; 354 of them stop in
+  the original's "Object does not exist", and the two sides stop on the same statement (the line is compared).
+- 24 mixed maps with six events at once (14 of them end in "Object does not exist": the global `CurrEnemy` is overwritten by the next event).
+- Mutation check (`Mutations53`): six one-line slips (a short-circuited `Rand(300)`, a constant, a dropped `Rand`, mixed `TranslateEntity` arguments, a kill distance, a `Rand` range)
+  each fail the comparison.
+- The debug table is checked against `CreateMap` for 240 generated maps (rooms, timers) and `ForceEventOnPlan` against the plan.
+**Not provable on the host:** collisions, picks, `EntityVisible`, `EntityInView`, `ChannelPlaying`, the animation sampling, the audio and what the host does with the three loads
+(`small_events_host.cpp`, `resources.cpp`) and the objects: inputs or one trace line each. The enemies' movement (`UpdateEnemies`, 5.2) is not run between the ticks: the script puts enemies
+and the player where the Case under test needs them.
+
+**Debug chords** (RUN mode, Select held): **Select + L + Left / Right** the previous / next of the 38 events (the HUD line `EVENT to force:` shows it), **Select + L + Up** forces it on the
+floor below the player and goes there: `FloorActions` / `FloorTimer` of floor PlayerFloor + 2 as CreateMap writes them, the room of floor PlayerFloor + 1 as `CreateMap` picks it for that event
+(the floors are rebuilt when the room changes: a second or so), the other event of that landing floor cleared, then `TeleportToFloor(PlayerFloor + 1)`, one flight above the event. PROCEED lives
+on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section with Select + Square). With L held the D-pad does not jump floors, so **L alone (step 5.2's
+enemy preset) now acts when L is let go**, unless a D-pad direction was pressed while it was held. Nothing else changed: R, Start, the face buttons, L + R + Triangle.
+
 ## Mapping from the original
 
 See [SOURCE_MAP.md](SOURCE_MAP.md) for line-level detail.

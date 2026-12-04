@@ -244,6 +244,9 @@ struct RenderTest::Impl {
     // countdown.
     std::uint8_t chordPadMask = 0;
     bool prevLHeld = false, prevRHeld = false; // edges of L and R for the chords of step 5.2 (TestInput has no bit)
+    // Step 5.3: L alone (next enemy preset) now acts when L is LET GO, unless a D-pad direction was pressed while it
+    // was held (Select + L + the D-pad chooses and forces the small floor events): the press cannot tell the two apart.
+    bool lArmed = false, lChordUsed = false;
     TestInput lastInput;
     bool lastMoving = false;
     int inputLogCountdown = 0;
@@ -1036,6 +1039,23 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
         if ((in.pressed & kButtonLeft) != 0) {
             delta = -10; // up
         }
+        // Step 5.3: with L held the D-pad belongs to the event chords (Left / Right choose the event, Up forces it on
+        // the floor below the player and goes there) and does not jump floors.
+        if (in.lHeld) {
+            if ((in.pressed & kButtonRight) != 0) {
+                gameRun->DebugNextEvent(1);
+            }
+            if ((in.pressed & kButtonLeft) != 0) {
+                gameRun->DebugNextEvent(-1);
+            }
+            if ((in.pressed & kButtonUp) != 0) {
+                gameRun->DebugForceEvent();
+            }
+            if ((in.pressed & (kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0) {
+                lChordUsed = true;
+            }
+            delta = 0;
+        }
         if (delta != 0) {
             gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
         }
@@ -1057,13 +1077,20 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
         // together with Triangle is the mode switch above, and Start alone is the pause; neither is read with Select
         // held.)
         if (in.lHeld && !prevLHeld) {
-            gameRun->DebugNextEnemyPreset();
+            lArmed = true; // acts when L is let go (below), as step 5.3 needs L held for its own chords
+            lChordUsed = false;
         }
         if (in.rHeld && !prevRHeld) {
             gameRun->DebugSpawnEnemy();
         }
         if ((in.pressed & kButtonStart) != 0) {
             gameRun->DebugKill();
+        }
+    }
+    if (lArmed && !in.lHeld) {
+        lArmed = false;
+        if (!lChordUsed) {
+            gameRun->DebugNextEnemyPreset(); // Select + L, step 5.2
         }
     }
     prevLHeld = in.lHeld;
