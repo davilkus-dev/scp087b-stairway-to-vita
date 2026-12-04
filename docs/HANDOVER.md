@@ -129,13 +129,13 @@ D-137, accepted; MSAA after a live switch verified) passed on the Vita and is me
 prompts, the logo check; D-138, accepted) passed on the Vita and is merged. **M3 is done (2026-12-03).** **M4 is done (2026-12-03)** (plan §22: 4.1
 collisions and picks with its follow-up, 4.2 animation and GPU skinning with the shared logo, 4.3 engine audio; D-139, D-140,
 D-141 accepted; all passed on the Vita and merged). The floor 0 walker fix (PR 34) and the sound-page fix (PR 39) are merged untested
-(PENDING_REVIEW). **Now: M5, the game logic** (plan §22: 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor
-events, 5.4 set pieces/endings/intro; 5.3 and 5.4 in parallel after 5.2). 5.1 (D-142, accepted) passed on the Vita and is
-merged: the game boots into a generated run; 5.2 is with a worker.
+(PENDING_REVIEW). **M5 is done (2026-12-04)** (plan §22: 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor
+events, 5.4 set pieces/endings/intro; all passed on the Vita and merged; D-142, D-143, D-145 accepted, D-144 still Proposed).
+The whole solo game runs, from the intro to both endings. **Next: M6** (boot sequence, main menu, section selector, settings,
+save data, the language switch at run time), when the owner says so.
 Note: the respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer branch,
 never taken in solo (found by the 5.2 worker; ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the
-game. 5.2 (enemies, glimpses, death, restart; D-143 Proposed) is merged UNTESTED at the owner's request (PENDING_REVIEW); 5.3
-and 5.4 are with two parallel workers. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
+game. A launch error C1-2755-9 before `main()` vanished after a console restart (TODO). One session and
 one pull request per step; all critical.
 
 **Fidelity rules (2026-12-02):** logic exact, assets optimised for the Vita when unnoticeable,

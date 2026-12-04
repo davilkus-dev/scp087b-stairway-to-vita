@@ -916,7 +916,7 @@ vibration motor.) Then the engine moves on to SCP – Containment Breach.
 | M2 | Asset pipeline | Converters for textures, meshes, audio, fonts, packs, manifest; CDRAM/RAM budget report; unused-asset list in sync with §13  **Done 2026-12-02** (steps 1-7; packs checked on a Vita Slim, D-132). |
 | M3 | Engine render | `world_ffp` variants, fog, blending, camera FOV (§7.4), culling (§9), floor window, signs (§10); first area walkable as a static scene at 60 fps |
 | M4 | Engine physics, animation, audio | Ported collisions, picks, `EntityInView`, animation + GPU skinning, engine audio (SoLoud). **Done 2026-12-03** (steps 4.1-4.3, all passed on a Vita Slim; D-139, D-140, D-141). |
-| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below; 5.1 done, 5.2 merged, 5.3 and 5.4 open |
+| M5 | Game logic | Generation, player, events, enemies, glimpses, music, death/restart, endings — all of `game.bb` solo. Steps 5.1-5.4 below. **Done 2026-12-04** (all steps passed on a Vita Slim; D-142 to D-145). |
 | M6 | UI | Boot sequence, main menu, section selector, settings, pause, localisation, save data |
 | M7 | Polish and tuning | Clock tuning (§3), MSAA choice, budgets, battery saver, LiveArea screenshots, manual update |
 | M8 | Release candidate | Full playthroughs EN/RU on hardware in both power modes; credits and licences complete |
@@ -958,6 +958,8 @@ is merged. Engine audio was in no milestone; the owner moved it into M4 (4.3) so
 
 ### M5 worker steps (proposed by the maintainer 2026-12-03)
 
+**M5 is done (2026-12-04):** steps 5.1-5.4 passed on the owner's Vita Slim and are merged; the whole solo game runs, from the intro to both endings.
+
 One worker session and one pull request per step; all are critical (game logic, input, boot flow, audio use), so the owner tests
 each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only their own event files (docs/ARCHITECTURE.md
 "UpdateFloors and the event files"). 5.1 is done; 5.2 is in review.
@@ -965,9 +967,9 @@ each on the Vita before it is merged. 5.3 and 5.4 run in parallel and fill only 
 | Step | Content |
 |---|---|
 | 5.1 | The run: map generation in the original's exact Rand order (`CreateMap`, the sign texts, `CreateGlimpses`, proven against the original text for hundreds of seeds), the three section starts, the main loop in the original's order (pause, framelimit rhythm, music, fog breathing, sprint, stamina, head bob, zoom, gravity, ambient sounds, fall-death call site, blur, MouseLook, camera), the input layer (fixed stick dead zone, eight-sector directions, right stick as mouse speed), the `UpdateFloors` dispatcher with empty event files, debug tools (floor jump, seed, section). **Status:** passed on the Vita (2026-12-03), merged (PR 41); D-142 accepted |
-| 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `TeleportToFloor` as a proven template, the enemy handles (`HandlePool`), `Animate2` call sites, debug spawner and kill chords. **Status:** pull request open, proven on the host against the original text, not built, not run on a Vita; D-143 Proposed |
-| 5.3 | The small floor events (38 pairs of files in `game/events/`, listed in ARCHITECTURE): every Case of PROCEED, RADIO2-4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN..RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1-3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP and SUDDEN_ATTACK, part A and part B, as templates over a host, proven against the original text of `UpdateFloors` (`tests/test_events_53.py`); debug chords Select + R + the D-pad force an event on the floor below the player. **Status:** pull request in review, D-144 proposed; not built, not run on the Vita. |
-| 5.4 | The set pieces: elevators, transition, big stairs, illusions, the two endings, the intro sequence, the progress hook, debug tools (Select + L / R + a face button). **Status:** pull request open, proven on the host against the original text (the whole `UpdateFloors`, the intro), not built, not run on a Vita; D-145 Proposed |
+| 5.2 | `UpdateEnemies`, `CreateEnemy`, `UpdateGlimpses`, `Kill` and `RestartGame` (death screen, restart), `TeleportToFloor` as a proven template, the enemy handles (`HandlePool`), `Animate2` call sites, debug spawner and kill chords. **Status:** passed on the Vita (2026-12-04, in the combined test), merged (PR 43); D-143 accepted |
+| 5.3 | The small floor events (38 pairs of files in `game/events/`, listed in ARCHITECTURE): every Case of PROCEED, RADIO2-4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN..RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1-3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP and SUDDEN_ATTACK, part A and part B, as templates over a host, proven against the original text of `UpdateFloors` (`tests/test_events_53.py`); debug chords Select + R + the D-pad force an event on the floor below the player. **Status:** passed on the Vita (2026-12-04), merged (PR 46); D-144 still Proposed (the owner accepted D-143 and D-145) |
+| 5.4 | The set pieces: elevators, transition, big stairs, illusions, the two endings, the intro sequence, the progress hook, debug tools (Select + L / R + a face button). **Status:** passed on the Vita (2026-12-04), merged (PR 45, combined with 5.3); D-145 accepted |
 
 ## 23. Verification
 

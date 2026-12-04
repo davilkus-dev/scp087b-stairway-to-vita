@@ -678,7 +678,7 @@ Sizes (original lines) and a proposed split for the parallel steps; the maintain
 | Step | Events |
 |---|---|
 | 5.3 small events | PROCEED, RADIO2, RADIO3, RADIO4, SPIDER, RANDOM_SOUND, FLASH, TURNAROUND, UNKNOWN, LIGHTS, LIGHT, STEPS, BREATH, RUN, RUN_2, RUN_3, RUN_4, 173, GORIGHT, CELL, CELL_2, LOCK, TRICK1, TRICK2, TRICK3, TRAP, ROAR, WAIT, BEHIND, CHARGE173, CORNER_TRAP, BLUR, BROKENROOM, MAZE, HALLWAYTRAP, ATTENTION, MENTAL_TRAP, SUDDEN_ATTACK (all under about 75 lines per part) |
-| 5.4 set pieces (**done: [Set pieces](#set-pieces-endings-and-intro-m5-step-54-d-145-proposed)**) | ELEVATOR_START (96), ELEVATOR (72), 173_2 (46 + 61), BIGSTAIRSROOM (50), TRANSITION (84), ILLUSIONS (75), ILLUSIONS_2 (75), ENDING (258), ENDING_2 (294) and the intro, the endings' sequences |
+| 5.4 set pieces (**done: [Set pieces](#set-pieces-endings-and-intro-m5-step-54-d-145-accepted)**) | ELEVATOR_START (96), ELEVATOR (72), 173_2 (46 + 61), BIGSTAIRSROOM (50), TRANSITION (84), ILLUSIONS (75), ILLUSIONS_2 (75), ENDING (258), ENDING_2 (294) and the intro, the endings' sequences |
 
 ## Input (M5 step 5.1, D-105, D-142)
 
@@ -708,7 +708,7 @@ chords: sign view R + Select, WALK R + Triangle, animation view L + Triangle, th
 profile switch Start, overlay Select, fly-through Up. No chord is shared: the run's need Select held, the test's use one of L or R
 with one face button, and L + R + Triangle is tested before any of them.
 
-## Enemies, glimpses, death and restart (M5 step 5.2, D-143 Proposed)
+## Enemies, glimpses, death and restart (M5 step 5.2, D-143 accepted)
 
 Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL
 sources and the SoLoud stubs, and the logic is proven on the host against the original's text (below). Decisions and the choices the
@@ -846,7 +846,7 @@ floor below the player and goes there: `FloorActions` / `FloorTimer` of floor Pl
 on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section with Select + Square). With R held the D-pad does not jump floors, so **R alone (step 5.2's
 enemy spawn) now acts when R is let go**, unless a D-pad direction was pressed while it was held. Nothing else changed: L (the preset) is as 5.2 had it. Select + L / R + face buttons stay free (step 5.4). Select + L + D-pad is PSVShell's on the owner's console, so these chords are on R. The event goes on PlayerFloor + 2, or + 3 when CreateMap gives the event only even (SPIDER, UNKNOWN, BROKENROOM, GORIGHT, BLUR, HALLWAYTRAP) or odd (TRICK3) floors; a first-area event is refused in the second area and the other way round.
 
-## Set pieces, endings and intro (M5 step 5.4, D-145 Proposed)
+## Set pieces, endings and intro (M5 step 5.4, D-145 accepted)
 
 Nothing here has been built or run: every changed `.cpp` is syntax-checked with the host clang against the Vita headers, the vitaGL sources and the SoLoud stubs, and
 the logic is proven on the host against the original's text (below). Decisions and the choices the docs did not settle: [D-145](DECISIONS.md).
