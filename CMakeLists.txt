@@ -58,6 +58,18 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
+  # M6 step 6.1 (D-149): the app flow and the placeholder screens (src/app), the menu toolkit (src/engine/ui). A later step
+  # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
+  src/app/app_draw.cpp
+  src/app/app_flow.cpp
+  src/app/screen_registry.cpp
+  src/app/screens/credits_screen.cpp
+  src/app/screens/main_menu_screen.cpp
+  src/app/screens/manual_screen.cpp
+  src/app/screens/settings_screen.cpp
+  src/engine/ui/page.cpp
+  src/engine/ui/screen.cpp
+  src/engine/ui/ui_renderer.cpp
   src/core/fixed_tick.cpp
   src/core/string_table.cpp
   src/debug/anim_view.cpp
@@ -168,6 +180,7 @@ set(GAME_SOURCES
   src/platform/memory_info.cpp
   src/platform/runtime.cpp
   src/platform/system_settings.cpp
+  src/platform/touch.cpp
   # M4 step 4.3, engine audio (D-141): SoLoud only in mixer_soloud.cpp; the debug page is src/debug/sound_test.cpp
   src/debug/sound_test.cpp
   src/engine/audio/audio.cpp
@@ -178,6 +191,22 @@ set(GAME_SOURCES
 )
 
 add_executable(game.elf ${GAME_SOURCES})
+
+# M6 step 6.1 (plan 16): the build stops when a key is missing in either language of the string tables, when their
+# placeholders differ, or when a character is not baked in the font that draws it (tools/check_strings.py). Runs before the game is
+# compiled and again whenever a string file, the checker or the font rules change.
+find_program(STRINGS_PYTHON NAMES python3 REQUIRED NO_CMAKE_FIND_ROOT_PATH)
+set(_strings_stamp "${CMAKE_CURRENT_BINARY_DIR}/strings.checked")
+add_custom_command(
+  OUTPUT "${_strings_stamp}"
+  COMMAND "${STRINGS_PYTHON}" "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_strings.py" --stamp "${_strings_stamp}"
+  DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/assets/strings/en.txt" "${CMAKE_CURRENT_SOURCE_DIR}/assets/strings/ru.txt"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tools/check_strings.py" "${CMAKE_CURRENT_SOURCE_DIR}/tools/assets/fonts.py"
+  COMMENT "Checking the string tables (en.txt, ru.txt)"
+  VERBATIM
+)
+add_custom_target(check_strings DEPENDS "${_strings_stamp}")
+add_dependencies(game.elf check_strings)
 # The collision, animation and game-logic ports must round exactly like the original's 32-bit float code (D-139): no fused multiply-add contraction
 # (the Cortex-A9's VFPv3 has no FMA, so this only states it; a different target would not silently change the results).
 foreach(src IN LISTS GAME_SOURCES)
@@ -193,6 +222,7 @@ target_compile_options(game.elf PRIVATE -Wall -Wextra -Wno-unused-parameter)
 # -q keeps relocations for vita-elf-create (the VitaSDK toolchain adds it too; kept explicit).
 target_link_options(game.elf PRIVATE -Wl,-q)
 
+# SceTouch_stub: platform/touch.cpp (the front touch screen of the menus, M6 step 6.1; a VitaSDK stub like SceCtrl_stub).
 # SceIofilemgr_stub: platform/file_reader.cpp (sceIoOpen / sceIoRead); SceSysmem_stub: platform/memory_info.cpp
 # (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/system_settings.cpp (the enter button, M3 step 3.5). All are
 # VitaSDK stubs, as the other Sce*_stub libraries.
@@ -201,7 +231,7 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 # symbol only from archives that come AFTER the one asking for it. So `pthread` comes after `soloud`, and
 # SceKernelThreadMgr_stub after `pthread` (VitaSDK's pthread uses it). The platform probe links `soloud pthread m` the same way.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl
-  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub
+  ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub SceTouch_stub
   soloud SceAudio_stub pthread SceKernelThreadMgr_stub m)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 

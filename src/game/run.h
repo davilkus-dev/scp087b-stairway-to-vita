@@ -74,9 +74,18 @@ class Run {
 
     // The host switched the game away (the debug render test) or back: the voices pause and resume.
     void SetSuspended(bool suspended);
-    // The pause screen's quit (game.bb:933-934, QUIT = False). The host decides what that means (M6: the main menu).
+    // The pause screen's quit (game.bb:957-959, QUIT = False). The host decides what that means (M6: the main menu).
     bool QuitRequested() const;
     void ClearQuitRequest();
+
+    // M6 step 6.1 (src/app/app_flow.h): the way out of a run, and what the run is doing, for the app flow. EndRun frees the
+    // entities of the run and stops its channels (what a new run does first) and leaves the run idle: Tick does nothing until
+    // the next StartRun. The simulation thread, between ticks. CurrentPhase reads the run's own flags in the order Tick tests
+    // them and changes nothing; Idle is true before the first StartRun and after EndRun.
+    enum class Phase : std::uint8_t { Idle, Intro, Playing, Paused, Dead, WhiteOut, Credits };
+    void EndRun();
+    bool Idle() const;
+    Phase CurrentPhase() const;
 
     // The debug tools of step 5.1 (simulation thread).
     void DebugJumpToFloor(int floor);

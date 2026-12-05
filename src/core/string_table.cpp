@@ -4,14 +4,40 @@
 
 #include <algorithm>
 #include <cstring>
+#include <string_view>
 
 namespace core {
 namespace {
 
-constexpr char kEnterPlaceholder[] = "{enter}";
-constexpr std::size_t kEnterLength = sizeof(kEnterPlaceholder) - 1;
-constexpr char kStartPlaceholder[] = "{start}"; // M3 step 3.6 (D-138): the Start button symbol
-constexpr std::size_t kStartLength = sizeof(kStartPlaceholder) - 1;
+// The placeholders of a value. `symbol` null: {enter} and {back} depend on the system's enter button (see Expand).
+struct Placeholder {
+    std::string_view name;
+    const char *symbol;
+};
+constexpr Placeholder kPlaceholders[] = {
+    {"{enter}", nullptr},
+    {"{back}", nullptr},
+    {"{cross}", kSymbolCross},
+    {"{circle}", kSymbolCircle},
+    {"{start}", kSymbolStart}, // M3 step 3.6 (D-138): the Start button symbol
+    {"{triangle}", kSymbolTriangle},
+    {"{square}", kSymbolSquare},
+    {"{select}", kSymbolSelect},
+    {"{l}", kSymbolL},
+    {"{r}", kSymbolR},
+    {"{dpad}", kSymbolDpad},
+    {"{stick}", kSymbolStick},
+};
+
+// The placeholder that starts at `text[i]`, or null.
+const Placeholder *MatchPlaceholder(const std::string &text, std::size_t i) {
+    for (const Placeholder &p : kPlaceholders) {
+        if (text.compare(i, p.name.size(), p.name.data(), p.name.size()) == 0) {
+            return &p;
+        }
+    }
+    return nullptr;
+}
 
 bool IsKeyChar(char c) {
     return (c >= 'a' && c <= 'z') || (c >= '0' && c <= '9') || c == '_' || c == '.';
@@ -45,7 +71,7 @@ const char *StringTable::StatusText(Status status) {
     case Status::DuplicateKey:
         return "duplicate key";
     case Status::BadPlaceholder:
-        return "'{' that is not {enter} or {start}";
+        return "'{' that is not a known placeholder ({enter} {back} {cross} {circle} {start} {triangle} {square} {select} {l} {r} {dpad} {stick})";
     case Status::NotUtf8:
         return "not valid UTF-8";
     }
@@ -113,8 +139,7 @@ StringTable::Status StringTable::Parse(const char *data, std::size_t size, unsig
         entry.key.assign(data + begin, keyEnd - begin);
         entry.raw.assign(data + valueBegin, stop - valueBegin);
         for (std::size_t i = 0; i < entry.raw.size(); ++i) {
-            if (entry.raw[i] == '{' && entry.raw.compare(i, kEnterLength, kEnterPlaceholder) != 0 &&
-                entry.raw.compare(i, kStartLength, kStartPlaceholder) != 0) {
+            if (entry.raw[i] == '{' && MatchPlaceholder(entry.raw, i) == nullptr) {
                 return fail(Status::BadPlaceholder);
             }
         }
@@ -137,18 +162,24 @@ void StringTable::SetEnterSymbol(const char *utf8) {
 }
 
 void StringTable::Expand() {
+    // {back} is the other button of the Cross / Circle pair: the one that does not confirm.
+    const char *back = enter_ == kSymbolCircle ? kSymbolCross : kSymbolCircle;
     for (Entry &e : entries_) {
         e.text.clear();
         for (std::size_t i = 0; i < e.raw.size();) {
-            if (e.raw.compare(i, kEnterLength, kEnterPlaceholder) == 0) {
-                e.text += enter_;
-                i += kEnterLength;
-            } else if (e.raw.compare(i, kStartLength, kStartPlaceholder) == 0) {
-                e.text += kSymbolStart;
-                i += kStartLength;
-            } else {
+            const Placeholder *p = e.raw[i] == '{' ? MatchPlaceholder(e.raw, i) : nullptr;
+            if (p == nullptr) {
                 e.text += e.raw[i++];
+                continue;
             }
+            if (p->name == "{enter}") {
+                e.text += enter_;
+            } else if (p->name == "{back}") {
+                e.text += back;
+            } else {
+                e.text += p->symbol;
+            }
+            i += p->name.size();
         }
     }
 }

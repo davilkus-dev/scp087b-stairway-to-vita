@@ -87,6 +87,11 @@ class SceneRenderer {
 
     // Draws the frame and swaps. Must be called on the thread that owns the GL context.
     void DrawFrame(const scene::Snapshot &snapshot, const FrameHooks &hooks);
+    // M6 step 6.1: a frame that is only the 2D layer (a menu, the loading screen): the display is cleared to black, `hooks.overlay`
+    // draws, the frame is swapped. The scene target, the blur history and the world programs are not touched, so no MSAA
+    // pass runs; it is the way the boot's loading screen has always been presented (loading_screen.cpp), now with the renderer
+    // up. The next DrawFrame starts from a reset state cache. Must be called on the thread that owns the GL context.
+    void DrawOverlayFrame(const FrameHooks &hooks);
     const FrameStats &Stats() const { return stats_; }
 
   private:

@@ -101,6 +101,7 @@ struct Run::Impl {
     SequenceClock seqClock;   // the clock of the loop's passes (game/sequence_clock.h)
     int seqPasses = 0;        // passes run (the HUD)
     bool introActive = false; // the "SCP done" screen / the intro (game.bb:742-801)
+    bool idle = true;         // M6 step 6.1: no run is going (before the first StartRun, after EndRun): Tick does nothing
     IntroState intro;
     SequenceClock introClock;
     bool introArmed = false, introPrevHeld = false, introKeyLatch = false;
@@ -383,6 +384,7 @@ void Run::Impl::LogActs() {
 void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     TearDown();
     ResetState();
+    idle = false; // M6 step 6.1: a run is going from here
     section = sec;
     state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
     seed = sd;
@@ -515,7 +517,7 @@ void Run::Impl::PauseStep(const GameInput &in) {
         s.PauseTimer = 0;
         audio.SetGamePaused(false);
     }
-    // 953-956: KeyDown(57) quits. DEVIATION(D-142): the enter button must have been up once since the pause screen
+    // 957-959: KeyDown(57) quits. DEVIATION(D-142): the enter button must have been up once since the pause screen
     // opened, so that a Cross that is still held from the game (interact) cannot quit by accident.
     if (!in.quitHeld) {
         quitArmed = true;
@@ -972,7 +974,7 @@ void Run::StartRun(Section section, std::int32_t seed, bool forced) {
 }
 
 void Run::Tick(const GameInput &input) {
-    if (!impl_->ready || impl_->suspended) {
+    if (!impl_->ready || impl_->suspended || impl_->idle) {
         return;
     }
     Impl &d = *impl_;
@@ -1051,6 +1053,47 @@ bool Run::QuitRequested() const {
 void Run::ClearQuitRequest() {
     impl_->quitRequested = false;
     impl_->state.QUIT = true;
+}
+
+// M6 step 6.1: the way out of a run for the app flow. The pause screen's quit, the death screen's quit and the end of the
+// credits leave the original's main loop with QUIT = False (game.bb:957-959, 5527, 4352) and the program ends there; the port's
+// host decides what follows, and it is the main menu. What a new run does first (the debug restart, Select + Cross) is exactly
+// what ends this one: the entities of the run are freed and its channels stopped (TearDown), then the run waits for the next
+// StartRun. No tick runs in between; nothing of the run's logic changes.
+void Run::EndRun() {
+    Impl &d = *impl_;
+    if (!d.ready || d.idle) {
+        return;
+    }
+    d.TearDown();
+    d.audio.SetGamePaused(false); // the pause screen holds the voices; the next run must not inherit that
+    d.quitRequested = false;
+    d.state.QUIT = true;
+    d.idle = true;
+    d.log.Write("GAME: run ended: the entities are freed and the channels stopped; the host decides what follows");
+}
+
+bool Run::Idle() const {
+    return impl_->idle;
+}
+
+// The phase of the run that Tick is in, in the order Tick tests them (the intro, a blocking loop of an ending, the death
+// screen, the pause screen). Read-only.
+Run::Phase Run::CurrentPhase() const {
+    const Impl &d = *impl_;
+    if (!d.ready || d.idle) {
+        return Phase::Idle;
+    }
+    if (d.introActive) {
+        return Phase::Intro;
+    }
+    if (d.seqActive) {
+        return d.state.events.ending.whiteout ? Phase::WhiteOut : Phase::Credits;
+    }
+    if (d.state.DeathScreen) {
+        return Phase::Dead;
+    }
+    return d.state.IsPaused ? Phase::Paused : Phase::Playing;
 }
 
 void Run::SetUpdateWorldEveryNthTick(int n) {

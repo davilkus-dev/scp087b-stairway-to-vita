@@ -1,0 +1,379 @@
+#include "app/app_flow.h"
+
+#include "app/app_draw.h"
+#include "app/app_view.h"
+#include "app/screen_registry.h"
+#include "app/services.h"
+#include "core/string_table.h"
+#include "engine/assets/string_file.h"
+#include "engine/scene/snapshot_exchange.h"
+#include "engine/ui/screen.h"
+#include "engine/ui/ui_renderer.h"
+#include "platform/stick.h"
+#include "platform/touch.h"
+
+#include <cmath>
+#include <cstdarg>
+#include <cstdio>
+#include <cstring>
+
+namespace app {
+namespace {
+
+// Loading: the screen is shown for this many ticks before the map generation blocks the thread, so that at least a few
+// frames of it reach the display (the render thread draws the last published view while the generation runs).
+constexpr int kLoadingShowTicks = 3;
+
+// The finger as edges (ui::Touch): down this tick, up this tick, and the last place it was seen.
+struct TouchTracker {
+    bool wasDown = false;
+    int lastX = 0, lastY = 0;
+    ui::Touch Update(const platform::TouchPoint &point) {
+        ui::Touch t;
+        t.down = point.down;
+        t.pressed = point.down && !wasDown;
+        t.released = !point.down && wasDown;
+        if (point.down) {
+            lastX = point.x;
+            lastY = point.y;
+        }
+        t.x = lastX;
+        t.y = lastY;
+        wasDown = point.down;
+        return t;
+    }
+    void Reset() { wasDown = false; }
+};
+
+} // namespace
+
+struct AppFlow::Impl : public Services {
+    explicit Impl(debug::RenderTest &h) : host(h) {}
+
+    debug::RenderTest &host;
+    platform::Log *bootLog = nullptr;
+    platform::EnterButton enter = platform::EnterButton::Cross;
+
+    ui::Renderer uiRenderer;
+    ui::FontSet fonts;
+    core::StringTable strings[2]; // 0 English, 1 Russian; read-only after Init (both threads read them)
+    ui::ScreenStack stack;
+    AppDraw draw;
+
+    AppState state = AppState::Boot;
+    bool russian = false;
+    bool playRequested = false;
+    game::Section playSection = game::Section::Upper;
+    int loadingTicks = 0;
+    float loadingProgress = 0.0f;
+    std::uint32_t ticks = 0;
+    TouchTracker touch;
+
+    // simulation thread -> render thread
+    scene::TripleBuffer<AppView> view;
+    const AppView *shown = nullptr; // render thread only
+
+    // --- Services (what the screens may ask)
+    void RequestPlay(game::Section section) override {
+        playRequested = true;
+        playSection = section;
+    }
+    bool Russian() const override { return russian; }
+    void SetRussian(bool r) override {
+        if (r != russian) {
+            russian = r;
+            Logf("APP: language of the menus is now %s", r ? "ru" : "en");
+        }
+    }
+    void Log(const char *line) override { host.PostLog(line); }
+
+    void Logf(const char *format, ...) const __attribute__((format(printf, 2, 3))) {
+        char line[192];
+        va_list args;
+        va_start(args, format);
+        std::vsnprintf(line, sizeof line, format, args);
+        va_end(args);
+        host.PostLog(line);
+    }
+
+    ui::Context MakeContext() { return ui::Context{stack, strings[russian ? 1 : 0], fonts}; }
+
+    // --- THE transition: the only place that changes `state`, and one boot.log line for each change
+    void Transition(AppState to, const char *reason) {
+        if (to == state) {
+            return;
+        }
+        Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
+        state = to;
+        if (to == AppState::MainMenu) {
+            OpenMainMenu();
+        } else if (to == AppState::Loading) {
+            loadingTicks = 0;
+            loadingProgress = 0.0f;
+        }
+    }
+
+    void OpenMainMenu() {
+        ui::Context ctx = MakeContext();
+        stack.Clear();
+        stack.Push(kMainMenuScreen);
+        stack.ApplyPending(ctx);
+        playRequested = false;
+    }
+
+    // --- the pad as the menu's input: the enter button decides confirm and cancel (D-105)
+    ui::UiInput BuildInput(const debug::TestInput &in) {
+        ui::UiInput u;
+        const auto bit = [&](debug::TestButton b, ui::Dir d) {
+            if ((in.held & b) != 0) {
+                u.held = static_cast<std::uint8_t>(u.held | d);
+            }
+        };
+        bit(debug::kButtonUp, ui::kUp);
+        bit(debug::kButtonDown, ui::kDown);
+        bit(debug::kButtonLeft, ui::kLeft);
+        bit(debug::kButtonRight, ui::kRight);
+        // The left stick as one direction at a time (the dominant axis), once it is past the press threshold of the
+        // movement keys (platform/stick.h): a stick resting off the centre never moves the menu. y is positive down.
+        platform::StickValue stick;
+        stick.x = in.moveX;
+        stick.y = in.moveY;
+        if (stick.magnitude() >= platform::kMovePressThreshold) {
+            if (std::fabs(stick.x) > std::fabs(stick.y)) {
+                u.held = static_cast<std::uint8_t>(u.held | (stick.x < 0 ? ui::kLeft : ui::kRight));
+            } else {
+                u.held = static_cast<std::uint8_t>(u.held | (stick.y < 0 ? ui::kUp : ui::kDown));
+            }
+        }
+        const debug::TestButton enterBit =
+            enter == platform::EnterButton::Circle ? debug::kButtonCircle : debug::kButtonCross;
+        const debug::TestButton backBit =
+            enter == platform::EnterButton::Circle ? debug::kButtonCross : debug::kButtonCircle;
+        u.confirm = (in.pressed & enterBit) != 0;
+        u.cancel = (in.pressed & backBit) != 0;
+        u.start = (in.pressed & debug::kButtonStart) != 0;
+        u.touch = touch.Update(platform::PeekTouch()); // menus only (D-113): never read while the game runs
+        return u;
+    }
+
+    // --- one tick of each state
+    void TickMenu(const debug::TestInput &in) {
+        ui::Context ctx = MakeContext();
+        stack.Tick(ctx, BuildInput(in));
+        if (stack.Empty() && !playRequested) { // a screen popped the root: never leave the player on an empty menu
+            Logf("APP: the screen stack was empty in the main menu: it is opened again");
+            OpenMainMenu();
+        }
+        if (playRequested) {
+            playRequested = false;
+            char reason[64];
+            std::snprintf(reason, sizeof reason, "Play: section %s", game::SectionName(playSection));
+            Transition(AppState::Loading, reason);
+        }
+    }
+
+    void TickLoading() {
+        if (++loadingTicks <= kLoadingShowTicks) {
+            return; // the loading screen reaches the display first
+        }
+        // The map generation of game.bb:707-849 (Run::StartRun, a second or so on this thread): the bar shows 0 until
+        // it is done, then 1 (it is one step; the per-step progress of the boot's loading is step 6.6's)
+        const bool upper = playSection == game::Section::Upper;
+        host.BeginPlay(playSection, upper, russian);
+        loadingProgress = 1.0f;
+        ObservePhase("loaded: the run is built");
+    }
+
+    void TickRun(const debug::TestInput &in) {
+        host.Tick(in);
+        if (host.TakeQuitToMenu()) {
+            host.EndPlay();
+            Transition(AppState::MainMenu, "the run ended: the pause or death screen's quit, or the credits are over");
+            return;
+        }
+        ObservePhase(nullptr);
+    }
+
+    // The state the run's own phase maps to (app_state.h). Idle while in a Run state is the debug render test.
+    void ObservePhase(const char *firstReason) {
+        const game::Run::Phase phase = host.RunPhase();
+        AppState to = AppState::Run;
+        const char *why = "the game goes on";
+        switch (phase) {
+        case game::Run::Phase::Intro:
+            to = AppState::Intro;
+            why = "the done screen / the intro (game.bb:742-801)";
+            break;
+        case game::Run::Phase::Paused:
+            to = AppState::Pause;
+            why = "the pause screen opened (game.bb:887-934)";
+            break;
+        case game::Run::Phase::Dead:
+            to = AppState::Death;
+            why = "the death screen (game.bb:5482-5530)";
+            break;
+        case game::Run::Phase::Credits:
+            to = AppState::Credits;
+            why = "the credits (game.bb:4294-4357)";
+            break;
+        case game::Run::Phase::Playing:
+            why = state == AppState::Intro
+                      ? "the intro is over: the first tick of the run"
+                      : (state == AppState::Pause ? "the pause screen closed" : "the death screen's restart");
+            break;
+        case game::Run::Phase::WhiteOut:
+            why = "the first ending's white-out is part of the run";
+            break;
+        case game::Run::Phase::Idle:
+            why = "the debug render test (L + R + Triangle)";
+            break;
+        }
+        if (state == AppState::Loading && firstReason != nullptr) {
+            why = firstReason;
+        }
+        Transition(to, why);
+    }
+
+    // --- the render thread's side
+    bool Poll() {
+        if (view.Acquire()) {
+            shown = &view.Front();
+        }
+        return shown == nullptr || !ShowsWorld(shown->state);
+    }
+    void DrawLayer() {
+        if (shown == nullptr) {
+            return;
+        }
+        if (shown->state == AppState::MainMenu) {
+            uiRenderer.Draw(shown->ui);
+        } else if (shown->state == AppState::Loading) {
+            draw.DrawLoading(shown->loading, shown->russian);
+        }
+    }
+    static bool PollThunk(void *user) { return static_cast<Impl *>(user)->Poll(); }
+    static void DrawThunk(void *user) { static_cast<Impl *>(user)->DrawLayer(); }
+
+    void PublishView() {
+        AppView &v = view.Back();
+        v.state = state;
+        v.loading = loadingProgress;
+        v.russian = russian;
+        v.ui.Clear();
+        if (state == AppState::MainMenu) {
+            ui::Context ctx = MakeContext();
+            stack.Draw(v.ui, ctx);
+        }
+        view.Publish();
+    }
+};
+
+AppFlow::AppFlow(debug::RenderTest &host) : impl_(std::make_unique<Impl>(host)) {}
+AppFlow::~AppFlow() = default;
+
+AppState AppFlow::State() const {
+    return impl_->state;
+}
+
+bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton enterButton, platform::Log &log) {
+    Impl &d = *impl_;
+    d.bootLog = &log;
+    d.enter = enterButton;
+    log.Write("APP: state boot (the resources are loaded, the app flow starts)\n");
+    if (!d.uiRenderer.Init(resources, log)) {
+        return false;
+    }
+    d.fonts = d.uiRenderer.Fonts();
+    static const char *const kStringFiles[2] = {"app0:assets/strings/en.txt", "app0:assets/strings/ru.txt"};
+    for (int i = 0; i < 2; ++i) {
+        if (!assets::LoadStringTable(kStringFiles[i], d.strings[i], log)) {
+            return false;
+        }
+        d.strings[i].SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle
+                                                                                 : core::kSymbolCross);
+    }
+    if (!d.draw.Init(resources, d.strings[0], d.strings[1], log)) {
+        return false;
+    }
+    // The screens: every file that registered one (screen_registry.h). A duplicate id is a bug of the build, not a
+    // choice.
+    Services &services = d;
+    for (const RegisteredScreen &r : RegisteredScreens()) {
+        const ScreenFactory factory = r.factory;
+        if (!d.stack.Register(r.id, [factory, &services]() { return factory(services); })) {
+            log.Write("APP: FAIL two files registered the screen id \"%s\"\n", r.id);
+            log.Flush();
+            return false;
+        }
+    }
+    if (!d.stack.Has(kMainMenuScreen)) {
+        log.Write("APP: FAIL no screen with the id \"%s\" (the root of the menu) is registered\n", kMainMenuScreen);
+        log.Flush();
+        return false;
+    }
+    {
+        char ids[160] = "";
+        for (const RegisteredScreen &r : RegisteredScreens()) {
+            std::snprintf(ids + std::strlen(ids), sizeof ids - std::strlen(ids), "%s%s", ids[0] != '\0' ? "," : "",
+                          r.id);
+        }
+        log.Write("APP: %u screens registered: %s\n", static_cast<unsigned>(RegisteredScreens().size()), ids);
+    }
+    d.stack.SetLogger([&d](const char *line) { d.host.PostLog(line); });
+
+    debug::ScreenLayer layer;
+    layer.poll = &Impl::PollThunk;
+    layer.draw = &Impl::DrawThunk;
+    layer.user = &d;
+    d.host.SetScreenLayer(layer);
+
+    // Boot -> the first screen. A run that could not be built leaves the debug render test as the only thing to show
+    // (the host logged why): the state is then Run and the host's own mode is on screen.
+    if (d.host.RunReady()) {
+        d.Transition(AppState::MainMenu, "boot finished: the main menu is the first screen");
+    } else {
+        d.Transition(AppState::Run, "the run could not be built: the debug render test is shown");
+    }
+    d.PublishView();
+    log.Flush();
+    return true;
+}
+
+void AppFlow::Tick(const debug::TestInput &input) {
+    Impl &d = *impl_;
+    ++d.ticks;
+    switch (d.state) {
+    case AppState::Boot:
+        break;
+    case AppState::MainMenu:
+        d.TickMenu(input);
+        break;
+    case AppState::Loading:
+        d.TickLoading();
+        break;
+    case AppState::Intro:
+    case AppState::Run:
+    case AppState::Pause:
+    case AppState::Death:
+    case AppState::Credits:
+        d.TickRun(input);
+        break;
+    }
+}
+
+void AppFlow::Publish() {
+    Impl &d = *impl_;
+    if (ShowsWorld(d.state)) {
+        d.host.Publish(); // the run's HUD (its frames go out inside Tick); before the view: the render thread reads in
+                          // the opposite order
+    }
+    d.PublishView();
+}
+
+void AppFlow::OnResume() {
+    Impl &d = *impl_;
+    d.touch.Reset();
+    d.Logf("APP: resumed in state %s", StateName(d.state));
+}
+
+} // namespace app

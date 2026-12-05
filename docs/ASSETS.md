@@ -88,7 +88,7 @@ overlay file is shipped only if its English counterpart ships. See D-122 for the
 
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
-| `menu.pak` | `sfx/button.ogg.2d` | 1 |
+| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-149) | 3 |
 | `game.pak` | language-neutral gameplay set | 171 (since step 6 its file is 41.79 MiB: the fonts add 1.34 MiB; before step 4 the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |
@@ -119,7 +119,7 @@ Further values are assigned by the converters (never reused). `meta0`/`meta1` ar
 textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate),
 meshes (vertex count and triangle count, summed over all surfaces) and fonts (atlas width and
 height).
-`menu.pak` is loaded at boot; `game.pak` and the active language pack on Play. The loading
+`menu.pak` is loaded at boot; `game.pak` and the active language pack on Play (since M6 step 6.1 `ResourceSet::Load` opens `menu.pak` together with them, for the menu font; the sound loader has always read it). The loading
 screen's logo `gfx/scp.jpg.img` lives in `game.pak` (one logo for both languages and both screens since M4 step 4.2, D-140),
 so `game.pak` is opened on its own before the whole set is loaded.
 
@@ -1182,6 +1182,29 @@ FreeType's hinter, so the FreeType version is recorded in the manifest; a differ
 change pixels (never metrics). The independent reader checks header, sizes, alignment, power-of-two
 atlas, mip count, ascending codes, rectangles inside the atlas, ink inside the line, the vertical
 metrics' consistency and the entry size; `tests/test_fonts.py` has a damaged-entry case for each.
+
+### Menu font and button symbols (M6 step 6.1, D-148 items 2 and 3, D-149)
+
+Code: `tools/assets/fonts.py` (`MENU_FONT`, `MENU_SIZES`, `PORT_FONTS`, `MENU_ICON_CODES`, `icon_shape`, `icon_pixels`), the plan and driver wire it in
+(`plan.py`, `cli.py`, `cache.py`). Tests: `tests/test_fonts.py`, class `TestMenuFont`. Converter version of `font`: 3 -> 4.
+
+- **The font:** Liberation Mono Regular 2.1.5 (SIL OFL 1.1, D-103), the same file as the HUD font, baked **antialiased, no mips** at two Blitz cell heights
+  (D-131 item 2): **30** (em 26, advance 16 px; titles and items) and **24** (em 20, advance 12 px; hints, values, paragraphs, the prompt row), as
+  `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` in **`menu.pak`** (the port's own font, not one the original loads: it is not a "substitute", and it is
+  not in `font_uses`; the report lists it as `port_font_uses`). Each entry: 181 glyphs, atlas 128 x 512, 68,480 bytes.
+- **Characters:** ASCII 32-126, the Cyrillic alphabet (Ё, А-я, ё; Liberation Mono has every letter), `… — – « » № • ° × ’`, and the ten symbols below.
+- **Why 30 and 24:** the loader rejects a glyph that leaves its line (`font_entry.cpp`, `tests/font_reader.py`). At cell heights 21 and 22 the breve of
+  the Cyrillic Й (U+0419) leaves the line by one pixel, so the font would not load; every height from 24 up passed (checked for 21-34). 30 and 24 also keep a clear
+  step between the two sizes.
+- **Symbols** (U+E000-U+E009, one colour, drawn at 16x and averaged down like the fonts, ink = 55 % of the cell height, advance = ink + max(2, ink / 6) -
+  the HUD font keeps its three at 10 px, tested by digest): E000 Cross (two strokes), E001 Circle (a ring), E002 Start (a rounded bar; in the menu font
+  with a right-pointing triangle), **E003 Triangle** (an outline), **E004 Square** (an outline), **E005 Select** (a rounded bar with two bars),
+  **E006 L** and **E007 R** (a filled shoulder button with the letter cut out), **E008 D-pad** (the outline of a plus), **E009 left stick** (a ring with a dot).
+  In the menu font the symmetric ones are made exactly symmetric (union with their mirror image); the flat ones (bars, shoulder buttons) are centred on
+  the height of the square ones. At 17 and 13 px of ink (cells 30 and 24) they are legible in the preview, which the owner judges on the Vita.
+- **Placeholders** in the string tables: `{enter}`, `{back}`, `{cross}`, `{circle}`, `{start}`, `{triangle}`, `{square}`, `{select}`, `{l}`, `{r}`, `{dpad}`,
+  `{stick}` (`core/string_table.h`). Keys that start with `ui.` are drawn with the menu font; `tools/check_strings.py` checks every character of every key against
+  the baked set of its font.
 
 ### Build integration (M2 step 7)
 

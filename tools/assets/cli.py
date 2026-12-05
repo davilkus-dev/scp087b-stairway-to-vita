@@ -77,7 +77,7 @@ def _mesh_jobs(item, report, texture_entries, disk_files):
 def _font_job(item, report):
     """Picklable job for ``fonts.convert_file``: every LoadFont height the game uses on one font
     file, with the characters to bake (derived from game.bb)."""
-    found = report['font_uses'].get(item.path)
+    found = report['font_uses'].get(item.path) or report['port_font_uses'].get(item.path)
     if not found:
         raise ValueError(f'{item.original}: shipped font, but game.bb never loads it with '
                          'LoadFont (at a size that is baked)')
@@ -191,7 +191,8 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                                    e['width'], e['height']))
                     meta[e['path']] = (it, digest, {
                         'kind': 'font', **e['stats'],
-                        'uses': sorted(u.where for u in report['font_uses'][it.path]
+                        'uses': sorted(u.where for u in (report['font_uses'].get(it.path) or
+                                                         report['port_font_uses'][it.path])
                                        if u.size == e['size']),
                         **({'substitute': report['substituted'][paths.blitz_path(it.original)]}
                            if paths.blitz_path(it.original) in report['substituted'] else {}),

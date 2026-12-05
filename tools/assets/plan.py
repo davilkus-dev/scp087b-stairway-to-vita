@@ -110,6 +110,11 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
         source, what = fonts.SUBSTITUTES[key]
         items.append(Item('game', key, source, found[0].file, False))
         substituted[paths.blitz_path(found[0].file)] = what
+    # Fonts of the port itself (M6 step 6.1, D-148 item 2): the menu font is not one the original loads, so it is not a
+    # substitute and has no original file; it belongs to the menu set (plan 14).
+    port_font_uses = fonts.port_font_uses()
+    for key, (source, _what) in sorted(fonts.PORT_FONTS.items()):
+        items.append(Item('menu', key, source, key, False))
     # Overlay files whose English counterpart is not shipped are not shipped either.
     overlay_unused = sorted(r for r, _ in overlay_files.values())
     items.sort(key=lambda it: (paths.PACK_ORDER[it.pack], it.path))
@@ -127,7 +132,7 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
     mesh_uses = mesh.collect_uses(inv)
     report = {'unused': sorted(unused), 'excluded': sorted(excluded),
               'uses': texture_uses, 'screen_images': screen_images, 'sound_uses': sound_uses, 'mesh_uses': mesh_uses,
-              'font_uses': font_uses, 'font_chars': fonts.derive(game_dir),
+              'font_uses': font_uses, 'port_font_uses': port_font_uses, 'font_chars': fonts.derive(game_dir),
               'overlay_unused': overlay_unused, 'missing': missing, 'substituted': substituted,
               'missing_model_textures': ignored,
               'code_spellings': {k: sorted(v) for k, v in sorted(refs.items())}}

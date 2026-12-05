@@ -16,6 +16,7 @@ constexpr std::uint8_t kEntryTexture = 1;
 constexpr std::uint8_t kEntryMesh = 4;
 constexpr std::uint8_t kEntryFont = 5;
 
+constexpr std::uint32_t kMenuPackId = 0; // M6 step 6.1: the menu font (D-148 item 2) is in the menu pack (plan 14)
 constexpr std::uint32_t kGamePackId = 1;
 constexpr std::uint32_t kEnPackId = 2;
 constexpr std::uint32_t kRuPackId = 3;
@@ -208,7 +209,7 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
         std::uint32_t id;
         assets::Pack pack;
     };
-    PackSlot packs[2] = {{"game.pak", kGamePackId, {}}, {languagePack, languageId, {}}};
+    PackSlot packs[3] = {{"menu.pak", kMenuPackId, {}}, {"game.pak", kGamePackId, {}}, {languagePack, languageId, {}}};
     for (PackSlot &slot : packs) {
         char path[48];
         std::snprintf(path, sizeof(path), "app0:assets/%s", slot.file);
@@ -336,7 +337,7 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
         }
     }
 
-    // --- Names: sorted for lookup, no duplicates across the two packs ----------------------------------
+    // --- Names: sorted for lookup, no duplicates across the three packs ----------------------------------
     const auto byName = [](const auto &a, const auto &b) { return a.name < b.name; };
     std::sort(textures_.begin(), textures_.end(), byName);
     std::sort(meshes_.begin(), meshes_.end(), byName);

@@ -239,6 +239,10 @@ struct RenderTest::Impl {
     std::unique_ptr<game::Run> gameRun;
     game::RunOverlay runOverlay;
     bool runMode = false; // false: the render test is up
+    // M6 step 6.1: the app's screen layer, and the run's request to end (the pause screen's quit, ...) which the app flow takes
+    ScreenLayer layer;
+    bool layerTakes = false; // render thread: this frame's layer fills the display
+    bool quitToMenu = false; // simulation thread
     unsigned seedPreset = 0;
     // M5 step 5.1 console finding: the D-pad directions held with Select, the last pad seen and the INPUT log
     // countdown.
@@ -376,7 +380,8 @@ struct RenderTest::Impl {
     void LogInput(const TestInput &in, const game::GameInput &gin);
     void PublishRunHud();
     static void RunLogThunk(void *user, const char *line) { static_cast<LogQueue *>(user)->Push("%s", line); }
-    static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawOverlay(); }
+    static void OverlayThunk(void *user) { static_cast<Impl *>(user)->DrawLayeredOverlay(); }
+    void DrawLayeredOverlay(); // M6 step 6.1: the app's layer, then (if it does not fill the display) DrawOverlay
     void DrawOverlay();
     void LogSecond(std::uint64_t nowUs);
     void TrackRun(std::uint64_t nowUs);
@@ -1147,9 +1152,12 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
     prevRHeld = in.rHeld;
     gameRun->Tick(gin);
     if (gameRun->QuitRequested()) {
-        // The pause screen's quit (game.bb:953-956): the main menu is M6, so for now it starts the next run.
+        // The pause screen's quit (game.bb:957-959), the death screen's quit (5527) and the end of the credits (4352) leave
+        // the original's main loop. M6 step 6.1: the app flow decides what follows (the main menu) and ends the run
+        // (TakeQuitToMenu, EndPlay); until then nothing else ticks.
         gameRun->ClearQuitRequest();
-        StartGameRun("quit from the pause or death screen (the main menu is M6)");
+        quitToMenu = true;
+        logQueue.Push("GAME: the run asks to end (the pause or death screen's quit, or the credits are over)");
     }
 }
 
@@ -1213,9 +1221,9 @@ bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, 
         runOk = d.BuildRun(ignored) && d.runOverlay.Init(resources, enterButton, log);
     }
     if (runOk) {
+        // M6 step 6.1: the run is built and idle; Play (BeginPlay) starts it. The first frames show no world: the app's
+        // layer takes the display.
         d.runMode = true;
-        d.StartGameRun("boot (the original starts in the upper sector)"); // publishes the run's first snapshot
-        d.PublishRunHud();
     } else {
         log.Write("GAME: the run did not start; the render test is shown instead (debug host)\n");
         // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
@@ -1442,6 +1450,70 @@ void RenderTest::SetAudio(audio::Engine *engine) {
     impl_->audioEngine = engine;
 }
 
+// --- M6 step 6.1: the app flow's entry points
+
+void RenderTest::SetScreenLayer(const ScreenLayer &layer) {
+    impl_->layer = layer;
+}
+
+bool RenderTest::RunReady() const {
+    const Impl &d = *impl_;
+    return d.gameRun != nullptr && d.gameRun->Ready() && d.runMode;
+}
+
+void RenderTest::BeginPlay(game::Section section, bool playIntro, bool russian) {
+    Impl &d = *impl_;
+    if (!ready_ || d.gameRun == nullptr || !d.gameRun->Ready()) {
+        return;
+    }
+    d.runSection = section;
+    d.quitToMenu = false;
+    d.lTouched = d.rTouched = d.prevLHeld = d.prevRHeld = false; // the chords of the last run start again
+    d.chordPadMask = 0;
+    d.EnterRunMode(); // the profile's UpdateWorld rate, the voices of the run, mode = run
+    d.StartGameRun("play (main menu)");
+    d.gameRun->SetRussian(russian);
+    d.gameRun->BeginIntro(playIntro); // right after StartRun, as the original's start flow (game.bb:742-801)
+    d.PublishRunHud();                // the HUD of the new run before the app says "run"
+}
+
+void RenderTest::EndPlay() {
+    Impl &d = *impl_;
+    if (d.gameRun != nullptr) {
+        d.gameRun->EndRun();
+    }
+    d.quitToMenu = false;
+}
+
+game::Run::Phase RenderTest::RunPhase() const {
+    const Impl &d = *impl_;
+    return d.gameRun != nullptr && d.runMode ? d.gameRun->CurrentPhase() : game::Run::Phase::Idle;
+}
+
+bool RenderTest::TakeQuitToMenu() {
+    Impl &d = *impl_;
+    const bool quit = d.quitToMenu;
+    d.quitToMenu = false;
+    return quit;
+}
+
+void RenderTest::PostLog(const char *line) {
+    impl_->logQueue.Push("%s", line);
+}
+
+void RenderTest::Impl::DrawLayeredOverlay() {
+    if (layerTakes) { // a menu or the loading screen fills the display: nothing of the world's 2D layers
+        if (layer.draw != nullptr) {
+            layer.draw(layer.user);
+        }
+        return;
+    }
+    DrawOverlay();
+    if (layer.draw != nullptr) { // over the world: the layer draws what it has (nothing, until step 6.5's pause menu)
+        layer.draw(layer.user);
+    }
+}
+
 void RenderTest::Impl::DrawOverlay() {
     if (shownHud.runMode) { // M5 step 5.1: the game's 2D layer and the debug lines of its tools
         runOverlay.Draw(shownHud.run);
@@ -1590,7 +1662,8 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
         "skipped=%u dropped=%u log_dropped=%u | 2d page=%d blur=%.2f gamma=%.2f picture=%d text=%d lang=%s fade=%.2f "
         "blur_drawn=%d history_copied=%d | signs drawn=%.1f glyph_quads=%.1f sign_view=%d floor=%d face=%s dist=%.2f\n",
-        shownHud.runMode ? "run" : "test", platform::ClockProfileName(shownHud.profile), renderer.Samples(),
+        layerTakes ? "menu" : (shownHud.runMode ? "run" : "test"), platform::ClockProfileName(shownHud.profile),
+        renderer.Samples(),
         renderer.VsyncInterval(), static_cast<double>(a.frames) / seconds, a.Avg(a.sumUs) / 1000.0,
         static_cast<double>(a.maxUs) / 1000.0, a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive),
         a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow), a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog),
@@ -1685,6 +1758,9 @@ void RenderTest::Frame() {
     while (d.logQueue.Pop(line)) {
         d.log->Write("%s\n", line);
     }
+    // M6 step 6.1: the app's state first, then the run's snapshot. The simulation thread publishes in the opposite order (the
+    // run's snapshot and HUD, then the app's view), so a new view is never paired with an older snapshot.
+    d.layerTakes = d.layer.poll != nullptr && d.layer.poll(d.layer.user);
     d.exchange.Acquire();
     if (d.hud.Acquire()) {
         d.shownHud = d.hud.Front();
@@ -1694,7 +1770,13 @@ void RenderTest::Frame() {
     render::FrameHooks hooks;
     hooks.overlay = &Impl::OverlayThunk;
     hooks.user = &d;
-    d.renderer.DrawFrame(d.exchange.Front(), hooks);
+    // a menu or the loading screen: the 2D layer alone, no scene pass (SceneRenderer::DrawOverlayFrame); a profile switch that
+    // is under way (render test only) needs the real frames to finish
+    if (d.layerTakes && !d.renderer.Reconfiguring()) {
+        d.renderer.DrawOverlayFrame(hooks);
+    } else {
+        d.renderer.DrawFrame(d.exchange.Front(), hooks);
+    }
 
     const std::uint64_t now = platform::MonotonicMicros();
     const render::FrameStats &st = d.renderer.Stats();

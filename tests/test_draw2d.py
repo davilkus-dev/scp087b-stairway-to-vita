@@ -161,6 +161,17 @@ class TestStringTable(unittest.TestCase):
         with self.assertRaises(d2.StringTableError):
             d2.parse_table(b'a = {Start}\n')
 
+    def test_button_placeholders(self):
+        # M6 step 6.1 (D-149): {back} is the other button of the Cross / Circle pair; the others are fixed symbols
+        data = b'a = {enter} {back} {cross} {circle} {start} {triangle} {square} {select} {l} {r} {dpad} {stick}\n'
+        cross_enter = d2.parse_table(data)['a']
+        self.assertEqual(cross_enter, '\ue000 \ue001 \ue000 \ue001 \ue002 \ue003 \ue004 \ue005 \ue006 \ue007 \ue008 \ue009')
+        circle_enter = d2.parse_table(data, d2.SYMBOL_CIRCLE)['a']
+        self.assertEqual(circle_enter, '\ue001 \ue000 \ue000 \ue001 \ue002 \ue003 \ue004 \ue005 \ue006 \ue007 \ue008 \ue009')
+        for bad in (b'a = {back\n', b'a = {L}\n', b'a = {dpad_up}\n', b'a = {{enter}\n', b'a = {}\n'):
+            with self.assertRaises(d2.StringTableError, msg=bad):
+                d2.parse_table(bad)
+
     def test_parse_and_enter(self):
         data = b'# comment\n\nprompt.continue = Press {enter} to continue  \r\nx=1\n'
         self.assertEqual(d2.parse_table(data), {'prompt.continue': 'Press  to continue', 'x': '1'})
@@ -175,16 +186,23 @@ class TestStringTable(unittest.TestCase):
                 d2.parse_table(data)
             self.assertEqual((ctx.exception.status, ctx.exception.line), (status, line), data)
 
+    # The keys of M3 to M5 (the HUD font draws them). Later steps add keys (M6: "ui." keys of the menu font, and the
+    # save-data texts of step 6.2): this list is a floor, not the whole table. tests/test_strings_check.py checks the
+    # rest (the same keys in both languages, placeholders, the baked characters of each font).
+    HUD_KEYS = {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart', 'loading.creating',
+                'prompt.sensitivity', 'pause.sensitivity'}
+
     def test_shipped_files(self):
         tables = {}
         for lang in ('en', 'ru'):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
-        self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart',
-                                              'loading.creating', 'prompt.sensitivity', 'pause.sensitivity'})
+        self.assertLessEqual(self.HUD_KEYS, set(tables['en']))
         no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity')  # labels without a button symbol
         for lang, table in tables.items():
             for key, text in table.items():
+                if key not in self.HUD_KEYS:
+                    continue
                 if key in no_symbol:
                     self.assertEqual([c for c in text if 0xE000 <= ord(c) <= 0xE002], [], lang)
                     continue
@@ -194,6 +212,8 @@ class TestStringTable(unittest.TestCase):
         _, hud = hud_font()
         for lang, table in tables.items():
             for key, text in table.items():
+                if key not in self.HUD_KEYS:
+                    continue
                 for ch in text:
                     self.assertIn(ord(ch), hud.glyphs, (lang, key, ch))               # every character is in the atlas
 

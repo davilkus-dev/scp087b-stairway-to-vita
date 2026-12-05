@@ -1344,4 +1344,25 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     }
 }
 
+// M6 step 6.1: the 2D layer alone. See scene_renderer.h.
+void SceneRenderer::DrawOverlayFrame(const FrameHooks &hooks) {
+    stats_ = FrameStats{};
+    if (!ready_) {
+        return;
+    }
+    Impl &d = *impl_;
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, kWidth, kHeight);
+    if (d.failed) {
+        glClearColor(0.65f, 0.0f, 0.0f, 1.0f); // as DrawFrame: a failed renderer is red (D-015: no fallback)
+    } else {
+        glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    }
+    glClear(GL_COLOR_BUFFER_BIT);
+    if (hooks.overlay != nullptr && !d.failed) {
+        hooks.overlay(hooks.user);
+    }
+    vglSwapBuffers(GL_FALSE);
+}
+
 } // namespace render

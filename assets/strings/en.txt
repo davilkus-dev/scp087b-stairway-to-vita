@@ -16,3 +16,37 @@ loading.creating = Creating stairwell . . .
 # the Vita has no +/- keys, the D-pad left / right change the look sensitivity while the game is paused.
 prompt.sensitivity = Press Left/Right to change look sensitivity
 pause.sensitivity = Sensitivity:
+# M6 step 6.1 (D-149): the menu toolkit and the placeholder menu. Keys that start with "ui." are drawn with the MENU font
+# (gfx/menu.ttf: ASCII, Cyrillic and every button symbol: {enter} {back} {cross} {circle} {start} {triangle} {square}
+# {select} {l} {r} {dpad} {stick}); {enter} is the system's enter button (Cross or Circle) and {back} the other one. The
+# keys above are drawn with the HUD font, which has only Cross, Circle and Start.
+# The button-prompt row at the bottom of every menu page.
+ui.prompt.select = {enter} Select
+ui.prompt.back = {back} Back
+ui.prompt.navigate = {dpad} Navigate
+# Words that the widgets use.
+ui.yes = Yes
+ui.no = No
+ui.on = On
+ui.off = Off
+ui.back = Back
+# The placeholder main menu (the real one is step 6.4).
+ui.menu.title = SCP-087-B Extended Edition
+ui.menu.play = Play
+ui.menu.multiplayer = Multiplayer
+ui.menu.multiplayer.hint = Not available in this version.
+ui.menu.settings = Settings
+ui.menu.credits = Credits
+ui.menu.manual = Manual
+ui.stub.empty = This screen is not built yet.
+# The placeholder Settings page, which tries every widget of the toolkit (the real settings are step 6.5).
+ui.test.subtitle = Placeholder: the real settings come later. This page tries every widget.
+ui.test.toggle = Example toggle
+ui.test.slider = Example slider
+ui.test.choice = Example choice
+ui.test.language = Language
+ui.language.en = English
+ui.language.ru = Русский
+ui.test.dialog = Try the confirmation dialog
+ui.test.dialog.title = Confirm
+ui.test.dialog.text = Do you want to continue?

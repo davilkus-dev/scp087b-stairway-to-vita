@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted; none Proposed or Open)
+## Index (all Accepted except D-149, which is Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -69,6 +69,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-146](#d-146-developer-tools-stay-in-the-game-hidden-behind-a-debug-menu-owner-2026-12-04) | Developer tools stay in the game, hidden behind a debug menu (owner, 2026-12-04) |
 | [D-147](#d-147-ci-pinned-vitasdk-and-cloud-builds-owner-2026-12-04) | CI, pinned VitaSDK and cloud builds (owner, 2026-12-04) |
 | [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
+| [D-149](#d-149-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1), **Proposed** |
 
 ## Accepted
 
@@ -1014,7 +1015,74 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
 
 ## Proposed
 
-None at the moment (2026-12-04).
+### D-149 The app flow and the menu toolkit (M6 step 6.1)
+**Proposed by the M6 step 6.1 worker (2026-12-05); built and compiled, not run on the Vita.** Applies D-105, D-113, D-116, D-119,
+D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry builds). Details and the "how to add a screen" recipe:
+[ARCHITECTURE.md](ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-149-proposed).
+1. **States.** `Boot, MainMenu, Loading, Intro, Run, Pause, Death, Credits` (`app/app_state.h`). **One place owns the transitions:**
+   `AppFlow::Impl::Transition` (`app/app_flow.cpp`) is the only code that assigns the state, and it writes one `boot.log` line per
+   change: `APP: state main_menu -> loading (Play: section upper)`. Intro, Run, Pause, Death and Credits are what the **run** is doing
+   (`game::Run::CurrentPhase`, read after every tick): the app watches the run and never drives it, so its tick order, RNG and timings stay the
+   original's (D-126). The first ending's white-out stays inside Run. Flow: boot -> menu; Play -> loading -> intro (Upper) -> run;
+   the pause screen's quit, the death screen's quit and the end of the credits (`QUIT = False`, `game.bb:957-959`, `5527`, `4352`) -> menu.
+2. **The run's clean way in and out** (no change to the tick): `Run::EndRun` frees the run's entities and stops its channels (exactly what the
+   next `StartRun` does first, the debug restart's `TearDown`) and leaves the run idle until the next `StartRun`; `Run::CurrentPhase` and
+   `Run::Idle` read flags. The host (`debug/render_test.*`) no longer starts a run at boot: `BeginPlay` (`StartRun` + `BeginIntro`), `EndPlay`,
+   `RunPhase`, `TakeQuitToMenu`, `PostLog` and `SetScreenLayer` are its new entry points. **DEVIATION(D-149):** the original starts its main
+   loop straight from the launcher; the port's menu sits in front of it. One voice limit: only the five channels of the run's own
+   `TearDown` are stopped, so a one-shot sound that is playing when the run ends plays out under the menu (the debug restart has always done
+   the same); a stop-all in the audio engine would be a small later addition.
+3. **Threads (D-116).** The toolkit runs on the simulation thread (core 1): pages, focus, repeat and touch are updated once per tick and the
+   picture of the stack is written into a fixed `ui::DrawList` (200 commands, 6 KiB of text), published with the app's state through a
+   triple buffer (`AppView`). The render thread draws the newest list with the menu font through the painter, in the host's overlay hook
+   after `post_final` (so the display gamma does not touch menus, D-137 item 4). While a menu or the loading screen fills the display the
+   host calls `SceneRenderer::DrawOverlayFrame` (clear to black, the overlay hook, swap; no scene pass, no MSAA: the boot loading screen's way, proven
+   on the Vita, instead of a zero-camera frame through the scene pass, which has never run there). The render thread reads the app's view **before** the
+   run's snapshot; the simulation thread publishes in the opposite order, so a new state never pairs with an older snapshot.
+4. **The toolkit** (`engine/ui/`, plain C++17, no GL or Vita header): **Page** (title, subtitle, items, hint line, button-prompt row) with
+   items **Label, Button, Toggle, Slider, Choice**; **Screen** and **ScreenStack**; the **ConfirmScreen** dialog (default focus No, cancel = No).
+   A toggle, slider or choice is given a **getter and a setter**, never a stored value, so the one copy of a setting stays where it lives
+   (step 6.2's settings): they are read again every tick. A disabled item stays **focusable but inert**, so its hint can say why (plan 15.3's
+   disabled language row; the Multiplayer item). Navigation: D-pad and **left stick** (one direction at a time, the dominant axis, past
+   the movement keys' press threshold 0.40, `platform/stick.h`), up/down move the focus (wrapping, skipping labels), left/right change a
+   slider/choice/toggle; **repeat: first step at once, repeat after 24 ticks (400 ms), then every 6 ticks (10 per second)**; opposite
+   directions cancel; a press that changes the stack is not seen again by the new top screen and its held directions stay silent until let go.
+   **Confirm and cancel are the enter button and the other one of the pair** (Cross/Circle, D-105), mapped once in `AppFlow::BuildInput`;
+   prompts name them with `{enter}` and `{back}`. Lists longer than the screen scroll with the focus (9 rows fit under a title).
+5. **Touch (D-113, D-148 item 4), menus only, never required.** The front panel is peeked once per tick while a menu is up (`platform/touch.*`,
+   `SceTouch_stub`, a stub of the VitaSDK like `SceCtrl_stub`); never in the run, never the back panel. A tap focuses an item and **activates it
+   when the finger comes up on the same item** (a button runs, a toggle flips, a choice goes to the next option); a finger on a slider's
+   track sets the value and follows the finger; a tap on a prompt does what its button does (the Back prompt goes back); small arrows in the
+   right margin scroll a long list. Every one of these also has a button. On a PS TV (no panel) or if the system refuses the sampling, the
+   peek reports no finger and the log says so once: the menus run on the buttons.
+6. **Screens register themselves.** A screen's file defines `const app::ScreenRegistrar kRegister("id", &Make);` next to its class and is listed in
+   `CMakeLists.txt`; nothing else changes. Ids are unique (two registrations stop the app at boot with a line that names the id;
+   `tests/test_ui_screens.py` finds them at build time); the id `main_menu` is the root that the app opens whenever it enters the menu. The
+   placeholders: `main_menu` (Play, a disabled Multiplayer item with a hint, Settings, Credits, Manual; no Quit, D-119), `credits` and `manual`
+   (empty, with Back), `settings` (**the toolkit's test page**: toggle, slider, choice, language choice that really switches the menus between
+   English and Russian, a confirmation dialog, Back; nothing is saved). Steps 6.3 to 6.6 replace or add files, one per screen.
+7. **Menu font and symbols (D-148 items 2 and 3).** `gfx/menu.ttf.f30` (titles, items) and `gfx/menu.ttf.f24` (hints, values, prompts):
+   Liberation Mono, Latin, Cyrillic, `… — – « » № • ° × ’` and ten generated symbols (U+E000 Cross, E001 Circle, E002 Start unchanged;
+   E003 Triangle, E004 Square, E005 Select, E006 L, E007 R, E008 D-pad, E009 left stick), one colour, drawn the D-137-option-B way and scaled
+   from the cell height (ink = 55 % of it; Start carries a triangle and Select two bars, L and R a letter cut out of a filled shoulder button).
+   **Cell heights 21 and 22 were rejected:** the breve of the Cyrillic Й leaves the line by a pixel and the loader rejects such a glyph
+   (`font_entry.cpp`); 30 and 24 pass. The two entries sit in **`menu.pak`** (plan 14: the menu set), which `ResourceSet::Load` now opens
+   as a third pack. The HUD font (`courier.ttf.f18`) is byte-identical (its three symbols are pinned by digests in `tests/test_fonts.py`).
+   Converter version 3 -> 4 (every pack rebuilds once). No other font, nothing downloaded.
+8. **Strings.** New keys start with `ui.` and are drawn with the menu font; the old keys (`prompt.*`, `loading.*`, `pause.*`) with the HUD font. Placeholders:
+   `{enter}` (the system's enter button), `{back}` (the other button of the pair), `{cross} {circle} {start} {triangle} {square} {select} {l} {r}
+   {dpad} {stick}`. **`tools/check_strings.py` runs in the build** (a CMake custom target before `game.elf`) and in the tool tests: it fails when a key is missing
+   in either language (naming it and the file), when the two languages use different placeholders, when a value is empty, or when a character is not baked in
+   the font that draws that key. Russian texts are real Russian; the ones the worker is least sure of are listed in the pull request.
+9. **Loading.** Play shows the M3 loading screen (the shared logo, the "Creating stairwell" label, the 3 px bar) drawn by the app, for 3 ticks, then
+   `Run::StartRun` makes the map on the simulation thread (the debug restart's cost; the boot log's `restart took` lines tell how long). The bar reads 0 while it
+   runs and 1 afterwards: honest, but not a progress; step 6.6 does the per-step progress of the boot. The system is not polled during that stretch (as the
+   debug restart); suspend and resume are safe in every other state.
+10. **Not in this step.** Save data (6.2), the debug menu and removing the Select chords (6.3), the real main menu, section selector and the system manual
+    (6.4), settings, the pause menu, the intro skip and the "open the pause screen on resume" rule of plan 15.4 (6.5), the language switch and the boot
+    sequence (6.6), a click sound for the menus (`Button.ogg` is in `menu.pak`, unused), menu music, a menu background (plain black now).
+**Open for the owner:** (a) the two font sizes (30 / 24) and how the symbols look at that size; (b) touch: is activating on release right,
+or on touch down? (c) the Russian words `Мультиплеер`, `Авторы`, `Руководство`, `Вкл`/`Выкл`; (d) an honest 0 -> 1 bar for now.
 
 ## Open — owner decides
 
