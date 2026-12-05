@@ -118,6 +118,12 @@ class Engine {
     void SetGamePaused(bool paused) { gamePaused_.store(paused, std::memory_order_release); }
     // The player's volume setting (plan 15.3, M6): a master gain over every voice. 1.0 is neutral.
     void SetMasterVolume(float volume) { masterVolume_.store(volume, std::memory_order_release); }
+    // M6 step 6.5 (D-152): the Music and Effects volumes of plan 15.3, 0..1 each; a sound's group is that of its pack
+    // entry name (sound_group.h). Applied to every playing channel and to the ones that start later, by the control
+    // thread.
+    void SetGroupVolume(SoundGroup group, float volume) {
+        groupVolume_[static_cast<unsigned>(group)].store(volume, std::memory_order_release);
+    }
 
     EngineStats Stats() const;
     const SoundBank &Bank() const { return bank_; }
@@ -130,6 +136,7 @@ class Engine {
         Voice voice = 0;
         int source = -1;
         bool is3d = false;
+        SoundGroup group = SoundGroup::Effects;
         float volume = 1.0f;    // ChannelVolume as 0..1
         float position[3] = {}; // 3D sounds
         float appliedVolume = -1.0f, appliedLeft = -1.0f, appliedRight = -1.0f;
@@ -157,6 +164,7 @@ class Engine {
     std::atomic<bool> stop_{false};
     std::atomic<bool> systemPaused_{false}, gamePaused_{false};
     std::atomic<float> masterVolume_{1.0f};
+    std::atomic<float> groupVolume_[kSoundGroupCount] = {{1.0f}, {1.0f}}; // M6 step 6.5
 
     // simulation-thread counters
     std::uint32_t refused_ = 0, staleCalls_ = 0, plays_ = 0;
@@ -167,6 +175,8 @@ class Engine {
     Model3dOptions options_;
     bool paused_ = false;
     float appliedMaster_ = 1.0f;
+    float appliedGroup_[kSoundGroupCount] = {1.0f, 1.0f};
+    float GroupGain(SoundGroup group) const;
     bool pinned_ = false;
     std::atomic<std::uint32_t> drains_{0}, commands_{0}, playFailed_{0}, activeVoices_{0}, voiceCount_{0},
         pauseChanges_{0};

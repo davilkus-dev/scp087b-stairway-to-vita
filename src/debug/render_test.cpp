@@ -287,6 +287,7 @@ struct RenderTest::Impl : public Tools {
     // simulation thread <-> render thread: the profile switch (D-136)
     std::atomic<int> clockRequest{-1};         // a platform::ClockProfile asked for by Start, taken by TakeClockRequest
     std::atomic<int> appliedProfile{0};        // the profile whose clocks are set
+    std::atomic<float> playerGamma{1.0f};      // M6 step 6.5: the display gamma of the Settings (any thread writes)
     std::atomic<std::uint32_t> reconfigSeq{0}; // bumped by ClocksApplied: the render thread follows
     std::atomic<int> reconfigProfile{0};
     std::atomic<bool> switchBusy{false}; // from the Start press until the render side is done
@@ -379,7 +380,6 @@ struct RenderTest::Impl : public Tools {
     void ToggleWalk();
     void StepWalk(const TestInput &in);
     void ToggleAnimView();
-    void RequestProfileSwitch();
     // M5 step 5.1 (the run)
     bool BuildRun(bool &ok);
     void StartGameRun(const char *why);
@@ -406,11 +406,6 @@ struct RenderTest::Impl : public Tools {
     void LeaveTestMode() override;
     TestView View() const override;
     void SetView(TestView view) override;
-    const char *ProfileName() const override {
-        return platform::ClockProfileName(static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire)));
-    }
-    bool ProfileBusy() const override { return switchBusy.load(std::memory_order_acquire); }
-    void SwitchProfile() override { RequestProfileSwitch(); }
     bool Noclip() const override { return gameRun != nullptr && gameRun->DebugNoclip(); }
     void SetNoclip(bool on) override;
     int PlayerFloor() const override { return gameRun != nullptr ? gameRun->PlayerFloor() : 0; }
@@ -1275,22 +1270,6 @@ void RenderTest::Impl::FillDebugHud(DebugHud &out) {
     }
 }
 
-// Start: the D-108 profile switch (the same request the other modes make).
-void RenderTest::Impl::RequestProfileSwitch() {
-    if (switchBusy.load(std::memory_order_acquire)) {
-        return;
-    }
-    const int current = appliedProfile.load(std::memory_order_acquire);
-    const int next = current == static_cast<int>(platform::ClockProfile::Performance)
-                         ? static_cast<int>(platform::ClockProfile::BatterySaver)
-                         : static_cast<int>(platform::ClockProfile::Performance);
-    switchBusy.store(true, std::memory_order_release);
-    clockRequest.store(next, std::memory_order_release);
-    logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
-                  platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
-                  platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
-}
-
 // --- M5 step 5.1: the game's run
 
 bool RenderTest::Impl::BuildRun(bool &ok) {
@@ -1602,6 +1581,10 @@ void RenderTest::ClocksApplied(platform::ClockProfile profile, bool verified) {
     d.appliedProfile.store(static_cast<int>(profile), std::memory_order_release);
     d.reconfigProfile.store(static_cast<int>(profile), std::memory_order_release);
     d.reconfigSeq.fetch_add(1, std::memory_order_acq_rel);
+    if (d.gameRun !=
+        nullptr) { // M6 step 6.5: a Mode change in the middle of a run: UpdateWorld every Nth tick follows the profile
+        d.gameRun->SetUpdateWorldEveryNthTick(render::SettingsFor(profile).updateWorldEveryNthTick);
+    }
 }
 
 void RenderTest::SetAudio(audio::Engine *engine) {
@@ -1679,6 +1662,33 @@ void RenderTest::Impl::DisableDebug() {
     dbg.enabled = false;
     dbg.menuOpen = false;
     logQueue.Push("DEBUG: debug mode off");
+}
+
+// --- M6 step 6.5 (D-152)
+
+game::Run *RenderTest::GameRun() {
+    return impl_->gameRun.get();
+}
+
+void RenderTest::SetDisplayGamma(float gamma) {
+    impl_->playerGamma.store(gamma, std::memory_order_release);
+}
+
+bool RenderTest::RequestProfile(platform::ClockProfile profile) {
+    Impl &d = *impl_;
+    if (d.appliedProfile.load(std::memory_order_acquire) == static_cast<int>(profile)) {
+        return true;
+    }
+    if (d.switchBusy.load(std::memory_order_acquire)) {
+        return false; // a switch is under way; the app asks again next tick
+    }
+    d.switchBusy.store(true, std::memory_order_release);
+    d.clockRequest.store(static_cast<int>(profile), std::memory_order_release);
+    d.logQueue.Push("PROFILE: switch requested %s -> %s (the Mode setting)",
+                    platform::ClockProfileName(
+                        static_cast<platform::ClockProfile>(d.appliedProfile.load(std::memory_order_acquire))),
+                    platform::ClockProfileName(profile));
+    return false;
 }
 
 void RenderTest::Impl::DrawLayeredOverlay() {
@@ -1987,7 +1997,7 @@ void RenderTest::Frame() {
         d.shownHud = d.hud.Front();
     }
     d.FollowProfileSwitch();
-    d.renderer.SetDisplayGamma(kGammaPresets[d.shownHud.overlay.gamma]);
+    d.renderer.SetDisplayGamma(d.playerGamma.load(std::memory_order_acquire) * kGammaPresets[d.shownHud.overlay.gamma]);
     render::FrameHooks hooks;
     hooks.overlay = &Impl::OverlayThunk;
     hooks.user = &d;

@@ -1,11 +1,10 @@
 // The test views page of the debug menu (M6 step 6.3, D-146, D-153): the render TEST scene of M3 and M4 with its views, and the D-108
 // profile switch. They replace the chords L + R + Triangle (the scene), R + Select (sign view), R + Triangle (WALK), L + Triangle
-// (animation view), L + Select (2D page), L + R + Square (sound page) and Start (profile). While the scene is up the run waits; each
+// (animation view), L + Select (2D page) and L + R + Square (sound page); the profile is the Settings' Mode row's value (D-152). While the scene is up the run waits; each
 // view's buttons are in its own text at the bottom of the screen. Close the menu (the cancel button) and the view has the pad.
 
 #include "app/screens/debug_screen_util.h"
-
-#include <cstring>
+#include "core/save_data.h"
 
 namespace {
 
@@ -42,18 +41,18 @@ class DebugViewsScreen : public ui::Screen {
             [&tools](int i) { tools.SetView(static_cast<debug::TestView>(i)); });
         gates_.Add(page_.ItemAt(page_.ItemCount() - 1), [&tools]() { return tools.TestMode(); }, kNeedsScene,
                    "Left / right: the next view; close the menu to use it.");
+        // The D-108 profile IS the Mode setting of Settings (step 6.5, D-152): this row edits the same saved value, and the app flow
+        // applies it at once, as it does for Settings. Works anywhere.
         page_.AddChoice(
-            "D-108 profile", {"performance", "battery saver"},
-            [&tools]() { return std::strcmp(tools.ProfileName(), "performance") == 0 ? 0 : 1; },
-            [&tools](int i) {
-                const bool wantSaver = i == 1;
-                if (wantSaver != (std::strcmp(tools.ProfileName(), "performance") != 0)) {
-                    tools.SwitchProfile();
-                }
-            });
-        gates_.Add(page_.ItemAt(page_.ItemCount() - 1), [&tools]() { return tools.TestMode() && !tools.ProfileBusy(); },
-                   "Needs the test scene, and no switch under way.",
-                   "Clocks, vsync and MSAA change at once; saved as the Mode.");
+                "D-108 profile (Settings Mode)", {"performance", "battery saver"},
+                []() { return static_cast<int>(core::Save().Settings().powerMode); },
+                [](int i) {
+                    core::SaveSettings settings = core::Save().Settings();
+                    settings.powerMode = static_cast<std::uint8_t>(i);
+                    core::Save().SetSettings(settings);
+                    core::Save().Commit(); // written only if it changed, off the simulation thread
+                })
+            .hint = "Clocks, vsync and MSAA change at once; saved as the Mode.";
         page_.AddButton("Close the menu", [this]() { stack_->Clear(); });
         page_.AddButton("Back", [this]() { stack_->Pop(); });
         page_.UseDefaultPrompts(true);

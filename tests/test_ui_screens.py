@@ -66,6 +66,41 @@ class TestRegistry(unittest.TestCase):
                 self.fail(f'{path.name} uses the HUD key {key}')
 
 
+class TestMainMenuScreens(unittest.TestCase):
+    """M6 step 6.4 (D-151): the main menu's rules and the texts of the credits screen."""
+
+    def test_the_main_menu_has_the_five_items_and_no_quit(self):
+        menu = (SCREEN_DIR / 'main_menu_screen.cpp').read_text(encoding='utf-8')
+        order = re.findall(r'page_\.Add(?:Button|Toggle|Choice)\("(ui\.menu\.[a-z.]+)"', menu)
+        self.assertEqual(order, ['ui.menu.play', 'ui.menu.multiplayer', 'ui.menu.settings', 'ui.menu.credits',
+                                 'ui.menu.manual'])                                    # D-119: no Quit
+        self.assertIn('Push("section_select")', menu)                                  # Play opens the selector
+        self.assertIn('multiplayer.enabled = false', menu)                             # D-104: shown, disabled
+
+    def test_the_selector_has_the_three_sections_and_the_lock_rule(self):
+        text = (SCREEN_DIR / 'section_select_screen.cpp').read_text(encoding='utf-8')
+        for key in ('ui.section.upper', 'ui.section.lower', 'ui.section.second', 'ui.section.locked'):
+            self.assertIn(f'"{key}"', text)
+        for field in ('unlockAllSections', 'reachedLowerSector', 'reachedSecondArea', 'lastSection'):
+            self.assertIn(field, text)
+        self.assertIn('RequestPlay(section)', text)
+
+    def test_every_credits_key_in_the_screen_exists_and_fits_the_column(self):
+        # every paragraph must wrap into at most WrappedText::kMaxLines (6) lines; 14 px per character is a safe upper
+        # bound for the small menu font (Liberation Mono at cell 24 advances about 12.7 px) and the column is 800 px
+        en = check_strings.parse((ROOT / 'assets/strings/en.txt').read_bytes())
+        ru = check_strings.parse((ROOT / 'assets/strings/ru.txt').read_bytes())
+        keys = re.findall(r'\{Kind::(?:Heading|Paragraph), "(ui\.credits\.[a-z0-9_.]+)"\}',
+                          (SCREEN_DIR / 'credits_screen.cpp').read_text(encoding='utf-8'))
+        self.assertGreaterEqual(len(keys), 20)
+        import textwrap
+        for key in keys:
+            for table in (en, ru):
+                self.assertIn(key, table)
+                lines = textwrap.wrap(table[key], width=800 // 14, break_long_words=False)
+                self.assertLessEqual(len(lines), 6, key)
+
+
 class TestLayering(unittest.TestCase):
     """Hard rule 8: <psp2/...> only in src/main.cpp and src/platform/, vitaGL only in the engine renderer."""
 

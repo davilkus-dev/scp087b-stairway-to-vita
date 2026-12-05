@@ -1,6 +1,6 @@
 # Architecture
 
-**Status (M6 step 6.1, D-150 proposed; built, not yet run on the Vita):** the game boots into a placeholder main menu (Play, a disabled
+**Status (M6 step 6.4, D-151 proposed; built, not yet run on the Vita):** the main menu is real (Play opens the section selector, with unreached sections as "???"; the credits and licences scroll; the manual screen points at the LiveArea), see "The main menu screens" below. **Step 6.1 (D-150 accepted)**: the game boots into a placeholder main menu (Play, a disabled
 Multiplayer, Settings, Credits, Manual); Play goes through the loading screen and the intro into the run, and the pause screen's quit, the
 death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)).
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
@@ -920,7 +920,7 @@ The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit d
 | **Run** | start section (upper, lower, second), seed (random, 1, 2, 3, 12345, 87087, 20261203), restart now |
 | **Enemies** | preset (10), spawn 2.5 ahead (or remove all), kill the player |
 | **Events** | small event (38) and force, set piece (11) and force, ending 1 / 2, next milestone, done screen and intro, pictures in Russian, skip the sequence that runs |
-| **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile |
+| **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere) |
 | root | Close the menu, Turn debug mode off |
 
 A button that changes the world closes the menu, so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
@@ -1019,7 +1019,7 @@ main.cpp  (pad, lifecycle, the two threads)
 | `loading` | `scp.jpg`, the label and the bar (`app/app_draw.cpp`) | Play | `Run::StartRun` returned (the map is made) |
 | `intro` | the run's "SCP done" picture and the intro (`RunOverlay`) | the run is in `Phase::Intro` | the intro is over |
 | `run` | the world and the run's HUD | the run is `Playing` (or `WhiteOut`, or the debug render test is up) | pause, death, credits, quit |
-| `pause` | the original's pause screen (`RunOverlay`); step 6.5 puts the pause menu here | `Phase::Paused` | resumed, or the quit asks for the menu |
+| `pause` | the original's frozen, blurred frame and "PAUSED" (`RunOverlay`) with the pause menu (step 6.5, D-152) over it | `Phase::Paused` | resumed, or the quit asks for the menu |
 | `death` | the death screen (`RunOverlay`) | `Phase::Dead` | the restart (Start) -> `run`; the quit -> `main_menu` |
 | `credits` | the credits of the second ending | `Phase::Credits` | they are over -> `main_menu` |
 
@@ -1102,13 +1102,19 @@ display gamma does not touch it (D-137 item 4). Nothing allocates per frame: the
    different placeholders, and on a character the menu font does not bake.
 4. **Open it** from another screen with `stack_->Push("my_screen")`, or from the app with `Services` (add a method to `app/services.h` and
    implement it in `AppFlow::Impl` for anything only the app can do, such as starting a run).
-5. **Replacing a placeholder**: delete its file and its line in `CMakeLists.txt` and register the same id (`main_menu`, `settings`, `credits`,
-   `manual`). The id `main_menu` is the root the app opens whenever it enters the menu. Two registrations of one id stop the app at boot (and
+5. **Replacing a placeholder**: delete its file and its line in `CMakeLists.txt` and register the same id (`main_menu`, `credits` and `manual` were replaced by step 6.4; `settings` is
+   still the toolkit's test page until 6.5). The id `main_menu` is the root the app opens whenever it enters the menu. Two registrations of one id stop the app at boot (and
    `tests/test_ui_screens.py` at build time).
 6. **Values** come from outside: take a getter and a setter (or a pointer) for each, never keep a copy. A language switch needs nothing: keys are looked up each frame.
 7. **Draw over the world** (the pause menu of step 6.5): override `Opaque()` to return false; the host calls the layer's draw hook after the world's
    overlay in every frame. The state change that makes the layer hide the world is `AppView`/`ShowsWorld` (app/app_state.h): add the state there.
 8. **Check**: `tools/ci/check.sh`, then the Vita: every item, with buttons and with a tap, in both languages.
+
+### The main menu screens (step 6.4, D-151)
+
+`src/app/screens/`: `main_menu_screen.cpp` (id `main_menu`: Play, Multiplayer disabled, Settings, Credits, Manual; no Quit), `section_select_screen.cpp` (id `section_select`, pushed by Play: three rows,
+available from `core::Save().Progress()` or `Settings().unlockAllSections`; a row calls `Services::RequestPlay`), `credits_screen.cpp` (id `credits`: a custom `ui::Screen` over a title-and-prompts `Page` with no items, drawing wrapped text lines
+itself and scrolling by line with the repeated D-pad / stick steps and a finger drag) and `manual_screen.cpp` (id `manual`: text only, no system call; none is documented). The files own nothing but their screens: no state in the app flow.
 
 ### Save data and the app flow (step 6.2, D-149)
 
@@ -1116,6 +1122,35 @@ The app keeps no settings of its own: the language of the menus is `core::Save()
 Play reads `skipIntro` from it, leaving a run for the menu and leaving the placeholder Settings page call `core::Save().Commit()` (the commit moments of `core/save_data.h`: written only if
 something changed, off the simulation thread). The app flow does not move 6.2's boot (the load before the first clock change, the damaged-save notice, the `powerMode` commit, `Commit()` +
 `Flush()` at quit): `AppFlow::Init` runs after them. A screen that edits a setting takes a getter and a setter on `core::Save()` (never a copy) and commits when it is left.
+
+### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 proposed)
+
+Built and compiled; **not run on the Vita yet**. The decision entry: [D-152](DECISIONS.md#d-152-settings-the-pause-menu-and-the-intro-skip-m6-step-65).
+
+```
+settings_screen.cpp  --writes-->  core::Save().Settings()  <--reads every tick--  AppFlow::ApplySettings (simulation thread)
+                                                                                   |- RenderTest::SetDisplayGamma  -> render thread -> post_final
+                                                                                   |- audio::Engine::SetMasterVolume / SetGroupVolume(Music|Effects)
+                                                                                   |- game::Run::SetPlayerSettings (Brightness, Sensitivity, Invert)
+                                                                                   `- RenderTest::RequestProfile  -> main.cpp TakeClockRequest -> clocks, vsync, MSAA
+pause_menu_screen.cpp -> Services::ResumeGame / QuitToMenu -> Run::RequestResume / RequestQuit -> read by the pause loop's next pass
+AppFlow::OnResume -> Run::OpenPauseIfAllowed (the Esc rule of game.bb:963-984, no "Can't pause" text)
+Run::Impl::IntroTick -> IntroSkip (game/intro_skip.h) -> Run::Impl::SkipIntro (intro.pc = 99)
+```
+
+| Piece | File | Role |
+|---|---|---|
+| Settings | `src/app/screens/settings_screen.cpp` | id `settings`: one page for the main menu and the pause menu; keeps no value; commits when left; over the world (`Services::InGame`) it dims a panel and shows Language disabled |
+| Pause menu | `src/app/screens/pause_menu_screen.cpp` | id `pause_menu` (`app::kPauseMenuScreen`): the root of the stack in the `Pause` state, not opaque; Start / back resume |
+| Controls | `src/app/screens/controls_screen.cpp` | id `controls`: the D-105 map, read only |
+| Applying | `AppFlow::Impl::ApplySettings` (`src/app/app_flow.cpp`) | every tick; level-triggered for the Mode row |
+| Volume groups | `src/engine/audio/sound_group.h`, `Engine::SetGroupVolume` | Music = pack entries under `sfx/music/` or `music/`; Effects = the rest; Master = SoLoud's global volume |
+| Run | `Run::RequestResume`, `RequestQuit`, `OpenPauseIfAllowed`, `SetPauseTitleShown`, `SetPlayerSettings` (`src/game/run.h`) | the app's way into the run, between ticks |
+| Intro skip | `src/game/intro_skip.h`, `Run::Impl::SkipIntro`, `RunOverlay::DrawIntroSkip` | hold 1 s or press three times; the prompt and bar are the run's 2D layer (HUD font, `intro.skip.1/2`) |
+
+**Drawing the pause menu.** The host draws the frozen world and the run's overlay ("PAUSED" in Pretext, the grey ramp), then the app's layer hook draws the screen stack after `post_final`. The pause menu is not opaque, so it is drawn alone; Settings and Controls are opaque and are drawn instead of it (the world stays behind them; a dark panel keeps the rows readable and leaves the picture and its gamma visible around it). `Run::SetPauseTitleShown(false)` hides "PAUSED" while they are open.
+
+**Mode.** `RenderTest::RequestProfile` returns true when the profile is in force and false while a switch is started or running; `ApplySettings` calls it every tick, so a request refused during a switch is repeated. The clocks, vsync interval and MSAA target follow the debug scene's existing path; `ClocksApplied` also gives the run its `UpdateWorld` rate (every Nth tick).
 
 ### Menu font and button symbols (D-148 items 2 and 3)
 

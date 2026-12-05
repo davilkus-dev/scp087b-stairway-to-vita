@@ -29,6 +29,12 @@ struct RunHud {
     bool valid = false;
     // The pause screen, game.bb:887-934 (the loop's own variables)
     bool paused = false;
+    bool pauseTitle = true; // M6 step 6.5: "PAUSED" is drawn (false while the app's Settings / Controls cover it)
+    // M6 step 6.5 (plan 15.5, D-152): the intro skip's prompt: the presses that remain (of 3) and the hold of the enter
+    // button in ticks (of 60), shown only while `introSkipPrompt`
+    bool introSkipPrompt = false;
+    int introSkipPressesLeft = 3;
+    int introSkipHold = 0;
     int pauseTimer = 0; // Color PauseTimer, PauseTimer, PauseTimer
     int sensTimer = 0;
     float sensitivity = 0.75f;

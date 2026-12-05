@@ -4,6 +4,7 @@
 #include "engine/assets/string_file.h"
 #include "engine/render/draw2d.h"
 #include "game/act.h"
+#include "game/intro_skip.h"
 
 #include <cstdio>
 
@@ -16,19 +17,12 @@ constexpr int kPausedShadowX = -197, kPausedShadowY = -115;   // game.bb:895
 constexpr int kPausedX = -194, kPausedY = -118;               // game.bb:897
 constexpr int kContinueShadowY = 2, kContinueY = 0;           // game.bb:901, 903
 constexpr int kQuitShadowY = 21, kQuitY = 19;                 // game.bb:906, 908
-constexpr int kSensPromptShadowY = 41, kSensPromptY = 39;     // game.bb:910, 912
-constexpr int kSensShadowX = -84, kSensShadowY = 61;          // game.bb:915
-constexpr int kSensX = -81, kSensY = 59;                      // game.bb:917
 constexpr int kCantPauseX = -151, kCantPauseFromBottom = 150; // game.bb:1846
 constexpr int kDiedShadowX = -227, kDiedShadowY = -115;       // game.bb:5491 (the shadow of "YOU DIED")
 constexpr int kDiedX = -224, kDiedY = -118;                   // game.bb:5493
 // The prompts of the Vita are centred on the middle of the original's quit line (D-137 item 13): -111 + 198 / 2.
 constexpr int kPromptCentreX = -111 + 198 / 2;
 constexpr int kPromptShadowCentreX = kPromptCentreX - 3;
-
-int Min(int a, int b) {
-    return a < b ? a : b;
-}
 
 } // namespace
 
@@ -146,6 +140,37 @@ void RunOverlay::DrawScreen(const RunHud &h) const {
     }
 }
 
+// M6 step 6.5 (plan 15.5, D-152): "Hold {enter} or press it N more times to skip the intro" and a bar that fills while
+// the button is held (kHoldTicks). Port only (the original cannot skip). Drawn like the original's own prompts: a dark
+// shadow, then the text in white, centred on the lower part of the picture.
+void RunOverlay::DrawIntroSkip(const RunHud &h) const {
+    const bool ru = h.russian && ruLoaded_;
+    const char *key = h.introSkipPressesLeft <= 1 ? "intro.skip.1" : "intro.skip.2";
+    const char *text = (ru ? stringsRu_ : strings_).Get(key);
+    if (text == nullptr) {
+        text = "?";
+    }
+    const int cx = draw2d::GraphicsWidth() / 2;
+    const int y = draw2d::GraphicsHeight() - 84;
+    draw2d::SetFont(hud_);
+    draw2d::Color(10, 10, 10);
+    draw2d::Text(cx - 2, y + 2, text, true, false);
+    draw2d::Color(255, 255, 255);
+    draw2d::Text(cx, y, text, true, false);
+    constexpr int kBarWidth = 300, kBarHeight = 8;
+    const int barX = cx - kBarWidth / 2;
+    const int barY = y + 34;
+    draw2d::Color(120, 120, 120);
+    draw2d::Rect(barX, barY, kBarWidth, kBarHeight, false);
+    const int hold =
+        h.introSkipHold < 0 ? 0 : (h.introSkipHold > IntroSkip::kHoldTicks ? IntroSkip::kHoldTicks : h.introSkipHold);
+    const int fill = (kBarWidth - 4) * hold / IntroSkip::kHoldTicks;
+    if (fill > 0) {
+        draw2d::Color(255, 255, 255);
+        draw2d::Rect(barX + 2, barY + 2, fill, kBarHeight - 4, true);
+    }
+}
+
 void RunOverlay::Draw(const RunHud &h) const {
     if (!h.valid || hud_ == nullptr || pretext_ == nullptr) {
         return;
@@ -164,34 +189,18 @@ void RunOverlay::Draw(const RunHud &h) const {
     DrawScreen(h); // M5 step 5.4: the 2D screen of a blocking loop covers the world, under everything else
 
     if (h.paused) {
-        const int grey = h.pauseTimer;
-        draw2d::SetFont(pretext_); // game.bb:893 (the pause loop's SetFont font, set by 958)
-        draw2d::Color(10, 10, 10);
-        draw2d::Text(cx + kPausedShadowX, cy + kPausedShadowY, "PAUSED");
-        draw2d::Color(grey, grey, grey);
-        draw2d::Text(cx + kPausedX, cy + kPausedY, "PAUSED");
-
-        draw2d::SetFont(hud_); // 899
-        // DEVIATION(D-123, D-138): the Vita prompts name the buttons of the Vita.
-        const char *lines[3] = {text("prompt.resume"), text("prompt.quit"), text("prompt.sensitivity")};
-        const int shadowY[3] = {kContinueShadowY, kQuitShadowY, kSensPromptShadowY};
-        const int y[3] = {kContinueY, kQuitY, kSensPromptY};
-        for (int k = 0; k < 3; ++k) {
+        // game.bb:887-934. M6 step 6.5 (DEVIATION(D-152)): the title and its grey ramp are the original's; the three
+        // lines under it (898-912: "Press ESC to continue", "Press SPACEBAR to quit", "Press +/- to change mouse
+        // sensitivity") and the "Sensitivity:" value (914-918) are the app's pause menu now (Resume, Settings,
+        // Controls, Quit), drawn by the menu toolkit after this layer. While the menu's Settings or Controls page is
+        // open the title is not drawn.
+        if (h.pauseTitle) {
+            const int grey = h.pauseTimer;
+            draw2d::SetFont(pretext_); // game.bb:893 (the pause loop's SetFont font, set by 958)
             draw2d::Color(10, 10, 10);
-            draw2d::Text(cx + kPromptShadowCentreX, cy + shadowY[k], lines[k], true, false);
+            draw2d::Text(cx + kPausedShadowX, cy + kPausedShadowY, "PAUSED");
             draw2d::Color(grey, grey, grey);
-            draw2d::Text(cx + kPromptCentreX, cy + y[k], lines[k], true, false);
-        }
-        if (h.sensTimer > 10) { // 914-918: "Sensitivity: " + Int(sensitivity*100)/100.0
-            const float shown = static_cast<float>(core::blitz::ToInt(h.sensitivity * 100.0f)) / 100.0f;
-            char value[40];
-            std::snprintf(value, sizeof value, "%s %s", text("pause.sensitivity"),
-                          core::blitz::FloatToString(shown).c_str());
-            const int sensGrey = Min(h.pauseTimer, h.sensTimer);
-            draw2d::Color(10, 10, 10);
-            draw2d::Text(cx + kSensShadowX, cy + kSensShadowY, value);
-            draw2d::Color(sensGrey, sensGrey, sensGrey);
-            draw2d::Text(cx + kSensX, cy + kSensY, value);
+            draw2d::Text(cx + kPausedX, cy + kPausedY, "PAUSED");
         }
     } else if (h.deathScreen) {
         // game.bb:5489-5504: the death screen. "YOU DIED" in Pretext, then the two prompts in the HUD font, each as a
@@ -218,6 +227,10 @@ void RunOverlay::Draw(const RunHud &h) const {
         draw2d::SetFont(hud_);
         draw2d::Color(h.cantPauseGrey, h.cantPauseGrey, h.cantPauseGrey);
         draw2d::Text(cx + kCantPauseX, GraphicsHeight() - kCantPauseFromBottom, "Can't pause on this floor");
+    }
+
+    if (h.introSkipPrompt) { // M6 step 6.5 (plan 15.5, D-152): the intro skip's prompt and its bar
+        DrawIntroSkip(h);
     }
 
     if (h.debugShown) {

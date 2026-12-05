@@ -33,6 +33,10 @@
 
 #include <memory>
 
+namespace audio {
+class Engine;
+}
+
 namespace app {
 
 class AppFlow {
@@ -41,6 +45,10 @@ class AppFlow {
     ~AppFlow();
     AppFlow(const AppFlow &) = delete;
     AppFlow &operator=(const AppFlow &) = delete;
+
+    // Main thread, before Init: the engine audio that the Master, Music and Effects volumes go to (M6 step 6.5, D-152).
+    // Null: SoLoud did not start, the rows then change nothing.
+    void SetAudio(audio::Engine *engine);
 
     // Main thread, once, after the host's Init succeeded and before the simulation thread ticks the flow: the menu
     // fonts, the string tables, the registered screens (screen_registry.h), the layer hook of the host; then Boot ->

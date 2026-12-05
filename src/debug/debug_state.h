@@ -49,9 +49,6 @@ class Tools {
     virtual void LeaveTestMode() = 0;        // back to the run (the view in use is left first)
     virtual TestView View() const = 0;       // test mode only
     virtual void SetView(TestView view) = 0; // test mode only: leaves the current view, enters this one
-    virtual const char *ProfileName() const = 0; // D-108 profile: performance / battery saver
-    virtual bool ProfileBusy() const = 0;
-    virtual void SwitchProfile() = 0; // D-108: clocks, vsync interval, MSAA at once; saved as the Mode setting
 
     virtual void DisableDebug() = 0; // debug mode off: overlays off, noclip and the test scene left, the menu closed (the app flow
                                      // closes its stacks)

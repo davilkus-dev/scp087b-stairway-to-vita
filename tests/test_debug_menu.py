@@ -264,7 +264,7 @@ class TestTheMenu(unittest.TestCase):
             'skip the loop or the intro (Select + R + Triangle)': 'SkipSequence',
             'render test scene (L + R + Triangle)': 'EnterTestMode',
             'sign view, WALK, animation view, 2D page, sound page': 'SetView',
-            'profile switch (Start)': 'SwitchProfile',
+            'D-108 profile = the Mode setting (Start of the old test scene)': 'powerMode',
             'noclip (D-146 item 3)': 'SetNoclip',
             'overlays: stats, counters, input, perf': 'overlays',
         }

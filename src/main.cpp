@@ -373,6 +373,7 @@ int main() {
     debug::RenderTest test;
     test.SetAudio(audioStarted ? audioEngine.get() : nullptr);
     app::AppFlow flow(test); // M6 step 6.1: the app's states and the menu; Init below, after the host's
+    flow.SetAudio(audioStarted ? audioEngine.get() : nullptr); // M6 step 6.5: the Master / Music / Effects rows
     bool sceneOk = false;
     if (error == nullptr) {
         LoadingProgress progress{&simulation};

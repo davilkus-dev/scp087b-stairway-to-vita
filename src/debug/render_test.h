@@ -20,8 +20,8 @@
 //                      choose, force; ending 1 / 2; next milestone; intro;          DebugSetEventPreset, DebugForceSetPiece,
 //                      language of the pictures; skip                               DebugJumpToEnding, DebugAdvanceEvent, ...
 //   Test views         the render TEST scene on / off; its views: free camera,      Tools::EnterTestMode / LeaveTestMode,
-//                      sign view, WALK, animation view, 2D page, sound page;        SetView; SwitchProfile
-//                      the D-108 profile switch
+//                      sign view, WALK, animation view, 2D page, sound page;        SetView; the Mode setting (D-152)
+//                      the D-108 profile (the Mode setting of Settings)
 //
 // While the menu is open the game does not tick (the player stands still, as in the pause); closing it goes on. TEST scene
 // (the M3 / M4 scene with all its views): the free camera keeps the sticks, L / R (down / up) and its buttons below; the
@@ -197,6 +197,20 @@ class RenderTest {
     // Debug mode off: the overlays go off, noclip and the test scene are left (back in the run), so that the game is as it
     // is for a player. The app flow calls it when the two-button combination is held and when the run ends.
     void DebugDisable();
+
+    // --- M6 step 6.5 (D-152): what the app's settings reach
+    // The game's run, for the app flow (pause menu requests, the player's settings): the simulation thread only. Null
+    // before Init.
+    game::Run *GameRun();
+    // Any thread: the display gamma of the player's Settings (post_final, plan 8 item 8), 0.8..1.6; the render thread
+    // applies it in its next frame. In the debug render test the page's own gamma preset multiplies it (1.0 in the
+    // run).
+    void SetDisplayGamma(float gamma);
+    // Simulation thread: the clock profile the Mode setting asks for. True when it is in force already; false when a
+    // switch was started or is still under way (call again next tick: the app flow compares every tick, so a request
+    // that was refused while another switch ran is made again). The clocks are applied by main.cpp's loop
+    // (TakeClockRequest) as for the debug switch.
+    bool RequestProfile(platform::ClockProfile profile);
 
   private:
     struct Impl;

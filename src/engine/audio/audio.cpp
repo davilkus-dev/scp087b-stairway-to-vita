@@ -287,6 +287,22 @@ void Engine::MaintainPause() {
         mixer_.SetGlobalVolume(master < 0.0f ? 0.0f : master);
         appliedMaster_ = master;
     }
+    // M6 step 6.5: a Music or Effects change reaches the voices that are playing now at once (the menus send no ticks)
+    bool groupChanged = false;
+    for (unsigned g = 0; g < kSoundGroupCount; ++g) {
+        const float gain = GroupGain(static_cast<SoundGroup>(g));
+        if (gain != appliedGroup_[g]) {
+            appliedGroup_[g] = gain;
+            groupChanged = true;
+        }
+    }
+    if (groupChanged) {
+        for (AudioChannel &channel : channels_) {
+            if (channel.active) {
+                ApplyGains(channel);
+            }
+        }
+    }
 }
 
 void Engine::Drain() {
@@ -372,11 +388,12 @@ void Engine::Play(const Command &c) {
     channel.sound = c.sound;
     channel.source = info->source;
     channel.is3d = info->is3d;
+    channel.group = info->group;
     channel.volume = static_cast<float>(c.volume255) / 255.0f;
     const float *position = (c.flags & kPlayHasPosition) != 0 ? c.v : (kPlain3dAtOrigin ? kOrigin : listener_.pos);
     std::memcpy(channel.position, position, sizeof(float) * 3);
 
-    float volume = channel.volume, left = 1.0f, right = 1.0f;
+    float volume = channel.volume * GroupGain(channel.group), left = 1.0f, right = 1.0f;
     if (channel.is3d) {
         const Gains3d g = Compute3d(listener_, channel.position, options_);
         volume *= g.attenuation;
@@ -395,8 +412,14 @@ void Engine::Play(const Command &c) {
     channel.appliedRight = right;
 }
 
+// The Music or Effects volume of the player's settings (0..1), the same for every sound of the group.
+float Engine::GroupGain(SoundGroup group) const {
+    const float gain = groupVolume_[static_cast<unsigned>(group)].load(std::memory_order_acquire);
+    return gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);
+}
+
 void Engine::ApplyGains(AudioChannel &channel) {
-    float volume = channel.volume, left = 1.0f, right = 1.0f;
+    float volume = channel.volume * GroupGain(channel.group), left = 1.0f, right = 1.0f;
     if (channel.is3d) {
         const Gains3d g = Compute3d(listener_, channel.position, options_);
         volume *= g.attenuation;

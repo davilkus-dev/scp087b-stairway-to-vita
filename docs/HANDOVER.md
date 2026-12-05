@@ -111,6 +111,10 @@ back. The removed vitaGL samples and `gxmfun` are still in old commits.
   `tools/ci/prune_branches.sh --delete` (merged, no open pull request), after every merged block. From a cloud session
   the GitHub REST API refuses ref deletion (HTTP 403, 2026-12-04), so the script uses `git push --delete`; if that is
   refused too, the owner runs the script in WSL (needs `gh` logged in).
+- **GitHub deletes a pull request's branch automatically when it is merged** (repository setting, owner 2026-12-05). So
+  `tools/ci/prune_branches.sh` right after a merge may print `gh: Not Found (HTTP 404)` (the branch vanished between its
+  listing and its check) or find nothing to delete. That is expected, not an issue: do not report or warn the owner about
+  it. Re-run the dry run once if you want a clean listing.
 - Merging: `gh api -X POST repos/<owner>/<repo>/pulls/N/ccr/ready_for_review`, wait for `mergeable_state` `clean`, then
   `gh api -X PUT repos/<owner>/<repo>/pulls/N/merge -f merge_method=merge -f sha=<reviewed head sha>`. Merge a stack
   bottom-up; retarget a stacked pull request to `main` after its base is merged.

@@ -87,6 +87,28 @@ class Run {
     bool Idle() const;
     Phase CurrentPhase() const;
 
+    // M6 step 6.5 (docs/DECISIONS.md D-152): what the app's pause menu and Settings ask of the run. The simulation
+    // thread, between ticks.
+    //   RequestResume   the pause menu's Resume: the `KeyHit(1)` that ends the pause loop (game.bb:952), read by its
+    //   next pass RequestQuit     the pause menu's confirmed "Quit to main menu": the `KeyDown(57)` of game.bb:957-960,
+    //   read by its
+    //                   next pass (QUIT = False; QuitRequested then answers true, as it always did)
+    //   OpenPauseIfAllowed  the app came back from a suspend: opens the pause screen if the rule of game.bb:963-984
+    //   allows
+    //                   pausing on this floor, without the "Can't pause" message (no key was pressed); false if it did
+    //                   not
+    //   SetPauseTitleShown  false while the app's Settings / Controls pages cover the pause screen: "PAUSED" is not
+    //   drawn SetPlayerSettings   the options.ini values the loop reads: `brightness` (10..150, game.bb:46),
+    //   `sensitivity`
+    //                   (0.1..10, game.bb:948-949) and `invert mouse y` (game.bb:45). The values are read where the
+    //                   original reads them, so a new Brightness shows where the game next sets the light
+    //                   (docs/DECISIONS.md D-152)
+    void RequestResume();
+    void RequestQuit();
+    bool OpenPauseIfAllowed();
+    void SetPauseTitleShown(bool shown);
+    void SetPlayerSettings(int brightness, float sensitivity, bool invertLookY);
+
     // The debug tools (simulation thread). Since M6 step 6.3 (D-153) the debug menu calls them (debug/render_test.cpp implements
     // debug::Tools over them); the Select chords of steps 5.1 to 5.4 are gone. Nothing here runs unless debug mode is on.
     void DebugJumpToFloor(int floor);

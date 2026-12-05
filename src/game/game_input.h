@@ -10,8 +10,10 @@
 //   KeyDown(42)         sprint: L, or L3 on a PS TV
 //   MouseDown(1)        interact: R or Cross (held)
 //   KeyHit(1) Esc       pause: Start went down since the previous tick
-//   KeyDown(12), (13)   - and = in the pause screen: D-pad left and right (held)
-//   KeyDown(57) Space   quit in the pause screen: the system's enter button (D-123)
+//   KeyDown(12), (13)   - and = in the pause screen: D-pad left and right (held). UNUSED since M6 step 6.5 (D-152): the look
+//                       sensitivity is a Settings row; the fields stay for tests/test_stick.py (docs/TODO.md)
+//   KeyDown(57) Space   the enter button (D-123): the intro's "SCP done" screen, the death screen's quit, the intro skip
+//                       (D-152). Not the pause screen's quit any more: that is the pause menu's Quit item
 //   MouseXSpeed/YSpeed  the right stick (look): -1..1 after the dead zone, y positive = down; Run turns it into a
 //   virtual
 //                       mouse speed (game/player_rules.h LookStickToMouseSpeed)
