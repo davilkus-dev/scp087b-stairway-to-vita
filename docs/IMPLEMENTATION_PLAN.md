@@ -658,7 +658,7 @@ sections** option in Settings for players who already finished the PC version. (
 | Group | Setting | Values | Original |
 |---|---|---|---|
 | Display | Brightness (game lighting) | 10–150 | `brightness`, launcher + pause |
-| Display | Display gamma | 0.8–1.6, step 0.05 (calibration screen) | new |
+| Display | Display gamma | 0.8–1.6, step 0.05; slider in Settings from 6.5 (D-148), calibration screen post-port | new |
 | Display | Mode | Performance 60 fps / Battery saver 30 fps (§3) | `framelimit` 60/30 |
 | Controls | Look sensitivity | Original range (pause `-`/`=` steps) | `sensitivity` |
 | Controls | Invert look Y | on/off | `invert mouse y` |
@@ -720,8 +720,7 @@ allowed on that floor; otherwise it continues as the original would. Audio pause
   file and, where it exists, the Russian override. The game asks for logical ids only.
 - **Strings:** one UTF-8 table per language (`strings/en.txt`, `strings/ru.txt`) compiled into
   the packs; a check fails the build if a key is missing in either language.
-- **Menu font:** a font with Latin and Cyrillic (e.g. an OFL font chosen with the menu design),
-  baked at two sizes.
+- **Menu font:** Liberation Mono (Latin and Cyrillic, OFL; D-148 item 2), baked at two sizes.
 
 Decision D-106 (ship the Russian content) is answered by this plan: one build, both languages.
 (P-07, approved 2026-12-01, D-106)
@@ -780,7 +779,7 @@ All ported 1:1 from `game.bb`; line ranges in [SOURCE_MAP.md](SOURCE_MAP.md). **
 
 ## 19. Save data
 
-Stored through the system save data API (D-114) in the app's save data directory (mounted as
+Settings and progress are both stored through the system save data API (D-114, D-148; no settings file) in the app's save data directory (mounted as
 `savedata0:`), so it appears in the system's save data manager and is copied by the system's
 backup tools. Settings and progress only — the original has no mid-run saves (death and Quit
 regenerate the map), and the port keeps it that way.
@@ -981,11 +980,11 @@ the Vita before it is merged. Steps of the same wave run in parallel; a wave sta
 
 | Wave | Step | Content |
 |---|---|---|
-| 1 | 6.1 | App flow and UI toolkit: the app states (boot, main menu, loading, intro, run, pause, death, credits) and their transitions (the pause screen's Quit and the end of the credits go to the menu); one menu toolkit (list, button, toggle, slider, confirmation dialog, button-prompt icons, D-pad/left-stick navigation, the system's enter button, optional touch in menus only, D-113); the menu font (Latin + Cyrillic, two sizes); menu strings through the EN/RU string table with a build check for missing keys; a placeholder menu that proves the flow. |
-| 1 | 6.2 | Save data (D-114, §19): the system save data API in the platform layer, A/B slots with CRC, the fixed versioned layout, write on change only, defaults plus one system dialog on a damaged or missing save; 5.4's progress hook (sections unlocked, endings and intro seen). No UI. |
-| 2 | 6.3 | Debug menu (D-146): hidden by default, a four-button combination opens it and a two-button one hides it (proposed to the owner, clear of PSVShell); overlays and modes (noclip, floor/seed/section, event force and milestones, enemy spawner, test views) replace the Select chords and the always-on debug text; fix the skinning view placing models in walls. |
+| 1 | 6.1 | App flow and UI toolkit: the app states (boot, main menu, loading, intro, run, pause, death, credits) and their transitions (the pause screen's Quit and the end of the credits go to the menu); one menu toolkit (list, button, toggle, slider, confirmation dialog, button-prompt icons, D-pad/left-stick navigation, the system's enter button, optional touch in menus only, D-113); the menu font (Latin + Cyrillic, two sizes); menu strings through the EN/RU string table with a build check for missing keys; a placeholder menu that proves the flow. D-148: Liberation Mono, generated button symbols, touch built in (buttons alone always enough). |
+| 1 | 6.2 | Save data (D-114, §19): the system save data API in the platform layer, A/B slots with CRC, the fixed versioned layout, write on change only, defaults plus one system dialog on a damaged or missing save; 5.4's progress hook (sections unlocked, endings and intro seen); settings live in the same payload and `options.ini` is retired (D-148 item 1). No UI. |
+| 2 | 6.3 | Debug menu (D-146): hidden by default, a four-button combination opens it and a two-button one hides it (proposed to the owner, clear of PSVShell); overlays and modes (noclip, floor/seed/section, event force and milestones, enemy spawner, test views) replace the Select chords and the always-on debug text; fix the skinning view placing models in walls. The owner picks the combinations before merge (D-148 item 5). |
 | 2 | 6.4 | Main menu and section selector (§15.1-15.2): Play, Multiplayer (disabled, D-104), Settings, Credits/licences, Manual (system e-manual); placeholder art and music until the owner's; locked sections as "???" from the progress, Play -> loading -> intro (upper) -> run. |
-| 2 | 6.5 | Settings and the pause menu (§15.3-15.4): every row applied at once and saved; language shown disabled in the pause screen; pause menu Resume / Settings / Controls / Quit to menu (confirm); the intro skip by holding OR pressing three times (§15.5). |
+| 2 | 6.5 | Settings and the pause menu (§15.3-15.4): every row applied at once and saved; language shown disabled in the pause screen; pause menu Resume / Settings / Controls / Quit to menu (confirm); the intro skip by holding OR pressing three times (§15.5); the display gamma slider (D-148 item 6). |
 | 3 | 6.6 | Language switch and the boot sequence (§16, TODO "Boot sequence"): automatic language, switch from the main menu (strings, menu images, `ru.pak`, the sound bank: the Russian intro voice, radio and ambients); first image under 1 s, prerequisite checks with system dialogs, splashes (Davilkus Games, the credits card), loading progress, suspend-safe at every step; first-playthrough control hints (D-105). |
 
 Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.

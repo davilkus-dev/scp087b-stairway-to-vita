@@ -926,7 +926,8 @@ behaviours depend on it.
 - Display 960×544. CPU: quad-core ARM Cortex-A9 (default 333 MHz, up to 444 MHz with
   `scePowerSetArmClockFrequency`). GPU: PowerVR SGX543MP4+ driven through GXM.
   512 MB main RAM, 128 MB video RAM (CDRAM). Measure real limits on hardware; record in D-108.
-- `app0:` (the installed package) is read-only. Writable data goes to `ux0:data/DAVG00087/`.
+- `app0:` (the installed package) is read-only. Settings and progress go through the system save data API (D-148);
+  logs and developer files go to `ux0:data/DAVG00087/`.
 - File systems are case-insensitive, but keep all runtime paths lowercase and space-free anyway.
 - No system TTF rendering, no mouse/keyboard on a stock console.
 - Shaders: precompiled binaries baked by `tools/shader_baker/` and loaded with

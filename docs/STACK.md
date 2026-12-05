@@ -22,7 +22,7 @@ long-term target. SCP-087-B is the first game on it.
 | Textures | DXT1 (opaque) / DXT5 (alpha), converted offline | D-107 |
 | Meshes / animation | Own binary format, converted offline | D-107 |
 | Engine behaviour | Ported from Blitz3D source (collisions, animation, math, RNG) | D-012 |
-| Settings / saves | Files in `ux0:data/DAVG00087/` | D-014 |
+| Settings / saves | System save data API (saved-data manager, backups); logs in `ux0:data/DAVG00087/` | D-014, D-114, D-148 |
 | Testing | Vita3K emulator day to day, hardware for acceptance | D-111 |
 | Deployment | VitaShell USB (`deploy.sh`), or install the VPK in Vita3K | D-003, D-111 |
 

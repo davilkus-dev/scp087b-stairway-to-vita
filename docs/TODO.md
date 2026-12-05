@@ -49,6 +49,9 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 8. **Throughout:** suspend and resume (PS button, sleep) pause the game and audio and resume
    cleanly at any boot step; the screen does not dim during splashes and loading.
 
+**Before step 6.6 (D-148 item 7):** the maintainer asks the owner for the splash wording, the credits card text and the
+menu placeholders.
+
 Targets to measure on hardware and record in D-108: time to first image, time to main menu
 (cold and warm start), peak memory during boot.
 
@@ -73,7 +76,7 @@ The original game sets brightness in its Windows launcher and while paused; on a
 matters. Plan: a production-style display-gamma calibration screen on the first launch, for a console feel:
 a gamma slider with three example images of the Smiler (the face with red teeth; which original texture or
 render to use is to be decided), "adjust until the left image is barely visible" in the active language.
-Reachable again from the Settings menu, stored with the settings (D-014); it sets the display gamma of
+Reachable again from the Settings menu, stored with the settings (D-148); it sets the display gamma of
 `post_final` (D-137), never the original Brightness (AmbientLight, gameplay). Not implemented yet.
 
 ## Launch error C1-2755-9 after reinstall (2026-12-02, dev only so far)

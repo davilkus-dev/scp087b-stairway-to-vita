@@ -81,6 +81,9 @@ Test `DAVG00091`.
   branch, never taken in solo (ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the game.
 - M6 wave 2 runs three workers in parallel: let 6.1 fix the shared interfaces (screen registry, settings keys) so 6.3-6.5
   add their own files and collide only in `CMakeLists.txt`; a combined test build of a wave (as 5.3 + 5.4) saves Vita rounds.
+- **M6 groundwork settled 2026-12-05 (D-148):** settings and progress in the system save data (D-014/D-114 corrected),
+  Liberation Mono menu font, generated button symbols, touch in the menu toolkit, debug combos picked by the owner at 6.3,
+  gamma slider in 6.5. **Before 6.6, ask the owner** for the splash wording, credits card and menu placeholders.
 - `docs/DECISIONS.md` ends with "Inconsistencies to settle" (stale lines found 2026-12-04): clear them when you touch an entry.
 
 ## Licensing (public repository, CC BY-SA 4.0)
