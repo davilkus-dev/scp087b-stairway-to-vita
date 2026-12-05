@@ -128,6 +128,11 @@ class SettingsScreen : public ui::Screen {
         }
 
         page_.AddButton("ui.back", [this]() { Leave(); });
+        // The owner's addition (step 6.3's combination, D-153): a dim line, smallest menu font, not a row that can be
+        // selected, at the very end of the list (below Back) telling players who want or need it how to open and close
+        // the debug menu. Shown in both places the page is reached from: the pause menu's Settings is where a player in
+        // a run looks.
+        page_.AddLabel("ui.settings.debug");
         page_.UseDefaultPrompts(true);
     }
 

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status (M6 step 6.1, D-150 proposed; built, not yet run on the Vita):** the game boots into a placeholder main menu (Play, a disabled
+**Status (M6 step 6.4, D-151 proposed; built, not yet run on the Vita):** the main menu is real (Play opens the section selector, with unreached sections as "???"; the credits and licences scroll; the manual screen points at the LiveArea), see "The main menu screens" below. **Step 6.1 (D-150 accepted)**: the game boots into a placeholder main menu (Play, a disabled
 Multiplayer, Settings, Credits, Manual); Play goes through the loading screen and the intro into the run, and the pause screen's quit, the
 death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)).
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
@@ -1072,13 +1072,19 @@ display gamma does not touch it (D-137 item 4). Nothing allocates per frame: the
    different placeholders, and on a character the menu font does not bake.
 4. **Open it** from another screen with `stack_->Push("my_screen")`, or from the app with `Services` (add a method to `app/services.h` and
    implement it in `AppFlow::Impl` for anything only the app can do, such as starting a run).
-5. **Replacing a placeholder**: delete its file and its line in `CMakeLists.txt` and register the same id (`main_menu`, `settings`, `credits`,
-   `manual`). The id `main_menu` is the root the app opens whenever it enters the menu. Two registrations of one id stop the app at boot (and
+5. **Replacing a placeholder**: delete its file and its line in `CMakeLists.txt` and register the same id (`main_menu`, `credits` and `manual` were replaced by step 6.4; `settings` is
+   still the toolkit's test page until 6.5). The id `main_menu` is the root the app opens whenever it enters the menu. Two registrations of one id stop the app at boot (and
    `tests/test_ui_screens.py` at build time).
 6. **Values** come from outside: take a getter and a setter (or a pointer) for each, never keep a copy. A language switch needs nothing: keys are looked up each frame.
 7. **Draw over the world** (the pause menu of step 6.5): override `Opaque()` to return false; the host calls the layer's draw hook after the world's
    overlay in every frame. The state change that makes the layer hide the world is `AppView`/`ShowsWorld` (app/app_state.h): add the state there.
 8. **Check**: `tools/ci/check.sh`, then the Vita: every item, with buttons and with a tap, in both languages.
+
+### The main menu screens (step 6.4, D-151)
+
+`src/app/screens/`: `main_menu_screen.cpp` (id `main_menu`: Play, Multiplayer disabled, Settings, Credits, Manual; no Quit), `section_select_screen.cpp` (id `section_select`, pushed by Play: three rows,
+available from `core::Save().Progress()` or `Settings().unlockAllSections`; a row calls `Services::RequestPlay`), `credits_screen.cpp` (id `credits`: a custom `ui::Screen` over a title-and-prompts `Page` with no items, drawing wrapped text lines
+itself and scrolling by line with the repeated D-pad / stick steps and a finger drag) and `manual_screen.cpp` (id `manual`: text only, no system call; none is documented). The files own nothing but their screens: no state in the app flow.
 
 ### Save data and the app flow (step 6.2, D-149)
 

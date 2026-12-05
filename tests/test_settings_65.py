@@ -307,6 +307,15 @@ class SettingsRows(unittest.TestCase):
         self.assertRegex(self.screen, r'language\.hint = inGame_ \? "ui\.settings\.language\.locked"')
         self.assertRegex(self.screen, r'if \(inGame_\) \{\s*language\.enabled = false;')
 
+    def test_the_debug_menu_line_is_a_dim_label_below_back_in_both_languages(self):
+        # the owner's addition: how to open the debug menu (D-153: L + D-pad Down + Triangle + Square, off with Select + Start)
+        self.assertTrue(re.search(r'AddButton\("ui\.back".*?AddLabel\("ui\.settings\.debug"\)', self.screen, re.S))
+        for lang in ('en', 'ru'):
+            line = [l for l in read(f'assets/strings/{lang}.txt').splitlines() if l.startswith('ui.settings.debug = ')]
+            self.assertEqual(len(line), 1, lang)
+            for symbol in ('{l}', '{dpad}', '{triangle}', '{square}', '{select}', '{start}'):
+                self.assertIn(symbol, line[0], (lang, symbol))
+
     def test_leaving_commits(self):
         self.assertEqual(self.screen.count('core::Save().Commit();'), 1)    # in Leave(), reached by Back and by cancel
         self.assertIn('void OnCancel(ui::Context &) override { Leave(); }', self.screen)
