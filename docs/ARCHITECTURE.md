@@ -6,7 +6,7 @@ death screen's quit and the end of the credits come back to the menu ([App flow 
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
 the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
 order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
-a second mode of the same host, reached with a chord. Earlier steps: the VPK carries the four asset packs and the baked
+a second mode of the same host, reached from the hidden debug menu (M6 step 6.3, D-153 proposed: [The debug menu](#the-debug-menu-m6-step-63-d-153-proposed)). Earlier steps: the VPK carries the four asset packs and the baked
 shader set, the engine renders, collides, animates and plays sound (M3, M4: all passed on a Vita).
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
@@ -708,12 +708,9 @@ the player (console finding, D-142 item 5). The look stick does not use it. `mai
 Speed never scales with the tilt. The sensitivity is the original's `0.75` and its pause steps (0.01 per pass, 0.05 after a
 second of holding, 0.1 to 10); it is not saved before M6.
 
-**Debug chords** (RUN mode; the player stands still while Select is held): Select + Up / Down jump to floor -1 / +1 (Up = up the stairs, to a lower floor number; Down = deeper; `TeleportToFloor`), Select + Right / Left -10 (up) / +10 (deeper), Select + Cross restart (same section and seed policy), Select + Circle next seed preset
-(random, 1, 2, 3, 12345, 87087, 20261203) and restart, Select + Square next section (upper, lower, second) and restart, Select +
-Triangle the debug lines on / off. **L + R + Triangle** switches to the render test (TEST mode) and back. TEST mode keeps its
-chords: sign view R + Select, WALK R + Triangle, animation view L + Triangle, the 2D page L + Select, the sound page L + R + Square,
-profile switch Start, overlay Select, fly-through Up. No chord is shared: the run's need Select held, the test's use one of L or R
-with one face button, and L + R + Triangle is tested before any of them.
+**Debug tools** (since M6 step 6.3 in the hidden debug menu, [below](#the-debug-menu-m6-step-63-d-153-proposed); the Select chords of M5 and the always-on debug text are gone): floor jumps (up the stairs
+is a lower floor number, deeper a higher one; `TeleportToFloor`), restart with the chosen section and seed (random, 1, 2, 3, 12345, 87087, 20261203), the HUD debug lines, and the render test scene with
+its views.
 
 ## Enemies, glimpses, death and restart (M5 step 5.2, D-143 accepted)
 
@@ -785,15 +782,11 @@ are both caught. No site in these functions has two operands that draw random nu
 they are inputs (a model world and a hash oracle, the same function in both languages). The scene work of `RestartGame` is one call per
 piece (`FreeFloors`, `CreateMap` ...), compared as one line. The overlay's text drawing is not part of it.
 
-**Debug chords** (RUN mode, Select held; step 5.1's are unchanged): **Select + L** the next enemy preset (mental 0.013, mental 0.035, mental 0.0 still,
-173 still, 173 0.01, 173 0.035, eyekiller, clothwander, unknown, REMOVE ALL), **Select + R** spawns it 2.5 units in front of the player at the level
-of the feet through `CreateEnemy` (`CurrEnemy` is set, as the events do) or removes every enemy (**a spawned enemy kills the player when Distance2 < 0.8**, the rule the events use, e.g. 4896: nothing in `UpdateEnemies` kills and the events are steps 5.3 and 5.4; debug only, `Run::Impl::DebugTouchKills`), **Select + Start** kills the player
-(`KillTimer = max(1, KillTimer)`, the fall death's line). The debug lines (Select + Triangle) show `ENEMIES n/16`, `killtimer`, `restarts`,
+**Debug tools** (debug menu, *Enemies* page): the enemy preset (mental 0.013, mental 0.035, mental 0.0 still, 173 still, 173 0.01, 173 0.035, eyekiller, clothwander, unknown, REMOVE ALL), *Spawn* makes it 2.5 units in front of the player at the level
+of the feet through `CreateEnemy` (`CurrEnemy` is set, as the events do) or removes every enemy (**a spawned enemy kills the player when Distance2 < 0.8**, the rule the events use, e.g. 4896: nothing in `UpdateEnemies` kills and the events are steps 5.3 and 5.4; debug only, `Run::Impl::DebugTouchKills`), *Kill the player* sets
+`KillTimer = max(1, KillTimer)`, the fall death's line. The HUD debug lines overlay shows `ENEMIES n/16`, `killtimer`, `restarts`,
 the preset, and for the first six enemies the handle, position, distance, speed, animation time, turning and whether it sees the player
-(`*` = `CurrEnemy`); `DEAD` while the death screen is up. No chord collides with another: L and R alone are sprint and interact, Start alone
-the pause, none of them is read with Select held, and L + R + Triangle (the mode switch) is checked first. The final table of steps 5.1 to 5.4 is in `debug/render_test.h`
-(combined build, PR 45): the D-pad chords of 5.1 only without L or R, 5.3's Select + R + Left / Right / Up, 5.4's Select + L / R + a face button, and 5.2's
-let-go chords (L alone: preset, R alone: spawn), which act only when nothing else was pressed while the shoulder was held.
+(`*` = `CurrEnemy`); `DEAD` while the death screen is up. The table of the menu is in `debug/render_test.h`.
 
 ## The small floor events (M5 step 5.3, D-144 accepted)
 
@@ -847,11 +840,10 @@ tick, a `STATE` line every 25 ticks with the Globals, every enemy's fields, the 
 (`small_events_host.cpp`, `resources.cpp`) and the objects: inputs or one trace line each. The enemies' movement (`UpdateEnemies`, 5.2) is not run between the ticks: the script puts enemies
 and the player where the Case under test needs them.
 
-**Debug chords** (RUN mode, Select held): **Select + R + Left / Right** the previous / next of the 38 events (the HUD line `EVENT to force:` shows it), **Select + R + Up** forces it on the
+**Debug tools** (debug menu, *Events* page): *Small event* chooses one of the 38 events (the HUD line `EVENT to force:` shows it), *Force that event* forces it on the
 floor below the player and goes there: `FloorActions` / `FloorTimer` of floor PlayerFloor + 2 as CreateMap writes them, the room of floor PlayerFloor + 1 as `CreateMap` picks it for that event
 (the floors are rebuilt when the room changes: a second or so), the other event of that landing floor cleared, then `TeleportToFloor(PlayerFloor + 1)`, one flight above the event. PROCEED lives
-on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section with Select + Square). With R held the D-pad does not jump floors, so **R alone (step 5.2's
-enemy spawn) now acts when R is let go**, unless a D-pad direction was pressed while it was held. Nothing else changed: L (the preset) is as 5.2 had it. Select + L / R + face buttons stay free (step 5.4). Select + L + D-pad is PSVShell's on the owner's console, so these chords are on R. The event goes on PlayerFloor + 2, or + 3 when CreateMap gives the event only even (SPIDER, UNKNOWN, BROKENROOM, GORIGHT, BLUR, HALLWAYTRAP) or odd (TRICK3) floors; a first-area event is refused in the second area and the other way round.
+on floor 1 only (it forces floor 1). `TRICK3` and `HALLWAYTRAP` belong to the second area (start that section from the *Run* page). The event goes on PlayerFloor + 2, or + 3 when CreateMap gives the event only even (SPIDER, UNKNOWN, BROKENROOM, GORIGHT, BLUR, HALLWAYTRAP) or odd (TRICK3) floors; a first-area event is refused in the second area and the other way round.
 
 ## Set pieces, endings and intro (M5 step 5.4, D-145 accepted)
 
@@ -894,16 +886,54 @@ The interpreter assigns the type of every variable of `UpdateFloors` from its fi
 **Not provable on the host:** collisions, picks, visibility, the animation, the audio and the drawing (inputs here: a model world and hash oracles), the clock's relation to the display (tested for its arithmetic only), what `RunOverlay::DrawScreen`
 draws, the build itself.
 
-**Debug chords** (RUN mode; the player stands still while Select is held; none uses the D-pad): **Select + L + Cross** the next event preset (11 presets), **+ L + Circle** force it on the floor below the player (or its own floor: 50, 92, 126, 127, 163) with
-its room, **+ L + Square** / **+ L + Triangle** the first / second ending (floor 127 / 163), **Select + R + Cross** the next milestone of the running event (FloorTimer, e.g. 3799 and 5499), **+ R + Circle** the done screen and intro,
-**+ R + Square** the language of the pictures, **+ R + Triangle** skip the loop or intro. Step 5.1's face chords act only without L / R; 5.2's L (preset) and R (spawn) act when the shoulder is let go if nothing else was pressed meanwhile.
+**Debug tools** (debug menu, *Events* page): *Set piece* chooses one of the 11 presets, *Force that set piece* forces it on the floor below the player (or its own floor: 50, 92, 126, 127, 163) with
+its room, *Jump to ending 1 / 2* (floor 127 / 163), *Next milestone* of the running event (FloorTimer, e.g. 3799 and 5499), *Play the done screen and the intro*,
+*Pictures in Russian* (the language of the pictures), *Skip the intro or ending that runs*.
 
 **Console findings 2 (PR 45): what changed in the engine and the tools.** `FloorStack::Follow` (before every `UpdateWorld`, and the snapshot uses
 the collider's floor): the floors of the window around where the collider IS collide, so a jump of the player (the end of the elevator ride,
 `TeleportToFloor`) never lands on a hidden floor. `MeshCollider::Collide` rejects what the sweep cannot touch (the ray of the line against the box
 grown by the radius) with identical results; `CollideReference` is the old traversal for the comparison test (D-139 note). The debug force of the
-set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (Select + R + Cross) run chains
+set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (*Next milestone*) run chains
 (`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
+
+## The debug menu (M6 step 6.3, D-153 proposed)
+
+Every developer tool of M3 to M5 stays in the shipped game, hidden (D-146). **Hidden** means: no debug text is drawn, nothing extra is logged (the per-second `RENDER_TEST: stats` lines, the
+`INPUT:` line and the per-second view lines are written only while debug mode is on; the boot and error lines, the `APP:` state lines and the one-off `GAME:` lines of a run are as before), no tool
+can be reached, and the game logic is untouched. The state is not saved: every launch starts hidden.
+
+**The two combinations** (`debug/debug_combo.h`, the only place that names them; chosen by the owner on 2026-12-05): **L + D-pad Down + Triangle + Square** held together turn debug mode on and open the
+menu (with debug mode already on and the menu closed it opens it again); **Select + Start** held together turn debug mode off (only read while it is on; with it off Start is the pause and Select is not read at all).
+While debug mode is on a Start press waits 4 ticks (67 ms) to see whether Select joins it, so the "off" combination never opens the pause screen, and a press of Triangle, Square or Down waits 8 ticks (133 ms) and is dropped when two of the four buttons of the enable hold are down, so the test scene's views do not act while the hold is put together (`AppFlow::Impl::TickDebug`). They share no button; the game's controls (D-105) never use Triangle and
+Square together; the menus use the D-pad, the stick, Cross / Circle; the overlays named by the owner and found (PSVShell Select + L + Up / Down, L + R, Select + R, L + R + Start / Select, Start + Square) are avoided.
+
+**Where it lives.** `debug/debug_state.h` (plain C++): `DebugState` (enabled, menu open, overlays) and `Tools`, the interface the menu's screens call; `RenderTest::Impl` implements `Tools` over the run and the test scene;
+`app::Services::DebugApi()` hands both to the screens. `app/app_flow.cpp` (`TickDebug`, first in every tick): watches the combinations, owns a **second `ui::ScreenStack`** for the menu (so it opens over the run, where the main menu's stack is
+empty, and over the main menu), and while the menu is open **does not tick the run** (`Tools::FreezeRun`: its voices pause, as in the test scene); the picture goes through the same triple buffer (`AppView::debugMenu`, the world dimmed behind it).
+The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit draws a text that is no key as it is), so there is no string-table key to translate or check.
+
+| Page | Entries (each calls `debug::Tools`) |
+|---|---|
+| **Overlays** | HUD lines (the run's seed / floor / position / enemies / event lines; in the test scene its text), frame and tick stats, pick and audio counters, input values, performance (CDRAM and RAM free, profile, MSAA, vsync; GPU time: not available), all off |
+| **Player** | Noclip, a floor slider with *Go to that floor*, up / down 1 and 10 floors, kill the player |
+| **Run** | start section (upper, lower, second), seed (random, 1, 2, 3, 12345, 87087, 20261203), restart now |
+| **Enemies** | preset (10), spawn 2.5 ahead (or remove all), kill the player |
+| **Events** | small event (38) and force, set piece (11) and force, ending 1 / 2, next milestone, done screen and intro, pictures in Russian, skip the sequence that runs |
+| **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere) |
+| root | Close the menu, Turn debug mode off |
+
+A button that changes the world closes the menu, so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
+when there is none (the main menu, the test scene); the test views need the world on screen.
+
+**Noclip** (`Run::DebugSetNoclip`, `Run::Impl::NoclipStep`; port only, no `game.bb` line): the player's collider is given type 0 (nothing sweeps it, nothing is blocked by it), the stick or the D-pad
+(on or off, D-105) moves it along the look direction (pitch included) at 0.05 per tick, 0.25 with L held, gravity is off and `KillTimer` is held at 0 so nothing kills the flying player; the rest of the tick (enemies, floors,
+events, glimpses) runs as it does. **Leaving puts the collider back where it stood when noclip began** (a place that was valid), facing the same way, at rest, through hit_map and back as `TeleportToFloor` does; it also
+ends with a restart, the end of the run and *Turn debug mode off*.
+
+**The animation view** (`debug/anim_view.cpp`, fixed by D-146 item 2): each of the eight models takes its nominal place in the start room of floor 0 (two columns of four, 3 x 3 units: the old grid put half of them into the corridor's
+walls), is moved 0.4 clear of any wall by four sideways `LinePick`s from the height of its middle, and is stood on the floor surface by a `LinePick` straight down (the spawner's way): origin at `PickedY + 0.1`; the spider is picked too.
+Each placement is one `ANIM_VIEW:` line of boot.log.
 
 ## Save data (M6 step 6.2, D-149; plan section 19, D-114, D-148 item 1)
 

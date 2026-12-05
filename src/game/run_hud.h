@@ -46,8 +46,9 @@ struct RunHud {
     // grey of PauseTimer (`deathGrey`, the ramp 0 .. 200 and back to 100 of the loop).
     bool deathScreen = false;
     int deathGrey = 0;
-    // --- DEBUG tools of step 5.1 (debug builds and this phase; removed at release)
-    bool debugShown = true;
+    // --- DEBUG tools of step 5.1, hidden since M6 step 6.3 (D-153): the host sets `debugShown` from the debug
+    // menu's "HUD lines" overlay; with debug mode off nothing of it is drawn.
+    bool debugShown = false;
     std::int32_t seed = 0;
     bool seedForced = false;
     Section section = Section::Upper;
@@ -65,8 +66,8 @@ struct RunHud {
     // DEBUG (step 5.2): the enemies. `enemyCount` live of `enemyCapacity`; the first kHudEnemies in creation order.
     int restarts = 0;
     int enemyCount = 0, enemyCapacity = 0, enemyShown = 0;
-    const char *enemyPreset = ""; // the preset Select + R spawns (a literal of run.cpp)
-    const char *debugEvent = "";  // step 5.3: the event Select + R + Up forces (a literal of event_debug.cpp)
+    const char *enemyPreset = ""; // the preset the debug menu's spawner makes (a literal of run.cpp)
+    const char *debugEvent = "";  // step 5.3: the event the debug menu forces (a literal of event_debug.cpp)
     EnemyHud enemies[kHudEnemies];
     // The pad as the run sees it (console finding of 2026-12-03): raw bytes of both sticks, the dead-zoned values, and
     // whether the game was given a movement key.
@@ -81,7 +82,18 @@ struct RunHud {
     bool russian = false;
     int sequence = 0;
     int sequencePasses = 0;
-    const char *eventPreset = ""; // DEBUG: the preset Select + L + Cross forces (a literal of debug_events.cpp)
+    const char *eventPreset = ""; // DEBUG: the set-piece preset the debug menu forces (a literal of debug_events.cpp)
+    bool noclip = false;          // DEBUG (D-153): the free-flying camera is on
+};
+
+// DEBUG (D-153): totals since the run began that the debug overlay's "counters" line shows (the host takes the differences of
+// two readings a second apart). The collision world's picks and the audio engine's command side.
+struct RunCounters {
+    std::uint32_t picks = 0, visibilityTests = 0, pickMicros = 0; // LinePick calls, EntityVisible calls, time in both
+    std::uint32_t collisionUpdates = 0, collisions = 0;           // UpdateWorld calls, registered hits
+    bool audioActive = false;
+    std::uint32_t plays = 0, refused = 0, noSlot = 0; // play calls that reached a sound, refused commands, full slots
+    std::uint32_t activeVoices = 0, voices = 0, liveChannels = 0, queueHighWater = 0;
 };
 
 } // namespace game

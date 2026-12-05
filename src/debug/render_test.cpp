@@ -2,16 +2,21 @@
 
 #include "core/blitz_cube.h"
 #include "debug/anim_view.h"
+#include "debug/debug_combo.h"
+#include "debug/debug_overlay.h"
 #include "debug/fly_path.h"
 #include "debug/test_layout.h"
 #include "debug/walk_mode.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
+#include "engine/render/gpu_memory.h"
 #include "engine/render/painter.h"
 #include "engine/render/render_profile.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/view_cull.h"
 #include "engine/scene/vignette.h"
+#include "game/debug_events.h"
+#include "game/events/event_debug.h"
 #include "game/floor_placement.h"
 #include "game/floor_sign.h"
 #include "game/run.h"
@@ -107,7 +112,7 @@ constexpr std::uint64_t kStatsIntervalUs = 1000000; // boot.log statistics inter
 constexpr std::int32_t kSeedPresets[] = {0, 1, 2, 3, 12345, 87087, 20261203};
 constexpr unsigned kSeedPresetCount = sizeof(kSeedPresets) / sizeof(kSeedPresets[0]);
 
-// --- the sign view (M3 step 3.6; R + Select). DEBUG ONLY: the texts are not the game's (which text a floor shows,
+// --- the sign view (M3 step 3.6; debug menu). DEBUG ONLY: the texts are not the game's (which text a floor shows,
 // game.bb:2058-2096, is M5); they exercise the glyph layout: a number, one glyph, blanks inside, a trailing blank, a
 // lone blank, ten characters (wider than the canvas), 4-5 characters of random looking ASCII 33..122 (Pretext
 // has 32..122). Index 0 is the floor number + 1, as the original shows (game.bb:2107 draws the number of the floor).
@@ -206,7 +211,7 @@ struct Accumulator {
 
 } // namespace
 
-struct RenderTest::Impl {
+struct RenderTest::Impl : public Tools {
     platform::Log *log = nullptr;
     const render::ResourceSet *resources = nullptr;
     std::unique_ptr<scene::Scene> scene;
@@ -214,8 +219,8 @@ struct RenderTest::Impl {
     scene::TripleBuffer<HudState> hud;
     LogQueue logQueue;
     render::SceneRenderer renderer;
-    OverlayTest overlay; // the 2D layer test page (L + Select), M3 step 3.5
-    SoundTest sound;     // the engine audio test page (L + R + Square), M4 step 4.3
+    OverlayTest overlay; // the 2D layer test page (debug menu), M3 step 3.5
+    SoundTest sound;     // the engine audio test page (debug menu), M4 step 4.3
     audio::Engine *audioEngine = nullptr;
     render::Mesh cube;
     bool cubeBuilt = false;
@@ -230,7 +235,7 @@ struct RenderTest::Impl {
     game::FloorStack floors;
     std::unique_ptr<WalkMode>
         walk; // M4 step 4.1: the collision world and the walker (declared after `scene`: it uses it)
-    std::unique_ptr<AnimView> animView; // M4 step 4.2 (L + Triangle)
+    std::unique_ptr<AnimView> animView; // M4 step 4.2 (debug menu)
     EntityId doorEntity = kNoEntity;
     scene::ViewCull view;
     FlyPath path;
@@ -244,24 +249,27 @@ struct RenderTest::Impl {
     bool layerTakes = false; // render thread: this frame's layer fills the display
     bool quitToMenu = false; // simulation thread
     unsigned seedPreset = 0;
-    // M5 step 5.1 console finding: the D-pad directions held with Select, the last pad seen and the INPUT log
-    // countdown.
-    std::uint8_t chordPadMask = 0;
-    bool prevLHeld = false, prevRHeld = false; // edges of L and R for the chords of step 5.2 (TestInput has no bit)
-    // Step 5.4: Select + L / R + a face button. A shoulder that went down with Select held acts on its RELEASE (the
-    // enemy preset, the spawn of step 5.2), and only if no other button went down while it was held: so the face
-    // buttons can join it without the shoulder's own chord firing first.
-    bool lTouched = false, rTouched = false;
+    // M5 step 5.1 console finding: the last pad seen and the INPUT log countdown (the log line is debug mode's, D-153).
     TestInput lastInput;
     bool lastMoving = false;
     int inputLogCountdown = 0;
     game::Section runSection = game::Section::Upper;
 
+    // M6 step 6.3 (D-153): debug mode. `dbg` is written by the app flow (enabled, menuOpen, inWorld) and by the menu (overlays) on
+    // the simulation thread; the host copies what the render thread needs into the HudState (DebugHud). The tick and counter
+    // numbers are measured only while debug mode is on.
+    DebugState dbg;
+    DebugHud dbgHud;                   // the numbers of the simulation thread (published with the HUD)
+    std::uint64_t tickUsSum = 0;       // microseconds of the ticks since the last second boundary
+    std::uint32_t tickUsMax = 0, tickCount = 0;
+    std::uint64_t tickWindowStartUs = 0;
+    game::RunCounters counterPrev;     // the readings a second ago
+
     // simulation-thread state
     float posX = kStartX, posY = kStartY, posZ = kStartZ;
     float yaw = kStartYaw, pitch = kStartPitch;
     unsigned fogIndex = 0, ambientIndex = 0, zoomIndex = 0, farIndex = 0;
-    bool endingShown = false, hudShown = true;
+    bool endingShown = false;
     std::uint32_t ticks = 0;
     unsigned verticalHeld = 0;
     int playerFloor = 0;
@@ -269,7 +277,7 @@ struct RenderTest::Impl {
     std::uint32_t flyRun = 0;
     int flySpeed = 1, flyFloor = 0;
     float flyDistance = 0;
-    // the sign view (R + Select): the camera stands in front of one face of one floor's sign
+    // the sign view (debug menu): the camera stands in front of one face of one floor's sign
     bool signView = false, signWalk = false;
     unsigned signFloorIndex = 0, signFace = 0, signTextIndex = 0;
     float signDist = kSignDistStart;
@@ -294,6 +302,7 @@ struct RenderTest::Impl {
     std::uint32_t seenReconfigSeq = 0;
     bool reconfigureStarted = false;
     HudState shownHud;
+    DebugRenderNumbers renderNumbers; // M6 step 6.3: the last whole second of the render thread, for the debug overlay
 
     ~Impl() {
         overlay.Shutdown();
@@ -371,13 +380,70 @@ struct RenderTest::Impl {
     void ToggleWalk();
     void StepWalk(const TestInput &in);
     void ToggleAnimView();
-    void RequestProfileSwitch();
     // M5 step 5.1 (the run)
     bool BuildRun(bool &ok);
     void StartGameRun(const char *why);
     void EnterRunMode();
-    void EnterTestMode();
+    void SwitchToTestMode();
+    void LeaveViews();
+    void NoteTickTime(std::uint64_t us);
+    void FillDebugHud(DebugHud &out);
+    void RenderNumbersSecond(std::uint64_t nowUs);
+    void DrawDebugLayer();
+    void DrawTestOverlay();
     void TickRun(const TestInput &in);
+
+    // --- debug::Tools (M6 step 6.3, D-153): what the debug menu may ask for. Simulation thread.
+    bool RunLive() const override { return gameRun != nullptr && gameRun->Ready() && !gameRun->Idle() && runMode; }
+    bool TestMode() const override { return !runMode; }
+    void DisableDebug() override;
+    void FreezeRun(bool frozen) override {
+        if (runMode && gameRun != nullptr && gameRun->Ready()) {
+            gameRun->SetSuspended(frozen);
+        }
+    }
+    void EnterTestMode() override;
+    void LeaveTestMode() override;
+    TestView View() const override;
+    void SetView(TestView view) override;
+    bool Noclip() const override { return gameRun != nullptr && gameRun->DebugNoclip(); }
+    void SetNoclip(bool on) override;
+    int PlayerFloor() const override { return gameRun != nullptr ? gameRun->PlayerFloor() : 0; }
+    int FloorCount() const override { return game::kEndingSceneFloor; }
+    void JumpToFloor(int floor) override;
+    void Restart() override;
+    int SeedCount() const override { return static_cast<int>(kSeedPresetCount); }
+    const char *SeedName(int index) const override;
+    int Seed() const override { return static_cast<int>(seedPreset); }
+    void SetSeed(int index) override;
+    int SectionCount() const override { return game::kSectionCount; }
+    const char *SectionLabel(int index) const override {
+        return game::SectionName(static_cast<game::Section>(index));
+    }
+    int Section() const override { return static_cast<int>(runSection); }
+    void SetSection(int index) override;
+    int EnemyPresetCount() const override { return game::Run::DebugEnemyPresetCount(); }
+    const char *EnemyPresetName(int index) const override { return game::Run::DebugEnemyPresetNameAt(index); }
+    int EnemyPreset() const override { return gameRun != nullptr ? gameRun->DebugEnemyPreset() : 0; }
+    void SetEnemyPreset(int index) override;
+    void SpawnEnemy() override;
+    void KillPlayer() override;
+    int EventCount() const override { return game::kDebugEventCount; }
+    const char *EventName(int index) const override { return game::DebugEventAt(index).name; }
+    int Event() const override { return gameRun != nullptr ? gameRun->DebugEventIndex() : 0; }
+    void SetEvent(int index) override;
+    void ForceEvent() override;
+    int SetPieceCount() const override { return game::kEventPresetCount; }
+    const char *SetPieceName(int index) const override { return game::EventPresetAt(index).name; }
+    int SetPiece() const override { return gameRun != nullptr ? gameRun->DebugEventPreset() : 0; }
+    void SetSetPiece(int index) override;
+    void ForceSetPiece() override;
+    void JumpToEnding(int which) override;
+    void AdvanceEvent() override;
+    void PlayIntro() override;
+    bool PicturesRussian() const override { return gameRun != nullptr && gameRun->Russian(); }
+    void SetPicturesRussian(bool russian) override;
+    void SkipSequence() override;
     void LogInput(const TestInput &in, const game::GameInput &gin);
     void PublishRunHud();
     static void RunLogThunk(void *user, const char *line) { static_cast<LogQueue *>(user)->Push("%s", line); }
@@ -557,6 +623,16 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         if (!animView->Init(mental, spiderMesh, enemyTextures, *log)) {
             ok = false;
         }
+        // M6 step 6.3: the view places its models with the walker's picks (it has the collision world)
+        FloorProbe probe;
+        probe.user = walk.get();
+        probe.floorBelow = [](void *user, float x, float fromY, float z, float drop, float &hitY) {
+            return static_cast<WalkMode *>(user)->FloorBelow(x, fromY, z, drop, hitY);
+        };
+        probe.wallAhead = [](void *user, float x, float y, float z, float dx, float dz, float maxDist) {
+            return static_cast<WalkMode *>(user)->WallAhead(x, y, z, dx, dz, maxDist);
+        };
+        animView->SetProbe(probe);
     }
 
     // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
@@ -575,7 +651,7 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     ApplyCamera();
 }
 
-// --- the sign view (DEBUG ONLY, R + Select) ---------------------------------------------------------------------
+// --- the sign view (DEBUG ONLY, debug menu) ---------------------------------------------------------------------
 
 // The camera is put on the normal of the chosen face of the sign's cube, `signDist` away from its centre, looking at
 // the centre (PlaceSign is the centre, game.bb:2113-2117; the cube is not rotated). Blitz forward = (-sin yaw cos
@@ -716,7 +792,10 @@ void RenderTest::Impl::CullAndPublish() {
     h.ambient = kAmbientPresets[ambientIndex].name;
     h.place = endingShown ? "endingScene (floor 200)" : "floors 0..60";
     h.ambientPacked = scene->Ambient();
-    h.visible = hudShown;
+    // The test scene's text: the "HUD lines" overlay while debug mode is on, and always when there is no run to go back to (the run
+    // could not be built: this scene is all there is, and its text is how that is diagnosed).
+    h.visible = (dbg.enabled && dbg.overlays.hudLines) || gameRun == nullptr || !gameRun->Ready();
+    FillDebugHud(h.dbg);
     h.overlay = overlay.State();
     h.sound = sound.Hud();
     h.ticks = ticks;
@@ -838,7 +917,7 @@ void RenderTest::Impl::StepFreeCamera(const TestInput &in) {
     }
 }
 
-// --- WALK mode (DEBUG ONLY, R + Triangle, M4 step 4.1) -----------------------------------------------------------
+// --- WALK mode (DEBUG ONLY, debug menu, M4 step 4.1) -----------------------------------------------------------
 
 int FloorOfEntity(void *user, EntityId e) {
     const game::FloorStack &stack = *static_cast<const game::FloorStack *>(user);
@@ -911,7 +990,7 @@ void RenderTest::Impl::StepWalk(const TestInput &in) {
     ApplyCamera();
 }
 
-// --- the animation view (DEBUG ONLY, L + Triangle, M4 step 4.2) --------------------------------------------------
+// --- the animation view (DEBUG ONLY, debug menu, M4 step 4.2) --------------------------------------------------
 
 void RenderTest::Impl::ToggleAnimView() {
     AnimViewPose pose;
@@ -924,7 +1003,7 @@ void RenderTest::Impl::ToggleAnimView() {
         animView->Leave(pose);
         logQueue.Push("ANIM_VIEW: left");
     } else {
-        animView->Enter(pose);
+        animView->Enter(pose, logQueue);
         logQueue.Push("ANIM_VIEW: entered, camera %.2f %.2f %.2f yaw %.0f pitch %.0f", static_cast<double>(pose.x),
                       static_cast<double>(pose.y), static_cast<double>(pose.z), static_cast<double>(pose.yaw),
                       static_cast<double>(pose.pitch));
@@ -937,20 +1016,258 @@ void RenderTest::Impl::ToggleAnimView() {
     ApplyCamera();
 }
 
-// Start: the D-108 profile switch (the same request the other modes make).
-void RenderTest::Impl::RequestProfileSwitch() {
-    if (switchBusy.load(std::memory_order_acquire)) {
+// --- M6 step 6.3 (D-153): debug::Tools, the host's side of the debug menu. Each call is what a chord of steps 5.1 to 5.4 did, with the
+// same effect; the run tools work only while the run is the mode (RunLive), the test views only while the test scene is.
+
+void RenderTest::Impl::EnterTestMode() {
+    if (!runMode) {
         return;
     }
-    const int current = appliedProfile.load(std::memory_order_acquire);
-    const int next = current == static_cast<int>(platform::ClockProfile::Performance)
-                         ? static_cast<int>(platform::ClockProfile::BatterySaver)
-                         : static_cast<int>(platform::ClockProfile::Performance);
-    switchBusy.store(true, std::memory_order_release);
-    clockRequest.store(next, std::memory_order_release);
-    logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
-                  platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
-                  platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
+    SwitchToTestMode();
+    dbg.overlays.hudLines = true; // the views are their text: it is on while the test scene is up
+}
+
+void RenderTest::Impl::LeaveTestMode() {
+    if (runMode || gameRun == nullptr || !gameRun->Ready()) {
+        return; // no run to go back to (it could not be built): the test scene stays
+    }
+    LeaveViews();
+    EnterRunMode();
+    if (dbg.menuOpen) {
+        gameRun->SetSuspended(true); // the menu is still open: the run waits (the app flow lets it go when the menu closes)
+    }
+}
+
+// Whatever view is on is left (the free camera is not a view).
+void RenderTest::Impl::LeaveViews() {
+    if (flyState == FlyState::Running) {
+        StopFly(FlyState::Cancelled);
+    }
+    if (signView) {
+        LeaveSignView();
+    }
+    if (walk->Active()) {
+        ToggleWalk();
+    }
+    if (animView->Active()) {
+        ToggleAnimView();
+    }
+    if (overlay.SetOpen(false, logQueue)) {
+        scene->UpdateBlur(0.0f); // dreamfilter.bb UpdateBlur(0) once: the history is no longer drawn
+    }
+    sound.SetOpen(false, logQueue);
+}
+
+TestView RenderTest::Impl::View() const {
+    if (signView) {
+        return TestView::SignView;
+    }
+    if (walk->Active()) {
+        return TestView::Walk;
+    }
+    if (animView->Active()) {
+        return TestView::Animation;
+    }
+    if (overlay.State().open) {
+        return TestView::Page2D;
+    }
+    if (sound.Open()) {
+        return TestView::SoundPage;
+    }
+    return TestView::Free;
+}
+
+void RenderTest::Impl::SetView(TestView view) {
+    if (runMode) {
+        return;
+    }
+    LeaveViews();
+    switch (view) {
+    case TestView::Free:
+        break;
+    case TestView::SignView:
+        EnterSignView();
+        break;
+    case TestView::Walk:
+        ToggleWalk();
+        break;
+    case TestView::Animation:
+        ToggleAnimView();
+        break;
+    case TestView::Page2D:
+        overlay.SetOpen(true, logQueue);
+        break;
+    case TestView::SoundPage:
+        sound.SetOpen(true, logQueue);
+        break;
+    }
+    logQueue.Push("DEBUG: test view %d", static_cast<int>(View()));
+}
+
+void RenderTest::Impl::SetNoclip(bool on) {
+    if (RunLive()) {
+        gameRun->DebugSetNoclip(on);
+    }
+}
+
+void RenderTest::Impl::JumpToFloor(int floor) {
+    if (RunLive()) {
+        gameRun->DebugJumpToFloor(floor);
+    }
+}
+
+void RenderTest::Impl::Restart() {
+    if (RunLive()) {
+        StartGameRun("debug restart");
+    }
+}
+
+const char *RenderTest::Impl::SeedName(int index) const {
+    static const char *const kNames[kSeedPresetCount] = {"random (MilliSecs)", "1", "2", "3", "12345", "87087", "20261203"};
+    return kNames[static_cast<unsigned>(index) % kSeedPresetCount];
+}
+
+void RenderTest::Impl::SetSeed(int index) {
+    seedPreset = static_cast<unsigned>(index) % kSeedPresetCount;
+}
+
+void RenderTest::Impl::SetSection(int index) {
+    runSection = static_cast<game::Section>(((index % game::kSectionCount) + game::kSectionCount) % game::kSectionCount);
+}
+
+void RenderTest::Impl::SetEnemyPreset(int index) {
+    if (gameRun != nullptr) {
+        gameRun->DebugSetEnemyPreset(index);
+    }
+}
+
+void RenderTest::Impl::SpawnEnemy() {
+    if (RunLive()) {
+        gameRun->DebugSpawnEnemy();
+    }
+}
+
+void RenderTest::Impl::KillPlayer() {
+    if (RunLive()) {
+        gameRun->DebugKill();
+    }
+}
+
+void RenderTest::Impl::SetEvent(int index) {
+    if (gameRun != nullptr) {
+        gameRun->DebugSetEvent(index);
+    }
+}
+
+void RenderTest::Impl::ForceEvent() {
+    if (RunLive()) {
+        gameRun->DebugForceEvent();
+    }
+}
+
+void RenderTest::Impl::SetSetPiece(int index) {
+    if (gameRun != nullptr) {
+        gameRun->DebugSetEventPreset(index);
+    }
+}
+
+void RenderTest::Impl::ForceSetPiece() {
+    if (RunLive()) {
+        gameRun->DebugForceSetPiece();
+    }
+}
+
+void RenderTest::Impl::JumpToEnding(int which) {
+    if (RunLive()) {
+        gameRun->DebugJumpToEnding(which);
+    }
+}
+
+void RenderTest::Impl::AdvanceEvent() {
+    if (RunLive()) {
+        gameRun->DebugAdvanceEvent();
+    }
+}
+
+void RenderTest::Impl::PlayIntro() {
+    if (RunLive()) {
+        gameRun->DebugPlayIntro();
+    }
+}
+
+void RenderTest::Impl::SetPicturesRussian(bool russian) {
+    if (gameRun != nullptr) {
+        gameRun->SetRussian(russian);
+        logQueue.Push("GAME: debug language of the intro pictures: %s (the voice stays English until M6 step 6.6)",
+                      russian ? "ru" : "en");
+    }
+}
+
+void RenderTest::Impl::SkipSequence() {
+    if (RunLive()) {
+        gameRun->DebugSkipSequence();
+    }
+}
+
+// The simulation's own numbers, once a real second: ticks per second, the time of a tick, the picks and the audio.
+void RenderTest::Impl::NoteTickTime(std::uint64_t us) {
+    const std::uint64_t now = platform::MonotonicMicros();
+    if (tickWindowStartUs == 0) {
+        tickWindowStartUs = now;
+    }
+    tickUsSum += us;
+    if (us > tickUsMax) {
+        tickUsMax = static_cast<std::uint32_t>(us);
+    }
+    ++tickCount;
+    if (now - tickWindowStartUs < 1000000) {
+        return;
+    }
+    const double seconds = static_cast<double>(now - tickWindowStartUs) / 1000000.0;
+    dbgHud.ticksPerSecond = static_cast<std::uint32_t>(static_cast<double>(tickCount) / seconds + 0.5);
+    dbgHud.tickUsAvg = static_cast<std::uint32_t>(tickUsSum / tickCount);
+    dbgHud.tickUsMax = tickUsMax;
+    if (dbg.overlays.counters && gameRun != nullptr && RunLive()) {
+        game::RunCounters cur;
+        gameRun->FillDebugCounters(cur);
+        const auto diff = [seconds](std::uint32_t a, std::uint32_t b) {
+            return a >= b ? static_cast<std::uint32_t>(static_cast<double>(a - b) / seconds + 0.5) : 0u;
+        };
+        dbgHud.picksPerSecond = diff(cur.picks, counterPrev.picks);
+        dbgHud.visibilityPerSecond = diff(cur.visibilityTests, counterPrev.visibilityTests);
+        dbgHud.pickUsPerSecond = diff(cur.pickMicros, counterPrev.pickMicros);
+        dbgHud.updatesPerSecond = diff(cur.collisionUpdates, counterPrev.collisionUpdates);
+        dbgHud.hitsPerSecond = diff(cur.collisions, counterPrev.collisions);
+        dbgHud.counters = cur;
+        counterPrev = cur;
+    }
+    tickWindowStartUs = now;
+    tickUsSum = 0;
+    tickUsMax = 0;
+    tickCount = 0;
+}
+
+// The debug mode's part of the HUD (simulation thread). With debug mode off it is empty: nothing is drawn and nothing is measured.
+void RenderTest::Impl::FillDebugHud(DebugHud &out) {
+    out = dbgHud;
+    out.enabled = dbg.enabled;
+    out.overlays = dbg.enabled ? dbg.overlays : DebugOverlays{};
+    out.testMode = !runMode;
+    out.noclip = gameRun != nullptr && gameRun->DebugNoclip();
+    out.held = HeldMask(lastInput);
+    out.rawLX = lastInput.rawLX;
+    out.rawLY = lastInput.rawLY;
+    out.rawRX = lastInput.rawRX;
+    out.rawRY = lastInput.rawRY;
+    out.leftX = lastInput.moveX;
+    out.leftY = lastInput.moveY;
+    out.rightX = lastInput.lookX;
+    out.rightY = lastInput.lookY;
+    out.updateWorldEveryNth = render::SettingsFor(static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire)))
+                                  .updateWorldEveryNthTick;
+    if (!dbg.enabled) {
+        out = DebugHud{};
+    }
 }
 
 // --- M5 step 5.1: the game's run
@@ -975,7 +1292,7 @@ bool RenderTest::Impl::BuildRun(bool &ok) {
 }
 
 // Starts a run of the chosen section with the chosen seed (index 0 of the presets is `SeedRnd MilliSecs()`), on the
-// calling thread (the main thread at boot, the simulation thread for the chords).
+// calling thread (the main thread at boot, the simulation thread for the debug menu's restart).
 void RenderTest::Impl::StartGameRun(const char *why) {
     const std::int32_t preset = kSeedPresets[seedPreset];
     const bool forced = preset != 0;
@@ -991,23 +1308,28 @@ void RenderTest::Impl::EnterRunMode() {
     const auto profile = static_cast<platform::ClockProfile>(appliedProfile.load(std::memory_order_acquire));
     gameRun->SetUpdateWorldEveryNthTick(render::SettingsFor(profile).updateWorldEveryNthTick);
     gameRun->SetSuspended(false);
-    logQueue.Push("MODE: run (L+R+Triangle: render test)");
+    logQueue.Push("MODE: run");
 }
 
-void RenderTest::Impl::EnterTestMode() {
+void RenderTest::Impl::SwitchToTestMode() {
     runMode = false;
     gameRun->SetSuspended(true); // the voices of the run wait
-    logQueue.Push("MODE: render test (L+R+Triangle: back to the run)");
+    logQueue.Push("MODE: render test (debug menu: Test views)");
     CullAndPublish();
 }
 
-// One tick of the RUN mode: the debug chords (Select held), then the game's own tick.
+// One tick of the RUN mode: the game's own tick (M6 step 6.3: the debug chords are gone; the debug menu is the app flow's, and
+// while it is open the game does not tick at all).
 // Console finding of 2026-12-03: the raw sticks, the dead-zoned left magnitude and whether the game got a movement key,
 // once at the start of a run (the countdown is 0) and every 10 s, so that a run that walks by itself shows its rest
-// values.
+// values. Since M6 step 6.3 the line is written only while debug mode is on (D-153); the values are always kept for the HUD.
 void RenderTest::Impl::LogInput(const TestInput &in, const game::GameInput &gin) {
     lastInput = in;
     lastMoving = gin.forward || gin.back || gin.left || gin.right;
+    if (!dbg.enabled) {
+        inputLogCountdown = 0; // the first line after debug mode is switched on comes at once
+        return;
+    }
     if (inputLogCountdown > 0) {
         --inputLogCountdown;
         return;
@@ -1020,138 +1342,16 @@ void RenderTest::Impl::LogInput(const TestInput &in, const game::GameInput &gin)
 }
 
 void RenderTest::Impl::TickRun(const TestInput &in) {
-    if ((in.pressed & kButtonTriangle) != 0 && in.lHeld && in.rHeld) {
-        EnterTestMode();
-        return;
-    }
-    game::GameInput gin = in.game;
-    const bool selectHeld = (in.held & kButtonSelect) != 0;
-    // The D-pad is also the chords' key: a direction held with Select stays off until it is released (game_input.h).
-    game::ApplyChordMask(gin, chordPadMask, selectHeld);
+    const game::GameInput &gin = in.game;
     LogInput(in, gin);
-    if (selectHeld) {
-        // Select is the modifier of the debug tools: the player stands still and the buttons belong to the chords.
-        gin.sprint = gin.interact = gin.pauseHit = false;
-        // Floor numbers grow downwards (floor 0 is the top): Up goes up the stairs (a lower number), Down goes deeper.
-        int delta = 0;
-        if ((in.pressed & kButtonUp) != 0) {
-            delta = -1;
-        }
-        if ((in.pressed & kButtonDown) != 0) {
-            delta = 1;
-        }
-        if ((in.pressed & kButtonRight) != 0) {
-            delta = 10; // deeper
-        }
-        if ((in.pressed & kButtonLeft) != 0) {
-            delta = -10; // up
-        }
-        // Step 5.3 (the combined build keeps its chords as they are): with R held the D-pad belongs to the event chords
-        // (Left / Right choose the event, Up forces it on the floor below the player and goes there) and does not jump
-        // floors.
-        if (in.rHeld) {
-            if ((in.pressed & kButtonRight) != 0) {
-                gameRun->DebugNextEvent(1);
-            }
-            if ((in.pressed & kButtonLeft) != 0) {
-                gameRun->DebugNextEvent(-1);
-            }
-            if ((in.pressed & kButtonUp) != 0) {
-                gameRun->DebugForceEvent();
-            }
-            delta = 0;
-        }
-        // The D-pad floor jumps are step 5.1's chords: only without L or R (Select + L + Up / Down is also the PSVShell
-        // overlay's key on the owner's console).
-        if (in.lHeld) {
-            delta = 0;
-        }
-        if (delta != 0) {
-            gameRun->DebugJumpToFloor(gameRun->PlayerFloor() + delta);
-        }
-        // The face buttons alone are step 5.1's chords; with L or R they are step 5.4's (below).
-        const bool shoulder = in.lHeld || in.rHeld;
-        const std::uint32_t faces = kButtonCross | kButtonCircle | kButtonSquare | kButtonTriangle;
-        if (!shoulder) {
-            if ((in.pressed & kButtonCross) != 0) {
-                StartGameRun("debug restart");
-            }
-            if ((in.pressed & kButtonCircle) != 0) {
-                seedPreset = (seedPreset + 1) % kSeedPresetCount;
-                StartGameRun("debug seed");
-            }
-            if ((in.pressed & kButtonSquare) != 0) {
-                runSection = static_cast<game::Section>((static_cast<int>(runSection) + 1) % game::kSectionCount);
-                StartGameRun("debug section");
-            }
-            if ((in.pressed & kButtonTriangle) != 0) {
-                gameRun->DebugSetHudShown(!gameRun->DebugHudShown());
-            }
-        }
-        // Step 5.4: Select + L + a face button: the events of the set pieces (the next preset, force it on the floor
-        // below with its room, the first and the second ending); Select + R + a face button: the next milestone of the
-        // running event, the "SCP done" screen and the intro, the language of the pictures, skip what blocks. (L + R
-        // together with Triangle is the mode switch above.)
-        if (in.lHeld && !in.rHeld) {
-            if ((in.pressed & kButtonCross) != 0) {
-                gameRun->DebugNextEventPreset();
-            }
-            if ((in.pressed & kButtonCircle) != 0) {
-                gameRun->DebugForceSetPiece();
-            }
-            if ((in.pressed & kButtonSquare) != 0) {
-                gameRun->DebugJumpToEnding(1);
-            }
-            if ((in.pressed & kButtonTriangle) != 0) {
-                gameRun->DebugJumpToEnding(2);
-            }
-        }
-        if (in.rHeld && !in.lHeld) {
-            if ((in.pressed & kButtonCross) != 0) {
-                gameRun->DebugAdvanceEvent();
-            }
-            if ((in.pressed & kButtonCircle) != 0) {
-                gameRun->DebugPlayIntro();
-            }
-            if ((in.pressed & kButtonSquare) != 0) {
-                gameRun->DebugToggleLanguage();
-            }
-            if ((in.pressed & kButtonTriangle) != 0) {
-                gameRun->DebugSkipSequence();
-            }
-        }
-        // Step 5.2: Select + L the next enemy preset, Select + R spawn it, Select + Start kill the player. Since
-        // step 5.4 they act when the shoulder is let go, if nothing else was pressed while it was held. (L + R together
-        // with Triangle is the mode switch above, and Start alone is the pause; neither is read with Select held.)
-        if (in.lHeld &&
-            ((in.pressed & (faces | kButtonStart | kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0 ||
-             in.rHeld)) {
-            lTouched = true;
-        }
-        if (in.rHeld &&
-            ((in.pressed & (faces | kButtonStart | kButtonUp | kButtonDown | kButtonLeft | kButtonRight)) != 0 ||
-             in.lHeld)) {
-            rTouched = true;
-        }
-        if (prevLHeld && !in.lHeld && !lTouched) {
-            gameRun->DebugNextEnemyPreset();
-        }
-        if (prevRHeld && !in.rHeld && !rTouched) {
-            gameRun->DebugSpawnEnemy();
-        }
-        if ((in.pressed & kButtonStart) != 0) {
-            gameRun->DebugKill();
-        }
-    }
-    if (!in.lHeld) {
-        lTouched = false;
-    }
-    if (!in.rHeld) {
-        rTouched = false;
-    }
-    prevLHeld = in.lHeld;
-    prevRHeld = in.rHeld;
+    const std::uint64_t t0 = dbg.enabled ? platform::MonotonicMicros() : 0;
     gameRun->Tick(gin);
+    if (dbg.enabled) {
+        NoteTickTime(platform::MonotonicMicros() - t0);
+    } else {
+        tickWindowStartUs = 0; // the window starts afresh when debug mode is switched on
+        tickUsSum = tickUsMax = tickCount = 0;
+    }
     if (gameRun->QuitRequested()) {
         // The pause screen's quit (game.bb:957-959), the death screen's quit (5527) and the end of the credits (4352) leave
         // the original's main loop. M6 step 6.1: the app flow decides what follows (the main menu) and ends the run
@@ -1166,6 +1366,8 @@ void RenderTest::Impl::PublishRunHud() {
     HudState &h = hud.Back();
     h.runMode = true;
     gameRun->FillHud(h.run);
+    h.run.debugShown = dbg.enabled && dbg.overlays.hudLines; // the run's own lines: only while the overlay is on (D-153)
+    FillDebugHud(h.dbg);
     h.run.rawLX = lastInput.rawLX;
     h.run.rawLY = lastInput.rawLY;
     h.run.rawRX = lastInput.rawRX;
@@ -1258,95 +1460,39 @@ void RenderTest::Tick(const TestInput &rawInput) {
         return;
     }
     ++d.ticks;
+    d.lastInput = rawInput; // the pad of this tick, for the input overlay (also in the test scene)
     if (d.runMode) { // M5 step 5.1: the game
         d.TickRun(rawInput);
         return;
     }
-    if (d.gameRun != nullptr && d.gameRun->Ready() && (rawInput.pressed & kButtonTriangle) != 0 && rawInput.lHeld &&
-        rawInput.rHeld) {
-        d.EnterRunMode(); // L + R + Triangle: back to the run (before any view takes the pad)
-        return;
-    }
-    // M4 step 4.3: the engine audio page (L + R + Square) takes the pad while it is open; `in` is what is left.
+    const std::uint64_t tickStartUs = d.dbg.enabled ? platform::MonotonicMicros() : 0; // the stats overlay's tick time
+    // M4 step 4.3: the engine audio page takes the pad while it is open; `in` is what is left.
     TestInput in = rawInput;
     d.sound.Tick(in, *d.scene, d.logQueue);
     bool changed = false;
     const char *what = nullptr;
     const bool flying = d.flyState == FlyState::Running;
 
-    // The 2D test page (L + Select, M3 step 3.5) takes the buttons while it is open; the sticks still move the camera.
+    // The 2D test page (M3 step 3.5) takes the buttons while it is open; the sticks still move the camera.
     bool callUpdateBlur = false;
     float blurPower = 0.0f;
-    const bool pageTookInput = d.overlay.Tick(in.pressed, in.lHeld, d.logQueue, callUpdateBlur, blurPower);
+    const bool pageTookInput = d.overlay.Tick(in.pressed, d.logQueue, callUpdateBlur, blurPower);
     if (callUpdateBlur) {
         d.scene->UpdateBlur(blurPower); // dreamfilter.bb UpdateBlur, once per tick
     }
-    const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? (in.pressed & kButtonStart) : in.pressed;
-    bool signToggled = false;
-    if ((pressed & kButtonTriangle) != 0 && in.rHeld && !flying && !in.lHeld && !d.signView && !d.animView->Active()) {
-        // R + Triangle: the WALK mode on / off (M4 step 4.1)
-        d.ToggleWalk();
-        signToggled = true; // nothing else this tick
-    } else if ((pressed & kButtonTriangle) != 0 && in.lHeld && !in.rHeld && !flying && !d.signView &&
-               !d.walk->Active()) {
-        // L + Triangle: the animation view on / off (M4 step 4.2)
-        d.ToggleAnimView();
-        signToggled = true; // nothing else this tick
-    } else if ((pressed & kButtonSelect) != 0 && in.rHeld && !flying && !in.lHeld && !d.walk->Active() &&
-               !d.animView->Active()) {
-        // R + Select: the sign view on / off (M3 step 3.6)
-        if (d.signView) {
-            d.LeaveSignView();
-        } else {
-            d.EnterSignView();
-        }
-        signToggled = true;
-    } else if ((pressed & kButtonSelect) != 0) {
-        d.hudShown = !d.hudShown;
-        what = "overlay";
-        changed = true;
-    }
-    if (d.signView && !signToggled) {
-        // The sign view takes the pad (but not Start, the profile switch): the camera follows the sign, not the sticks.
-        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
-            const int current = d.appliedProfile.load(std::memory_order_acquire);
-            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
-                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
-                                 : static_cast<int>(platform::ClockProfile::Performance);
-            d.switchBusy.store(true, std::memory_order_release);
-            d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
-        }
-        d.StepSignView(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart));
-    } else if (signToggled) {
-        // nothing else this tick
+    // The views are entered and left from the debug menu (SetView); the buttons below are what a view does once it is on.
+    const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? 0u : in.pressed;
+    if (d.signView) {
+        // The sign view takes the pad: the camera follows the sign, not the sticks.
+        d.StepSignView(pressed);
     } else if (d.animView->Active()) {
-        // The animation view: its buttons (anim_view.h); the sticks and L / R still move the camera, Start still
-        // switches the profile and Select hides the overlay.
-        if ((pressed & kButtonStart) != 0) {
-            d.RequestProfileSwitch();
-        }
-        d.animView->Tick(pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart), d.logQueue);
+        // The animation view: its buttons (anim_view.h); the sticks and L / R still move the camera.
+        d.animView->Tick(pressed, d.logQueue);
         d.StepFreeCamera(in);
     } else if (d.walk->Active()) {
-        // The walker takes the pad (Start still switches the profile and Select the overlay; the free camera's own
-        // buttons are off)
-        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
-            const int current = d.appliedProfile.load(std::memory_order_acquire);
-            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
-                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
-                                 : static_cast<int>(platform::ClockProfile::Performance);
-            d.switchBusy.store(true, std::memory_order_release);
-            d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
-        }
+        // The walker takes the pad (the free camera's own buttons are off)
         TestInput walkIn = in;
-        walkIn.pressed =
-            pressed & ~static_cast<std::uint32_t>(kButtonSelect | kButtonStart | kButtonTriangle | kButtonUp);
+        walkIn.pressed = pressed & ~static_cast<std::uint32_t>(kButtonTriangle | kButtonUp);
         d.StepWalk(walkIn);
     } else if ((pressed & kButtonUp) != 0) {
         if (flying) {
@@ -1355,22 +1501,9 @@ void RenderTest::Tick(const TestInput &rawInput) {
             d.StartFly(in.rHeld);
         }
     } else if (flying) {
-        // A run keeps its views: only Up (cancel) and Select are read.
+        // A run keeps its views: only Up (cancel) is read.
         d.StepFly();
     } else {
-        if ((pressed & kButtonStart) != 0 && !d.switchBusy.load(std::memory_order_acquire)) {
-            // D-108: switch the profile at once. The clocks are set from the simulation thread's loop (it owns
-            // platform.log, like resume), then the render thread changes the vsync interval and the MSAA target.
-            const int current = d.appliedProfile.load(std::memory_order_acquire);
-            const int next = current == static_cast<int>(platform::ClockProfile::Performance)
-                                 ? static_cast<int>(platform::ClockProfile::BatterySaver)
-                                 : static_cast<int>(platform::ClockProfile::Performance);
-            d.switchBusy.store(true, std::memory_order_release);
-            d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
-                            platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
-        }
         if ((pressed & kButtonCross) != 0) {
             d.fogIndex = (d.fogIndex + 1) % kFogPresetCount;
             d.ApplyFog();
@@ -1414,6 +1547,9 @@ void RenderTest::Tick(const TestInput &rawInput) {
     d.sound.EndTick(*d.scene); // RenderWorld's audio side and the end of the tick for the audio thread (M4 step 4.3)
     if (changed) {
         d.LogState(what);
+    }
+    if (d.dbg.enabled) {
+        d.NoteTickTime(platform::MonotonicMicros() - tickStartUs);
     }
 }
 
@@ -1473,8 +1609,6 @@ void RenderTest::BeginPlay(game::Section section, bool playIntro, bool russian) 
     }
     d.runSection = section;
     d.quitToMenu = false;
-    d.lTouched = d.rTouched = d.prevLHeld = d.prevRHeld = false; // the chords of the last run start again
-    d.chordPadMask = 0;
     d.EnterRunMode(); // the profile's UpdateWorld rate, the voices of the run, mode = run
     d.StartGameRun("play (main menu)");
     d.gameRun->SetRussian(russian);
@@ -1504,6 +1638,30 @@ bool RenderTest::TakeQuitToMenu() {
 
 void RenderTest::PostLog(const char *line) {
     impl_->logQueue.Push("%s", line);
+}
+
+DebugAccess RenderTest::DebugApi() {
+    return DebugAccess{impl_->dbg, *impl_};
+}
+
+void RenderTest::DebugDisable() {
+    impl_->DisableDebug();
+}
+
+void RenderTest::Impl::DisableDebug() {
+    if (gameRun != nullptr) {
+        gameRun->DebugSetNoclip(false); // the player is put back where it was
+    }
+    if (!runMode) {
+        LeaveTestMode(); // the views are left, the run goes on (no effect if the run could not be built)
+    }
+    if (dbg.menuOpen) {
+        FreezeRun(false); // the menu held the run
+    }
+    dbg.overlays = DebugOverlays{};
+    dbg.enabled = false;
+    dbg.menuOpen = false;
+    logQueue.Push("DEBUG: debug mode off");
 }
 
 // --- M6 step 6.5 (D-152)
@@ -1547,10 +1705,23 @@ void RenderTest::Impl::DrawLayeredOverlay() {
 }
 
 void RenderTest::Impl::DrawOverlay() {
-    if (shownHud.runMode) { // M5 step 5.1: the game's 2D layer and the debug lines of its tools
+    if (shownHud.runMode) { // M5 step 5.1: the game's 2D layer (and its debug lines while the overlay is on)
         runOverlay.Draw(shownHud.run);
+    } else {
+        DrawTestOverlay();
+    }
+    DrawDebugLayer();
+}
+
+// The marker and the overlays of the debug menu (debug_overlay.h): nothing at all unless debug mode is on. The sound page has the screen.
+void RenderTest::Impl::DrawDebugLayer() {
+    if (!shownHud.dbg.enabled || font == nullptr || (!shownHud.runMode && shownHud.sound.open)) {
         return;
     }
+    DrawDebugOverlay(*font, shownHud.dbg, renderNumbers, shownHud.runMode ? 0 : 1);
+}
+
+void RenderTest::Impl::DrawTestOverlay() {
     // M4 step 4.3: the engine audio page (draws nothing while it is closed; while it is open it has the screen)
     SoundTest::Draw(font, shownHud.sound);
     overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
@@ -1591,7 +1762,7 @@ void RenderTest::Impl::DrawOverlay() {
     std::snprintf(line, sizeof line, "draws %u tris %u | entities drawn %u culled frustum %u fog %u | skipped %u",
                   st.drawCalls, st.triangles, st.itemsDrawn, st.culledFrustum, st.culledFog, st.surfacesSkipped);
     put(white);
-    std::snprintf(line, sizeof line, "PROFILE (Start) %s  msaa %dx  vsync %d%s",
+    std::snprintf(line, sizeof line, "PROFILE (debug menu) %s  msaa %dx  vsync %d%s",
                   platform::ClockProfileName(shownHud.profile), renderer.Samples(), renderer.VsyncInterval(),
                   renderer.Reconfiguring() ? "  SWITCHING" : "");
     put(green);
@@ -1664,23 +1835,51 @@ void RenderTest::Impl::DrawOverlay() {
     if (shownHud.anim.active) {
         std::snprintf(
             line, sizeof line,
-            "ANIM: X pause O step [] next range Left/Right select Down texture Up spider /\\ reset L+/\\ leave");
+            "ANIM: X pause O step [] next range Left/Right select Down texture Up spider /\\ reset  (debug menu: leave)");
     } else if (shownHud.walk.active) {
         std::snprintf(
             line, sizeof line,
-            "WALK: stick move  L sprint  X respawn  O probes  [] pivot  Down pivot off  L/R floor  R+/\\ leave");
+            "WALK: stick move  L sprint  X respawn  O probes  [] pivot  Down pivot off  L/R floor  (debug menu: leave)");
     } else if (shownHud.signView) {
         std::snprintf(line, sizeof line,
-                      "SIGN VIEW: X text O fog /\\ face [] walk away L/R floor Up/Down dist R+Select leave");
+                      "SIGN VIEW: X text O fog /\\ face [] walk away L/R floor Up/Down dist  (debug menu: leave)");
     } else {
         std::snprintf(line, sizeof line,
-                      "X fog O ambient /\\ start [] place Up fly Down zoom L/R range Start profile Select hide "
-                      "R+Select signs R+/\\ walk L+/\\ anim");
+                      "X fog O ambient /\\ start [] place Up fly Down zoom L/R range  (debug menu: Test views)");
     }
     painter::DrawText(*font, line, 8, painter::kScreenHeight - step - 4, white);
 }
 
-// One line per second (D-108 evidence): the averages over the second.
+// M6 step 6.3 (D-153): the numbers of the last second for the debug overlay (render thread; only while the overlay is on).
+void RenderTest::Impl::RenderNumbersSecond(std::uint64_t nowUs) {
+    const Accumulator &a = second;
+    DebugRenderNumbers &n = renderNumbers;
+    if (a.frames == 0) {
+        return;
+    }
+    const double seconds = static_cast<double>(nowUs - windowStartUs) / 1000000.0;
+    n.valid = true;
+    n.fps = static_cast<double>(a.frames) / seconds;
+    n.frameMsAvg = a.Avg(a.sumUs) / 1000.0;
+    n.frameMsMax = static_cast<double>(a.maxUs) / 1000.0;
+    n.draws = a.Avg(a.draws);
+    n.triangles = a.Avg(a.triangles);
+    n.floorsActive = a.Avg(a.floorsActive);
+    n.floorsDrawn = a.Avg(a.floorsDrawn);
+    n.msaa = renderer.Samples();
+    n.vsyncInterval = renderer.VsyncInterval();
+    n.profile = shownHud.profile;
+    if (shownHud.dbg.overlays.perf) {
+        const render::MemorySnapshot mem = render::TakeMemorySnapshot();
+        n.memoryValid = mem.kernel.valid;
+        n.vglVram = mem.vglVram;
+        n.vglRam = mem.vglRam;
+        n.vglPhycont = mem.vglPhycont;
+        n.kernel = mem.kernel;
+    }
+}
+
+// One line per second (D-108 evidence): the averages over the second. Since M6 step 6.3 only while debug mode is on (D-153).
 void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
     const Accumulator &a = second;
     if (a.frames == 0) {
@@ -1840,7 +2039,12 @@ void RenderTest::Frame() {
     if (d.windowStartUs == 0) {
         d.windowStartUs = now;
     } else if (now - d.windowStartUs >= kStatsIntervalUs) {
-        d.LogSecond(now);
+        if (d.shownHud.dbg.enabled) { // hidden: nothing is written (the normal boot and error lines only)
+            d.RenderNumbersSecond(now);
+            d.LogSecond(now);
+        } else {
+            d.renderNumbers = DebugRenderNumbers{};
+        }
         d.windowStartUs = now;
         d.second = Accumulator{};
     }

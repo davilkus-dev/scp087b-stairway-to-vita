@@ -38,22 +38,33 @@ const char *const kTextureNames[5] = {"mental 29x", "173 21x", "eyekiller 2x", "
 constexpr unsigned kStartRange[kAnimViewInstances] = {0, 1, 2, 3, 4, 5, 6, 2};
 constexpr unsigned kStartTexture[kAnimViewInstances] = {0, 0, 3, 1, 1, 0, 4, 2};
 
-// Floor 0 (map0.x) is walkable at y = -2.0 for x -3..1, z -2..1 (measured on the converted mesh). CreateEnemy puts the
-// model's origin 0.4 below the pivot's centre, which rests 0.5 above the floor (game.bb:2024-2025, 1958): 0.1 above it.
-constexpr float kFloorY = -2.0f;
-constexpr float kEnemyY = kFloorY + 0.1f;
-constexpr float kRowX[2] = {-0.6f, 0.4f};
-constexpr float kRowZ[4] = {-1.6f, -0.8f, 0.0f, 0.8f};
+// The start room of floor 0 (map0.x, the room the game starts in): floor at y = -2.0, walls at x = -3 and x = 0 and at z = -2 and
+// z = 1, so 3 x 3 units; the corridor leaves it at x = 0 between z = -1 and z = 0. The first version of the view stood the models at
+// x = -0.6 and 0.4 and z = -1.6 .. 0.8, which put the second column and the outer rows inside the corridor's walls (console finding
+// of M5). CreateEnemy puts the model's origin 0.4 below the pivot's centre, which rests 0.5 above the floor (game.bb:2024-2025,
+// 1958): 0.1 above the floor surface.
+constexpr float kFloorY = -2.0f; // the nominal floor, used when the pick misses
+constexpr float kOriginAboveFloor = 0.1f;
+constexpr float kEnemyY = kFloorY + kOriginAboveFloor;
+// Two columns of four, the near one 1.1 from the camera (the camera stands at the room's west wall). The rows are 0.73 apart and
+// 0.4 from the side walls; the wall push below moves a model that is still too close.
+constexpr float kRowX[2] = {-1.7f, -0.8f};
+constexpr float kRowZ[4] = {-1.6f, -0.87f, -0.13f, 0.6f};
+constexpr float kClearance = 0.4f;     // how far a model's centre stays from a wall (the enemy's collider radius is 0.2)
+constexpr float kPickHeight = 0.5f;    // the wall picks run this high above the floor
+constexpr float kPickFrom = 1.0f;      // the floor pick starts this far above the nominal floor
+constexpr float kPickDrop = 3.0f;      // ... and looks this far down
 constexpr float kEnemyYaw =
     90.0f; // +Z is the model's front (UpdateEnemies points the pivot at the camera); 90 faces -X
 
 // ACT_SPIDER (game.bb:4428-4436): PositionEntity spider, EndX, FloorY - 0.95, FloorZ (0.07 above the floor that FloorY
 // is 1.02 above), RotateEntity 0, 270, 0, ScaleEntity 0.001, then TranslateEntity 0.1, 0, 0 every tick.
 constexpr float kSpiderStart[3] = {-2.2f, kFloorY + 0.07f, -0.4f};
+constexpr float kSpiderAboveFloor = 0.07f;
 constexpr float kSpiderStopX = 2.0f;
 
-// The camera: in front of the row from the start view's side, looking along +X and a little down.
-constexpr float kCameraPose[5] = {-3.0f, -0.9f, -0.4f, -90.0f, 12.0f};
+// The camera: at the room's west wall (0.2 from it), looking along +X and a little down at the two columns.
+constexpr float kCameraPose[5] = {-2.8f, -0.9f, -0.5f, -90.0f, 12.0f};
 
 } // namespace
 
@@ -85,6 +96,7 @@ bool AnimView::Init(const render::Mesh *mental, const render::Mesh *spider, cons
         log.Write("ANIM_VIEW: FAIL LoadAnimMesh of the spider\n");
         return false;
     }
+    spiderY_ = kSpiderStart[1];
     PlaceSpider();
     scene_.HideEntity(spider_);
     ready_ = true;
@@ -94,15 +106,58 @@ bool AnimView::Init(const render::Mesh *mental, const render::Mesh *spider, cons
 }
 
 void AnimView::PlaceSpider() {
-    scene_.PositionEntity(spider_, kSpiderStart[0], kSpiderStart[1], kSpiderStart[2]);
+    scene_.PositionEntity(spider_, kSpiderStart[0], spiderY_, kSpiderStart[2]);
     scene_.RotateEntity(spider_, 0.0f, 270.0f, 0.0f);
     scene_.ScaleEntity(spider_, 0.001f, 0.001f, 0.001f);
 }
 
-void AnimView::Enter(AnimViewPose &pose) {
+// Each model: its nominal place, moved clear of the walls, then stood on the floor surface. The picks look at the floors the window
+// hides too (WalkMode::MarkFloor), and the camera's place does not matter. Logged: where each ended and whether a pick missed.
+void AnimView::PlaceInstances(LogQueue &queue) {
+    const bool probed = probe_.floorBelow != nullptr && probe_.wallAhead != nullptr;
+    int missed = 0, moved = 0;
+    for (unsigned i = 0; i < kAnimViewInstances; ++i) {
+        float x = kRowX[i / 4], z = kRowZ[i % 4], y = kEnemyY;
+        float floorY = kFloorY;
+        bool hit = false, nudged = false;
+        if (probed) {
+            const float eye = kFloorY + kPickHeight;
+            static const float kDirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+            for (int pass = 0; pass < 3; ++pass) { // a corner needs a second look
+                for (const auto &d : kDirs) {
+                    const float dist = probe_.wallAhead(probe_.user, x, eye, z, d[0], d[1], kClearance);
+                    if (dist < kClearance) { // too close: back away along the pick's line
+                        x -= d[0] * (kClearance - dist);
+                        z -= d[1] * (kClearance - dist);
+                        nudged = true;
+                    }
+                }
+            }
+            hit = probe_.floorBelow(probe_.user, x, kFloorY + kPickFrom, z, kPickDrop, floorY);
+            y = (hit ? floorY : kFloorY) + kOriginAboveFloor;
+        }
+        scene_.PositionEntity(instances_[i].entity, x, y, z);
+        missed += probed && !hit ? 1 : 0;
+        moved += nudged ? 1 : 0;
+        queue.Push("ANIM_VIEW: instance %u placed at x %.2f z %.2f, origin y %.3f (floor %s %.3f%s)", i, static_cast<double>(x),
+                   static_cast<double>(z), static_cast<double>(y), hit ? "picked" : (probed ? "MISSED, nominal" : "nominal"),
+                   static_cast<double>(hit ? floorY : kFloorY), nudged ? ", moved off a wall" : "");
+    }
+    // the spider runs along z = -0.4 on the same floor
+    float sy = kFloorY;
+    spiderY_ = kSpiderStart[1];
+    if (probed && probe_.floorBelow(probe_.user, kSpiderStart[0], kFloorY + kPickFrom, kSpiderStart[2], kPickDrop, sy)) {
+        spiderY_ = sy + kSpiderAboveFloor;
+    }
+    queue.Push("ANIM_VIEW: placement done: %u instances, %d moved off a wall, %d floor picks missed, spider y %.3f", kAnimViewInstances,
+               moved, missed, static_cast<double>(spiderY_));
+}
+
+void AnimView::Enter(AnimViewPose &pose, LogQueue &queue) {
     if (!ready_ || active_) {
         return;
     }
+    PlaceInstances(queue);
     saved_ = pose;
     pose.x = kCameraPose[0];
     pose.y = kCameraPose[1];

@@ -1,6 +1,7 @@
 #pragma once
 
-// DEBUG ONLY (M3 step 3.5): the 2D layer test page over the floor scene of render_test.h. Open it with L + Select. It
+// DEBUG ONLY (M3 step 3.5): the 2D layer test page over the floor scene of render_test.h. The debug menu opens and closes it
+// (Test views, M6 step 6.3, D-153; SetOpen). It
 // shows what the game's 2D code will draw, with the original's own numbers (each line names its game.bb source): the
 // "PAUSED" and "YOU DIED" screens in Pretext, "Press ESC ..." and "Can't pause on this floor" in the HUD font, the
 // Vita prompts in the active language, an intro image, scpdone.jpg with the prompt, the loading screen, fades and
@@ -14,7 +15,7 @@
 //   Square    next text screen: none, PAUSED, YOU DIED, Can't pause
 //   Up        fade to black and back (2 s)       Down   white flash (1 s)
 //   Left / Right  language of the prompts and of the pictures: English / Russian
-//   Select    (L held) close the page
+//   (closed from the debug menu)
 //
 // The simulation thread owns OverlayTest::Tick and the state; the render thread draws a copy (OverlayState, carried
 // by render_test's HudState). Nothing is allocated while a frame is drawn.
@@ -60,7 +61,10 @@ class OverlayTest {
 
     // Simulation thread, once per tick: `pressed` are TestButton bits. Returns true if the page took the input.
     // `blurPower` is set when UpdateBlur must be called this tick.
-    bool Tick(std::uint32_t pressed, bool lHeld, LogQueue &queue, bool &callUpdateBlur, float &blurPower);
+    bool Tick(std::uint32_t pressed, LogQueue &queue, bool &callUpdateBlur, float &blurPower);
+    // Opens or closes the page (the debug menu). Everything goes back to the defaults (gamma 1.0, blur off) either way. Returns
+    // true if the blur was on and the caller must call UpdateBlur(0) once, so that the history is no longer drawn.
+    bool SetOpen(bool open, LogQueue &queue);
     const OverlayState &State() const { return state_; }
 
     // Render thread: draws the page for `state` (display bound, 2D states set by the caller). Log lines are the

@@ -109,33 +109,39 @@ class Run {
     void SetPauseTitleShown(bool shown);
     void SetPlayerSettings(int brightness, float sensitivity, bool invertLookY);
 
-    // The debug tools of step 5.1 (simulation thread).
+    // The debug tools (simulation thread). Since M6 step 6.3 (D-153) the debug menu calls them (debug/render_test.cpp implements
+    // debug::Tools over them); the Select chords of steps 5.1 to 5.4 are gone. Nothing here runs unless debug mode is on.
     void DebugJumpToFloor(int floor);
-    // Step 5.2: Select + L / R / Start of the host. The spawner makes the enemy of the current preset in front of the
-    // player (or removes every enemy); the kill is the fall death's `KillTimer = max(1, KillTimer)`.
-    void DebugNextEnemyPreset();
+    // Step 5.2: the spawner makes the enemy of the current preset in front of the player (or removes every enemy); the kill is
+    // the fall death's `KillTimer = max(1, KillTimer)`.
+    static int DebugEnemyPresetCount();
+    static const char *DebugEnemyPresetNameAt(int index);
+    int DebugEnemyPreset() const;
+    void DebugSetEnemyPreset(int index);
     void DebugSpawnEnemy();
     void DebugKill();
-    const char *DebugEnemyPresetName() const;
-    // Step 5.4 (Select + L / R + a face button, see docs/ARCHITECTURE.md "Sequences"): the next preset of the events of
-    // this step, force it on the floor below the player with its room and teleport there, jump straight to either
-    // ending, go on to the next milestone of the running event, play the "SCP done" screen and the intro, switch the
-    // language of the pictures, and skip the loop or intro that is running.
-    void DebugNextEventPreset();
+    // Step 5.4 (docs/ARCHITECTURE.md "Sequences"): the preset of the set pieces; force it on the floor below the player with its
+    // room and teleport there, jump straight to either ending, go on to the next milestone of the running event, play the
+    // "SCP done" screen and the intro, and skip the loop or intro that is running.
+    int DebugEventPreset() const;
+    void DebugSetEventPreset(int index);
     void DebugForceSetPiece();
     void DebugJumpToEnding(int which); // 1: the first area's (floor 127), 2: the second area's (floor 163)
     void DebugAdvanceEvent();
     void DebugPlayIntro();
-    void DebugToggleLanguage();
     void DebugSkipSequence();
-    const char *DebugEventPresetName() const;
-    // Step 5.3: Select + R + Left / Right choose one of the 38 small floor events, Select + R + Up forces it on the
-    // floor below the player and goes there (game/events/event_debug.h).
-    void DebugNextEvent(int step);
+    // Step 5.3: one of the 38 small floor events (game/events/event_debug.h): choose it, then force it on the floor below the
+    // player and go there.
+    int DebugEventIndex() const;
+    void DebugSetEvent(int index);
     void DebugForceEvent();
-    const char *DebugEventName() const;
-    void DebugSetHudShown(bool shown);
-    bool DebugHudShown() const;
+    // M6 step 6.3 (D-153): noclip. A free-flying camera in the real run: the player's collider follows the stick, the D-pad and the
+    // look direction with no collision and no gravity, and the player cannot die. Leaving puts the collider back where it was when
+    // noclip began (a place that was valid), at rest.
+    void DebugSetNoclip(bool on);
+    bool DebugNoclip() const;
+    // Totals since the run began, for the debug overlay's counters (the host turns them into per-second values).
+    void FillDebugCounters(RunCounters &out);
     Section CurrentSection() const;
     std::int32_t CurrentSeed() const;
     int PlayerFloor() const;

@@ -84,7 +84,7 @@ bool OverlayTest::Init(const render::ResourceSet &resources, platform::EnterButt
                                                                                 : core::kSymbolCross);
     }
     if (ok) {
-        log.Write("OVERLAY: 2D test page ready (L+Select), enter button %s; prompts en: \"%s\" ru: \"%s\"\n",
+        log.Write("OVERLAY: 2D test page ready (debug menu), enter button %s; prompts en: \"%s\" ru: \"%s\"\n",
                   platform::EnterButtonName(enterButton), Text("prompt.continue", false),
                   Text("prompt.continue", true));
     }
@@ -112,22 +112,22 @@ const char *OverlayTest::Text(const char *key, bool russian) const {
     return text != nullptr ? text : "?";
 }
 
-bool OverlayTest::Tick(std::uint32_t pressed, bool lHeld, LogQueue &queue, bool &callUpdateBlur, float &blurPower) {
+bool OverlayTest::SetOpen(bool open, LogQueue &queue) {
+    if (open == state_.open) {
+        return false;
+    }
+    const bool wasBlurred = state_.blur != 0;
+    state_ = OverlayState{}; // closing or opening: everything back to the defaults (gamma 1.0, blur off)
+    state_.open = open;
+    fadeTicks_ = fadeKind_ = 0;
+    pauseBool_ = false;
+    queue.Push("OVERLAY: 2D test page %s", open ? "opened" : "closed (blur off, gamma 1.0)");
+    return wasBlurred; // UpdateBlur(0) once, so that the history is no longer drawn
+}
+
+bool OverlayTest::Tick(std::uint32_t pressed, LogQueue &queue, bool &callUpdateBlur, float &blurPower) {
     callUpdateBlur = false;
     blurPower = 0.0f;
-    if (lHeld && (pressed & kButtonSelect) != 0) {
-        const bool wasBlurred = state_.blur != 0;
-        const bool open = !state_.open;
-        state_ = OverlayState{}; // closing or opening: everything back to the defaults (gamma 1.0, blur off)
-        state_.open = open;
-        fadeTicks_ = fadeKind_ = 0;
-        pauseBool_ = false;
-        if (wasBlurred) { // UpdateBlur(0) once, so that the history is no longer drawn
-            callUpdateBlur = true;
-        }
-        queue.Push("OVERLAY: 2D test page %s", open ? "opened" : "closed (blur off, gamma 1.0)");
-        return true;
-    }
     if (!state_.open) {
         return false;
     }
@@ -272,7 +272,7 @@ void OverlayTest::Draw(const OverlayState &s) const {
     draw2d::Color(255, 220, 90);
     int y = GraphicsHeight() - 3 * step - 4;
     std::snprintf(line, sizeof line,
-                  "2D PAGE (L+Select closes)  blur X: %.2f  gamma O: %.2f  picture /\\: %s  text []: %s",
+                  "2D PAGE (debug menu closes)  blur X: %.2f  gamma O: %.2f  picture /\\: %s  text []: %s",
                   static_cast<double>(kBlurPresets[s.blur]), static_cast<double>(kGammaPresets[s.gamma]),
                   kPictureNames[s.picture], kTextNames[s.text]);
     draw2d::Text(8, y, line);

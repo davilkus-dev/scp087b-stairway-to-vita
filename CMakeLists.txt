@@ -65,6 +65,11 @@ set(GAME_SOURCES
   src/app/screen_registry.cpp
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
+  # M6 step 6.3 (D-153): the debug menu, one file per group of pages
+  src/app/screens/debug_events_screen.cpp
+  src/app/screens/debug_menu_screen.cpp
+  src/app/screens/debug_run_screen.cpp
+  src/app/screens/debug_views_screen.cpp
   src/app/screens/main_menu_screen.cpp
   src/app/screens/manual_screen.cpp
   src/app/screens/pause_menu_screen.cpp
@@ -77,6 +82,7 @@ set(GAME_SOURCES
   src/core/save_data.cpp
   src/core/string_table.cpp
   src/debug/anim_view.cpp
+  src/debug/debug_overlay.cpp
   src/debug/fly_path.cpp
   src/debug/overlay_test.cpp
   src/debug/render_test.cpp

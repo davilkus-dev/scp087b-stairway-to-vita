@@ -23,7 +23,7 @@ enum TestButton : std::uint32_t {
 
 struct TestInput {
     std::uint32_t pressed = 0; // TestButton bits that went down since the previous tick
-    std::uint32_t held = 0;    // TestButton bits that are down now (M5 step 5.1: the chords of the game's debug tools)
+    std::uint32_t held = 0;    // TestButton bits that are down now (M6 step 6.3: the debug menu's two combinations are read from it, debug/debug_combo.h)
     // The sticks AFTER the fixed dead zone of platform/stick.h (M5 step 5.1: the debug scenes have no dead zone of
     // their own any more), -1..1, y positive = stick down.
     float moveX = 0, moveY = 0; // left stick

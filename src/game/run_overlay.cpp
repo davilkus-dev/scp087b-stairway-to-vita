@@ -255,12 +255,11 @@ void RunOverlay::Draw(const RunHud &h) const {
                       h.staminaTimer > 0.0f ? " TIRED" : "", h.introtimer, h.gameStarted ? "  started" : "",
                       h.deathScreen ? "  DEAD" : (h.killTimer > 0 ? "  DYING" : ""));
         put(255, 255, 255);
-        // step 5.2: the enemies (Select + L preset, + R spawn, + Start kill) and the death state
+        // step 5.2: the enemies (the debug menu's spawner) and the death state
         std::snprintf(line, sizeof line, "ENEMIES %d/%d  killtimer %d  restarts %d  preset: %s", h.enemyCount,
                       h.enemyCapacity, h.killTimer, h.restarts, h.enemyPreset);
         put(255, 160, 160);
-        std::snprintf(line, sizeof line, "EVENT to force: %s   (Select + R + Left / Right choose, + Up force it below)",
-                      h.debugEvent);
+        std::snprintf(line, sizeof line, "EVENT to force: %s   (debug menu)", h.debugEvent);
         put(255, 200, 120);
         for (int k = 0; k < h.enemyShown; ++k) {
             const EnemyHud &e = h.enemies[k];
@@ -270,35 +269,13 @@ void RunOverlay::Draw(const RunHud &h) const {
                           static_cast<double>(e.anim), e.dorotation ? "turns" : "fixed", e.seen ? " SEES" : "");
             put(255, 200, 200);
         }
-        // step 5.4: the event preset the chord forces and the blocking loop that runs
+        // step 5.4: the set-piece preset the debug menu forces and the blocking loop that runs
         static const char *const kSequenceNames[4] = {"-", "WHITE-OUT (4012)", "CREDITS (4294)",
                                                       "DONE SCREEN / INTRO (742)"};
-        std::snprintf(line, sizeof line, "EVENT preset: %s   sequence: %s passes %d   language %s", h.eventPreset,
-                      kSequenceNames[h.sequence & 3], h.sequencePasses, h.russian ? "ru" : "en");
+        std::snprintf(line, sizeof line, "EVENT preset: %s   sequence: %s passes %d   language %s%s", h.eventPreset,
+                      kSequenceNames[h.sequence & 3], h.sequencePasses, h.russian ? "ru" : "en",
+                      h.noclip ? "   NOCLIP" : "");
         put(200, 255, 200);
-        std::snprintf(line, sizeof line, "PAD L raw %u,%u dz %.2f,%.2f mag %.2f  R raw %u,%u dz %.2f,%.2f  moving %d",
-                      static_cast<unsigned>(h.rawLX), static_cast<unsigned>(h.rawLY), static_cast<double>(h.leftX),
-                      static_cast<double>(h.leftY), static_cast<double>(h.leftMag), static_cast<unsigned>(h.rawRX),
-                      static_cast<unsigned>(h.rawRY), static_cast<double>(h.rightX), static_cast<double>(h.rightY),
-                      h.moving ? 1 : 0);
-        put(160, 200, 255);
-        draw2d::Color(180, 180, 180);
-        std::snprintf(line, sizeof line, "Select+: Up/Down floor -1/+1 (up the stairs / deeper)  Left/Right -10/+10");
-        draw2d::Text(8, GraphicsHeight() - 2 * step - 4, line);
-        std::snprintf(line, sizeof line,
-                      "Cross restart  Circle seed  Square section  Triangle hide   L+R+Triangle render test");
-        draw2d::Text(8, GraphicsHeight() - step - 4, line);
-        std::snprintf(line, sizeof line,
-                      "L enemy preset  R spawn it 2.5 ahead (last: remove all; they kill on touch)  Start kill me");
-        draw2d::Text(8, GraphicsHeight() - 3 * step - 4, line);
-        std::snprintf(
-            line, sizeof line,
-            "+L: X next set piece  O force it below  [] ending 1  /\\ ending 2   +R: X next step  O intro  [] "
-            "language  /\\ skip");
-        draw2d::Text(8, GraphicsHeight() - 4 * step - 4, line);
-        std::snprintf(line, sizeof line,
-                      "R alone (let go) spawn   Select+R+Left/Right event -/+  +Up force it on the floor below");
-        draw2d::Text(8, GraphicsHeight() - 5 * step - 4, line);
     }
 }
 
