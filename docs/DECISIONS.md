@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-149 and D-150, which are Proposed; none Open)
+## Index (all Accepted except D-150, which is Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -1017,8 +1017,8 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
 ## Proposed
 
 ### D-149 Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2)
-**Proposed 2026-12-05 by the M6 step 6.2 worker.** Applies D-014, D-114, D-148 item 1 (owner), D-108, D-145, D-109, D-126.
-Nothing here has run on a Vita: the build passes (`tools/ci/check.sh`) and the layout, CRC and slot rules are proven on a host
+**Accepted by the owner on 2026-12-05** after the Vita pass below (proposed by the M6 step 6.2 worker). Applies D-014, D-114, D-148 item 1 (owner), D-108, D-145, D-109, D-126.
+Before the pass below nothing here had run on a Vita: the build passed (`tools/ci/check.sh`) and the layout, CRC and slot rules are proven on a host
 against an independent Python encoder (`tests/test_save_data.py`); the system calls are written from the headers
 (`psp2/apputil.h`, `message_dialog.h`) and are checked only by the owner's test (ARCHITECTURE "Save data"). Owner may change any item.
 **Passed on the owner's Vita Slim 2026-12-05 (PR 55):** first launch silent, Battery saver kept across relaunch (333/222/111/111 verified=yes), one damaged slot falls back silently, both damaged -> defaults + one dialog, progress counters kept. Measured write time 160-400 ms per slot (`save.log` `us=`, writer thread, no tick stalls in play).
@@ -1043,8 +1043,8 @@ against an independent Python encoder (`tests/test_save_data.py`); the system ca
    slot with the higher sequence; one valid slot is enough and says nothing to the player.
 5. **Writer thread.** Commit never touches the disk: `core::Save().Commit()` copies the payload and wakes `save_writer`
    (user core 0); newer commits replace one that is still waiting. The simulation thread on core 1 never waits for a
-   write. One write is not measured yet (estimated tens of milliseconds for 137 bytes and the slot update; `save.log`
-   prints `us=` for each). Quit waits for the last write (at most 2 s).
+   write. **Measured on the owner's Vita Slim (2026-12-05): 160-400 ms per slot write** (`save.log` prints `us=` for each), on the writer
+   thread, no tick stalls in play (the proposal estimated tens of milliseconds for 137 bytes and the slot update). Quit waits for the last write (at most 2 s).
 6. **Commit moments** (never per frame): `PutProgress` (the original's `PutINIValue`, game.bb:3647 sector Lower and 4041
    area The Second), the start of a run, a death screen, the end of the ENDING_2 credits (4352), the end of the intro,
    the debug scene's profile switch, quit. Step 6.5 commits when the player leaves Settings.

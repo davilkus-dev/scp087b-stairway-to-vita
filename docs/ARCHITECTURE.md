@@ -905,7 +905,7 @@ grown by the radius) with identical results; `CollideReference` is the old trave
 set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (Select + R + Cross) run chains
 (`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
 
-## Save data (M6 step 6.2, D-149 Proposed; plan section 19, D-114, D-148 item 1)
+## Save data (M6 step 6.2, D-149; plan section 19, D-114, D-148 item 1)
 
 Settings and progress live in one payload, written through the system save data API (they show in Settings > Saved Data
 Management and in the system's backups). `ux0:data/DAVG00087/` keeps logs only; the M1 `options.ini` is gone.

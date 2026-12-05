@@ -247,7 +247,7 @@ event has no code in that part. Ported but not built, not run on a Vita.
 | MENTAL_TRAP | `events/act_mental_trap.{h,cpp}` | 3046-3093 | — |
 | SUDDEN_ATTACK | `events/act_sudden_attack.{h,cpp}` | 3564-3589 | — |
 
-## Progress and options.ini writes (M6 step 6.2, D-149 Proposed)
+## Progress and options.ini writes (M6 step 6.2, D-149)
 
 Every `PutINIValue` of the solo game and where its value lives now. Port targets: `src/game/progress.cpp`, `src/core/save_data.h`.
 

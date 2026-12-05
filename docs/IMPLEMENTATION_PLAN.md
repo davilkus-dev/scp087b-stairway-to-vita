@@ -839,8 +839,8 @@ and the higher sequence; if none is valid, start with defaults and tell the play
 system dialog (no crash). Newer versions append fields inside `reserved` or bump `version` with
 an explicit upgrade function.
 
-**Built in M6 step 6.2 (D-149 Proposed):** `src/core/save_data.*`, `src/platform/save_data.*`; the file is 137 bytes (payload 105: the
-structs above are written field by field, not copied) and every offset is in [ARCHITECTURE.md](ARCHITECTURE.md#save-data-m6-step-62-d-149-proposed-plan-section-19-d-114-d-148-item-1).
+**Built in M6 step 6.2 (D-149):** `src/core/save_data.*`, `src/platform/save_data.*`; the file is 137 bytes (payload 105: the
+structs above are written field by field, not copied) and every offset is in [ARCHITECTURE.md](ARCHITECTURE.md#save-data-m6-step-62-d-149-plan-section-19-d-114-d-148-item-1).
 
 ---
 
