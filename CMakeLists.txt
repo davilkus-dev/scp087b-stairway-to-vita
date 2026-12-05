@@ -63,9 +63,11 @@ set(GAME_SOURCES
   src/app/app_draw.cpp
   src/app/app_flow.cpp
   src/app/screen_registry.cpp
+  src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
   src/app/screens/main_menu_screen.cpp
   src/app/screens/manual_screen.cpp
+  src/app/screens/pause_menu_screen.cpp
   src/app/screens/section_select_screen.cpp
   src/app/screens/settings_screen.cpp
   src/engine/ui/page.cpp

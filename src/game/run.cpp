@@ -25,6 +25,7 @@
 #include "game/glimpses.h"
 #include "game/intro_host.h"
 #include "game/intro_loop.h"
+#include "game/intro_skip.h"
 #include "game/player_loop.h"
 #include "game/resources.h"
 #include "game/scene_host.h"
@@ -83,7 +84,10 @@ struct Run::Impl {
     int pauseAccum = 0;
     bool startHit = false;         // KeyHit(1) latched until the next call that reads it
     bool pauseLoopEntered = false; // the first paused tick has run the iteration's IntroLight; the loop passes do not
-    bool quitArmed = false;        // the enter button must be let go once after the pause screen opens (D-142)
+    // M6 step 6.5 (D-152): the pause menu's Quit (confirmed) is read by the loop's next pass where the original reads
+    // `KeyDown(57)` (game.bb:957-960); it replaces the enter-button rule of D-142 item 9.
+    bool pauseQuitFromMenu = false;
+    bool pauseTitleShown = true; // the app hides "PAUSED" while its Settings / Controls pages are on top of it
     bool quitRequested = false;
     bool suspended = false;
     bool debugHud = true;
@@ -106,6 +110,8 @@ struct Run::Impl {
     IntroState intro;
     SequenceClock introClock;
     bool introArmed = false, introPrevHeld = false, introKeyLatch = false;
+    IntroSkip introSkip; // M6 step 6.5: hold the enter button for 1 s or press it three times (plan 15.5, D-152)
+    void SkipIntro();
     bool russian = false; // the language of the intro pictures
     int eventPreset = 0;  // the debug tools: the event Select + L + Cross forces
     AdvanceState advance; // Select + R + Cross: the milestone chain in progress (debug_events.h)
@@ -404,7 +410,8 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     advance = AdvanceState{};
     debugNoKill = false;
     startHit = false;
-    quitArmed = false;
+    pauseQuitFromMenu = false;
+    pauseTitleShown = true;
     quitRequested = false;
     cantPauseShown = false;
     pauseLoopEntered = false;
@@ -497,37 +504,22 @@ void Run::Impl::PauseStep(const GameInput &in) {
     } else {
         s.PauseTimer = s.PauseTimer + 1;
     }
-    // 935-947: KeyDown(12) and KeyDown(13), "-" and "=" (D-pad left and right). PutINIValue is the settings of M6.
-    if (in.sensitivityDown) {
-        s.Sensitivity = s.Sensitivity - 0.01f;
-        s.SensTimer =
-            core::blitz::ToInt(core::blitz::Min(250.0f, core::blitz::Max(150.0f, static_cast<float>(s.SensTimer + 2))));
-        if (s.SensTimer == 250) {
-            s.Sensitivity = s.Sensitivity - 0.04f;
-        }
-    }
-    if (in.sensitivityUp) {
-        s.Sensitivity = s.Sensitivity + 0.01f;
-        s.SensTimer =
-            core::blitz::ToInt(core::blitz::Min(250.0f, core::blitz::Max(150.0f, static_cast<float>(s.SensTimer + 2))));
-        if (s.SensTimer == 250) {
-            s.Sensitivity = s.Sensitivity + 0.04f;
-        }
-    }
+    // 936-947: KeyDown(12) and KeyDown(13), "-" and "=" change `Sensitivity` (+-0.01, +-0.05 after a long press) and
+    // PutINIValue stores it; 949 `Sensitivity = Max(0.1, Min(10, Sensitivity))`, 950 `SensTimer = Max(0, SensTimer -
+    // 1)`. DEVIATION(D-152): the D-pad keys of M5 (D-142 item 9) are gone; the look sensitivity is the Settings row of
+    // the pause menu (range 0.1 .. 10, kept by the save data), so nothing in this pass changes it. The clamp stays.
     s.Sensitivity = core::blitz::Max(0.1f, core::blitz::Min(10.0f, s.Sensitivity));
     s.SensTimer = core::blitz::ToInt(core::blitz::Max(0.0f, static_cast<float>(s.SensTimer - 1)));
-    // 949-952: KeyHit(1) ends the pause
+    // 952-956: KeyHit(1) ends the pause (Start, or the pause menu's Resume: Run::RequestResume latches the same hit)
     if (KeyHitStart()) {
         s.IsPaused = false;
         s.PauseTimer = 0;
         audio.SetGamePaused(false);
     }
-    // 957-959: KeyDown(57) quits. DEVIATION(D-142): the enter button must have been up once since the pause screen
-    // opened, so that a Cross that is still held from the game (interact) cannot quit by accident.
-    if (!in.quitHeld) {
-        quitArmed = true;
-    }
-    if (in.quitHeld && quitArmed) {
+    // 957-960: KeyDown(57) quits. DEVIATION(D-142 item 9, D-152): the enter button is the menu's confirm now; the quit
+    // is the pause menu's "Quit to main menu" after its confirmation dialog (Run::RequestQuit), read by this pass.
+    if (pauseQuitFromMenu) {
+        pauseQuitFromMenu = false;
         s.QUIT = false;
         s.IsPaused = false;
         quitRequested = true;
@@ -607,7 +599,7 @@ void Run::Impl::Tick(const GameInput &in) {
         pauseLoopEntered = false;
     }
 
-    // 936-961: Esc
+    // 963-984: Esc
     if (KeyHitStart()) {
         if (s.KillTimer == 0) {
             const bool timerRunning =
@@ -619,7 +611,7 @@ void Run::Impl::Tick(const GameInput &in) {
                 s.PauseTimer = 100;
                 pauseAccum = 10; // the first pass of the loop is not delayed: it runs on the next tick
                 pauseLoopEntered = false;
-                quitArmed = !in.quitHeld;
+                pauseTitleShown = true;
                 audio.SetGamePaused(true);
             }
         }
@@ -750,6 +742,7 @@ void Run::Impl::BeginIntro(bool playIntro) {
     introArmed = false;
     introPrevHeld = false;
     introKeyLatch = false;
+    introSkip.Reset();
     screen = ScreenState{};
     screen.kind = ScreenKind::Black; // the screen before the first Flip of 748
     log.Write("GAME: intro begins: the done screen%s, language %s (game.bb:742-801)",
@@ -766,6 +759,16 @@ void Run::Impl::IntroTick(const GameInput &in) {
         introKeyLatch = true;
     }
     introPrevHeld = in.quitHeld;
+    // M6 step 6.5 (plan 15.5, D-152): the player's skip. Port only, no game.bb line: the original has none. Only once
+    // the intro proper runs (the pictures and the voice, `pc` >= 4: not on the done screen, which already waits for the
+    // button) and only if the player has seen it to the end once (the save data's `introSeen`).
+    if (intro.playIntro && intro.pc >= 4 && intro.pc < 99 && core::Save().Progress().introSeen != 0) {
+        if (introSkip.Tick(in.quitHeld)) {
+            SkipIntro();
+        }
+    } else {
+        introSkip.Reset();
+    }
     const bool finished = introClock.Tick([&]() {
         IntroHost host(audio, screen, introKeyLatch);
         PassCost cost;
@@ -784,6 +787,21 @@ void Run::Impl::IntroTick(const GameInput &in) {
         log.Write("GAME: intro over: the first tick of the run follows");
     }
     audio.EndTick();
+}
+
+// M6 step 6.5: the player's skip ends the intro exactly where the original's own last statement does: `pc = 99` is the
+// state IntroStep reaches by itself after the second voice (case 11, game.bb:795-797) and is the debug skip's state of
+// step 5.4 (Run::DebugSkipSequence). IntroStep takes no random-number source (the Host has no Rand: the intro cannot
+// draw one), so the RNG is untouched whatever `pc` it is skipped from. The two things a skip adds to that state: the
+// intro's voice stops (a natural end has no voice playing; the debug skip lets it run on), and the clock starts again
+// so that the pass that ends the sequence runs on the next tick instead of after the Delay the skipped pass still owed.
+void Run::Impl::SkipIntro() {
+    audio.StopChannel(state.SoundChannel); // game.bb:774, 794: the intro's two voice lines
+    intro.pc = 99;
+    introClock.Start();
+    introSkip.Reset();
+    log.Write("GAME: the intro was skipped by the player (hold %d ticks or %d presses of the enter button, plan 15.5)",
+              IntroSkip::kHoldTicks, IntroSkip::kPressesToSkip);
 }
 
 // DEBUG (step 5.2): nothing in UpdateEnemies kills the player, the events do (`If
@@ -1095,6 +1113,60 @@ bool Run::Idle() const {
     return impl_->idle;
 }
 
+// --- M6 step 6.5 (D-152): the pause menu and the settings of the app
+
+void Run::RequestResume() {
+    Impl &d = *impl_;
+    if (d.ready && !d.idle && d.state.IsPaused) {
+        d.startHit = true; // the Esc of 949, read by the next pass of the pause loop
+    }
+}
+
+void Run::RequestQuit() {
+    Impl &d = *impl_;
+    if (d.ready && !d.idle && d.state.IsPaused) {
+        d.pauseQuitFromMenu = true; // the Space of 957, read by the next pass of the pause loop
+    }
+}
+
+// The pause rule of game.bb:963-984 for a suspend: `If KeyHit(1) Then If KillTimer = 0 Then If (FloorTimer(PlayerFloor)
+// > 1 And GameStarted) Then PauseTimer = 150 Else IsPaused = True ...`. Same test, no key, so no PauseTimer = 150 (the
+// "Can't pause on this floor" text) when it refuses: the run simply goes on, as the original's would after a sleep.
+bool Run::OpenPauseIfAllowed() {
+    Impl &d = *impl_;
+    GameState &s = d.state;
+    if (!d.ready || d.idle || d.introActive || d.seqActive || s.DeathScreen || s.IsPaused || s.KillTimer != 0) {
+        return false;
+    }
+    const bool timerRunning = s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount && s.FloorTimer(s.PlayerFloor) > 1;
+    if (timerRunning && s.GameStarted) {
+        d.log.Write(
+            "GAME: resumed from suspend on floor %d: pausing is not allowed here (FloorTimer %d), the run goes on",
+            s.PlayerFloor, s.FloorTimer(s.PlayerFloor));
+        return false;
+    }
+    s.IsPaused = true;
+    s.PauseTimer = 100;
+    d.pauseAccum = 10; // the first pass of the loop is not delayed: it runs on the next tick (as the Esc block above)
+    d.pauseLoopEntered = false;
+    d.pauseTitleShown = true;
+    d.startHit = false; // a Start press from before the suspend must not close the screen at once
+    d.audio.SetGamePaused(true);
+    d.log.Write("GAME: resumed from suspend on floor %d: the pause screen is open (plan 15.4)", s.PlayerFloor);
+    return true;
+}
+
+void Run::SetPauseTitleShown(bool shown) {
+    impl_->pauseTitleShown = shown;
+}
+
+void Run::SetPlayerSettings(int brightness, float sensitivity, bool invertLookY) {
+    Impl &d = *impl_;
+    d.cfg.Brightness = brightness < 10 ? 10 : (brightness > 150 ? 150 : brightness);
+    d.state.Sensitivity = core::blitz::Max(0.1f, core::blitz::Min(10.0f, sensitivity));
+    d.cfg.InvertMouse = invertLookY;
+}
+
 // The phase of the run that Tick is in, in the order Tick tests them (the intro, a blocking loop of an ending, the death
 // screen, the pause screen). Read-only.
 Run::Phase Run::CurrentPhase() const {
@@ -1387,6 +1459,11 @@ void Run::FillHud(RunHud &out) const {
     const GameState &s = d.state;
     out.valid = d.ready;
     out.paused = s.IsPaused;
+    out.pauseTitle = d.pauseTitleShown;
+    // M6 step 6.5: the intro skip's prompt (plan 15.5): shown once a press counts, only while the intro proper runs
+    out.introSkipPrompt = d.introActive && d.introSkip.PromptShown();
+    out.introSkipPressesLeft = d.introSkip.PressesLeft();
+    out.introSkipHold = d.introSkip.HoldTicks();
     out.pauseTimer = s.PauseTimer;
     out.sensTimer = s.SensTimer;
     out.sensitivity = s.Sensitivity;

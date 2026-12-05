@@ -208,6 +208,20 @@ class RenderTest {
     // Simulation thread: one line into boot.log (through the log queue).
     void PostLog(const char *line);
 
+    // --- M6 step 6.5 (D-152): what the app's settings reach
+    // The game's run, for the app flow (pause menu requests, the player's settings): the simulation thread only. Null
+    // before Init.
+    game::Run *GameRun();
+    // Any thread: the display gamma of the player's Settings (post_final, plan 8 item 8), 0.8..1.6; the render thread
+    // applies it in its next frame. In the debug render test the page's own gamma preset multiplies it (1.0 in the
+    // run).
+    void SetDisplayGamma(float gamma);
+    // Simulation thread: the clock profile the Mode setting asks for. True when it is in force already; false when a
+    // switch was started or is still under way (call again next tick: the app flow compares every tick, so a request
+    // that was refused while another switch ran is made again). The clocks are applied by main.cpp's loop
+    // (TakeClockRequest) as for the debug switch.
+    bool RequestProfile(platform::ClockProfile profile);
+
   private:
     struct Impl;
     std::unique_ptr<Impl> impl_;

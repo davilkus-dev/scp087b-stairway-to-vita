@@ -32,6 +32,7 @@ class RunOverlay {
 
   private:
     void DrawScreen(const RunHud &hud) const;
+    void DrawIntroSkip(const RunHud &hud) const; // M6 step 6.5
 
     const render::Font *hud_ = nullptr;     // gfx/courier.ttf.f18 (font1)
     const render::Font *pretext_ = nullptr; // gfx/pretext.ttf.f128 (font)

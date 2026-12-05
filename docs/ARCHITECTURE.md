@@ -989,7 +989,7 @@ main.cpp  (pad, lifecycle, the two threads)
 | `loading` | `scp.jpg`, the label and the bar (`app/app_draw.cpp`) | Play | `Run::StartRun` returned (the map is made) |
 | `intro` | the run's "SCP done" picture and the intro (`RunOverlay`) | the run is in `Phase::Intro` | the intro is over |
 | `run` | the world and the run's HUD | the run is `Playing` (or `WhiteOut`, or the debug render test is up) | pause, death, credits, quit |
-| `pause` | the original's pause screen (`RunOverlay`); step 6.5 puts the pause menu here | `Phase::Paused` | resumed, or the quit asks for the menu |
+| `pause` | the original's frozen, blurred frame and "PAUSED" (`RunOverlay`) with the pause menu (step 6.5, D-152) over it | `Phase::Paused` | resumed, or the quit asks for the menu |
 | `death` | the death screen (`RunOverlay`) | `Phase::Dead` | the restart (Start) -> `run`; the quit -> `main_menu` |
 | `credits` | the credits of the second ending | `Phase::Credits` | they are over -> `main_menu` |
 
@@ -1092,6 +1092,35 @@ The app keeps no settings of its own: the language of the menus is `core::Save()
 Play reads `skipIntro` from it, leaving a run for the menu and leaving the placeholder Settings page call `core::Save().Commit()` (the commit moments of `core/save_data.h`: written only if
 something changed, off the simulation thread). The app flow does not move 6.2's boot (the load before the first clock change, the damaged-save notice, the `powerMode` commit, `Commit()` +
 `Flush()` at quit): `AppFlow::Init` runs after them. A screen that edits a setting takes a getter and a setter on `core::Save()` (never a copy) and commits when it is left.
+
+### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 proposed)
+
+Built and compiled; **not run on the Vita yet**. The decision entry: [D-152](DECISIONS.md#d-152-settings-the-pause-menu-and-the-intro-skip-m6-step-65).
+
+```
+settings_screen.cpp  --writes-->  core::Save().Settings()  <--reads every tick--  AppFlow::ApplySettings (simulation thread)
+                                                                                   |- RenderTest::SetDisplayGamma  -> render thread -> post_final
+                                                                                   |- audio::Engine::SetMasterVolume / SetGroupVolume(Music|Effects)
+                                                                                   |- game::Run::SetPlayerSettings (Brightness, Sensitivity, Invert)
+                                                                                   `- RenderTest::RequestProfile  -> main.cpp TakeClockRequest -> clocks, vsync, MSAA
+pause_menu_screen.cpp -> Services::ResumeGame / QuitToMenu -> Run::RequestResume / RequestQuit -> read by the pause loop's next pass
+AppFlow::OnResume -> Run::OpenPauseIfAllowed (the Esc rule of game.bb:963-984, no "Can't pause" text)
+Run::Impl::IntroTick -> IntroSkip (game/intro_skip.h) -> Run::Impl::SkipIntro (intro.pc = 99)
+```
+
+| Piece | File | Role |
+|---|---|---|
+| Settings | `src/app/screens/settings_screen.cpp` | id `settings`: one page for the main menu and the pause menu; keeps no value; commits when left; over the world (`Services::InGame`) it dims a panel and shows Language disabled |
+| Pause menu | `src/app/screens/pause_menu_screen.cpp` | id `pause_menu` (`app::kPauseMenuScreen`): the root of the stack in the `Pause` state, not opaque; Start / back resume |
+| Controls | `src/app/screens/controls_screen.cpp` | id `controls`: the D-105 map, read only |
+| Applying | `AppFlow::Impl::ApplySettings` (`src/app/app_flow.cpp`) | every tick; level-triggered for the Mode row |
+| Volume groups | `src/engine/audio/sound_group.h`, `Engine::SetGroupVolume` | Music = pack entries under `sfx/music/` or `music/`; Effects = the rest; Master = SoLoud's global volume |
+| Run | `Run::RequestResume`, `RequestQuit`, `OpenPauseIfAllowed`, `SetPauseTitleShown`, `SetPlayerSettings` (`src/game/run.h`) | the app's way into the run, between ticks |
+| Intro skip | `src/game/intro_skip.h`, `Run::Impl::SkipIntro`, `RunOverlay::DrawIntroSkip` | hold 1 s or press three times; the prompt and bar are the run's 2D layer (HUD font, `intro.skip.1/2`) |
+
+**Drawing the pause menu.** The host draws the frozen world and the run's overlay ("PAUSED" in Pretext, the grey ramp), then the app's layer hook draws the screen stack after `post_final`. The pause menu is not opaque, so it is drawn alone; Settings and Controls are opaque and are drawn instead of it (the world stays behind them; a dark panel keeps the rows readable and leaves the picture and its gamma visible around it). `Run::SetPauseTitleShown(false)` hides "PAUSED" while they are open.
+
+**Mode.** `RenderTest::RequestProfile` returns true when the profile is in force and false while a switch is started or running; `ApplySettings` calls it every tick, so a request refused during a switch is repeated. The clocks, vsync interval and MSAA target follow the debug scene's existing path; `ClocksApplied` also gives the run its `UpdateWorld` rate (every Nth tick).
 
 ### Menu font and button symbols (D-148 items 2 and 3)
 

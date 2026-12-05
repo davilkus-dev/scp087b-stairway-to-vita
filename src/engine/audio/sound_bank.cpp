@@ -81,6 +81,7 @@ bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixe
             info = SoundInfo{};
             std::memcpy(info.name, name, nameView.length + 1);
             info.is3d = is3d;
+            info.group = GroupOfSoundName(name);
             info.ramBytes = e->dataSize;
             SoundData data;
             if (e->type == kEntryPcm) {
