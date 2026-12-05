@@ -7,6 +7,7 @@
 #include "core/save_data.h"
 #include "core/string_table.h"
 #include "engine/assets/string_file.h"
+#include "engine/audio/audio.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
 #include "engine/ui/ui_renderer.h"
@@ -70,6 +71,12 @@ struct AppFlow::Impl : public Services {
     float loadingProgress = 0.0f;
     std::uint32_t ticks = 0;
     TouchTracker touch;
+    // M6 step 6.5 (D-152)
+    audio::Engine *audioEngine = nullptr; // null: SoLoud did not start
+    core::SaveSettings applied;           // what ApplySettings last handed to the consumers
+    bool appliedValid = false;
+    bool crossMask =
+        false; // the Cross that confirmed a menu item must not become the game's "interact" when it goes on
 
     // simulation thread -> render thread
     scene::TripleBuffer<AppView> view;
@@ -102,6 +109,18 @@ struct AppFlow::Impl : public Services {
         Logf("APP: language of the menus is now %s (saved language setting)", r ? "ru" : "en");
     }
     void Log(const char *line) override { host.PostLog(line); }
+    // --- Services of step 6.5
+    bool InGame() const override { return state == AppState::Pause; }
+    void ResumeGame() override {
+        if (game::Run *run = host.GameRun()) {
+            run->RequestResume();
+        }
+    }
+    void QuitToMenu() override {
+        if (game::Run *run = host.GameRun()) {
+            run->RequestQuit();
+        }
+    }
 
     void Logf(const char *format, ...) const __attribute__((format(printf, 2, 3))) {
         char line[192];
@@ -120,12 +139,34 @@ struct AppFlow::Impl : public Services {
             return;
         }
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
+        const AppState from = state;
         state = to;
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
             loadingTicks = 0;
             loadingProgress = 0.0f;
+        } else if (to == AppState::Pause) {
+            OpenPauseMenu();
+        } else if (from == AppState::Pause) { // the game goes on (or ends): the pause menu closes
+            ClosePauseMenu();
+        }
+    }
+
+    // M6 step 6.5 (D-152): the pause menu is the root of the screen stack while the state is Pause, drawn over the
+    // run's own frozen frame and "PAUSED" (the host draws the world, the layer hook draws the stack after it).
+    void OpenPauseMenu() {
+        ui::Context ctx = MakeContext();
+        stack.Clear();
+        stack.Push(kPauseMenuScreen);
+        stack.ApplyPending(ctx);
+    }
+    void ClosePauseMenu() {
+        ui::Context ctx = MakeContext();
+        stack.Clear();
+        stack.ApplyPending(ctx);
+        if (game::Run *run = host.GameRun()) {
+            run->SetPauseTitleShown(true);
         }
     }
 
@@ -198,13 +239,31 @@ struct AppFlow::Impl : public Services {
         // game.bb:761, the Skip intro setting of the save data (step 6.5 puts it in the Settings; the default is off)
         const bool upper = playSection == game::Section::Upper;
         const bool playIntro = upper && core::Save().Settings().skipIntro == 0;
+        ApplySettings(true); // the player's Brightness, sensitivity and invert reach the run before it starts
         host.BeginPlay(playSection, playIntro, Russian());
         loadingProgress = 1.0f;
         ObservePhase("loaded: the run is built");
     }
 
     void TickRun(const debug::TestInput &in) {
-        host.Tick(in);
+        debug::TestInput runInput = in;
+        if (state == AppState::Pause) {
+            TickPauseMenu(in);
+            // The pause screen's keys belong to the menu (D-152): Start resumes, the enter button confirms, the D-pad
+            // moves. The run's own pass of the loop reads none of them (Resume and Quit come through Run::RequestResume
+            // / RequestQuit).
+            runInput.game.pauseHit = false;
+            runInput.game.quitHeld = false;
+            runInput.game.sensitivityDown = runInput.game.sensitivityUp = false;
+            crossMask = true;
+        }
+        if (crossMask && state != AppState::Pause && (in.held & debug::kButtonCross) == 0) {
+            crossMask = false; // the Cross is up again: the game's interact reads it as before
+        }
+        if (crossMask) {
+            runInput.game.interact = in.rHeld; // R still interacts; a Cross that began in the menu does not
+        }
+        host.Tick(runInput);
         if (host.TakeQuitToMenu()) {
             host.EndPlay();
             core::Save()
@@ -213,6 +272,60 @@ struct AppFlow::Impl : public Services {
             return;
         }
         ObservePhase(nullptr);
+    }
+
+    // The pause menu's tick (M6 step 6.5): the stack with the pad as the menu's input, and "PAUSED" hidden while the
+    // Settings or Controls page is on top of it (a confirmation dialog over the menu itself keeps the title).
+    void TickPauseMenu(const debug::TestInput &in) {
+        if (stack.Empty() && !stack.HasPending()) {
+            OpenPauseMenu();
+        }
+        ui::Context ctx = MakeContext();
+        stack.Tick(ctx, BuildInput(in));
+        if (game::Run *run = host.GameRun()) {
+            const bool dialogOverMenu = stack.Depth() == 2 && std::strcmp(stack.TopId(), "confirm") == 0;
+            run->SetPauseTitleShown(stack.Depth() <= 1 || dialogOverMenu);
+        }
+    }
+
+    // M6 step 6.5 (D-152, plan 15.3): every Settings row is applied AT ONCE. The screens only write
+    // core::Save().Settings(); this reads it every tick (a handful of compares) and hands what changed to whoever uses
+    // it, on this thread. The Mode row is level-triggered: it asks again every tick until the clock profile is in force
+    // (a switch under way refuses). Nothing is stored here: the one copy of every setting is core::Save(); `applied`
+    // only remembers what was handed on.
+    void ApplySettings(bool force) {
+        const core::SaveSettings &s = core::Save().Settings();
+        const bool first = force || !appliedValid;
+        if (first || s.gammaX100 != applied.gammaX100) {
+            host.SetDisplayGamma(static_cast<float>(s.gammaX100) / 100.0f); // post_final, D-137 item 9, D-148 item 6
+        }
+        if (audioEngine != nullptr && (first || s.volMaster != applied.volMaster || s.volMusic != applied.volMusic ||
+                                       s.volEffects != applied.volEffects)) {
+            audioEngine->SetMasterVolume(static_cast<float>(s.volMaster) / 100.0f);
+            audioEngine->SetGroupVolume(audio::SoundGroup::Music, static_cast<float>(s.volMusic) / 100.0f);
+            audioEngine->SetGroupVolume(audio::SoundGroup::Effects, static_cast<float>(s.volEffects) / 100.0f);
+        }
+        if (first || s.brightness != applied.brightness || s.lookSensitivity != applied.lookSensitivity ||
+            s.invertLookY != applied.invertLookY) {
+            if (game::Run *run = host.GameRun()) {
+                run->SetPlayerSettings(s.brightness, s.lookSensitivity, s.invertLookY != 0);
+            }
+        }
+        if (first || s.powerMode != applied.powerMode) {
+            Logf("APP: settings applied: mode %s, gamma %.2f, brightness %d, sensitivity %.2f, invert %d, volumes "
+                 "%u/%u/%u",
+                 s.powerMode == static_cast<std::uint8_t>(core::PowerMode::BatterySaver) ? "battery saver"
+                                                                                         : "performance",
+                 static_cast<double>(s.gammaX100) / 100.0, static_cast<int>(s.brightness),
+                 static_cast<double>(s.lookSensitivity), static_cast<int>(s.invertLookY),
+                 static_cast<unsigned>(s.volMaster), static_cast<unsigned>(s.volMusic),
+                 static_cast<unsigned>(s.volEffects));
+        }
+        applied = s;
+        appliedValid = true;
+        host.RequestProfile(s.powerMode == static_cast<std::uint8_t>(core::PowerMode::BatterySaver)
+                                ? platform::ClockProfile::BatterySaver
+                                : platform::ClockProfile::Performance);
     }
 
     // The state the run's own phase maps to (app_state.h). Idle while in a Run state is the debug render test.
@@ -249,7 +362,7 @@ struct AppFlow::Impl : public Services {
             why = "the debug render test (L + R + Triangle)";
             break;
         }
-        if (state == AppState::Loading && firstReason != nullptr) {
+        if (firstReason != nullptr) {
             why = firstReason;
         }
         Transition(to, why);
@@ -266,7 +379,7 @@ struct AppFlow::Impl : public Services {
         if (shown == nullptr) {
             return;
         }
-        if (shown->state == AppState::MainMenu) {
+        if (shown->state == AppState::MainMenu || shown->state == AppState::Pause) { // Pause: over the run's own frame
             uiRenderer.Draw(shown->ui);
         } else if (shown->state == AppState::Loading) {
             draw.DrawLoading(shown->loading, shown->russian);
@@ -281,7 +394,7 @@ struct AppFlow::Impl : public Services {
         v.loading = loadingProgress;
         v.russian = Russian();
         v.ui.Clear();
-        if (state == AppState::MainMenu) {
+        if (state == AppState::MainMenu || state == AppState::Pause) {
             ui::Context ctx = MakeContext();
             stack.Draw(v.ui, ctx);
         }
@@ -294,6 +407,10 @@ AppFlow::~AppFlow() = default;
 
 AppState AppFlow::State() const {
     return impl_->state;
+}
+
+void AppFlow::SetAudio(audio::Engine *engine) {
+    impl_->audioEngine = engine;
 }
 
 bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton enterButton, platform::Log &log) {
@@ -351,6 +468,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
     layer.draw = &Impl::DrawThunk;
     layer.user = &d;
     d.host.SetScreenLayer(layer);
+    d.ApplySettings(true); // the saved gamma, volumes and Mode are in force from the first frame of the menu
 
     // Boot -> the first screen. A run that could not be built leaves the debug render test as the only thing to show
     // (the host logged why): the state is then Run and the host's own mode is on screen.
@@ -367,6 +485,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
 void AppFlow::Tick(const debug::TestInput &input) {
     Impl &d = *impl_;
     ++d.ticks;
+    d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
     switch (d.state) {
     case AppState::Boot:
         break;
@@ -399,6 +518,14 @@ void AppFlow::OnResume() {
     Impl &d = *impl_;
     d.touch.Reset();
     d.Logf("APP: resumed in state %s", StateName(d.state));
+    // Plan 15.4: on resume the game opens the pause screen if pausing is allowed on that floor; otherwise it goes on as
+    // the original would. Only in the game itself (not the intro, the death screen, the endings: the run says no).
+    if (d.state == AppState::Run) {
+        game::Run *run = d.host.GameRun();
+        if (run != nullptr && run->OpenPauseIfAllowed()) {
+            d.ObservePhase("resumed from suspend: the pause screen opens (plan 15.4)");
+        }
+    }
 }
 
 } // namespace app

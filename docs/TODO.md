@@ -174,6 +174,9 @@ settings table, §19 `deadZone` field).
 - The manual's controls page (`tools/manual/en.txt`, `ru.txt`) follows the D-105 proposal;
   update it and run `python3 tools/make_manual.py` when controls change.
 - Replace `screenshot_0..2.png` placeholders with real captures (280×158) once gameplay exists.
+- Cleanups left by M6 step 6.5 (D-152): `GameInput::sensitivityDown/Up` (filled by `main.cpp`, read by nothing; `tests/test_stick.py`
+  still prints them) and the strings `prompt.resume`, `prompt.sensitivity`, `pause.sensitivity` (no longer drawn; `tests/test_draw2d.py` pins
+  them) can go in one small pull request.
 
 ## Owner-provided assets (end of development)
 

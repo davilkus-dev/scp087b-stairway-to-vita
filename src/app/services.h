@@ -25,6 +25,15 @@ class Services {
     virtual void SetRussian(bool russian) = 0;
     // One line into boot.log, from the simulation thread.
     virtual void Log(const char *line) = 0;
+
+    // --- M6 step 6.5 (D-152): the pause menu and the Settings page
+    // True while the pause screen is up: the Settings page then sits over the frozen world (it dims a panel behind its
+    // rows and shows the Language row disabled, plan 15.3).
+    virtual bool InGame() const = 0;
+    // The pause menu's Resume (also its Start and back buttons): the run's `KeyHit(1)` of game.bb:952.
+    virtual void ResumeGame() = 0;
+    // The pause menu's confirmed "Quit to main menu": the run's quit of game.bb:957-959; the app then goes to the menu.
+    virtual void QuitToMenu() = 0;
 };
 
 } // namespace app

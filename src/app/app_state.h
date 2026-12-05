@@ -11,7 +11,9 @@
 //   Loading   Play was chosen: scp.jpg with the progress bar while the run's map is made (Run::StartRun)
 //   Intro     the "SCP done" picture and the intro of the original (game.bb:742-801), before the first tick of the run
 //   Run       the game (also the debug test scenes of M3 / M4, which stay behind their chord until step 6.3)
-//   Pause     the original's pause screen (game.bb:887-934); step 6.5 puts its menu there
+//   Pause     the original's pause screen (game.bb:887-934: the frozen blurred frame and "PAUSED") with the pause menu
+//   of step 6.5
+//             (D-152: Resume, Settings, Controls, Quit) drawn over it by the toolkit
 //   Death     the death screen (game.bb:5482-5530); the restart is the run's own
 //   Credits   the second ending's credits (game.bb:4294-4357); when they are over the app goes to the main menu
 //
@@ -24,6 +26,10 @@
 namespace app {
 
 enum class AppState : std::uint8_t { Boot, MainMenu, Loading, Intro, Run, Pause, Death, Credits };
+
+// The id of the screen that the app opens, as the root of the screen stack, whenever it enters Pause (M6 step 6.5,
+// D-152) and the one the pause menu's "Controls" item opens.
+constexpr const char *kPauseMenuScreen = "pause_menu";
 
 constexpr const char *StateName(AppState state) {
     switch (state) {

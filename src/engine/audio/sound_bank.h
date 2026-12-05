@@ -15,6 +15,7 @@
 
 #include "engine/assets/pack.h"
 #include "engine/audio/mixer.h"
+#include "engine/audio/sound_group.h"
 #include "engine/audio/types.h"
 #include "platform/log.h"
 
@@ -28,6 +29,7 @@ using ProgressHook = void (*)(void *user, float fraction);
 struct SoundInfo {
     char name[64] = {};                  // the pack entry name, e.g. "sfx/button.ogg.2d"
     bool is3d = false;                   // loaded with Load3DSound
+    SoundGroup group = SoundGroup::Effects; // M6 step 6.5: the volume group of the name (sound_group.h)
     bool pcm = false;                    // decoded offline (else Ogg bytes)
     std::uint8_t sourceChannels = 0;     // channels of the original Ogg
     std::uint8_t playChannels = 0;       // channels the mixer plays (1 for a 3D sound)
