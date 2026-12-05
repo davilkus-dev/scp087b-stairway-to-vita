@@ -68,6 +68,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-145](#d-145-the-set-pieces-the-endings-and-the-intro-events-as-proven-templates-blocking-loops-as-sequences-m5-step-54) | The set pieces, the endings and the intro: events as proven templates, blocking loops as sequences (M5 step 5.4) |
 | [D-146](#d-146-developer-tools-stay-in-the-game-hidden-behind-a-debug-menu-owner-2026-12-04) | Developer tools stay in the game, hidden behind a debug menu (owner, 2026-12-04) |
 | [D-147](#d-147-ci-pinned-vitasdk-and-cloud-builds-owner-2026-12-04) | CI, pinned VitaSDK and cloud builds (owner, 2026-12-04) |
+| [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
 
 ## Accepted
 
@@ -114,7 +115,10 @@ Media converted on the PC (WSL) by `tools/`; console loads only converted files.
 [ASSETS.md](ASSETS.md).
 
 ### D-014 Settings storage
-`options.ini` equivalents in `ux0:data/DAVG00087/` (never `app0:`/`ux0:app/`). Saves: D-114.
+**Corrected by the owner 2026-12-05 (D-148 item 1):** settings and progress are stored together through the system
+save data API (D-114, plan §19), not as a file. `ux0:data/DAVG00087/` keeps only logs and developer files (`boot.log`,
+`platform.log`); the M1 test file `options.ini` (`clock_profile`) is retired once step 6.2 lands (the Mode setting
+replaces it). Never `app0:`/`ux0:app/`.
 
 ### D-015 One implementation per subsystem — no fallbacks
 One library/approach per area: no alternative backends, runtime switching or "try A, else B". A
@@ -210,12 +214,14 @@ first vitaGL build.
 
 ### D-113 Touchscreen: main menu only, optional
 Optional touch in main menu and sub-menus; all actions also on buttons; none in gameplay (PS TV
-has no touchscreen).
+has no touchscreen). **Owner 2026-12-05 (D-148 item 4):** touch is built into the M6 menu toolkit (6.1) from the start;
+every menu still works fully with buttons only, on a Vita without touching the screen and on PS TV.
 
 ### D-114 Save games through the system save data API
 Vita save data API, not plain files, so saves show in system saved-data management and Content
-Manager backups with the game's icon and title. Settings stay a file (D-014). Implemented with the
-save system.
+Manager backups with the game's icon and title. **Corrected by the owner 2026-12-05 (D-148 item 1):** settings
+are stored there too, in the same payload as progress (plan §19: `save_a.bin` / `save_b.bin`, CRC, versioned layout);
+no settings file. Implemented in M6 step 6.2.
 
 ### D-105 Controls
 Owner-approved 2026-12-01 (plan §17, P-08):
@@ -982,6 +988,29 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
   warnings; tool tests 618 OK (1 skipped) in 391 s.
 - Not a second backend (D-015): the same toolchain and `build.sh`; nothing runs on a PC (D-110). Console tests by the
   owner stay the only runtime verification.
+
+### D-148 M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05)
+**Accepted by the owner on 2026-12-05** (settled in the maintainer chat before M6 wave 1).
+1. **Storage.** Settings and progress go through the system save data API, so they appear in the Vita's saved-data
+   manager and its backups (plan §19 as written). D-014 and D-114, which kept settings in a file in
+   `ux0:data/DAVG00087/`, were wrong and are corrected. `ux0:data/DAVG00087/` holds only logs and developer files; the
+   M1 `options.ini` (`clock_profile`) is retired by step 6.2, the Mode setting replaces it. Write the layout field by
+   field (little-endian, explicit offsets), never by copying the C structs of §19, whose fields are not aligned.
+2. **Menu font: Liberation Mono** (already in the repository, SIL OFL 1.1, Latin and Cyrillic; D-103), baked at two
+   sizes for the menus (plan §16). No other font is downloaded. A different final font may come with the owner's menu
+   art later, as its own decision.
+3. **Button symbols** for menus and prompts are generated the same way as D-137 option B (one colour, in the font atlas,
+   Private Use Area code points after U+E000 Cross and U+E001 Circle): Triangle, Square, Start, Select, L, R and the
+   D-pad (and the stick if a prompt needs it). No drawn art needed.
+4. **Touch is built into the menu toolkit** (6.1) from the start (D-113): tap to select and confirm in menus and
+   sub-menus. Every action also works with buttons alone, on a Vita without touching the screen and on PS TV. No touch
+   in gameplay.
+5. **Debug menu combinations** (D-146 item 5): the 6.3 worker proposes the four-button and two-button combinations;
+   the owner picks them before 6.3 is merged.
+6. **Display gamma slider in Settings now** (6.5): 0.8-1.6 in steps of 0.05 (plan §15.3), applied at once through
+   `post_final` (D-137 item 9) and saved. The first-launch calibration screen stays post-port (TODO).
+7. **Wave 3 details later:** the splash wording, the credits card and the menu placeholders are decided when step 6.6
+   starts; the maintainer prompts the owner for them then (HANDOVER, TODO "Boot sequence").
 
 ## Proposed
 

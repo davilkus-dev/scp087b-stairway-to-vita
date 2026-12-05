@@ -168,8 +168,8 @@ Touch screen / rear touch / motion are unused by the original; leave them unused
 ## 9. Files and settings
 
 - `options.ini` is read at start and **written** during the launcher and the pause menu
-  (`PutINIValue`). On Vita: `app0:` is read-only; store settings in `ux0:data/DAVG00087/`
-  (D-014). Never write inside `ux0:app/DAVG00087/` — the deploy tool replaces that folder
+  (`PutINIValue`). On Vita: `app0:` is read-only; settings and progress go through the system
+  save data API (D-114, D-148); `ux0:data/DAVG00087/` holds logs only (D-014). Never write inside `ux0:app/DAVG00087/` — the deploy tool replaces that folder
   wholesale.
 - Path rules for game data on Vita: forward slashes, normalised lowercase names, no spaces
   (`docs/ASSETS.md`).

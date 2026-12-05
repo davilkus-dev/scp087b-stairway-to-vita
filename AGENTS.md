@@ -45,7 +45,8 @@ responsible.
    `src/main.cpp` and `src/platform/`; `src/core/` is plain C++.
 9. **Safe homebrew only.** No `GAME_UNSAFE`, kernel plugins, NOASLR, forced clocks or system modifications without a
    recorded reason in `docs/DECISIONS.md`. The two D-108 clock profiles are the only clock settings.
-10. **Persistent data never in `app0:` or `ux0:app/`.** Settings and saves: `ux0:data/DAVG00087/` (D-014, D-114).
+10. **Persistent data never in `app0:` or `ux0:app/`.** Settings and progress: the system save data API (D-114, D-148);
+    logs and developer files: `ux0:data/DAVG00087/` (D-014).
 11. **Ask before installing** another SDK, replacing a global VitaSDK package, using a vdpm package not in
     `docs/STACK.md`, or downloading assets or code into the repo. Pre-approved: the pinned VitaSDK of D-147
     (`tools/ci/`).
