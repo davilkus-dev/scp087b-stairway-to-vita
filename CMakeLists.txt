@@ -58,7 +58,7 @@ target_compile_options(blitz_primitives PRIVATE -Wall -Wextra -ffp-contract=off)
 # List every source explicitly; no globbing.
 set(GAME_SOURCES
   src/main.cpp
-  # M6 step 6.1 (D-149): the app flow and the placeholder screens (src/app), the menu toolkit (src/engine/ui). A later step
+  # M6 step 6.1 (D-150): the app flow and the placeholder screens (src/app), the menu toolkit (src/engine/ui). A later step
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
@@ -71,6 +71,7 @@ set(GAME_SOURCES
   src/engine/ui/screen.cpp
   src/engine/ui/ui_renderer.cpp
   src/core/fixed_tick.cpp
+  src/core/save_data.cpp
   src/core/string_table.cpp
   src/debug/anim_view.cpp
   src/debug/fly_path.cpp
@@ -117,6 +118,7 @@ set(GAME_SOURCES
   src/game/glimpses.cpp
   src/game/objects.cpp
   src/game/progress.cpp
+  src/game/save_notice.cpp
   src/game/resources.cpp
   src/game/run.cpp
   src/game/run_overlay.cpp
@@ -174,11 +176,14 @@ set(GAME_SOURCES
   src/game/events/event_debug.cpp
   src/game/events/floor_env.cpp
   src/game/events/small_events_host.cpp
+  src/platform/app_util.cpp
   src/platform/clock_profile.cpp
   src/platform/file_reader.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
+  src/platform/message_dialog.cpp
   src/platform/runtime.cpp
+  src/platform/save_data.cpp
   src/platform/system_settings.cpp
   src/platform/touch.cpp
   # M4 step 4.3, engine audio (D-141): SoLoud only in mixer_soloud.cpp; the debug page is src/debug/sound_test.cpp
@@ -224,7 +229,8 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 
 # SceTouch_stub: platform/touch.cpp (the front touch screen of the menus, M6 step 6.1; a VitaSDK stub like SceCtrl_stub).
 # SceIofilemgr_stub: platform/file_reader.cpp (sceIoOpen / sceIoRead); SceSysmem_stub: platform/memory_info.cpp
-# (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/system_settings.cpp (the enter button, M3 step 3.5). All are
+# (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/app_util.cpp, system_settings.cpp (the enter button, M3 step 3.5),
+# save_data.cpp (the save data, M6 step 6.2); SceCommonDialog_stub (platform/message_dialog.cpp) comes with vitaGL. All are
 # VitaSDK stubs, as the other Sce*_stub libraries.
 # M4 step 4.3: soloud and SceAudio_stub, the VitaSDK package named in docs/STACK.md (nothing vendored); m for SoLoud's maths.
 # ORDER MATTERS (static link): libsoloud.a (soloud_thread.o) and libstdc++.a need pthread_* symbols, and the linker resolves a

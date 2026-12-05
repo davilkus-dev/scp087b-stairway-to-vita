@@ -9,7 +9,7 @@
 // A key is [a-z0-9_.]+; the value is the rest of the line without the spaces around it. {enter} stands for the
 // symbol of the system's enter button (Cross or Circle, platform/system_settings.h): Get() returns the text with the
 // symbol already put in, so nothing is built while a frame is drawn. {start} stands for the Start symbol (D-105: the
-// pause button, which is also the Esc of the original's "Press ESC to ..." lines). M6 step 6.1 (D-148 item 3, D-149) adds
+// pause button, which is also the Esc of the original's "Press ESC to ..." lines). M6 step 6.1 (D-148 item 3, D-150) adds
 // the other button symbols of the menu font (tools/assets/fonts.py): {back} is the symbol of the OTHER button of the
 // Cross / Circle pair, the one that cancels (Circle when the enter button is Cross, Cross when it is Circle), and the
 // fixed ones {cross} {circle} {triangle} {square} {select} {l} {r} {dpad} {stick}. The HUD font draws only Cross, Circle

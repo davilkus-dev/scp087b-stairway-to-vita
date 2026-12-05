@@ -4,6 +4,7 @@
 #include "app/app_view.h"
 #include "app/screen_registry.h"
 #include "app/services.h"
+#include "core/save_data.h"
 #include "core/string_table.h"
 #include "engine/assets/string_file.h"
 #include "engine/scene/snapshot_exchange.h"
@@ -61,7 +62,8 @@ struct AppFlow::Impl : public Services {
     AppDraw draw;
 
     AppState state = AppState::Boot;
-    bool russian = false;
+    bool systemRussian =
+        false; // the system language, read once in Init: what the language setting "Auto" means (plan 16)
     bool playRequested = false;
     game::Section playSection = game::Section::Upper;
     int loadingTicks = 0;
@@ -78,12 +80,26 @@ struct AppFlow::Impl : public Services {
         playRequested = true;
         playSection = section;
     }
-    bool Russian() const override { return russian; }
-    void SetRussian(bool r) override {
-        if (r != russian) {
-            russian = r;
-            Logf("APP: language of the menus is now %s", r ? "ru" : "en");
+    // The language of the menus is the Language setting of the save data (core::Save(), step 6.2): the one copy lives
+    // there. Auto follows the system language (Russian systems: ru, every other: en, as the damaged-save notice does).
+    bool Russian() const override {
+        switch (static_cast<core::Language>(core::Save().Settings().language)) {
+        case core::Language::Russian:
+            return true;
+        case core::Language::English:
+            return false;
+        default:
+            return systemRussian;
         }
+    }
+    void SetRussian(bool r) override {
+        if (r == Russian()) {
+            return;
+        }
+        core::SaveSettings settings = core::Save().Settings();
+        settings.language = static_cast<std::uint8_t>(r ? core::Language::Russian : core::Language::English);
+        core::Save().SetSettings(settings); // written at the next commit moment (leaving Settings), not here
+        Logf("APP: language of the menus is now %s (saved language setting)", r ? "ru" : "en");
     }
     void Log(const char *line) override { host.PostLog(line); }
 
@@ -96,7 +112,7 @@ struct AppFlow::Impl : public Services {
         host.PostLog(line);
     }
 
-    ui::Context MakeContext() { return ui::Context{stack, strings[russian ? 1 : 0], fonts}; }
+    ui::Context MakeContext() { return ui::Context{stack, strings[Russian() ? 1 : 0], fonts}; }
 
     // --- THE transition: the only place that changes `state`, and one boot.log line for each change
     void Transition(AppState to, const char *reason) {
@@ -178,8 +194,11 @@ struct AppFlow::Impl : public Services {
         }
         // The map generation of game.bb:707-849 (Run::StartRun, a second or so on this thread): the bar shows 0 until
         // it is done, then 1 (it is one step; the per-step progress of the boot's loading is step 6.6's)
+        // The intro runs for the first area's upper sector unless the player asked to skip it: `skipintro` of
+        // game.bb:761, the Skip intro setting of the save data (step 6.5 puts it in the Settings; the default is off)
         const bool upper = playSection == game::Section::Upper;
-        host.BeginPlay(playSection, upper, russian);
+        const bool playIntro = upper && core::Save().Settings().skipIntro == 0;
+        host.BeginPlay(playSection, playIntro, Russian());
         loadingProgress = 1.0f;
         ObservePhase("loaded: the run is built");
     }
@@ -188,6 +207,8 @@ struct AppFlow::Impl : public Services {
         host.Tick(in);
         if (host.TakeQuitToMenu()) {
             host.EndPlay();
+            core::Save()
+                .Commit(); // the end of a run is a commit moment (core/save_data.h): the deepest floor, the counters
             Transition(AppState::MainMenu, "the run ended: the pause or death screen's quit, or the credits are over");
             return;
         }
@@ -258,7 +279,7 @@ struct AppFlow::Impl : public Services {
         AppView &v = view.Back();
         v.state = state;
         v.loading = loadingProgress;
-        v.russian = russian;
+        v.russian = Russian();
         v.ui.Clear();
         if (state == AppState::MainMenu) {
             ui::Context ctx = MakeContext();
@@ -295,6 +316,10 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
     if (!d.draw.Init(resources, d.strings[0], d.strings[1], log)) {
         return false;
     }
+    d.systemRussian = platform::SystemLanguageIsRussian();
+    log.Write("APP: menu language %s (saved setting %u: 0 auto, 1 en, 2 ru; the system language is %s)\n",
+              d.Russian() ? "ru" : "en", static_cast<unsigned>(core::Save().Settings().language),
+              d.systemRussian ? "Russian" : "not Russian");
     // The screens: every file that registered one (screen_registry.h). A duplicate id is a bug of the build, not a
     // choice.
     Services &services = d;

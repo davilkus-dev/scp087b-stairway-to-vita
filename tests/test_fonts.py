@@ -609,7 +609,7 @@ class TestHudFontExtension(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_REF, 'reference/original not present')
 class TestMenuFont(unittest.TestCase):
-    """M6 step 6.1 (D-148 items 2 and 3, D-149): the menu font (Liberation Mono at two sizes, Latin and Cyrillic) and
+    """M6 step 6.1 (D-148 items 2 and 3, D-150): the menu font (Liberation Mono at two sizes, Latin and Cyrillic) and
     the generated button symbols; the HUD font and its three symbols do not change."""
 
     @classmethod

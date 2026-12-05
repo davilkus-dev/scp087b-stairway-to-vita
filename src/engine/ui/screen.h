@@ -1,6 +1,6 @@
 #pragma once
 
-// Screens and the screen stack of the menu toolkit (M6 step 6.1, D-149; docs/ARCHITECTURE.md "How to add a screen").
+// Screens and the screen stack of the menu toolkit (M6 step 6.1, D-150; docs/ARCHITECTURE.md "How to add a screen").
 //
 // A SCREEN is one menu page with its own logic: a Page (page.h) plus whatever the screen does around it. The SCREEN
 // STACK holds the screens that are open (the main menu at the bottom, Settings on top of it, a confirmation dialog on

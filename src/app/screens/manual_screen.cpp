@@ -1,4 +1,4 @@
-// The placeholder Manual screen (M6 step 6.1, D-149): empty, with Back. Step 6.4 opens the system e-manual instead.
+// The placeholder Manual screen (M6 step 6.1, D-150): empty, with Back. Step 6.4 opens the system e-manual instead.
 
 #include "app/screens/stub_screen.h"
 

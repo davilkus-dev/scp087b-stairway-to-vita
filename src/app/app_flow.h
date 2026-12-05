@@ -1,6 +1,6 @@
 #pragma once
 
-// The app flow (M6 step 6.1, D-149; plan 15 "Game flow and screens", docs/ARCHITECTURE.md "App flow"): the one place
+// The app flow (M6 step 6.1, D-150; plan 15 "Game flow and screens", docs/ARCHITECTURE.md "App flow"): the one place
 // that knows which state the app is in and owns every transition between them (app_state.h). It sits above the debug
 // host (debug/render_test.h), which still draws the world and runs the game's tick, and below main.cpp:
 //

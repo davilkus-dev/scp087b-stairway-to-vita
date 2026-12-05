@@ -2,6 +2,8 @@
 # UTF-8. One "key = text" per line. {enter} becomes the symbol of the system's enter button (Cross or Circle),
 # {start} the symbol of the Start button (the pause button, D-105).
 # The Russian version of assets/strings/en.txt: the same keys.
+# M6 step 6.2
+save.damaged = Не удалось прочитать сохранённые настройки и прогресс. Игра запустится с настройками по умолчанию, а ваш прогресс мог быть потерян.
 prompt.continue = Нажмите {enter}, чтобы продолжить
 prompt.quit = Нажмите {enter}, чтобы выйти
 # M3 step 3.6 (D-138): the same two lines as in en.txt (game.bb:901-903 and 5497-5499), with Start.
@@ -12,7 +14,7 @@ loading.creating = Генерация лестницы ...
 # M5 step 5.1 (D-142)
 prompt.sensitivity = Нажмите Влево/Вправо, чтобы изменить чувствительность
 pause.sensitivity = Чувствительность:
-# M6 step 6.1 (D-149): the same keys as in en.txt, in Russian.
+# M6 step 6.1 (D-150): the same keys as in en.txt, in Russian.
 ui.prompt.select = {enter} Выбрать
 ui.prompt.back = {back} Назад
 ui.prompt.navigate = {dpad} Навигация

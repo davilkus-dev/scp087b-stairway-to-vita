@@ -88,7 +88,7 @@ overlay file is shipped only if its English counterpart ships. See D-122 for the
 
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
-| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-149) | 3 |
+| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-150) | 3 |
 | `game.pak` | language-neutral gameplay set | 171 (since step 6 its file is 41.79 MiB: the fonts add 1.34 MiB; before step 4 the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |
@@ -1183,7 +1183,7 @@ change pixels (never metrics). The independent reader checks header, sizes, alig
 atlas, mip count, ascending codes, rectangles inside the atlas, ink inside the line, the vertical
 metrics' consistency and the entry size; `tests/test_fonts.py` has a damaged-entry case for each.
 
-### Menu font and button symbols (M6 step 6.1, D-148 items 2 and 3, D-149)
+### Menu font and button symbols (M6 step 6.1, D-148 items 2 and 3, D-150)
 
 Code: `tools/assets/fonts.py` (`MENU_FONT`, `MENU_SIZES`, `PORT_FONTS`, `MENU_ICON_CODES`, `icon_shape`, `icon_pixels`), the plan and driver wire it in
 (`plan.py`, `cli.py`, `cache.py`). Tests: `tests/test_fonts.py`, class `TestMenuFont`. Converter version of `font`: 3 -> 4.

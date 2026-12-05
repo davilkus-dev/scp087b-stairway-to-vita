@@ -1,4 +1,4 @@
-"""Tests of the screen registry's rules that the compiler cannot check (M6 step 6.1, D-149, docs/ARCHITECTURE.md "How to
+"""Tests of the screen registry's rules that the compiler cannot check (M6 step 6.1, D-150, docs/ARCHITECTURE.md "How to
 add a screen"): every screen registers under a unique id, the root of the menu exists, every file is built, every
 string-table key a screen names exists in both languages, and the layering of the new directories holds."""
 import re

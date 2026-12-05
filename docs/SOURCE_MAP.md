@@ -44,7 +44,7 @@ chat, `UpdateLights`) is MP-only.
 |---|---|---|---|
 | 1–10 | Banner; `Graphics3D 640,480,32,2` (launcher window) | yes | `engine/render/` display init |
 | 12–37 | Version `v4.1`, button sound, menu fonts, `Include "server.bb"` (26) | yes | `game/menu` |
-| 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/config` |
+| 41–52 | Read `options.ini` (note bug at 44: section `"opt)ons"`) | yes | `core/save_data` (M6 step 6.2, D-149): the settings block of the save data; `brightness`, `invert mouse y`, `framelimit` (as Mode), `skipintro`, `sensitivity`, `area`, `sector` map to `SaveSettings` / `SaveProgress`; the rest (width, height, colordepth, fullscreen, launcher, skip auto-update, multiplayer) has no Vita meaning |
 | 54–358 | **Launcher**: resolution pick, area/sector selection, brightness, multiplayer setup, PLAY/EXIT | yes | Replace with a Vita menu (open decision) |
 | 359–386 | Re-read options, real `Graphics3D`, splash `GFX\scp.jpg` | yes | `platform/`, `game/boot`; the splash is `render/loading_screen` (M3 step 3.5, D-137: `scp.jpg` centred with the `DrawImage` idiom of 385, plus a thin progress bar, shown while the packs load). **Shared logo (M4 step 4.2, D-140, DEVIATION(D-123))**: the converter covers the baked "Creating stairwell . . ." line, one `gfx/scp.jpg.img` in `game.pak` serves this screen and the done screen (746, `LoadImage("GFX\scpdone.jpg")` is not shipped), and the label is the string `loading.creating` drawn with the HUD font at the old label's place |
 | 389–393 | Logo, fonts (`Courier.ttf` missing, `pretext.ttf` case mismatch) | yes | `game/resources`; fonts are baked entries `gfx/pretext.ttf.f128`, `gfx/courier.ttf.f18` (M2 step 6, D-131) |
@@ -73,7 +73,7 @@ chat, `UpdateLights`) is MP-only.
 |---|---|---|---|
 | 853–857 | `UpdateServer()` | MP | — |
 | 870–885 | Intro match-light (`IntroTimer`) | yes | **Ported (M5 step 5.1)**: `IntroLight` in `game/player_loop.h` (the run's first 150 ticks; checked again in step 5.4 against the original: unchanged) |
-| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6; **M6 step 6.1 (D-149):** the quit (957-959) leaves the run through `Run::QuitRequested` and the app flow ends the run (`Run::EndRun`) and goes to the main menu (`app/app_flow.cpp`); the pause screen's own texts stay in `RunOverlay` until step 6.5 |
+| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6; **M6 step 6.1 (D-150):** the quit (957-959) leaves the run through `Run::QuitRequested` and the app flow ends the run (`Run::EndRun`) and goes to the main menu (`app/app_flow.cpp`); the pause screen's own texts stay in `RunOverlay` until step 6.5 |
 | 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick` |
 | 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick`, `doRender = ticks % updateWorldEveryNthTick == 0` (the D-108 profile) |
 | 997–1006 | FPS counter, `timerlowfps` (computed, never read) | dead-ish | skip |
@@ -246,6 +246,19 @@ event has no code in that part. Ported but not built, not run on a Vita.
 | ATTENTION | `events/act_attention.{h,cpp}` | 3002-3045 | — |
 | MENTAL_TRAP | `events/act_mental_trap.{h,cpp}` | 3046-3093 | — |
 | SUDDEN_ATTACK | `events/act_sudden_attack.{h,cpp}` | 3564-3589 | — |
+
+## Progress and options.ini writes (M6 step 6.2, D-149 Proposed)
+
+Every `PutINIValue` of the solo game and where its value lives now. Port targets: `src/game/progress.cpp`, `src/core/save_data.h`.
+
+| Lines | Original | Port target |
+|---|---|---|
+| 3646–3647 | `sector = "Lower"` + `PutINIValue("options.ini","options","sector",...)` | `room_events_loop.h` calls `h.PutProgress("sector","Lower")` → `game::PutProgress` → `core::Save().MarkReachedLowerSector()` and `Commit()` at the same moment |
+| 4040–4041 | `area = "The Second"` + `PutINIValue(... "area" ...)` | `ending_loop.h` calls `h.PutProgress("area","The Second")` → `MarkReachedSecondArea()`, `MarkEnding(0)` (port only: the first area's ending is over) and one `Commit()` |
+| 4352 | the ENDING_2 credits end (`QUIT = False`) | `Run::Impl::SequenceTick`: `MarkEnding(1)` and `Commit()` (port only; the original keeps nothing) |
+| 937–949, 1390–1402 | the pause screen's `PutINIValue(... "sensitivity" ...)` | not saved yet: the pause screen changes `GameState::Sensitivity` in memory; step 6.5 stores it in `SaveSettings::lookSensitivity` |
+| 286–287, 339, 350 | the launcher's `brightness`, `skipintro`, `framelimit` | `SaveSettings::brightness`, `skipIntro`, `powerMode`; the settings screen (6.5) writes them, step 6.2 only stores them |
+| — | (port only) | `runsStarted`, `lastSection` at `Run::Impl::StartRun`; `deaths` at the death screen; `introSeen` at the end of the intro; `deepestFloor` from `PlayerFloor` after `MusicAndFog` |
 
 ## Input actually read by the solo game
 

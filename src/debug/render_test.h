@@ -79,7 +79,7 @@
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
 //   Square floor 0 / endingScene      Down   next CameraZoom           Left / Right CameraRange far 10 / 20 / 5
 //   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
-//   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; nothing is written to options.ini
+//   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; the new profile is saved as the Mode setting of the save data (M6 step 6.2)
 //   R + Triangle  the WALK mode (M4 step 4.1; debug/walk_mode.h)
 //   L + R + Square  the engine audio test page (M4 step 4.3; debug/sound_test.h)
 //   R + Select  the sign view (M3 step 3.6): the camera in front of one face of a floor's sign, see the controls below
@@ -152,7 +152,7 @@ struct HudState {
     game::RunHud run;
 };
 
-// M6 step 6.1 (D-149): the app's own layer over the host's frame, set by the app flow. `poll` runs first in every Frame, on
+// M6 step 6.1 (D-150): the app's own layer over the host's frame, set by the app flow. `poll` runs first in every Frame, on
 // the render thread, before the run's snapshot is read: it takes the newest state of the app and says whether the layer
 // fills the display (a menu, the loading screen): then the 3D world is not drawn (an empty scene is) and neither are the
 // run's 2D screens. `draw` runs inside the overlay hook, after post_final, in every frame: it draws the layer, or nothing.

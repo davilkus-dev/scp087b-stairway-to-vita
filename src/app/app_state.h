@@ -1,6 +1,6 @@
 #pragma once
 
-// The states of the app (M6 step 6.1, D-149; plan 15 "Game flow and screens"). ONE place owns the transitions between
+// The states of the app (M6 step 6.1, D-150; plan 15 "Game flow and screens"). ONE place owns the transitions between
 // them (app_flow.h, AppFlow::Transition), and it writes one line to boot.log for each: "APP: state main_menu -> loading
 // (...)".
 //

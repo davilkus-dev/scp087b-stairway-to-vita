@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Checks the two string tables of the game (``assets/strings/en.txt`` and ``ru.txt``) against each other.
 
-Plan section 16: "a check fails the build if a key is missing in either language". M6 step 6.1 (D-149). The build runs
+Plan section 16: "a check fails the build if a key is missing in either language". M6 step 6.1 (D-150). The build runs
 this before the game is compiled (CMakeLists.txt, target ``check_strings``); ``tools/ci/check.sh`` reaches it through
 the tool tests and the build. Standard library only (plus ``tools/assets/fonts.py`` for the baked character sets,
 which needs no Pillow for that).

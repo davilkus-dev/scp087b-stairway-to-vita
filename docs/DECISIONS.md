@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-149, which is Proposed; none Open)
+## Index (all Accepted except D-149 and D-150, which are Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -69,7 +69,8 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-146](#d-146-developer-tools-stay-in-the-game-hidden-behind-a-debug-menu-owner-2026-12-04) | Developer tools stay in the game, hidden behind a debug menu (owner, 2026-12-04) |
 | [D-147](#d-147-ci-pinned-vitasdk-and-cloud-builds-owner-2026-12-04) | CI, pinned VitaSDK and cloud builds (owner, 2026-12-04) |
 | [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
-| [D-149](#d-149-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1), **Proposed** |
+| [D-149](#d-149-save-data-the-system-api-ab-slots-the-writer-thread-and-the-damaged-save-notice-m6-step-62) | Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2) |
+| [D-150](#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1), **Proposed** |
 
 ## Accepted
 
@@ -1015,10 +1016,56 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
 
 ## Proposed
 
-### D-149 The app flow and the menu toolkit (M6 step 6.1)
+### D-149 Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2)
+**Proposed 2026-12-05 by the M6 step 6.2 worker.** Applies D-014, D-114, D-148 item 1 (owner), D-108, D-145, D-109, D-126.
+Nothing here has run on a Vita: the build passes (`tools/ci/check.sh`) and the layout, CRC and slot rules are proven on a host
+against an independent Python encoder (`tests/test_save_data.py`); the system calls are written from the headers
+(`psp2/apputil.h`, `message_dialog.h`) and are checked only by the owner's test (ARCHITECTURE "Save data"). Owner may change any item.
+**Passed on the owner's Vita Slim 2026-12-05 (PR 55):** first launch silent, Battery saver kept across relaunch (333/222/111/111 verified=yes), one damaged slot falls back silently, both damaged -> defaults + one dialog, progress counters kept. Measured write time 160-400 ms per slot (`save.log` `us=`, writer thread, no tick stalls in play).
+1. **Calls.** `sceAppUtilInit` once (shared with the enter-button read, `platform/app_util`); `sceAppUtilSaveDataSlotCreate`
+   once per process (the "slot exists" status is fine) and `sceAppUtilSaveDataDataSave` for every write, with the slot's
+   title ("SCP-087-B Extended Edition"), subtitle ("Settings and progress") and detail; the files are named relative to the
+   save directory (`save_a.bin`, `save_b.bin`) and the mount point is "savedata0:"; reads use `sceIoOpen` on
+   `savedata0:/...`. Every status is logged to `save.log`. **Unverified guesses** the headers cannot settle: that
+   `savedata0:` is readable after `sceAppUtilInit` without a mount call, that a relative file path is right, and that the
+   slot needs no icon file (the saved-data manager shows the game's icon and title from `param.sfo`; the slot's own icon
+   is not set in this step). The write is read back and compared, so a wrong guess shows up as `verify FAILED` in the
+   log, not as a silent loss.
+2. **Layout.** 137 bytes: header 32 (magic `S087`, version 1, header size, payload size 105, sequence, CRC-32 of the payload
+   (zlib), 12 reserved) + settings 41 + progress 64, little-endian, explicit offsets (ARCHITECTURE table). `sizeof` of the
+   plan's C structs would be 108 (padding), the file's payload is 105: the plan's field list is unchanged. A file whose
+   CRC is valid but whose values are out of range is sanitized, not rejected; a different version is treated as damaged
+   (an upgrade function comes with the first version 2).
+3. **Defaults** (a first launch, a damaged save): the shipped `options.ini` of the original (brightness 80, sensitivity 0.75,
+   invert off, skip intro off; game.bb:46, 705, 949) and plan 15.3 (Performance, gamma 1.00, volumes 100, language Auto).
+4. **A/B.** Write the slot that is not current, on success it becomes current; on failure nothing changes and the same
+   slot is tried again (the current slot is never touched, so a power loss cannot leave two bad slots). Load takes the valid
+   slot with the higher sequence; one valid slot is enough and says nothing to the player.
+5. **Writer thread.** Commit never touches the disk: `core::Save().Commit()` copies the payload and wakes `save_writer`
+   (user core 0); newer commits replace one that is still waiting. The simulation thread on core 1 never waits for a
+   write. One write is not measured yet (estimated tens of milliseconds for 137 bytes and the slot update; `save.log`
+   prints `us=` for each). Quit waits for the last write (at most 2 s).
+6. **Commit moments** (never per frame): `PutProgress` (the original's `PutINIValue`, game.bb:3647 sector Lower and 4041
+   area The Second), the start of a run, a death screen, the end of the ENDING_2 credits (4352), the end of the intro,
+   the debug scene's profile switch, quit. Step 6.5 commits when the player leaves Settings.
+7. **Progress added to the original's two flags** (port only, no `.bb` line): `endingsSeen` bit 0 when `area = "The Second"`
+   is stored (the first area's ending is over), bit 1 when the ENDING_2 credits end; `introSeen` when the intro played
+   (not when it is skipped by the setting); `lastSection` and `runsStarted` at the start of a run (including the debug
+   section cycle); `deaths` once per death screen; `deepestFloor` = the largest `PlayerFloor` the tick computed (it is
+   kept in memory per tick and written with the next commit; the debug tools that teleport count).
+8. **The notice.** No valid slot and at least one file present: one system message dialog (OK button) with the text
+   `save.damaged` of `en.txt` / `ru.txt` (Russian when the system language is Russian, else English: the player's own
+   language setting is unknown then), shown right after the renderer starts and before anything is loaded; the game
+   goes on with the defaults and writes them at once (the damaged file is replaced, so the notice is not shown again). A first launch (both files missing) is silent and also writes the defaults at once, which creates the save data.
+9. **`options.ini` is retired.** `clock_profile` is gone; the clock profile comes from `powerMode`. Until 6.5 adds the Mode
+   row, Start in the debug scene (the existing D-108 switch) stores the new mode in the save.
+10. **Developer marker** `ux0:data/DAVG00087/save_test.txt` (`a`, `b`, `ab`): the next launch overwrites those slots with
+    garbage through the same API, then deletes the file. Developer files live there by D-014.
+
+### D-150 The app flow and the menu toolkit (M6 step 6.1)
 **Proposed by the M6 step 6.1 worker (2026-12-05); built and compiled, not run on the Vita.** Applies D-105, D-113, D-116, D-119,
-D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry builds). Details and the "how to add a screen" recipe:
-[ARCHITECTURE.md](ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-149-proposed).
+D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry builds) and D-149 (the save data: nothing here keeps a settings copy of its own). Details and the "how to add a screen" recipe:
+[ARCHITECTURE.md](ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed).
 1. **States.** `Boot, MainMenu, Loading, Intro, Run, Pause, Death, Credits` (`app/app_state.h`). **One place owns the transitions:**
    `AppFlow::Impl::Transition` (`app/app_flow.cpp`) is the only code that assigns the state, and it writes one `boot.log` line per
    change: `APP: state main_menu -> loading (Play: section upper)`. Intro, Run, Pause, Death and Credits are what the **run** is doing
@@ -1028,7 +1075,7 @@ D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry bu
 2. **The run's clean way in and out** (no change to the tick): `Run::EndRun` frees the run's entities and stops its channels (exactly what the
    next `StartRun` does first, the debug restart's `TearDown`) and leaves the run idle until the next `StartRun`; `Run::CurrentPhase` and
    `Run::Idle` read flags. The host (`debug/render_test.*`) no longer starts a run at boot: `BeginPlay` (`StartRun` + `BeginIntro`), `EndPlay`,
-   `RunPhase`, `TakeQuitToMenu`, `PostLog` and `SetScreenLayer` are its new entry points. **DEVIATION(D-149):** the original starts its main
+   `RunPhase`, `TakeQuitToMenu`, `PostLog` and `SetScreenLayer` are its new entry points. **DEVIATION(D-150):** the original starts its main
    loop straight from the launcher; the port's menu sits in front of it. One voice limit: only the five channels of the run's own
    `TearDown` are stopped, so a one-shot sound that is playing when the run ends plays out under the menu (the debug restart has always done
    the same); a stop-all in the audio engine would be a small later addition.
@@ -1078,7 +1125,15 @@ D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry bu
    `Run::StartRun` makes the map on the simulation thread (the debug restart's cost; the boot log's `restart took` lines tell how long). The bar reads 0 while it
    runs and 1 afterwards: honest, but not a progress; step 6.6 does the per-step progress of the boot. The system is not polled during that stretch (as the
    debug restart); suspend and resume are safe in every other state.
-10. **Not in this step.** Save data (6.2), the debug menu and removing the Select chords (6.3), the real main menu, section selector and the system manual
+10. **Save data (step 6.2, D-149, merged).** The toolkit and the app keep **no settings of their own**; they read and write `core::Save()`. The language of the menus is its
+    `Language` setting (`Auto` follows the system language, Russian systems -> ru, every other -> en: the rule the damaged-save notice already uses,
+    `platform::SystemLanguageIsRussian`; step 6.6 builds the real switch and the boot on it); the placeholder Settings page's language choice
+    writes it and the page **commits when it is left**; Play reads `skipIntro` (the original's `skipintro`, `game.bb:761`; no UI for it until 6.5, the default plays
+    the intro); **leaving a run for the menu commits** (the end of a run is one of the commit moments of `core/save_data.h`). The app flow moves nothing of 6.2's boot:
+    the load before the first clock change, the damaged-save notice after the renderer starts, the `powerMode` commit in the profile-switch block and `Commit()` + `Flush()`
+    at quit stay in `main.cpp` in their order; `AppFlow::Init` runs after all of that, once the resources are loaded. `Run::StartRun`'s run-start statistics are on the
+    path Play takes (`BeginPlay`), and `Run::EndRun` writes nothing.
+11. **Not in this step.** The debug menu and removing the Select chords (6.3), the real main menu, section selector and the system manual
     (6.4), settings, the pause menu, the intro skip and the "open the pause screen on resume" rule of plan 15.4 (6.5), the language switch and the boot
     sequence (6.6), a click sound for the menus (`Button.ogg` is in `menu.pak`, unused), menu music, a menu background (plain black now).
 **Open for the owner:** (a) the two font sizes (30 / 24) and how the symbols look at that size; (b) touch: is activating on release right,

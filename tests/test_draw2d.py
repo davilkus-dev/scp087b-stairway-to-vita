@@ -162,7 +162,7 @@ class TestStringTable(unittest.TestCase):
             d2.parse_table(b'a = {Start}\n')
 
     def test_button_placeholders(self):
-        # M6 step 6.1 (D-149): {back} is the other button of the Cross / Circle pair; the others are fixed symbols
+        # M6 step 6.1 (D-150): {back} is the other button of the Cross / Circle pair; the others are fixed symbols
         data = b'a = {enter} {back} {cross} {circle} {start} {triangle} {square} {select} {l} {r} {dpad} {stick}\n'
         cross_enter = d2.parse_table(data)['a']
         self.assertEqual(cross_enter, '\ue000 \ue001 \ue000 \ue001 \ue002 \ue003 \ue004 \ue005 \ue006 \ue007 \ue008 \ue009')
@@ -186,11 +186,11 @@ class TestStringTable(unittest.TestCase):
                 d2.parse_table(data)
             self.assertEqual((ctx.exception.status, ctx.exception.line), (status, line), data)
 
-    # The keys of M3 to M5 (the HUD font draws them). Later steps add keys (M6: "ui." keys of the menu font, and the
-    # save-data texts of step 6.2): this list is a floor, not the whole table. tests/test_strings_check.py checks the
+    # The keys of M3 to M5 (the HUD font draws them). Later steps add keys (M6: "ui." keys of the menu font; step 6.2 added
+    # save.damaged): this list is a floor, not the whole table. tests/test_strings_check.py checks the
     # rest (the same keys in both languages, placeholders, the baked characters of each font).
     HUD_KEYS = {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart', 'loading.creating',
-                'prompt.sensitivity', 'pause.sensitivity'}
+                'prompt.sensitivity', 'pause.sensitivity', 'save.damaged'}
 
     def test_shipped_files(self):
         tables = {}
@@ -198,7 +198,7 @@ class TestStringTable(unittest.TestCase):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
         self.assertLessEqual(self.HUD_KEYS, set(tables['en']))
-        no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity')  # labels without a button symbol
+        no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity', 'save.damaged')  # labels without a button symbol
         for lang, table in tables.items():
             for key, text in table.items():
                 if key not in self.HUD_KEYS:

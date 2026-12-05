@@ -1,6 +1,6 @@
 #pragma once
 
-// The render-thread side of the app's own pictures that are not menus (M6 step 6.1, D-149): the loading screen of the
+// The render-thread side of the app's own pictures that are not menus (M6 step 6.1, D-150): the loading screen of the
 // Play flow. The menus are drawn by ui::Renderer from the toolkit's DrawList; the world and the run's own 2D screens
 // (intro, pause, death, credits) are drawn by the debug host as before.
 //

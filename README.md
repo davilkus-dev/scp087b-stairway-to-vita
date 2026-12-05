@@ -4,7 +4,7 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is under way: **step 6.1 (built, not yet run on the Vita)** adds the app flow and the menu toolkit, so the game now starts in a placeholder main menu (Play, a disabled Multiplayer, and Settings, Credits and Manual stubs; D-pad, left stick, the enter button, optional touch) and Play goes through the loading screen and the intro into the run; the pause screen's quit, the death screen's quit and the end of the credits return to the menu ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-149-proposed)). M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
+**Current stage:** M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is under way: **step 6.1 (built, not yet run on the Vita)** adds the app flow and the menu toolkit, so the game now starts in a placeholder main menu (Play, a disabled Multiplayer, and Settings, Credits and Manual stubs; D-pad, left stick, the enter button, optional touch) and Play goes through the loading screen and the intro into the run; the pause screen's quit, the death screen's quit and the end of the credits return to the menu ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed)). M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
 (62 stacked floors with culling and floor signs, the D-108 profile switch on Start and a fly-through on Up). At start it loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
 scene graph with the baked shaders (MSAA 4x, linear fog, ambient light, brush and blend rules). Left stick moves,
@@ -60,9 +60,11 @@ Read renderer diagnostics in `ux0:data/DAVG00087/boot.log` and platform diagnost
 `ux0:data/DAVG00087/platform.log` (`E:\data\DAVG00087\` when the card is on Windows).
 The platform log records clock readbacks, lifecycle events and tick counts.
 
-Add `clock_profile = battery_saver` to `ux0:data/DAVG00087/options.ini` before launching
-to select Battery saver clocks. Missing settings and `clock_profile = performance`
-select Performance. Both use the same renderer in this milestone.
+The clock profile is the **Mode** setting of the save data (settings and progress are stored through the
+system save data API, so they show in Settings > Saved Data Management; `options.ini` is retired, D-148).
+Until the settings screen of M6 step 6.5 exists, press **Start** in the debug scene to switch between Performance and
+Battery saver: the new profile is saved and the next launch starts with it (`platform.log`: `launch ... profile=`).
+Save diagnostics are in `ux0:data/DAVG00087/save.log`.
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).

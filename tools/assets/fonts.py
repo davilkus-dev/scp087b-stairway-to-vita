@@ -70,7 +70,7 @@ ICON_ADVANCE = 12        # pen advance: one pixel of space each side of the ink 
 START_WIDTH, START_HEIGHT = 14, 8   # Start: the Vita's small rounded bar, outline, on the baseline
 START_ADVANCE = 16                  # the same one pixel of space each side
 
-# M6 step 6.1 (D-148 item 3, D-149): the menu font also bakes the other button symbols, generated the same way, one
+# M6 step 6.1 (D-148 item 3, D-150): the menu font also bakes the other button symbols, generated the same way, one
 # colour, Private Use Area code points after the three above. The HUD font keeps its three.
 ICON_TRIANGLE = 0xE003   # the Triangle button
 ICON_SQUARE = 0xE004     # the Square button
@@ -87,7 +87,7 @@ ICON_NAMES = {ICON_CROSS: 'cross', ICON_CIRCLE: 'circle', ICON_START: 'start', I
 # pixels above, the menu font's 32 gives 18, its 20 gives 11).
 ICON_INK_PERCENT = 55
 
-# The menu font (M6 step 6.1, D-148 item 2, D-149): Liberation Mono, which is already in the repository for the HUD font
+# The menu font (M6 step 6.1, D-148 item 2, D-150): Liberation Mono, which is already in the repository for the HUD font
 # (D-103), baked at two sizes (Blitz cell heights, D-131 item 2) for the menus: the large one for titles and items, the
 # small one for hints, values and the button-prompt row. Latin, Cyrillic, a few typographic characters and every
 # button symbol. It is the port's own font, not one the original loads: it lives in menu.pak (plan section 14, the menu

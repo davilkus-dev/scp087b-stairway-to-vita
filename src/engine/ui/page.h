@@ -1,6 +1,6 @@
 #pragma once
 
-// One page of a menu: a title, a list of items and the button-prompt row (M6 step 6.1, D-149; plan 20 "all prompts show
+// One page of a menu: a title, a list of items and the button-prompt row (M6 step 6.1, D-150; plan 20 "all prompts show
 // Vita button icons"). Every later screen (the debug menu, the main menu, the settings, the pause menu, the language
 // page) is a Page with its items filled in, plus whatever logic it wants around them (screen.h).
 //

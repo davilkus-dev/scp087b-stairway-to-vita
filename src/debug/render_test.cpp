@@ -947,7 +947,7 @@ void RenderTest::Impl::RequestProfileSwitch() {
                          : static_cast<int>(platform::ClockProfile::Performance);
     switchBusy.store(true, std::memory_order_release);
     clockRequest.store(next, std::memory_order_release);
-    logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+    logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
                   platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
                   platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
 }
@@ -1314,7 +1314,7 @@ void RenderTest::Tick(const TestInput &rawInput) {
                                  : static_cast<int>(platform::ClockProfile::Performance);
             d.switchBusy.store(true, std::memory_order_release);
             d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
         }
@@ -1339,7 +1339,7 @@ void RenderTest::Tick(const TestInput &rawInput) {
                                  : static_cast<int>(platform::ClockProfile::Performance);
             d.switchBusy.store(true, std::memory_order_release);
             d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
         }
@@ -1366,7 +1366,7 @@ void RenderTest::Tick(const TestInput &rawInput) {
                                  : static_cast<int>(platform::ClockProfile::Performance);
             d.switchBusy.store(true, std::memory_order_release);
             d.clockRequest.store(next, std::memory_order_release);
-            d.logQueue.Push("PROFILE: switch requested %s -> %s (not written to options.ini)",
+            d.logQueue.Push("PROFILE: switch requested %s -> %s (saved as the Mode setting)",
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(current)),
                             platform::ClockProfileName(static_cast<platform::ClockProfile>(next)));
         }

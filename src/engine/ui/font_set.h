@@ -1,6 +1,6 @@
 #pragma once
 
-// The sizes and widths of the two menu fonts, for the toolkit's layout on the simulation thread (M6 step 6.1, D-149).
+// The sizes and widths of the two menu fonts, for the toolkit's layout on the simulation thread (M6 step 6.1, D-150).
 // The glyph tables of a baked font stay in RAM and never change after loading (engine/assets/font_entry.h), so the
 // simulation thread may measure text with them while the render thread draws with the same font's GPU atlas.
 //

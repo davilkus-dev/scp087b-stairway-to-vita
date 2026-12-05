@@ -1,4 +1,4 @@
-// The PLACEHOLDER main menu (M6 step 6.1, D-149): Play, a disabled Multiplayer item, and Settings, Credits and Manual
+// The PLACEHOLDER main menu (M6 step 6.1, D-150): Play, a disabled Multiplayer item, and Settings, Credits and Manual
 // as stubs that open a screen and come back. It proves the flow (menu -> loading -> intro -> run -> back to the menu)
 // with the toolkit. Step 6.4 replaces this file with the real main menu and the section selector under the same id
 // (kMainMenuScreen); plan 15.1: no Quit item, the PS button closes apps (D-119).

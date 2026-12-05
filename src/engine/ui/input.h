@@ -1,6 +1,6 @@
 #pragma once
 
-// What the menu toolkit reads each 60 Hz tick (M6 step 6.1, D-105, D-113, D-148 item 4, D-149). The app (src/app) turns
+// What the menu toolkit reads each 60 Hz tick (M6 step 6.1, D-105, D-113, D-148 item 4, D-150). The app (src/app) turns
 // the pad and the touch screen into a UiInput; the toolkit never sees a Vita button. The enter button of the system
 // decides which of Cross and Circle is `confirm` and which is `cancel`, in ONE place (the app's pad mapping), so no
 // screen has to know it (D-105).

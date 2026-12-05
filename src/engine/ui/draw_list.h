@@ -1,6 +1,6 @@
 #pragma once
 
-// The picture of a menu, as plain data (M6 step 6.1, D-149). The menu toolkit lives on the simulation thread (core 1):
+// The picture of a menu, as plain data (M6 step 6.1, D-150). The menu toolkit lives on the simulation thread (core 1):
 // its pages, focus and touch run once per 60 Hz tick, and each tick it writes what a frame must show into one of these.
 // The render thread (core 0) reads the newest finished list through a triple buffer (D-116) and draws it with the menu
 // font (ui_renderer.h). So the toolkit has no GL, no fonts on the GPU and no locks, and its layout is the same on every

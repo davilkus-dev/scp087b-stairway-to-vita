@@ -1,6 +1,6 @@
 #pragma once
 
-// What the simulation thread tells the render thread about the app each tick (M6 step 6.1, D-149), through a triple
+// What the simulation thread tells the render thread about the app each tick (M6 step 6.1, D-150), through a triple
 // buffer (engine/scene/snapshot_exchange.h, D-116): the state, the progress of the loading bar, the language of the HUD
 // texts and, in the main menu, the picture of the screen stack. Plain data.
 

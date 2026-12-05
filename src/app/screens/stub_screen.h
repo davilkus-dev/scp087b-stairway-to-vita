@@ -1,6 +1,6 @@
 #pragma once
 
-// A placeholder screen: a title, "This screen is not built yet." and a Back button (M6 step 6.1, D-149). The Credits
+// A placeholder screen: a title, "This screen is not built yet." and a Back button (M6 step 6.1, D-150). The Credits
 // and Manual stubs use it; the step that builds the real screen replaces the stub's file.
 
 #include "app/screen_registry.h"

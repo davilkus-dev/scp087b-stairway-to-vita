@@ -1,6 +1,7 @@
 #include "game/run.h"
 
 #include "core/blitz_math.h"
+#include "core/save_data.h"
 #include "engine/audio/audio.h"
 #include "engine/audio/sound_scene.h"
 #include "engine/collision/world.h"
@@ -387,6 +388,10 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     idle = false; // M6 step 6.1: a run is going from here
     section = sec;
     state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
+    // M6 step 6.2: the run's statistics and the menu's default section, written once per run start (port only).
+    core::Save().CountRunStarted();
+    core::Save().SetLastSection(static_cast<unsigned>(sec));
+    core::Save().Commit();
     seed = sd;
     seedForced = forced;
     ticks = 0;
@@ -626,6 +631,11 @@ void Run::Impl::Tick(const GameInput &in) {
 
     // 1008-1040: the music, PlayerFloor, the fog breathing
     MusicAndFog(s, host, snd);
+    // M6 step 6.2 (port only, no game.bb line): the deepest PlayerFloor ever reached goes into the save data's
+    // statistics (kept in memory here, written at the next commit moment: a run's start, a death, an ending, quit).
+    if (s.PlayerFloor >= 0) {
+        core::Save().NoteFloor(static_cast<unsigned>(s.PlayerFloor));
+    }
     // 1041-1122: sprint, stamina, the match flicker, stamina regeneration
     float speedMultiplier = SprintAndStamina(s, host, in, snd, cfg);
     // 1124-1208: movement
@@ -660,6 +670,8 @@ void Run::Impl::AfterFloors(const GameInput &in) {
     if (s.KillTimer > 0) {
         Kill(g);
         if (s.DeathScreen) { // 5480-5482: the loop's first pass runs at once, the next ones every 20 ms
+            core::Save().CountDeath(); // M6 step 6.2: one death per death screen; written with the statistics
+            core::Save().Commit();
             deathAccum = 0;
             deathQuitArmed = !in.quitHeld;
             if (!DeathPass(in)) {
@@ -717,6 +729,8 @@ bool Run::Impl::SequenceTick() {
     }
     seqActive = false;
     if (!state.QUIT) { // 4352: the credits are over, `While QUIT` of the main loop ends with this iteration
+        core::Save().MarkEnding(1); // M6 step 6.2: ENDING_2 seen (port only; the original keeps nothing of it)
+        core::Save().Commit();
         quitRequested = true;
         log.Write(
             "GAME: the credits are over (QUIT = False, game.bb:4352): the host decides what follows (M6: the menu)");
@@ -763,6 +777,10 @@ void Run::Impl::IntroTick(const GameInput &in) {
     if (finished) {
         introActive = false;
         screen = ScreenState{}; // the world again
+        if (intro.playIntro) {
+            core::Save().MarkIntroSeen(); // M6 step 6.2: the intro played to its end or was skipped by the player
+            core::Save().Commit();
+        }
         log.Write("GAME: intro over: the first tick of the run follows");
     }
     audio.EndTick();
