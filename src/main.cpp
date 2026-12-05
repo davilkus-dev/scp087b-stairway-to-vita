@@ -295,7 +295,7 @@ int main() {
         bootLog.Flush();
     }
     // --- M6 step 6.2 (save data): settings and progress are loaded before the first clock change, because the Mode
-    // setting chooses the clock profile (it replaces the M1 options.ini). A damaged save is told to the player once,
+    // setting chooses the clock profile (it replaces the M1 clock-profile test file). A damaged save is told to the player once,
     // right after the renderer starts (below).
     platform::SaveData saveData;
     const core::LoadResult saveLoad = saveData.Load();
