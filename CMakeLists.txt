@@ -66,6 +66,7 @@ set(GAME_SOURCES
   src/app/screens/credits_screen.cpp
   src/app/screens/main_menu_screen.cpp
   src/app/screens/manual_screen.cpp
+  src/app/screens/section_select_screen.cpp
   src/app/screens/settings_screen.cpp
   src/engine/ui/page.cpp
   src/engine/ui/screen.cpp
