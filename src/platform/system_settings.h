@@ -21,4 +21,9 @@ EnterButtonResult ReadEnterButton();
 
 const char *EnterButtonName(EnterButton button);
 
+// True if the system language (Settings > Language) is Russian: the language of the system dialogs the game raises
+// before it knows the player's own choice (M6 step 6.2, the damaged-save notice). False on any other language and when
+// the query fails.
+bool SystemLanguageIsRussian();
+
 } // namespace platform

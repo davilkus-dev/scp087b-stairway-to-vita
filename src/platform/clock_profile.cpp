@@ -1,4 +1,5 @@
 #include "clock_profile.h"
+#include "core/save_data.h"
 #include "log.h"
 #include "runtime.h"
 
@@ -35,25 +36,20 @@ const char *ClockProfileName(ClockProfile profile) {
     return profile == ClockProfile::BatterySaver ? "Battery saver" : "Performance";
 }
 
-ClockProfile LoadAndLogClockProfile(Log &log) {
+ClockProfile ClockProfileForPowerMode(std::uint8_t powerMode, Log &log) {
     const auto launchTimeUs = MonotonicMicros();
-    char value[32]{};
-    if (std::FILE *file = std::fopen("ux0:data/DAVG00087/options.ini", "r")) {
-        char line[128];
-        while (std::fgets(line, sizeof(line), file) != nullptr) {
-            // Keep the last matching value. Nonmatching lines leave it intact.
-            std::sscanf(line, " clock_profile = %31s", value);
-        }
-        std::fclose(file);
-    }
-    const auto profile =
-        std::strcmp(value, "battery_saver") == 0 ? ClockProfile::BatterySaver : ClockProfile::Performance;
-    log.Write("launch time_us=%" PRIu64 " profile=%s\n", launchTimeUs, ClockProfileName(profile));
-    if (value[0] != '\0' && profile == ClockProfile::Performance && std::strcmp(value, "performance") != 0) {
-        log.Write("Unknown clock_profile '%s'; using Performance.\n", value);
-    }
+    // The Mode setting of the save data (core::PowerMode, plan 15.3, D-148 item 1) replaces the M1 test file of the clock profile.
+    const auto profile = powerMode == static_cast<std::uint8_t>(core::PowerMode::BatterySaver)
+                             ? ClockProfile::BatterySaver
+                             : ClockProfile::Performance;
+    log.Write("launch time_us=%" PRIu64 " profile=%s (from the save data)\n", launchTimeUs, ClockProfileName(profile));
     log.Flush();
     return profile;
+}
+
+std::uint8_t PowerModeForClockProfile(ClockProfile profile) {
+    return static_cast<std::uint8_t>(profile == ClockProfile::BatterySaver ? core::PowerMode::BatterySaver
+                                                                           : core::PowerMode::Performance);
 }
 
 bool ApplyClockProfile(ClockProfile profile, const char *event, unsigned attempt, Log &log) {

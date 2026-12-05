@@ -71,7 +71,7 @@ with no desktop build (D-110).
   the active clock profile and resets tick phase before advancing the scene.
 - Clock setters, settling delay and readbacks follow the
   [platform probe](../tools/platform_probe/clock_test.cpp). The profile comes from
-  `ux0:data/DAVG00087/options.ini`. Startup and resume each allow three retries after
+  the save data's Mode setting (`SaveSettings::powerMode`, M6 step 6.2; the M1 `options.ini` is retired). Startup and resume each allow three retries after
   the initial attempt, with a 100 ms settling delay before each readback. The scene
   continues after a persistent mismatch and records `verified=no`.
 - Logs are buffered. `platform.log` appends a launch header and flushes at startup,
@@ -306,9 +306,9 @@ judged against the full camera range. Logic is never culled: `UpdateFloors` keep
 No allocation, file access or upload anywhere in this path (fixed arrays, `kMaxFloors = 256`).
 
 **Render profiles (D-108).** `engine/render/render_profile.h`: Performance = 60 fps (swap interval 1), 4x MSAA; Battery
-saver = 30 fps (interval 2), no MSAA. The profile still comes from `options.ini` at start (`LoadAndLogClockProfile`);
-`RenderTest::Init` gets it and calls `SceneRenderer::Init(msaa, interval)`. The debug scene switches with **Start**, writes
-nothing to `options.ini`. Order of a switch: (1) the simulation thread's loop in `main.cpp` takes the request
+saver = 30 fps (interval 2), no MSAA. The profile comes from the save data's Mode setting at start (`ClockProfileForPowerMode`, M6 step 6.2);
+`RenderTest::Init` gets it and calls `SceneRenderer::Init(msaa, interval)`. The debug scene switches with **Start** and keeps the new
+profile as the Mode setting of the save data. Order of a switch: (1) the simulation thread's loop in `main.cpp` takes the request
 (`TakeClockRequest`), applies the clocks with `platform::ApplyClockProfileWithRetry` (it owns `platform.log`, like resume),
 stores the profile (a resume re-applies the stored one), calls `ClocksApplied`; (2) the render thread sees it and calls
 `SceneRenderer::RequestReconfigure`: the next frames **delete the old scene target and log memory**, present
@@ -897,6 +897,70 @@ the collider's floor): the floors of the window around where the collider IS col
 grown by the radius) with identical results; `CollideReference` is the old traversal for the comparison test (D-139 note). The debug force of the
 set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (Select + R + Cross) run chains
 (`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
+
+## Save data (M6 step 6.2, D-149 Proposed; plan section 19, D-114, D-148 item 1)
+
+Settings and progress live in one payload, written through the system save data API (they show in Settings > Saved Data
+Management and in the system's backups). `ux0:data/DAVG00087/` keeps logs only; the M1 `options.ini` is gone.
+
+| Piece | File | Role |
+|---|---|---|
+| Layout, CRC, defaults, A/B rule, game API | `src/core/save_data.{h,cpp}` | Plain C++, host-tested (`tests/test_save_data.py` compiles the real file) |
+| The system side | `src/platform/save_data.{h,cpp}`, `app_util.*` | `sceAppUtilInit` once, `sceAppUtilSaveDataSlotCreate` + `sceAppUtilSaveDataDataSave`, reads through `sceIo` on `savedata0:`, the writer thread |
+| The notice | `src/platform/message_dialog.*`, `src/game/save_notice.*`, `boot_renderer::PresentDialogFrame` | One `sceMsgDialog` (OK button) in the system language when no slot is valid; drawn by `vglSwapBuffers(GL_TRUE)` |
+
+**The file** (little-endian, 137 bytes, version 1; `save_a.bin` and `save_b.bin`). Every field has an explicit offset in
+`save_data.cpp`; the C structs of plan section 19 are never copied (their `sizeof` differs: 44 vs 41 for the settings).
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 4 | magic `S087` |
+| 4 / 6 | 2 / 2 | version (1) / header size (32) |
+| 8 | 4 | payload size (105) |
+| 12 | 4 | sequence (every write adds one; the higher is newer) |
+| 16 | 4 | CRC-32 of the payload (zlib polynomial `0xEDB88320`) |
+| 20 | 12 | reserved, zero |
+| 32 | 1,1,1,1 | settings: language (0 auto, 1 en, 2 ru), powerMode (0 performance, 1 battery saver), invertLookY, skipIntro |
+| 36 / 38 | 2 / 2 | brightness (int16, 10..150), gammaX100 (80..160) |
+| 40 | 4 | lookSensitivity (float32, 0.1..10) |
+| 44 | 1 | unused dead zone byte |
+| 45 / 46 / 47 | 1 each | volMaster, volMusic, volEffects (0..100) |
+| 48 / 49 / 50 | 1 each | unlockAllSections, controlHintsShown, calibrationDone |
+| 51..72 | 22 | reserved, zero |
+| 73 | 1,1,1,1 | progress: reachedLowerSector, reachedSecondArea, lastSection (0 upper, 1 lower, 2 second), introSeen |
+| 77 | 4 | endingsSeen (bit 0 ENDING, bit 1 ENDING_2) |
+| 81 / 85 / 89 | 4 each | deaths, runsStarted, deepestFloor |
+| 93..136 | 44 | reserved, zero |
+
+**Defaults** (first launch, damaged save, and the value of a field whose range check fails): language auto, Performance,
+no invert, no skip, brightness 80 and sensitivity 0.75 (the shipped `reference/original/scp087b-ee-v4.1/options.ini`
+lines 6, 11; game.bb:46 clamps brightness 10..150, 949 sensitivity 0.1..10), gamma 1.00 (plan 15.3), volumes 100, every
+flag and counter 0. A file that passes the CRC still goes through `Sanitize` (ranges, booleans).
+
+**Load and write.** `SaveSlots::Load` reads both slots and takes the valid one (magic, version, sizes, CRC) with the
+higher sequence (a tie: slot A). One valid slot is enough (the other is only logged). Both files missing = first launch:
+defaults, silent. At least one file present and none valid = damaged: defaults and the notice. In both cases `Load()` asks for a write at once (`RequestWrite` + `Commit`): a first launch creates the files, a damaged load replaces them, so the notice appears once. `SaveSlots::Write`
+encodes with `sequence + 1` into the slot that is NOT current; on success it becomes current; on failure nothing
+changes, so the current slot stays whole and the next write tries the same slot again.
+
+**The game's API** (`core::Save()`, one `SaveState`; after boot the simulation thread only, no locks): `Settings()`,
+`Progress()`, `SetSettings(...)` (clamped), `MarkReachedLowerSector/SecondArea`, `MarkEnding(bit)`, `MarkIntroSeen`,
+`SetLastSection`, `CountRunStarted`, `CountDeath`, `NoteFloor`, `Dirty()`, `Commit()`. A setter marks the state dirty
+only if the value changes. **Commit is the only thing that writes**, and it is called at moments, never per frame:
+`game::PutProgress` (the original's `PutINIValue` lines 3647 and 4041), the start of a run, a death screen, the end of
+the ENDING_2 credits, the end of the intro, a profile switch of the debug scene, quit. Step 6.5 commits when the
+player leaves Settings. `Commit` copies the payload to `platform::SaveData::Submit`, which signals the writer thread.
+
+**Threads.** `platform::SaveData::Load()` runs on the main thread before the clocks are set (the Mode setting chooses the
+profile). The writer thread `save_writer` (user core 0, with the render thread, which waits for the GPU; core 1 is the
+simulation, core 2 the audio) encodes, writes with `sceAppUtilSaveDataDataSave`, reads the file back and compares it,
+and logs `SAVE: write slot=.. seq=.. ok=.. us=..` to `ux0:data/DAVG00087/save.log`. A commit that arrives during a write
+is coalesced (only the newest payload is written next). `main` waits for the last write at quit (`Flush`). The duration of
+one write is not measured yet (estimated tens of milliseconds, owner's log to confirm).
+
+**Developer marker.** A file `ux0:data/DAVG00087/save_test.txt` containing `a`, `b` or `ab` makes the next launch overwrite
+those slots with garbage (through the same API) before loading, then removes the file: the owner's way to test the
+fallback to the other slot and the damaged-save notice.
 
 ## Mapping from the original
 

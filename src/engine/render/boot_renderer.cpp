@@ -15,6 +15,11 @@ void Present() {
     vglSwapBuffers(GL_FALSE);
 }
 
+// The same swap with the common-dialog update on: the system draws its dialog (platform/message_dialog.h) over this frame.
+void PresentWithDialog() {
+    vglSwapBuffers(GL_TRUE);
+}
+
 } // namespace
 
 const char *Init() {
@@ -73,6 +78,12 @@ void PresentProgress(float fraction) {
     glClear(GL_COLOR_BUFFER_BIT);
     Present();
     glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
+}
+
+void PresentDialogFrame() {
+    glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+    PresentWithDialog();
 }
 
 void PresentFailure() {

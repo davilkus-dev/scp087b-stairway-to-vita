@@ -42,7 +42,7 @@ tapping Start, never stares at a black or frozen screen, and reaches the main me
 6. **First launch only:**
    - Language from the system setting (English or Russian, no prompt).
    - Brightness setup (see below).
-   - Create the save data slot through the save data API (D-114); handle a damaged or missing
+   - Create the save data slot through the save data API (D-114; built in M6 step 6.2, D-149); handle a damaged or missing
      save with a system dialog, not a crash.
 7. **Main menu** with music. Confirm and cancel buttons follow the system's enter-button setting
    (Cross or Circle). Optional touch in the menu only (D-113).

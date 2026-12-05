@@ -69,6 +69,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-146](#d-146-developer-tools-stay-in-the-game-hidden-behind-a-debug-menu-owner-2026-12-04) | Developer tools stay in the game, hidden behind a debug menu (owner, 2026-12-04) |
 | [D-147](#d-147-ci-pinned-vitasdk-and-cloud-builds-owner-2026-12-04) | CI, pinned VitaSDK and cloud builds (owner, 2026-12-04) |
 | [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
+| [D-149](#d-149-save-data-the-system-api-ab-slots-the-writer-thread-and-the-damaged-save-notice-m6-step-62) | Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2) |
 
 ## Accepted
 
@@ -1014,7 +1015,51 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
 
 ## Proposed
 
-None at the moment (2026-12-04).
+### D-149 Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2)
+**Proposed 2026-12-05 by the M6 step 6.2 worker.** Applies D-014, D-114, D-148 item 1 (owner), D-108, D-145, D-109, D-126.
+Nothing here has run on a Vita: the build passes (`tools/ci/check.sh`) and the layout, CRC and slot rules are proven on a host
+against an independent Python encoder (`tests/test_save_data.py`); the system calls are written from the headers
+(`psp2/apputil.h`, `message_dialog.h`) and are checked only by the owner's test (ARCHITECTURE "Save data"). Owner may change any item.
+1. **Calls.** `sceAppUtilInit` once (shared with the enter-button read, `platform/app_util`); `sceAppUtilSaveDataSlotCreate`
+   once per process (the "slot exists" status is fine) and `sceAppUtilSaveDataDataSave` for every write, with the slot's
+   title ("SCP-087-B Extended Edition"), subtitle ("Settings and progress") and detail; the files are named relative to the
+   save directory (`save_a.bin`, `save_b.bin`) and the mount point is "savedata0:"; reads use `sceIoOpen` on
+   `savedata0:/...`. Every status is logged to `save.log`. **Unverified guesses** the headers cannot settle: that
+   `savedata0:` is readable after `sceAppUtilInit` without a mount call, that a relative file path is right, and that the
+   slot needs no icon file (the saved-data manager shows the game's icon and title from `param.sfo`; the slot's own icon
+   is not set in this step). The write is read back and compared, so a wrong guess shows up as `verify FAILED` in the
+   log, not as a silent loss.
+2. **Layout.** 137 bytes: header 32 (magic `S087`, version 1, header size, payload size 105, sequence, CRC-32 of the payload
+   (zlib), 12 reserved) + settings 41 + progress 64, little-endian, explicit offsets (ARCHITECTURE table). `sizeof` of the
+   plan's C structs would be 108 (padding), the file's payload is 105: the plan's field list is unchanged. A file whose
+   CRC is valid but whose values are out of range is sanitized, not rejected; a different version is treated as damaged
+   (an upgrade function comes with the first version 2).
+3. **Defaults** (a first launch, a damaged save): the shipped `options.ini` of the original (brightness 80, sensitivity 0.75,
+   invert off, skip intro off; game.bb:46, 705, 949) and plan 15.3 (Performance, gamma 1.00, volumes 100, language Auto).
+4. **A/B.** Write the slot that is not current, on success it becomes current; on failure nothing changes and the same
+   slot is tried again (the current slot is never touched, so a power loss cannot leave two bad slots). Load takes the valid
+   slot with the higher sequence; one valid slot is enough and says nothing to the player.
+5. **Writer thread.** Commit never touches the disk: `core::Save().Commit()` copies the payload and wakes `save_writer`
+   (user core 0); newer commits replace one that is still waiting. The simulation thread on core 1 never waits for a
+   write. One write is not measured yet (estimated tens of milliseconds for 137 bytes and the slot update; `save.log`
+   prints `us=` for each). Quit waits for the last write (at most 2 s).
+6. **Commit moments** (never per frame): `PutProgress` (the original's `PutINIValue`, game.bb:3647 sector Lower and 4041
+   area The Second), the start of a run, a death screen, the end of the ENDING_2 credits (4352), the end of the intro,
+   the debug scene's profile switch, quit. Step 6.5 commits when the player leaves Settings.
+7. **Progress added to the original's two flags** (port only, no `.bb` line): `endingsSeen` bit 0 when `area = "The Second"`
+   is stored (the first area's ending is over), bit 1 when the ENDING_2 credits end; `introSeen` when the intro played
+   (not when it is skipped by the setting); `lastSection` and `runsStarted` at the start of a run (including the debug
+   section cycle); `deaths` once per death screen; `deepestFloor` = the largest `PlayerFloor` the tick computed (it is
+   kept in memory per tick and written with the next commit; the debug tools that teleport count).
+8. **The notice.** No valid slot and at least one file present: one system message dialog (OK button) with the text
+   `save.damaged` of `en.txt` / `ru.txt` (Russian when the system language is Russian, else English: the player's own
+   language setting is unknown then), shown right after the renderer starts and before anything is loaded; the game
+   goes on with the defaults and writes them at once (the damaged file is replaced, so the notice is not shown again). A first launch (both files missing) is silent and also writes the defaults at once, which creates the save data.
+9. **`options.ini` is retired.** `clock_profile` is gone; the clock profile comes from `powerMode`. Until 6.5 adds the Mode
+   row, Start in the debug scene (the existing D-108 switch) stores the new mode in the save.
+10. **Developer marker** `ux0:data/DAVG00087/save_test.txt` (`a`, `b`, `ab`): the next launch overwrites those slots with
+    garbage through the same API, then deletes the file. Developer files live there by D-014.
+
 
 ## Open — owner decides
 
