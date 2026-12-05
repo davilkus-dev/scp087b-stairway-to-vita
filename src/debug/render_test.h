@@ -1,7 +1,9 @@
 #pragma once
 
-// DEBUG HOST (M5 step 5.1): the game boots into its RUN (game/run.h: Upper sector, floor 1) and this class stays the
-// host of the render thread, the snapshot exchange, the frame statistics and every debug view. Two modes:
+// DEBUG HOST (M5 step 5.1): since M6 step 6.1 the game boots into the main menu (src/app/app_flow.h) and Play starts the RUN
+// (game/run.h) through BeginPlay below; this class stays the host of the render thread, the snapshot exchange, the frame
+// statistics and every debug view. The app flow decides which state is on screen; the host draws the world and the run's own
+// 2D screens, and the app's menu layer (SetScreenLayer) when the app says so. Two modes:
 //   RUN mode (the default)  the real game. Pad: left stick / D-pad move, right stick look, L sprint (L3 on a PS TV), R
 //   or
 //       Cross interact, Start pause. Debug chords with SELECT HELD (the player stands still while it is down):
@@ -98,6 +100,7 @@
 #include "engine/scene/snapshot_exchange.h"
 #include "game/floor_stack.h"
 #include "game/run.h"
+#include "game/section.h"
 #include "game/run_hud.h"
 #include "game/run_overlay.h"
 #include "platform/clock_profile.h"
@@ -149,6 +152,16 @@ struct HudState {
     game::RunHud run;
 };
 
+// M6 step 6.1 (D-150): the app's own layer over the host's frame, set by the app flow. `poll` runs first in every Frame, on
+// the render thread, before the run's snapshot is read: it takes the newest state of the app and says whether the layer
+// fills the display (a menu, the loading screen): then the 3D world is not drawn (an empty scene is) and neither are the
+// run's 2D screens. `draw` runs inside the overlay hook, after post_final, in every frame: it draws the layer, or nothing.
+struct ScreenLayer {
+    bool (*poll)(void *user) = nullptr;
+    void (*draw)(void *user) = nullptr;
+    void *user = nullptr;
+};
+
 class RenderTest {
   public:
     RenderTest();
@@ -176,6 +189,24 @@ class RenderTest {
 
     // Render thread: writes the lines the simulation queued, draws one frame, swaps.
     void Frame();
+
+    // --- M6 step 6.1: the app flow's entry points (src/app/app_flow.h; docs/ARCHITECTURE.md "App flow")
+    // Main thread, before the render loop: the app's screen layer.
+    void SetScreenLayer(const ScreenLayer &layer);
+    // True if the run could be built (Init logged a FAIL line if not); the debug render test is shown instead then.
+    bool RunReady() const;
+    // Simulation thread. Play: starts a run of `section` (a random seed unless a debug chord forced one), the "SCP done"
+    // screen and, if `playIntro`, the intro (game.bb:742-801), and makes the run the mode that ticks. `russian`: the language of
+    // the run's pictures. Blocks for the time of the map generation (the debug restart does too).
+    void BeginPlay(game::Section section, bool playIntro, bool russian);
+    // Simulation thread. Leaves the run: its entities are freed and its channels stopped (game::Run::EndRun).
+    void EndPlay();
+    // Simulation thread, after Tick: what the run is doing (Idle also while the debug render test is up), and whether it asked
+    // to end since the last call (the pause screen's quit, the death screen's quit, the end of the credits).
+    game::Run::Phase RunPhase() const;
+    bool TakeQuitToMenu();
+    // Simulation thread: one line into boot.log (through the log queue).
+    void PostLog(const char *line);
 
   private:
     struct Impl;

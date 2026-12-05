@@ -73,7 +73,7 @@ chat, `UpdateLights`) is MP-only.
 |---|---|---|---|
 | 853–857 | `UpdateServer()` | MP | — |
 | 870–885 | Intro match-light (`IntroTimer`) | yes | **Ported (M5 step 5.1)**: `IntroLight` in `game/player_loop.h` (the run's first 150 ticks; checked again in step 5.4 against the original: unchanged) |
-| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6 |
+| 887–962 | **Pause loop** (blur, sensitivity on `-`/`=`, Esc resume, Space quits) | yes | **Ported (M5 step 5.1)**: `Run::Impl::PauseStep` (one pass every 20 ms), the texts in `game/run_overlay.cpp`; also: M3 step 3.5 provides the pieces, the test page draws them: `UpdateBlur(0.4..)` (`Scene::UpdateBlur`), `Text` PAUSED 895-897 (Pretext, `draw2d::Text`), the quit prompt 906-908 (`prompt.quit`, DEVIATION(D-123)); the loop itself is M6; **M6 step 6.1 (D-150):** the quit (957-959) leaves the run through `Run::QuitRequested` and the app flow ends the run (`Run::EndRun`) and goes to the main menu (`app/app_flow.cpp`); the pause screen's own texts stay in `RunOverlay` until step 6.5 |
 | 963–984 | Esc toggles pause; "Can't pause on this floor" gate | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick` |
 | 986–995 | Frame-limit decimation: `framelimit` 45/30 skips renders, **not** ticks | yes | **Ported (M5 step 5.1)**: `Run::Impl::Tick`, `doRender = ticks % updateWorldEveryNthTick == 0` (the D-108 profile) |
 | 997–1006 | FPS counter, `timerlowfps` (computed, never read) | dead-ish | skip |
@@ -118,7 +118,7 @@ chat, `UpdateLights`) is MP-only.
 | 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files"). **Step 5.4 filled** ELEVATOR_START 2906-3001, 173_2 3390-3435 / 4612-4672, BIGSTAIRSROOM 3451-3500, TRANSITION 3590-3673, ILLUSIONS 3674-3748, ILLUSIONS_2 3749-3823, ENDING 3824-4081, ENDING_2 4082-4375 and ELEVATOR 5230-5301 as templates in `game/events/{elevator,room_events,ending}_loop.h` (D-145); the dispatcher got the resume hook for the endings' loops |
 | 5341–5346 | `Distance2` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` `Distance2` |
 | 5348–5427 | `RestartGame` | `Kill` | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `RestartGame` (template), driven by `Run::Impl::DeathPass` through `Run::Impl::RunHost` (the floors, the door and the label, `CreateMap` / `CreateGlimpses` with `Run::Impl::BuildFloors`). Resets what 5349-5426 resets and nothing else |
-| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
+| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`; **M6 step 6.1:** the quit of the loop (5527) leaves the run through `Run::QuitRequested`, the app flow goes to the main menu), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
 | 5537–5562 | `TeleportToFloor` | events | yes | **Ported (M5 step 5.1; template since 5.2, proven against the original text)**: `game/death_loop.h` `TeleportToFloor`, `game/teleport.cpp` (also the debug floor jump) |
 | 5564–5598 | `GetINIString/Int/Float` | init | yes | `core/config` |
 | 5601–5633 | `WordWrap` | nowhere | dead | — |
@@ -179,7 +179,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+). **Ported (5.4)**: `room_events_loop.h` `IllusionsBody` |
 | 40 | HALLWAYTRAP | 2514 | 2709 | — | 5302 | |
 | 41 | TRICK3 | 2522 | 2711 | — | 4926 | |
-| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041). |
+| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. |
 | 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector **Ported (5.4)**: `room_events_loop.h` `TransitionAll` (OB-040). |
 | 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
 | 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (OB-042). |
@@ -247,7 +247,7 @@ event has no code in that part. Ported but not built, not run on a Vita.
 | MENTAL_TRAP | `events/act_mental_trap.{h,cpp}` | 3046-3093 | — |
 | SUDDEN_ATTACK | `events/act_sudden_attack.{h,cpp}` | 3564-3589 | — |
 
-## Progress and options.ini writes (M6 step 6.2, D-149 Proposed)
+## Progress and options.ini writes (M6 step 6.2, D-149)
 
 Every `PutINIValue` of the solo game and where its value lives now. Port targets: `src/game/progress.cpp`, `src/core/save_data.h`.
 

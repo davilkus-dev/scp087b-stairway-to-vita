@@ -4,7 +4,7 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is next. M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
+**Current stage:** M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is under way: **step 6.1 (built, not yet run on the Vita)** adds the app flow and the menu toolkit, so the game now starts in a placeholder main menu (Play, a disabled Multiplayer, and Settings, Credits and Manual stubs; D-pad, left stick, the enter button, optional touch) and Play goes through the loading screen and the intro into the run; the pause screen's quit, the death screen's quit and the end of the credits return to the menu ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed)). M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
 (62 stacked floors with culling and floor signs, the D-108 profile switch on Start and a fly-through on Up). At start it loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
 scene graph with the baked shaders (MSAA 4x, linear fog, ambient light, brush and blend rules). Left stick moves,
@@ -34,6 +34,7 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `tools/ci/check.sh` | Every check in one go (reference checksums, tool tests, asset inventory, clean build, no project warnings); GitHub Actions runs it on each pull request and push to `main` and keeps the VPK as artifact `game-vpk` (D-147). `bash tools/ci/cloud_setup.sh` prepares a cloud session (pinned VitaSDK) |
 | `./deploy.sh [--release] [--no-build] [--drive E:] [--install]` | Build and copy to the Vita — read [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) first |
 | `python3 -m unittest discover -s tests -v` | Tool tests (deployer, asset inventory, asset pipeline and its cache, converters, the pack reader's rules; about 120 s) |
+| `python3 tools/check_strings.py` | Checks `assets/strings/en.txt` against `ru.txt` (same keys, same placeholders, every character baked in its font); the build runs it before compiling |
 | `python3 tools/asset_inventory.py` | Which original assets the code uses, misses or never uses |
 | `python3 tools/assets build [--out DIR] [--jobs N]` | Asset pipeline: packs + manifest into `build/assets` (default; `build.sh` uses `build/<preset>/assets`), JPG/PNG converted to DXT, short sounds to PCM, models to `mesh` entries, fonts baked. Needs Pillow and `ffmpeg`. Skips the work when the input hashes and tool versions match the manifest |
 | `python3 tools/assets sounds [--out DIR]` | Table of every sound entry of the built `manifest.json` |
@@ -72,7 +73,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 
 ```
 .
-├── src/                    Vita platform services, fixed tick, asset packs, GPU resources, Blitz scene graph and renderer, debug test scene
+├── src/                    Vita platform services, fixed tick, asset packs, GPU resources, Blitz scene graph and renderer, the game (game/), the app flow and placeholder screens (app/), the menu toolkit (engine/ui/), debug test scene
 ├── assets/                 Game resources packed as app0:/assets/...
 ├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles

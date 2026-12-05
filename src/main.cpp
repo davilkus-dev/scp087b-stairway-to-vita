@@ -1,3 +1,4 @@
+#include "app/app_flow.h"
 #include "core/fixed_tick.h"
 #include "core/save_data.h"
 #include "debug/render_test.h"
@@ -16,6 +17,7 @@
 #include "platform/save_data.h"
 #include "platform/stick.h"
 #include "platform/system_settings.h"
+#include "platform/touch.h"
 
 #include <psp2/ctrl.h>
 #include <psp2/kernel/cpu.h>
@@ -97,6 +99,9 @@ struct Simulation {
     // the render thread draws them. `scene` is set once, by the main thread, before `sceneReady` is stored with release
     // order; the simulation thread uses it only after it has seen the flag (D-116).
     debug::RenderTest *scene = nullptr;
+    // M6 step 6.1: the app flow (src/app/app_flow.h) sits between this loop and the host: it owns the app's states, the menu and
+    // the way into and out of the run, and calls the host's Tick and Publish itself. Set with `scene`, before `sceneReady`.
+    app::AppFlow *flow = nullptr;
     std::atomic<bool> sceneReady{false};
     // M4 step 4.3: the engine audio, set before the simulation thread starts (null if SoLoud did not start). The
     // lifecycle below pauses and resumes every voice through it (D-141 item 7).
@@ -127,6 +132,12 @@ int RunSimulation(SceSize, void *args) {
     const int padStatus = platform::InitPad();
     log.Write("INPUT: pad sampling mode ANALOG set, status=%d (the sticks' raw bytes are logged by the run)\n",
               padStatus);
+    // M6 step 6.1 (D-113, D-148 item 4): the front touch screen, read only while a menu is up. A failure (a PS TV has no
+    // panel) is only logged: every menu works with the buttons alone.
+    const int touchStatus = platform::InitTouch();
+    const platform::TouchMapping &touchMap = platform::CurrentTouchMapping();
+    log.Write("INPUT: front touch sampling status=%d, panel %dx%d from (%d,%d) mapped to 960x544 (menus only)\n",
+              touchStatus, touchMap.width, touchMap.height, touchMap.minX, touchMap.minY);
     const int lifecycleStatus = lifecycle.Init();
     if (padStatus < 0 || lifecycleStatus < 0) {
         log.Write("Platform init failed: pad=%d power_callback=%d\n", padStatus, lifecycleStatus);
@@ -175,6 +186,9 @@ int RunSimulation(SceSize, void *args) {
                 platform::ApplyClockProfileWithRetry(simulation.profile.load(), "resume", log);
                 WriteStats(log, "resume", platform::MonotonicMicros(), stats);
                 firstTickAfterResume = true;
+                if (simulation.sceneReady.load(std::memory_order_acquire)) {
+                    simulation.flow->OnResume();
+                }
             }
             const auto now = platform::MonotonicMicros();
             timer.Reset(now);
@@ -215,13 +229,13 @@ int RunSimulation(SceSize, void *args) {
                 input.lHeld = (pad.buttons & SCE_CTRL_LTRIGGER) != 0;
                 input.rHeld = (pad.buttons & SCE_CTRL_RTRIGGER) != 0;
                 input.game = MakeGameInput(pad, previousButtons, leftStick, rightStick, simulation.enterButton);
-                simulation.scene->Tick(input);
+                simulation.flow->Tick(input);
             }
             previousButtons = pad.buttons;
         }
         if (batch.ticks != 0) {
             if (sceneReady) {
-                simulation.scene->Publish();
+                simulation.flow->Publish();
             }
             platform::KeepScreenAwake();
         }
@@ -358,6 +372,7 @@ int main() {
     render::ResourceSet resources;
     debug::RenderTest test;
     test.SetAudio(audioStarted ? audioEngine.get() : nullptr);
+    app::AppFlow flow(test); // M6 step 6.1: the app's states and the menu; Init below, after the host's
     bool sceneOk = false;
     if (error == nullptr) {
         LoadingProgress progress{&simulation};
@@ -387,10 +402,12 @@ int main() {
             }
         }
         loading_screen::Shutdown(); // game.bb:387 FreeImage
-        sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button);
+        sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button) &&
+                  flow.Init(resources, enter.button, bootLog);
         if (sceneOk) {
             simulation.enterButton = enter.button;
             simulation.scene = &test;
+            simulation.flow = &flow;
             simulation.sceneReady.store(true, std::memory_order_release);
         } else {
             bootLog.Write(

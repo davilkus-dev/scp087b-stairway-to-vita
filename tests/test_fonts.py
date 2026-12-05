@@ -298,7 +298,7 @@ class TestConvertedFonts(unittest.TestCase):
         items, report = plan.build_plan()
         one = cli._convert_fonts(items, report, 1)
         two = cli._convert_fonts(items, report, 2)
-        self.assertEqual(sorted(p for _, p in one), ['gfx/courier.ttf', 'gfx/pretext.ttf'])
+        self.assertEqual(sorted(p for _, p in one), ['gfx/courier.ttf', 'gfx/menu.ttf', 'gfx/pretext.ttf'])   # M6: + menu
         for key in one:
             self.assertEqual([r['data'] for r in one[key]], [r['data'] for r in two[key]])
         self.assertEqual(one[('game', 'gfx/pretext.ttf')][0]['data'], self.pre_blob['data'])
@@ -605,3 +605,148 @@ class TestHudFontExtension(unittest.TestCase):
 
     def test_no_character_outside_the_table_changes_the_default(self):
         self.assertEqual(self.new.glyph('\u4e2d').code, 32)      # still the default character, as Blitz does
+
+
+@unittest.skipUnless(HAVE_REF, 'reference/original not present')
+class TestMenuFont(unittest.TestCase):
+    """M6 step 6.1 (D-148 items 2 and 3, D-150): the menu font (Liberation Mono at two sizes, Latin and Cyrillic) and
+    the generated button symbols; the HUD font and its three symbols do not change."""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.data = LIBERATION.read_bytes()
+        cls.chars = ''.join(fonts.char_set(fonts.MENU_FONT, {}))
+        cls.fonts = {}
+        for size in fonts.MENU_SIZES:
+            blob = fonts.convert(cls.data, size, fonts.MENU_FONT, cls.chars)
+            cls.fonts[size] = font_reader.read_entry(blob['data'], (blob['width'], blob['height']))
+
+    @staticmethod
+    def ink(font, code):
+        g = font.glyphs[code]
+        data, aw, _ = font.levels[0]
+        return bytes(data[(g.y + r) * aw + g.x + c] for r in range(g.h) for c in range(g.w))
+
+    def rows(self, size, code):
+        g = self.fonts[size].glyphs[code]
+        pixels = self.ink(self.fonts[size], code)
+        return [pixels[r * g.w:(r + 1) * g.w] for r in range(g.h)]
+
+    def test_two_sizes_in_the_menu_pack(self):
+        self.assertEqual(fonts.MENU_SIZES, (30, 24))
+        items, report = plan.build_plan()
+        item = next(i for i in items if i.path == fonts.MENU_FONT)
+        self.assertEqual((item.pack, item.source, item.overlay), ('menu', LIBERATION, False))
+        self.assertEqual(sorted((u.size for u in report['port_font_uses'][fonts.MENU_FONT])), [24, 30])
+        self.assertNotIn(fonts.MENU_FONT, report['font_uses'])             # the game's own LoadFont list is unchanged
+        self.assertNotIn('GFX\\menu.ttf', report['substituted'])             # no substitute: nothing to replace
+        self.assertEqual(fonts.entry_path(fonts.MENU_FONT, 30), 'gfx/menu.ttf.f30')
+        self.assertEqual(fonts.entry_path(fonts.MENU_FONT, 24), 'gfx/menu.ttf.f24')
+
+    def test_characters(self):
+        codes = {ord(c) for c in self.chars}
+        self.assertTrue(set(range(32, 127)) <= codes)                                  # ASCII
+        self.assertTrue(set([0x401] + list(range(0x410, 0x450)) + [0x451]) <= codes)    # Cyrillic
+        self.assertTrue(set(fonts.MENU_ICON_CODES) <= codes)
+        self.assertEqual(len(self.chars), len(codes))
+        for size, font in self.fonts.items():
+            self.assertEqual(set(font.glyphs), codes, size)
+
+    def test_every_glyph_fits_the_line_and_the_cell_is_the_blitz_size(self):
+        # the loader rejects a glyph that leaves its line (src/engine/assets/font_entry.cpp); read_entry applies the
+        # same rule. 21 and 22 were not usable: the breve of the Cyrillic Y leaves the line by a pixel there.
+        for size, font in self.fonts.items():
+            self.assertEqual(font.cell_height, size)
+            self.assertFalse(font.antialiased is False)
+            self.assertEqual(font.mips, 1)
+            for code, g in font.glyphs.items():
+                if g.h:
+                    self.assertTrue(0 <= g.yoff and g.yoff + g.h <= size, (size, hex(code)))
+
+    def test_monospace_advance(self):
+        for size, advance in ((30, 16), (24, 12)):
+            font = self.fonts[size]
+            for ch in 'Aa0 .Wi' + '\u0414\u044f\u0401':
+                self.assertEqual(font.glyph(ch).advance, advance, (size, ch))
+
+    def test_symbols_follow_the_cell_height(self):
+        # the ink of a square symbol is 55 % of the cell: 17 at 30, 13 at 24 (and 10 at the HUD font's 18)
+        self.assertEqual([fonts.icon_ink(c) for c in (18, 24, 30)], [10, 13, 17])
+        for size, ink in ((30, 17), (24, 13)):
+            font = self.fonts[size]
+            for code in (fonts.ICON_CROSS, fonts.ICON_CIRCLE, fonts.ICON_TRIANGLE, fonts.ICON_SQUARE,
+                         fonts.ICON_DPAD, fonts.ICON_STICK):
+                g = font.glyphs[code]
+                self.assertEqual((g.w, g.h), (ink, ink), (size, hex(code)))
+                self.assertEqual(g.yoff + g.h, font.ascent, (size, hex(code)))       # on the baseline
+                self.assertEqual(g.xoff, (g.advance - g.w) // 2)
+            for code in (fonts.ICON_START, fonts.ICON_SELECT):
+                g = font.glyphs[code]
+                self.assertEqual((g.w, g.h), (ink * 14 // 10, ink * 8 // 10), (size, hex(code)))
+            for code in (fonts.ICON_L, fonts.ICON_R):
+                g = font.glyphs[code]
+                self.assertEqual((g.w, g.h), (ink * 16 // 10, ink * 9 // 10), (size, hex(code)))
+
+    def assertMirrored(self, rows, mirrored, label):
+        # the menu font's symmetric symbols are made exactly symmetric (icon_pixels, menu_style): PIL's thick diagonal
+        # lines alone differ by a supersampled pixel between the two sides
+        self.assertEqual(rows, mirrored, label)
+
+    def test_symbols_are_inked_distinct_and_symmetric(self):
+        for size, font in self.fonts.items():
+            seen = {}
+            for code in fonts.MENU_ICON_CODES:
+                g = font.glyphs[code]
+                self.assertGreater(g.w * g.h, 0)
+                pixels = self.ink(font, code)
+                self.assertGreater(max(pixels), 200, (size, hex(code)))
+                self.assertGreater(sum(1 for v in pixels if v == 0), 0, (size, hex(code)))   # not a solid block
+                key = (g.w, g.h, pixels)
+                self.assertNotIn(key, seen, (size, hex(code), hex(seen.get(key, 0))))
+                seen[key] = code
+                self.assertLessEqual(g.xoff + g.w, g.advance)
+                self.assertGreaterEqual(g.advance - g.w, 2)                              # space around the ink
+            for code in (fonts.ICON_CROSS, fonts.ICON_CIRCLE, fonts.ICON_SQUARE, fonts.ICON_DPAD, fonts.ICON_STICK):
+                rows = self.rows(size, code)
+                self.assertMirrored(rows, [r[::-1] for r in rows], (size, hex(code)))      # mirror symmetric
+                self.assertMirrored(rows, rows[::-1], (size, hex(code)))                    # and upside down
+            for code in (fonts.ICON_TRIANGLE, fonts.ICON_SELECT):
+                rows = self.rows(size, code)
+                self.assertMirrored(rows, [r[::-1] for r in rows], (size, hex(code)))      # left and right
+            for code in (fonts.ICON_START, fonts.ICON_SELECT):                              # an outline: empty ring
+                rows = self.rows(size, code)
+                self.assertEqual(rows[0][0], 0)                                             # rounded corner
+                self.assertGreater(rows[0][len(rows[0]) // 2], 200)                         # top edge inked
+            self.assertEqual(self.rows(size, fonts.ICON_CIRCLE)[len(self.rows(size, fonts.ICON_CIRCLE)) // 2][
+                len(self.rows(size, fonts.ICON_CIRCLE)[0]) // 2], 0)                       # a ring: empty middle
+
+    def test_menu_marks(self):
+        # Start carries a triangle and Select two bars in the menu font (menu_style); the HUD font's Start is the plain
+        # outline of M3. At the big size the middle of the bar is inked by the mark.
+        big = self.fonts[30]
+        start_rows = self.rows(30, fonts.ICON_START)
+        mid = start_rows[len(start_rows) // 2]
+        self.assertGreater(max(mid[len(mid) // 2 - 3:len(mid) // 2 + 3]), 100)
+        plain = fonts.icon_pixels(fonts.ICON_START, 18)
+        self.assertEqual(len(plain), 14 * 8)
+        self.assertNotEqual(fonts.icon_pixels(fonts.ICON_START, 18, menu_style=True), plain)
+
+    def test_hud_symbols_are_unchanged(self):
+        import hashlib
+        self.assertEqual(fonts.ICON_CODES, (fonts.ICON_CROSS, fonts.ICON_CIRCLE, fonts.ICON_START))
+        self.assertEqual(fonts.MENU_ICON_CODES[:3], fonts.ICON_CODES)         # E000 Cross, E001 Circle, E002 Start stay
+        self.assertEqual((fonts.ICON_CROSS, fonts.ICON_CIRCLE, fonts.ICON_START), (0xE000, 0xE001, 0xE002))
+        digest = {c: hashlib.sha256(fonts.icon_pixels(c, 18)).hexdigest() for c in (fonts.ICON_CROSS, fonts.ICON_CIRCLE)}
+        self.assertEqual(digest, CROSS_CIRCLE_DIGESTS)
+        hud = fonts.convert(self.data, 18, 'gfx/courier.ttf', hud_chars())
+        font = font_reader.read_entry(hud['data'], (hud['width'], hud['height']))
+        self.assertEqual(sorted(c for c in font.glyphs if 0xE000 <= c <= 0xF8FF), [0xE000, 0xE001, 0xE002])
+        self.assertEqual((hud['width'], hud['height'], len(font.glyphs)), (128, 256, 164))
+
+    def test_codes_have_names_and_no_font_glyph(self):
+        face = ttf.TTF(self.data)
+        for code in fonts.MENU_ICON_CODES:
+            self.assertIn(code, fonts.ICON_NAMES)
+            self.assertFalse(face.has_char(code))
+        self.assertEqual(len(set(fonts.ICON_NAMES.values())), len(fonts.MENU_ICON_CODES))
+        self.assertEqual(sorted(fonts.MENU_ICON_CODES), list(range(0xE000, 0xE00A)))

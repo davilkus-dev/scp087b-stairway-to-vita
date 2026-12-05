@@ -43,8 +43,9 @@ def input_files(game_dir, overlay_dir):
             root = Path(root)
             found += [(f'{tag}/{p.relative_to(root).as_posix()}', p)
                       for p in root.rglob('*') if p.is_file()]
-    for _, (source, _what) in sorted(fonts.SUBSTITUTES.items()):
-        found.append((f'font/{Path(source).name}', Path(source)))
+    sources = {Path(source) for _, (source, _what) in list(fonts.SUBSTITUTES.items()) + list(fonts.PORT_FONTS.items())}
+    for source in sources:
+        found.append((f'font/{source.name}', source))
     return sorted(found, key=lambda lp: lp[0])
 
 

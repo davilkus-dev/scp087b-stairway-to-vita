@@ -130,6 +130,7 @@ class TestSyntheticBuild(unittest.TestCase):
             # Sounds are named <path>.2d (LoadSound) or .3d (Load3DSound), one entry per use.
             self.assertEqual(where, {
                 ('menu', 'sfx/button.ogg.2d'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
+                ('menu', 'gfx/menu.ttf.f30'), ('menu', 'gfx/menu.ttf.f24'),     # the port's menu font (M6 step 6.1)
                 ('game', 'gfx/pretext.ttf.f18'), ('game', 'sfx/step1.ogg.2d'),
                 ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),
                 ('game', 'sfx/both.ogg.2d'), ('game', 'sfx/both.ogg.3d'),
@@ -158,9 +159,9 @@ class TestSyntheticBuild(unittest.TestCase):
                              ('mesh', 'mesh', 'LoadMesh', 3, 1, ['gfx/floor_tex.png.t9'],
                               ['game.bb:7 LoadMesh']))
             self.assertEqual(m['tools']['converters']['mesh'], 2)
-            self.assertEqual(m['tools']['converters']['font'], 3)   # 3: M3 step 3.6 (the Start symbol); 2: step 3.5 (Cyrillic, Cross and Circle)
+            self.assertEqual(m['tools']['converters']['font'], 4)   # 4: M6 step 6.1 (the menu font and its symbols); 3: M3 step 3.6 (the Start symbol); 2: step 3.5 (Cyrillic, Cross and Circle)
             self.assertIn('freetype', m['tools'])
-            font = next(e for e in m['entries'] if e['type'] == 'font')
+            font = next(e for e in m['entries'] if e['type'] == 'font' and e['pack'] == 'game')   # the menu font is the port's (M6 6.1)
             self.assertEqual((font['kind'], font['load_height'], font['blitz'], font['uses'],
                               font['code_spellings']),
                              ('font', 18, 'GFX\\Pretext.TTF', ['game.bb:4 LoadFont'],
@@ -210,11 +211,12 @@ class TestRealTree(unittest.TestCase):
         for it in self.items:
             by.setdefault(it.pack, []).append(it)
         # 239 files - 33 unused - 9 replaced (7 launcher images, player.jpg, scpdone.jpg: the shared logo, D-140)
-        # = 197 distinct paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 198 items; 26 of
+        # = 197 distinct paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 198 items, plus the port's
+        # own menu font (M6 step 6.1, D-148 item 2: one item, two entries f30 and f24) = 199; 26 of
         # them also exist in the Russian overlay (35 minus 7 launcher images minus scp.jpg and scpdone.jpg: the
         # logo ships once, from the English file, in game.pak).
-        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 198)
-        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (1, 26, 26))
+        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 199)
+        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (2, 26, 26))   # menu: button.ogg, the menu font
         self.assertEqual(len(self.report['unused']), 33)
         self.assertEqual(len(self.report['excluded']), 9)
         self.assertEqual(len([i for i in by['game'] if i.path.endswith('.x')]), 47)

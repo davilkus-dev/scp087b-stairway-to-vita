@@ -1,0 +1,19 @@
+#pragma once
+
+// What the simulation thread tells the render thread about the app each tick (M6 step 6.1, D-150), through a triple
+// buffer (engine/scene/snapshot_exchange.h, D-116): the state, the progress of the loading bar, the language of the HUD
+// texts and, in the main menu, the picture of the screen stack. Plain data.
+
+#include "app/app_state.h"
+#include "engine/ui/draw_list.h"
+
+namespace app {
+
+struct AppView {
+    AppState state = AppState::Boot;
+    float loading = 0.0f; // Loading: 0..1 (the bar)
+    bool russian = false; // the language of the HUD font's texts (the loading label)
+    ui::DrawList ui;      // MainMenu: the screen stack; empty otherwise
+};
+
+} // namespace app

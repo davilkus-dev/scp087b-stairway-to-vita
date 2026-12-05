@@ -64,9 +64,21 @@ VIGNETTE_WIDEN = (960.0 / 544.0) / (800.0 / 600.0)
 
 # --- the string table (src/core/string_table.cpp) ---------------------------------------------------------------
 KEY_CHARS = set('abcdefghijklmnopqrstuvwxyz0123456789_.')
-SYMBOL_CROSS = ''
-SYMBOL_CIRCLE = ''
-SYMBOL_START = ''
+SYMBOL_CROSS = '\ue000'
+SYMBOL_CIRCLE = '\ue001'
+SYMBOL_START = '\ue002'
+SYMBOL_TRIANGLE = '\ue003'
+SYMBOL_SQUARE = '\ue004'
+SYMBOL_SELECT = '\ue005'
+SYMBOL_L = '\ue006'
+SYMBOL_R = '\ue007'
+SYMBOL_DPAD = '\ue008'
+SYMBOL_STICK = '\ue009'
+# The placeholders of src/core/string_table.cpp (M6 step 6.1). {enter} and {back} follow the system's enter button.
+FIXED_PLACEHOLDERS = {'{cross}': SYMBOL_CROSS, '{circle}': SYMBOL_CIRCLE, '{start}': SYMBOL_START,
+                      '{triangle}': SYMBOL_TRIANGLE, '{square}': SYMBOL_SQUARE, '{select}': SYMBOL_SELECT,
+                      '{l}': SYMBOL_L, '{r}': SYMBOL_R, '{dpad}': SYMBOL_DPAD, '{stick}': SYMBOL_STICK}
+PLACEHOLDERS = ('{enter}', '{back}') + tuple(FIXED_PLACEHOLDERS)
 
 
 class StringTableError(Exception):
@@ -77,7 +89,9 @@ class StringTableError(Exception):
 
 
 def parse_table(data, enter=SYMBOL_CROSS, start=SYMBOL_START):
-    """Returns {key: text} with {enter} and {start} replaced; raises StringTableError with the status names of the C++ enum."""
+    """Returns {key: text} with the placeholders replaced ({enter} by ``enter``, {back} by the other button of the Cross /
+    Circle pair, {start} by ``start``, the others by their symbols); raises StringTableError with the status names of
+    the C++ enum."""
     if data.startswith(b'\xef\xbb\xbf'):
         data = data[3:]
     entries = {}
@@ -103,14 +117,22 @@ def parse_table(data, enter=SYMBOL_CROSS, start=SYMBOL_START):
             i = value.find('{', i)
             if i < 0:
                 break
-            if value.startswith('{enter}', i):
-                i += len('{enter}')
-            elif value.startswith('{start}', i):
-                i += len('{start}')
+            for name in PLACEHOLDERS:
+                if value.startswith(name, i):
+                    i += len(name)
+                    break
             else:
                 raise StringTableError('BadPlaceholder', number)
         if key in entries:
             raise StringTableError('DuplicateKey', max(number, lines[key]))
         entries[key] = value
         lines[key] = number
-    return {k: v.replace('{enter}', enter).replace('{start}', start) for k, v in entries.items()}
+    back = SYMBOL_CROSS if enter == SYMBOL_CIRCLE else SYMBOL_CIRCLE
+    out = {}
+    for k, v in entries.items():
+        v = v.replace('{enter}', enter).replace('{back}', back).replace('{start}', start)
+        for name, symbol in FIXED_PLACEHOLDERS.items():
+            if name != '{start}':
+                v = v.replace(name, symbol)
+        out[k] = v
+    return out

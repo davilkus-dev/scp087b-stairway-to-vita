@@ -52,7 +52,7 @@ NOT_BAKED = {('gfx/courier.ttf', 16): 'game.bb:39 MenuFont2 (launcher only, D-10
 # Baked characters per font file, besides what the Text calls need. Pretext: ASCII 33-122 is
 # what the random sign text draws (game.bb:2094, 2837) plus the space. Courier:
 # printable ASCII.
-BASE_CHARS = {'gfx/pretext.ttf': range(32, 123), 'gfx/courier.ttf': range(32, 127)}
+BASE_CHARS = {'gfx/pretext.ttf': range(32, 123), 'gfx/courier.ttf': range(32, 127), 'gfx/menu.ttf': range(32, 127)}
 
 # M3 step 3.5 (D-123 option A, D-137): the HUD font also bakes the Russian alphabet (the prompts of the
 # Russian build, ``assets/strings/ru.txt``) and two generated button symbols at Private Use Area
@@ -63,17 +63,47 @@ CYRILLIC = ''.join(chr(c) for c in [0x401] + list(range(0x410, 0x450)) + [0x451]
 ICON_CROSS = 0xE000      # the Cross button symbol (the enter button of the default Western setting)
 ICON_CIRCLE = 0xE001     # the Circle button symbol (the enter button when the system uses Circle)
 ICON_START = 0xE002      # the Start button symbol (M3 step 3.6, D-138: pause and restart prompts, D-105)
-ICON_CODES = (ICON_CROSS, ICON_CIRCLE, ICON_START)
+ICON_CODES = (ICON_CROSS, ICON_CIRCLE, ICON_START)   # the HUD font's symbols: unchanged by M6 step 6.1
 ICON_SIZE = 10           # Cross and Circle: ink is ICON_SIZE x ICON_SIZE pixels, sitting on the baseline
 ICON_ADVANCE = 12        # pen advance: one pixel of space each side of the ink (the glyphs of the font
                          # are 9 px advance with their own bearings)
 START_WIDTH, START_HEIGHT = 14, 8   # Start: the Vita's small rounded bar, outline, on the baseline
 START_ADVANCE = 16                  # the same one pixel of space each side
-EXTRA_CHARS = {'gfx/courier.ttf': CYRILLIC + ''.join(chr(c) for c in ICON_CODES)}
+
+# M6 step 6.1 (D-148 item 3, D-150): the menu font also bakes the other button symbols, generated the same way, one
+# colour, Private Use Area code points after the three above. The HUD font keeps its three.
+ICON_TRIANGLE = 0xE003   # the Triangle button
+ICON_SQUARE = 0xE004     # the Square button
+ICON_SELECT = 0xE005     # the Select button
+ICON_L = 0xE006          # the L shoulder button
+ICON_R = 0xE007          # the R shoulder button
+ICON_DPAD = 0xE008       # the D-pad
+ICON_STICK = 0xE009      # an analogue stick
+MENU_ICON_CODES = ICON_CODES + (ICON_TRIANGLE, ICON_SQUARE, ICON_SELECT, ICON_L, ICON_R, ICON_DPAD, ICON_STICK)
+ICON_NAMES = {ICON_CROSS: 'cross', ICON_CIRCLE: 'circle', ICON_START: 'start', ICON_TRIANGLE: 'triangle',
+              ICON_SQUARE: 'square', ICON_SELECT: 'select', ICON_L: 'l', ICON_R: 'r', ICON_DPAD: 'dpad',
+              ICON_STICK: 'stick'}
+# The ink of a symbol is relative to the font's cell height: ICON_INK_PERCENT of it (the HUD font's 18 gives the 10
+# pixels above, the menu font's 32 gives 18, its 20 gives 11).
+ICON_INK_PERCENT = 55
+
+# The menu font (M6 step 6.1, D-148 item 2, D-150): Liberation Mono, which is already in the repository for the HUD font
+# (D-103), baked at two sizes (Blitz cell heights, D-131 item 2) for the menus: the large one for titles and items, the
+# small one for hints, values and the button-prompt row. Latin, Cyrillic, a few typographic characters and every
+# button symbol. It is the port's own font, not one the original loads: it lives in menu.pak (plan section 14, the menu
+# set), under the name ``gfx/menu.ttf`` (``gfx/menu.ttf.f30``, ``gfx/menu.ttf.f24``).
+MENU_FONT = 'gfx/menu.ttf'
+MENU_SIZES = (30, 24)
+MENU_PUNCTUATION = '…—–«»№•°×’'   # ... em/en dash << >> No bullet deg x '
+PORT_FONTS = {MENU_FONT: (LIBERATION_MONO, 'Liberation Mono Regular 2.1.5 (SIL OFL 1.1), '
+                          'tools/font_sources/liberation_mono/ (D-103, D-148 item 2)')}
+EXTRA_CHARS = {'gfx/courier.ttf': CYRILLIC + ''.join(chr(c) for c in ICON_CODES),
+               MENU_FONT: CYRILLIC + MENU_PUNCTUATION + ''.join(chr(c) for c in MENU_ICON_CODES)}
+ALL_ICON_CODES = MENU_ICON_CODES
 # Pretext is drawn with font smoothing off (gxgraphics.cpp:250-253): 1-bit coverage, with a mip
 # chain because the sign texture it replaces was mipmapped. Liberation Mono is antialiased
 # (D-103) and has no mips (2D text).
-ALIASED = {'gfx/pretext.ttf': True, 'gfx/courier.ttf': False}
+ALIASED = {'gfx/pretext.ttf': True, 'gfx/courier.ttf': False, 'gfx/menu.ttf': False}
 
 FontUse = namedtuple('FontUse', 'file size where')
 # file: original on-disk spelling ('GFX/Courier.ttf'), size: LoadFont height, where: call site
@@ -81,6 +111,12 @@ FontUse = namedtuple('FontUse', 'file size where')
 
 class FontError(ValueError):
     pass
+
+
+def port_font_uses():
+    """{normalised path: [FontUse]} of the fonts the port itself bakes (the menu font at its two sizes). The
+    original's own ``LoadFont`` calls are ``collect``'s."""
+    return {MENU_FONT: [FontUse('menu font', size, f'port: menu font {size} (D-148 item 2)') for size in MENU_SIZES]}
 
 
 def default_size():
@@ -260,47 +296,130 @@ Glyph = namedtuple('Glyph', 'code advance xoff yoff w h pixels ink_left ink_top'
 # the top of the line (Text's x, y); pixels: w*h bytes, 0..255 coverage
 
 
-def icon_shape(code):
-    """(ink width, ink height, advance) of a generated symbol."""
-    if code == ICON_START:
-        return START_WIDTH, START_HEIGHT, START_ADVANCE
-    if code in (ICON_CROSS, ICON_CIRCLE):
-        return ICON_SIZE, ICON_SIZE, ICON_ADVANCE
+def icon_ink(cell):
+    """The ink size u of a square symbol for a font whose cell is ``cell`` pixels high (ICON_INK_PERCENT of it): the
+    HUD font's cell 18 gives 10, the menu font's 32 gives 18 and its 20 gives 11."""
+    return (cell * ICON_INK_PERCENT + 50) // 100
+
+
+def icon_shape(code, cell=18):
+    """(ink width, ink height, advance) of a generated symbol in a font with cell height ``cell``. The advance leaves
+    max(2, u // 6) pixels of space around the ink, one on each side for the HUD font."""
+    u = icon_ink(cell)
+    gap = max(2, u // 6)
+    if code in (ICON_CROSS, ICON_CIRCLE, ICON_TRIANGLE, ICON_SQUARE, ICON_DPAD, ICON_STICK):
+        return u, u, u + gap
+    if code in (ICON_START, ICON_SELECT):
+        width, height = u * 14 // 10, u * 8 // 10               # 14 x 8 for u = 10: the Vita's small rounded bar
+        return width, height, width + gap
+    if code in (ICON_L, ICON_R):
+        width, height = u * 16 // 10, u * 9 // 10                # a shoulder button: wide and flat
+        return width, height, width + gap
     raise FontError(f'no generated symbol for U+{code:04X}')
 
 
-def icon_pixels(code, scale=16):
-    """Coverage (width * height bytes, 0..255) of a button symbol, drawn at ``scale`` times the size and
-    averaged down (area average, antialiased like the HUD font). Cross: two diagonal strokes; Circle:
-    a ring; Start: a rounded bar (a pill outline). The stroke is 2 pixels wide."""
+def _ring_points(cx, cy, radius, start_deg, end_deg, steps=24):
+    import math
+    return [(cx + radius * math.cos(math.radians(start_deg + (end_deg - start_deg) * i / steps)),
+             cy + radius * math.sin(math.radians(start_deg + (end_deg - start_deg) * i / steps)))
+            for i in range(steps + 1)]
+
+
+def _shoulder_letter(draw, code, width, height, scale):
+    """Knocks the letter L or R out of a filled shoulder button (coverage 0)."""
+    cx, cy = width / 2, height / 2
+    letter_h, letter_w = height * 0.56, height * 0.36
+    thick = max(scale, int(height * 0.13))
+    left, right = cx - letter_w / 2, cx + letter_w / 2
+    top, bottom = cy - letter_h / 2, cy + letter_h / 2
+    if code == ICON_L:
+        draw.line([(left, top), (left, bottom), (right, bottom)], fill=0, width=thick, joint='curve')
+    else:
+        bowl = letter_h * 0.52
+        radius = bowl / 2
+        points = [(left, bottom), (left, top), (right - radius, top)]
+        points += _ring_points(right - radius, top + radius, radius, -90, 90)
+        points += [(left, top + bowl)]
+        draw.line(points, fill=0, width=thick, joint='curve')
+        draw.line([(left + letter_w * 0.35, top + bowl), (right, bottom)], fill=0, width=thick)
+
+
+def icon_pixels(code, cell=18, scale=16, menu_style=False):
+    """Coverage (width * height bytes, 0..255) of a button symbol, drawn at ``scale`` times the size and averaged down
+    (area average, antialiased like the fonts). Cross: two diagonal strokes; Circle: a ring; Triangle: a triangle
+    outline; Square: a square outline; Start and Select: a rounded bar outline (``menu_style`` adds the mark inside:
+    a right-pointing triangle for Start, two bars for Select); L and R: a filled shoulder button with the letter cut
+    out; D-pad: the outline of a plus; stick: a ring with a dot. The stroke is ``max(2, (u + 2) // 5)`` pixels wide,
+    2 for the HUD font. Cross, Circle and the HUD font's Start are the symbols of M3 and have not changed."""
     from PIL import Image, ImageDraw
-    width, height, _ = icon_shape(code)
-    size = ICON_SIZE
-    big = size * scale
-    im = Image.new('L', (width * scale, height * scale), 0)
+    width, height, _ = icon_shape(code, cell)
+    u = icon_ink(cell)
+    big_w, big_h = width * scale, height * scale
+    im = Image.new('L', (big_w, big_h), 0)
     draw = ImageDraw.Draw(im)
-    stroke = 2 * scale
-    if code == ICON_START:
-        draw.rounded_rectangle([0, 0, width * scale - 1, height * scale - 1], radius=height * scale // 2,
-                               outline=255, width=stroke)
+    stroke = max(2, (u + 2) // 5) * scale
+    half = stroke // 2
+    if code == ICON_START or code == ICON_SELECT:
+        draw.rounded_rectangle([0, 0, big_w - 1, big_h - 1], radius=big_h // 2, outline=255, width=stroke)
+        if menu_style:
+            cx, cy = big_w / 2, big_h / 2
+            if code == ICON_START:
+                th = big_h * 0.40
+                tw = th * 0.9
+                draw.polygon([(cx - tw / 2 + tw * 0.12, cy - th / 2), (cx - tw / 2 + tw * 0.12, cy + th / 2),
+                              (cx + tw / 2 + tw * 0.12, cy)], fill=255)
+            else:
+                bar_w, bar_t = big_w * 0.32, max(scale, big_h * 0.11)
+                for dy in (-bar_t * 1.1, bar_t * 1.1):
+                    draw.rectangle([cx - bar_w / 2, cy + dy - bar_t / 2, cx + bar_w / 2, cy + dy + bar_t / 2],
+                                   fill=255)
     elif code == ICON_CROSS:
-        inset = int(1.2 * scale)
-        far = big - 1 - inset                      # pixel centres: symmetric about (big - 1) / 2
+        inset = 12 * scale * u // 100                 # 1.2 pixels at u = 10
+        far = big_w - 1 - inset                       # pixel centres: symmetric about (big - 1) / 2
         draw.line([(inset, inset), (far, far)], fill=255, width=stroke)
         draw.line([(far, inset), (inset, far)], fill=255, width=stroke)
     elif code == ICON_CIRCLE:
-        draw.ellipse([0, 0, big - 1, big - 1], outline=255, width=stroke)
+        draw.ellipse([0, 0, big_w - 1, big_h - 1], outline=255, width=stroke)
+    elif code == ICON_SQUARE:
+        draw.rectangle([0, 0, big_w - 1, big_h - 1], outline=255, width=stroke)
+    elif code == ICON_TRIANGLE:
+        apex = (big_w / 2, half + stroke * 0.35)
+        points = [apex, (half, big_h - 1 - half), (big_w - 1 - half, big_h - 1 - half), apex]
+        draw.line(points, fill=255, width=stroke, joint='curve')
+    elif code == ICON_DPAD:
+        a, b = big_w / 3, big_w * 2 / 3
+        outline = [(a, half), (b, half), (b, a), (big_w - 1 - half, a), (big_w - 1 - half, b), (b, b),
+                   (b, big_h - 1 - half), (a, big_h - 1 - half), (a, b), (half, b), (half, a), (a, a), (a, half)]
+        draw.line(outline, fill=255, width=stroke, joint='curve')
+    elif code == ICON_STICK:
+        draw.ellipse([0, 0, big_w - 1, big_h - 1], outline=255, width=stroke)
+        dot = big_w * 0.15
+        draw.ellipse([big_w / 2 - dot, big_h / 2 - dot, big_w / 2 + dot, big_h / 2 + dot], fill=255)
+    elif code in (ICON_L, ICON_R):
+        draw.rounded_rectangle([0, 0, big_w - 1, big_h - 1], radius=big_h // 3, fill=255)
+        _shoulder_letter(draw, code, big_w, big_h, scale)
+    if menu_style:
+        # PIL's thick diagonal lines differ by a supersampled pixel between the two sides: the symbols that are
+        # symmetric by design are made exactly so (union with their mirror image), in the menu font only; the HUD font's
+        # symbols of M3 stay as they are (their digests are pinned by tests/test_fonts.py)
+        from PIL import ImageChops, ImageOps
+        if code in (ICON_CROSS, ICON_CIRCLE, ICON_SQUARE, ICON_DPAD, ICON_STICK, ICON_TRIANGLE, ICON_SELECT):
+            im = ImageChops.lighter(im, ImageOps.mirror(im))
+        if code in (ICON_CROSS, ICON_CIRCLE, ICON_SQUARE, ICON_DPAD, ICON_STICK):
+            im = ImageChops.lighter(im, ImageOps.flip(im))
     return im.resize((width, height), Image.Resampling.BOX).tobytes()
 
 
-def icon_glyph(code, gdi):
-    """A generated symbol as a glyph: ink on the baseline, centred in its advance."""
-    width, height, advance = icon_shape(code)
-    pixels = icon_pixels(code)
-    return Glyph(code, advance, (advance - width) // 2, gdi.ascent - height, width, height, pixels, 0, 0)
+def icon_glyph(code, gdi, menu_style=False):
+    """A generated symbol as a glyph: ink centred in its advance. The HUD font's symbols sit on the baseline (as in
+    M3); in ``menu_style`` the flat ones (bars, shoulder buttons) are centred on the height of the square symbols."""
+    width, height, advance = icon_shape(code, gdi.height)
+    pixels = icon_pixels(code, gdi.height, menu_style=menu_style)
+    below = (icon_ink(gdi.height) - height) // 2 if menu_style else 0
+    return Glyph(code, advance, (advance - width) // 2, gdi.ascent - height - below, width, height, pixels, 0, 0)
 
 
-def rasterise(font_bytes, gdi, codes, aliased):
+def rasterise(font_bytes, gdi, codes, aliased, menu_style=False):
     """Glyph bitmaps of ``codes`` at ``gdi.ppem``. The bitmap is cropped to its ink; where it is
     drawn follows Blitz: the pen advances by the Blitz width, the glyph origin sits ``shift``
     pixels right of the pen (``gxgraphics.cpp:331``) and the baseline ``ascent`` below the top.
@@ -316,8 +435,8 @@ def rasterise(font_bytes, gdi, codes, aliased):
     ox, oy = 2 * gdi.ppem, 2 * gdi.ppem + 32
     out = []
     for code in codes:
-        if code in ICON_CODES:
-            out.append(icon_glyph(code, gdi))
+        if code in ALL_ICON_CODES:
+            out.append(icon_glyph(code, gdi, menu_style))
             continue
         width, shift = gdi.blitz_width(code)
         im = Image.new('L', (side, side), 0)
@@ -448,11 +567,11 @@ def convert(font_bytes, size, key, chars):
     face = ttf.TTF(font_bytes)
     gdi = ttf.gdi_font(face, size)
     codes = [ord(c) for c in chars]
-    missing = [chr(c) for c in codes if c not in ICON_CODES and not face.has_char(c)]
+    missing = [chr(c) for c in codes if c not in ALL_ICON_CODES and not face.has_char(c)]
     if missing:
         raise FontError(f'{key}: the font has no glyph for {missing!r}')
     aliased = ALIASED[key]
-    glyphs = rasterise(font_bytes, gdi, codes, aliased)
+    glyphs = rasterise(font_bytes, gdi, codes, aliased, menu_style=key in PORT_FONTS)
     mips = aliased                            # Pretext: mip chain; Liberation Mono: none
     # DEVIATION(D-131): the Pretext atlas is free of neighbour bleed to mip level 3 only.
     placement, w, h, bleed = build_atlas(glyphs, BLEED_FREE_LEVELS if mips else 0, 1)
@@ -474,7 +593,7 @@ def convert(font_bytes, size, key, chars):
                       'ink_beyond_blitz_cell': len(beyond),
                       'widened_by_negative_bearing':
                           sum(1 for c in codes
-                              if c not in ICON_CODES and gdi.blitz_width(c)[0] != gdi.advance(c))}}
+                              if c not in ALL_ICON_CODES and gdi.blitz_width(c)[0] != gdi.advance(c))}}
 
 
 def entry_path(key, size):

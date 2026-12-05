@@ -1,6 +1,9 @@
 # Architecture
 
-**Status (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03):** the game boots into its run (upper sector, floor 1):
+**Status (M6 step 6.1, D-150 proposed; built, not yet run on the Vita):** the game boots into a placeholder main menu (Play, a disabled
+Multiplayer, Settings, Credits, Manual); Play goes through the loading screen and the intro into the run, and the pause screen's quit, the
+death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed)).
+Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
 the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
 order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
 a second mode of the same host, reached with a chord. Earlier steps: the VPK carries the four asset packs and the baked
@@ -19,6 +22,8 @@ same generation, events, timings, sounds and endings, adapted to 960×544 and Vi
 ```
 src/
   main.cpp      Boot sequence, Vita thread setup and render loop.
+  app/          M6 step 6.1: the app flow (states, the one place that owns the transitions, Play and Quit), the screen
+                registry and the placeholder screens (app/screens/). Above the debug host and the game, below main.cpp.
   platform/     Raw controls, app lifecycle, Vita time, clock profiles, logging, file reads
                 (sceIoRead), free-memory queries and threads with a fixed core (`thread.h`, M4 step 4.3).
   core/         Plain C++ fixed 60 Hz scheduler. Future Blitz maths, RNG and strings.
@@ -27,6 +32,8 @@ src/
                 platform::FileReader (no Vita, vitaGL or SoLoud headers).
   engine/anim   The Blitz animator for what the game uses (`SetAnimTime`, `AnimTime`, key sampling, the bone palette of a
                 skinned model; M4 step 4.2). Plain C++17, no GL.
+  engine/ui     M6 step 6.1: the menu toolkit (pages, items, screens, the screen stack, touch, the draw list). Plain C++17 with
+                no GL; only ui_renderer.cpp draws, through the painter. No game code.
   engine/       Blitz3D-like runtime, no game code: entities/pivots with parent transforms,
                 camera + fog, static and skinned meshes, sprites, ellipsoid sliding
                 collisions, picking/visibility, 3D sound emitters + listener, 2D images and
@@ -47,7 +54,7 @@ assets/         Hand-made files packed into the VPK as app0:/assets/... Converte
                 as app0:/assets/{menu,game,en,ru}.pak (D-121, D-132).
 ```
 
-Dependency direction: `game → engine → platform`; everyone may use `core`. Keep `core/` free of
+Dependency direction: `app → game, debug → engine → platform`; everyone may use `core`. Keep `core/` free of
 Vita and library headers (plain C++), so it stays easy to reason about and to reuse for CB.
 Verification of the pure logic in `src/core/` is planned for the console under the
 [Blitz-primitive verification proposal (D-115, commit `78dcce5`)](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/78dcce59af361e7862279b343b9dcaaf3e0219c7),
@@ -898,7 +905,7 @@ grown by the radius) with identical results; `CollideReference` is the old trave
 set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (Select + R + Cross) run chains
 (`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
 
-## Save data (M6 step 6.2, D-149 Proposed; plan section 19, D-114, D-148 item 1)
+## Save data (M6 step 6.2, D-149; plan section 19, D-114, D-148 item 1)
 
 Settings and progress live in one payload, written through the system save data API (they show in Settings > Saved Data
 Management and in the system's backups). `ux0:data/DAVG00087/` keeps logs only; the M1 `options.ini` is gone.
@@ -961,6 +968,130 @@ one write is not measured yet (estimated tens of milliseconds, owner's log to co
 **Developer marker.** A file `ux0:data/DAVG00087/save_test.txt` containing `a`, `b` or `ab` makes the next launch overwrite
 those slots with garbage (through the same API) before loading, then removes the file: the owner's way to test the
 fallback to the other slot and the damaged-save notice.
+
+## App flow and the menu toolkit (M6 step 6.1, D-150 proposed)
+
+Built and compiled; **not run on the Vita yet**. The decision entry: [D-150](DECISIONS.md#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61).
+
+```
+main.cpp  (pad, lifecycle, the two threads)
+  -> app::AppFlow          src/app/app_flow.*   states, transitions, Play and Quit, one boot.log line per state change
+       -> debug::RenderTest   the run (game::Run), the renderer, the debug views; draws the world
+       -> engine/ui           pages, screens, the screen stack, touch; its picture is a ui::DrawList
+```
+
+### States and transitions
+
+| State | What is on the display | Entered when | Left when |
+|---|---|---|---|
+| `boot` | the plain loading screen of M3 (main.cpp) | the process starts | `AppFlow::Init` succeeds |
+| `main_menu` | the screen stack (root: the screen with the id `main_menu`) on black | boot finished; the run ended | Play was chosen |
+| `loading` | `scp.jpg`, the label and the bar (`app/app_draw.cpp`) | Play | `Run::StartRun` returned (the map is made) |
+| `intro` | the run's "SCP done" picture and the intro (`RunOverlay`) | the run is in `Phase::Intro` | the intro is over |
+| `run` | the world and the run's HUD | the run is `Playing` (or `WhiteOut`, or the debug render test is up) | pause, death, credits, quit |
+| `pause` | the original's pause screen (`RunOverlay`); step 6.5 puts the pause menu here | `Phase::Paused` | resumed, or the quit asks for the menu |
+| `death` | the death screen (`RunOverlay`) | `Phase::Dead` | the restart (Start) -> `run`; the quit -> `main_menu` |
+| `credits` | the credits of the second ending | `Phase::Credits` | they are over -> `main_menu` |
+
+`AppFlow::Impl::Transition(to, reason)` is the **only** code that assigns the state. It writes `APP: state <from> -> <to> (<reason>)` to
+`boot.log` for each change (through the host's log queue, like the run's lines; the lines of the menu stack come as `UI: push|pop <id>`).
+The states from `intro` on are **read from the run** (`game::Run::CurrentPhase`, after every tick): the app watches the run and never drives
+it, so the run's tick order, `Rand` order and timings are untouched (D-126). The ways out of the run are the original's three `QUIT = False`
+exits (pause screen quit `game.bb:957-959`, death screen quit `5527`, end of the credits `4352`): the run sets `quitRequested`, the host
+reports it (`RenderTest::TakeQuitToMenu`), the app calls `EndPlay` (`Run::EndRun`: the entities are freed and the five channels stopped, as a
+new run does first; the run is idle until the next `StartRun`) and enters `main_menu`. **Suspend and resume** (PS button, sleep): the lifecycle
+in `main.cpp` stops the ticks and restarts the tick clock, no state has a timer of its own (the menu's repeat and the loading steps count
+ticks), and `AppFlow::OnResume` resets the touch state. The one stretch that does not poll the system is the map generation after Play.
+
+### Threads and the frame
+
+The toolkit and the state machine live on the **simulation thread** (core 1). Each loop pass `AppFlow::Publish` writes an `AppView` (state,
+loading fraction, language, and in the menu the `ui::DrawList` of the screen stack) into a triple buffer; the **render thread** (core 0) takes
+the newest one at the start of `RenderTest::Frame` through the layer hook (`debug::ScreenLayer`), **before** it reads the run's snapshot (the
+simulation thread publishes in the opposite order). If the view says the display belongs to the app (`main_menu`, `loading`, `boot`) the host
+calls `SceneRenderer::DrawOverlayFrame` (clear the display to black, the overlay hook, swap: no scene pass, no MSAA, the way the boot's loading
+screen has always been presented) and the hook draws the menu with `ui::Renderer` (the menu font through the painter) or the loading screen; otherwise the world and the run's own 2D screens are drawn as before. The layer is drawn after `post_final`, so
+display gamma does not touch it (D-137 item 4). Nothing allocates per frame: the draw list has room for 200 commands and 6 KiB of text and drops
+(and counts) what does not fit.
+
+### The toolkit (`src/engine/ui/`)
+
+- **`Page`** (`page.h`): title, subtitle (wrapped), a list of items, a hint line, the button-prompt row. **Items:** `Label`, `Button`, `Toggle`,
+  `Slider`, `Choice`. Texts are **string-table keys** (a text that is no key is drawn as it is: the developer pages use that). A toggle, slider
+  or choice is built with a **getter and a setter** (or a pointer), never a stored value: the one copy of a setting stays where it lives, and
+  the widget reads it again each tick. `enabledIf` is evaluated every tick: a disabled item is grey, **focusable but inert**, and shows its `hint`
+  (the Multiplayer item; plan 15.3's disabled language row).
+- **Input** (`input.h`): the app maps pad and touch into a `UiInput` once per tick (`AppFlow::BuildInput`): the four directions from the D-pad
+  **or the left stick** (one direction at a time, past the movement keys' press threshold), `confirm` and `cancel` from the **system's enter
+  button** (Cross/Circle, D-105; no screen knows which), `start`, and the touch. The `Repeater` turns held directions into steps: at once, then
+  after 24 ticks every 6; opposite directions cancel. A press that changes the stack is not seen again by the new top screen.
+- **Touch** (`platform/touch.*`, D-113, D-148 item 4): optional, menus only, read once per tick while a menu is up. A tap focuses an item and
+  activates it when the finger comes up on the same item; a finger on a slider's track sets the value and follows the finger; a tap on a prompt does
+  what its button does (a tap on Back goes back); the arrows at the right edge scroll a list that is longer than the screen. Every touch
+  action has a button action. No touch in the run, none on the rear panel.
+- **`Screen`, `ScreenStack`** (`screen.h`): a screen owns a `Page` and may override `OnPush` (build the page), `OnResume`, `Tick`, `Draw`,
+  `OnCancel` (default: go back) and `Opaque` (false: the screen below is drawn too). Push, Pop, Replace and Clear are **requests applied after the
+  running screen's tick**, so a callback may pop its own screen. `ui::PushConfirm(stack, ConfirmSpec)` opens the yes/no dialog (default
+  focus No; cancel is No).
+- **Fonts**: `FontSet` measures text with the baked fonts' glyph tables (CPU, immutable), so layout is exact on the simulation thread.
+
+### How to add a screen (steps 6.3 to 6.6)
+
+1. **Write the screen** in its own file, `src/app/screens/<name>_screen.cpp` (a header only if two files share a class):
+
+   ```cpp
+   #include "app/screen_registry.h"
+
+   namespace {
+
+   class MyScreen : public ui::Screen {
+     public:
+       explicit MyScreen(app::Services &services) : services_(services) {}
+       void OnPush(ui::Context &ctx) override {
+           stack_ = &ctx.stack;
+           page_.SetTitle("ui.my.title");                                    // string-table keys
+           page_.AddToggle("ui.my.flag", [this]() { return Flag(); }, [this](bool v) { SetFlag(v); });
+           page_.AddSlider("ui.my.volume", 0, 100, 5, [this]() { return Volume(); }, [this](float v) { SetVolume(v); }, "%.0f%%");
+           page_.AddButton("ui.my.open", [this]() { stack_->Push("another_screen"); });
+           page_.AddButton("ui.back", [this]() { stack_->Pop(); });
+           page_.UseDefaultPrompts(true);                                     // navigate, select, back
+       }
+     private:
+       app::Services &services_;
+       ui::ScreenStack *stack_ = nullptr;
+   };
+
+   std::unique_ptr<ui::Screen> Make(app::Services &services) { return std::make_unique<MyScreen>(services); }
+   const app::ScreenRegistrar kRegister("my_screen", &Make);                  // the id
+
+   } // namespace
+   ```
+2. **List the file** in `GAME_SOURCES` in `CMakeLists.txt` (the only shared file the wave's steps all touch).
+3. **Add the texts** to `assets/strings/en.txt` and `ru.txt`, in both, at the end of the file under a comment with your step number; keys of menu
+   pages start with `ui.`. `tools/check_strings.py` (run by the build and by `tools/ci/check.sh`) stops on a key missing in either language, on
+   different placeholders, and on a character the menu font does not bake.
+4. **Open it** from another screen with `stack_->Push("my_screen")`, or from the app with `Services` (add a method to `app/services.h` and
+   implement it in `AppFlow::Impl` for anything only the app can do, such as starting a run).
+5. **Replacing a placeholder**: delete its file and its line in `CMakeLists.txt` and register the same id (`main_menu`, `settings`, `credits`,
+   `manual`). The id `main_menu` is the root the app opens whenever it enters the menu. Two registrations of one id stop the app at boot (and
+   `tests/test_ui_screens.py` at build time).
+6. **Values** come from outside: take a getter and a setter (or a pointer) for each, never keep a copy. A language switch needs nothing: keys are looked up each frame.
+7. **Draw over the world** (the pause menu of step 6.5): override `Opaque()` to return false; the host calls the layer's draw hook after the world's
+   overlay in every frame. The state change that makes the layer hide the world is `AppView`/`ShowsWorld` (app/app_state.h): add the state there.
+8. **Check**: `tools/ci/check.sh`, then the Vita: every item, with buttons and with a tap, in both languages.
+
+### Save data and the app flow (step 6.2, D-149)
+
+The app keeps no settings of its own: the language of the menus is `core::Save().Settings().language` (`Auto` follows the system language, `platform::SystemLanguageIsRussian`),
+Play reads `skipIntro` from it, leaving a run for the menu and leaving the placeholder Settings page call `core::Save().Commit()` (the commit moments of `core/save_data.h`: written only if
+something changed, off the simulation thread). The app flow does not move 6.2's boot (the load before the first clock change, the damaged-save notice, the `powerMode` commit, `Commit()` +
+`Flush()` at quit): `AppFlow::Init` runs after them. A screen that edits a setting takes a getter and a setter on `core::Save()` (never a copy) and commits when it is left.
+
+### Menu font and button symbols (D-148 items 2 and 3)
+
+`gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` of `menu.pak`: Liberation Mono (D-103), Latin, Cyrillic, a few typographic characters and ten generated symbols
+(`tools/assets/fonts.py`, `MENU_ICON_CODES`; the table is in [ASSETS.md](ASSETS.md#fonts-m2-step-6) under "Menu font"). `ResourceSet::Load` opens
+`menu.pak` as well as `game.pak` and the language pack. The string table's placeholders put the symbols into texts (`core/string_table.h`).
 
 ## Mapping from the original
 
