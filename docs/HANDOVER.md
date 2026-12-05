@@ -71,7 +71,7 @@ Test `DAVG00091`.
 | M3 | rendering: 3.1 shaders, 3.2 GPU resources (D-134), 3.3 scene graph/camera (D-135; start view 1:1 with the PC, 59.9 fps at 4x MSAA), 3.4 stacked floors/culling/profile switch (D-136), 3.5 2D layer and effects (D-137), 3.6 floor signs/prompts/logo (D-138) | passed, done 2026-12-03 |
 | M4 | 4.1 collisions and picks (+ follow-up), 4.2 animation and GPU skinning + shared logo, 4.3 engine audio (D-139-D-141) | passed, done 2026-12-03 |
 | M5 | 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor events, 5.4 set pieces/endings/intro (D-142-D-145) | passed, done 2026-12-04; the whole solo game runs from the intro to both endings |
-| **M6** | plan §22 "M6 worker steps": wave 1 = 6.1 app flow + UI toolkit, 6.2 save data; wave 2 = 6.3 debug menu (D-146), 6.4 main menu and sections, 6.5 settings and pause; wave 3 = 6.6 language switch + boot sequence | **next**; all steps critical |
+| **M6** | plan §22 "M6 worker steps": wave 1 = 6.1 app flow + UI toolkit, 6.2 save data; wave 2 = 6.3 debug menu (D-146), 6.4 main menu and sections, 6.5 settings and pause; wave 3 = 6.6 language switch + boot sequence | **wave 1 passed and merged 2026-12-05** (PR 55 save data D-149, PR 56 app flow + toolkit D-150); wave 2 next; all steps critical |
 
 - Merged untested (PENDING_REVIEW): floor-0 walker fix (PR 34), sound-page fix (PR 39), CI and agent docs (D-147).
 - Not tested on the Vita: the Battery saver profile (press Start in the debug scene to switch; the Mode is saved in the save data since

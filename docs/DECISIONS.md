@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-150, which is Proposed; none Open)
+## Index (all Accepted; none Proposed or Open)
 
 | ID | Decision |
 |---|---|
@@ -70,7 +70,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-147](#d-147-ci-pinned-vitasdk-and-cloud-builds-owner-2026-12-04) | CI, pinned VitaSDK and cloud builds (owner, 2026-12-04) |
 | [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
 | [D-149](#d-149-save-data-the-system-api-ab-slots-the-writer-thread-and-the-damaged-save-notice-m6-step-62) | Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2) |
-| [D-150](#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1), **Proposed** |
+| [D-150](#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1) |
 
 ## Accepted
 
@@ -1014,8 +1014,6 @@ Max 32 voices mixed (plan 12.2: up from SoLoud's 16); sound page shows the count
 7. **Wave 3 details later:** the splash wording, the credits card and the menu placeholders are decided when step 6.6
    starts; the maintainer prompts the owner for them then (HANDOVER, TODO "Boot sequence").
 
-## Proposed
-
 ### D-149 Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2)
 **Accepted by the owner on 2026-12-05** after the Vita pass below (proposed by the M6 step 6.2 worker). Applies D-014, D-114, D-148 item 1 (owner), D-108, D-145, D-109, D-126.
 Before the pass below nothing here had run on a Vita: the build passed (`tools/ci/check.sh`) and the layout, CRC and slot rules are proven on a host
@@ -1063,9 +1061,9 @@ against an independent Python encoder (`tests/test_save_data.py`); the system ca
     garbage through the same API, then deletes the file. Developer files live there by D-014.
 
 ### D-150 The app flow and the menu toolkit (M6 step 6.1)
-**Proposed by the M6 step 6.1 worker (2026-12-05); built and compiled, not run on the Vita.** Applies D-105, D-113, D-116, D-119,
+**Accepted by the owner on 2026-12-05** after the Vita pass (PR 56: boot to the main menu, buttons and touch, the test settings page with the Russian switch, Play -> loading -> intro -> run, pause/death/credits back to the menu, the language kept across a relaunch, PS button in every state). Proposed by the M6 step 6.1 worker; owner's notes on the test: the intro skip is step 6.5 and the Russian intro voice step 6.6, as planned. Applies D-105, D-113, D-116, D-119,
 D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry builds) and D-149 (the save data: nothing here keeps a settings copy of its own). Details and the "how to add a screen" recipe:
-[ARCHITECTURE.md](ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed).
+[ARCHITECTURE.md](ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted).
 1. **States.** `Boot, MainMenu, Loading, Intro, Run, Pause, Death, Credits` (`app/app_state.h`). **One place owns the transitions:**
    `AppFlow::Impl::Transition` (`app/app_flow.cpp`) is the only code that assigns the state, and it writes one `boot.log` line per
    change: `APP: state main_menu -> loading (Play: section upper)`. Intro, Run, Pause, Death and Credits are what the **run** is doing
@@ -1138,6 +1136,10 @@ D-126, D-131, D-137, D-148 (all seven items; items 2 to 4 are what this entry bu
     sequence (6.6), a click sound for the menus (`Button.ogg` is in `menu.pak`, unused), menu music, a menu background (plain black now).
 **Open for the owner:** (a) the two font sizes (30 / 24) and how the symbols look at that size; (b) touch: is activating on release right,
 or on touch down? (c) the Russian words `Мультиплеер`, `Авторы`, `Руководство`, `Вкл`/`Выкл`; (d) an honest 0 -> 1 bar for now.
+
+## Proposed
+
+None at the moment (2026-12-05).
 
 ## Open — owner decides
 

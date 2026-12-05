@@ -2,7 +2,7 @@
 
 **Status (M6 step 6.1, D-150 proposed; built, not yet run on the Vita):** the game boots into a placeholder main menu (Play, a disabled
 Multiplayer, Settings, Credits, Manual); Play goes through the loading screen and the intro into the run, and the pause screen's quit, the
-death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-proposed)).
+death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)).
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
 the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
 order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
@@ -969,7 +969,7 @@ one write is not measured yet (estimated tens of milliseconds, owner's log to co
 those slots with garbage (through the same API) before loading, then removes the file: the owner's way to test the
 fallback to the other slot and the damaged-save notice.
 
-## App flow and the menu toolkit (M6 step 6.1, D-150 proposed)
+## App flow and the menu toolkit (M6 step 6.1, D-150 accepted)
 
 Built and compiled; **not run on the Vita yet**. The decision entry: [D-150](DECISIONS.md#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61).
 
