@@ -181,8 +181,8 @@ class TestStringTable(unittest.TestCase):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
         self.assertEqual(set(tables['en']), {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart',
-                                              'loading.creating', 'prompt.sensitivity', 'pause.sensitivity'})
-        no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity')  # labels without a button symbol
+                                              'loading.creating', 'prompt.sensitivity', 'pause.sensitivity', 'save.damaged'})
+        no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity', 'save.damaged')  # labels without a button symbol
         for lang, table in tables.items():
             for key, text in table.items():
                 if key in no_symbol:

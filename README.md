@@ -59,9 +59,11 @@ Read renderer diagnostics in `ux0:data/DAVG00087/boot.log` and platform diagnost
 `ux0:data/DAVG00087/platform.log` (`E:\data\DAVG00087\` when the card is on Windows).
 The platform log records clock readbacks, lifecycle events and tick counts.
 
-Add `clock_profile = battery_saver` to `ux0:data/DAVG00087/options.ini` before launching
-to select Battery saver clocks. Missing settings and `clock_profile = performance`
-select Performance. Both use the same renderer in this milestone.
+The clock profile is the **Mode** setting of the save data (settings and progress are stored through the
+system save data API, so they show in Settings > Saved Data Management; `options.ini` is retired, D-148).
+Until the settings screen of M6 step 6.5 exists, press **Start** in the debug scene to switch between Performance and
+Battery saver: the new profile is saved and the next launch starts with it (`platform.log`: `launch ... profile=`).
+Save diagnostics are in `ux0:data/DAVG00087/save.log`.
 
 VS Code (Remote - WSL): `Ctrl+Shift+B` builds; other tasks under *Tasks: Run Task*.
 To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md#vita3k-emulator)).

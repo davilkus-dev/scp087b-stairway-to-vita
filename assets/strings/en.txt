@@ -3,6 +3,8 @@
 # {start} the symbol of the Start button (the pause button, D-105, and the Esc of the original's pause and death screens).
 # The line the original draws as "Press SPACEBAR to continue" on the end pictures (scpdone.jpg), and the
 # "Press SPACEBAR to quit" of game.bb:906-908 and 5502-5504, in the language of the game.
+# M6 step 6.2: the system dialog shown once when the save data (settings and progress) is damaged and no slot can be read.
+save.damaged = Your saved settings and progress could not be read. The game starts with the default settings, and your progress may be lost.
 prompt.continue = Press {enter} to continue
 prompt.quit = Press {enter} to quit
 # M3 step 3.6 (D-138): the pause screen's "Press ESC to continue" (game.bb:901-903) and the death screen's

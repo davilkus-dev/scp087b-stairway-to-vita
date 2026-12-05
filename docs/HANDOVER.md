@@ -74,8 +74,8 @@ Test `DAVG00091`.
 | **M6** | plan §22 "M6 worker steps": wave 1 = 6.1 app flow + UI toolkit, 6.2 save data; wave 2 = 6.3 debug menu (D-146), 6.4 main menu and sections, 6.5 settings and pause; wave 3 = 6.6 language switch + boot sequence | **next**; all steps critical |
 
 - Merged untested (PENDING_REVIEW): floor-0 walker fix (PR 34), sound-page fix (PR 39), CI and agent docs (D-147).
-- Not tested on the Vita: the Battery saver profile (`clock_profile = battery_saver` in `ux0:data/DAVG00087/options.ini`;
-  expect `333/222/111/111` with `verified=yes` at start and every resume) and the other PENDING_REVIEW rows.
+- Not tested on the Vita: the Battery saver profile (press Start in the debug scene to switch; the Mode is saved in the save data since
+  M6 step 6.2; expect `333/222/111/111` with `verified=yes` at start and every resume) and the other PENDING_REVIEW rows.
 - A launch error C1-2755-9 before `main()` vanished after a console restart (TODO).
 - The respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer
   branch, never taken in solo (ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the game.

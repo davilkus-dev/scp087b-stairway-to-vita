@@ -1,4 +1,5 @@
 #include "core/fixed_tick.h"
+#include "core/save_data.h"
 #include "debug/render_test.h"
 #include "engine/assets/pack.h"
 #include "engine/audio/audio.h"
@@ -8,9 +9,11 @@
 #include "engine/render/resource_set.h"
 #include "engine/render/shader_registry.h"
 #include "game/game_input.h"
+#include "game/save_notice.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
+#include "platform/save_data.h"
 #include "platform/stick.h"
 #include "platform/system_settings.h"
 
@@ -229,6 +232,12 @@ int RunSimulation(SceSize, void *args) {
         if (sceneReady && simulation.scene->TakeClockRequest(requested)) {
             const bool verified = platform::ApplyClockProfileWithRetry(requested, "profile-switch", log);
             simulation.profile.store(requested);
+            { // M6 step 6.2: the debug scene's profile switch is the Mode setting: kept in the save data (written off this thread)
+                core::SaveSettings settings = core::Save().Settings();
+                settings.powerMode = platform::PowerModeForClockProfile(requested);
+                core::Save().SetSettings(settings);
+                core::Save().Commit();
+            }
             simulation.scene->ClocksApplied(requested, verified);
             timer.Reset(platform::MonotonicMicros());
         }
@@ -285,13 +294,30 @@ int main() {
         bootLog.Write("Could not pin the renderer to core 0: %d\n", renderAffinity);
         bootLog.Flush();
     }
-    const auto profile = platform::LoadAndLogClockProfile(platformLog);
+    // --- M6 step 6.2 (save data): settings and progress are loaded before the first clock change, because the Mode
+    // setting chooses the clock profile (it replaces the M1 clock-profile test file). A damaged save is told to the player once,
+    // right after the renderer starts (below).
+    platform::SaveData saveData;
+    const core::LoadResult saveLoad = saveData.Load();
+    bootLog.Write("SAVE: load outcome=%s slot=%d seq=%u (details: save.log)\n",
+                  saveLoad.outcome == core::LoadOutcome::Loaded
+                      ? "loaded"
+                      : (saveLoad.outcome == core::LoadOutcome::FirstLaunch ? "first-launch" : "damaged"),
+                  saveLoad.slot, static_cast<unsigned>(saveLoad.sequence));
+    bootLog.Flush();
+    const auto profile = platform::ClockProfileForPowerMode(core::Save().Settings().powerMode, platformLog);
+    // --- end of the save data block
     platform::ApplyClockProfileWithRetry(profile, "startup", platformLog);
 
     const char *error = boot_renderer::Init();
     if (error != nullptr) {
         bootLog.Write("%s\n", error);
         bootLog.Flush();
+    }
+
+    // M6 step 6.2: the damaged-save notice (no valid slot): one system dialog, then the boot goes on with the defaults.
+    if (error == nullptr && saveLoad.outcome == core::LoadOutcome::Damaged) {
+        game::ShowDamagedSaveNotice(bootLog);
     }
 
     // M3 step 3.1: load and check the baked game shaders. The result is only logged: a failure never stops the
@@ -400,6 +426,8 @@ int main() {
         case Activity::Quit:
             sceKernelWaitThreadEnd(thread, nullptr, nullptr);
             sceKernelDeleteThread(thread);
+            core::Save().Commit(); // M6 step 6.2: whatever changed since the last commit moment is written now
+            saveData.Flush();
             return 0;
         }
     }

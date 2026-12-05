@@ -2,6 +2,8 @@
 # UTF-8. One "key = text" per line. {enter} becomes the symbol of the system's enter button (Cross or Circle),
 # {start} the symbol of the Start button (the pause button, D-105).
 # The Russian version of assets/strings/en.txt: the same keys.
+# M6 step 6.2
+save.damaged = Не удалось прочитать сохранённые настройки и прогресс. Игра запустится с настройками по умолчанию, а ваш прогресс мог быть потерян.
 prompt.continue = Нажмите {enter}, чтобы продолжить
 prompt.quit = Нажмите {enter}, чтобы выйти
 # M3 step 3.6 (D-138): the same two lines as in en.txt (game.bb:901-903 and 5497-5499), with Start.
