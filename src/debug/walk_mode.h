@@ -7,8 +7,8 @@
 // the player: no stamina, no crouching, no head bob, no sound, no kill timer. Everything it calls is a command the game
 // uses.
 //
-// Pad (the caller maps the Vita buttons; walk mode takes the buttons the free camera used, Start and Select stay):
-//   R + Triangle   enter / leave walk mode (leaving puts the free camera at the walker's eye)
+// Pad (the caller maps the Vita buttons; walk mode takes the buttons the free camera used):
+//   (debug menu)   enter / leave walk mode (leaving puts the free camera at the walker's eye)
 //   left stick     walk: forward 0.02 per tick, back 0.016, sideways 0.012 at full deflection (game.bb:1127, 1133,
 //   1191,
 //                  1197)
@@ -26,7 +26,7 @@
 //   Left / Right   previous / next floor of the layout (0..60): the walker is respawned at the start of that floor
 //   Down           pivot away (type 0)
 //   Up             nothing (reserved: the fly-through is a free camera feature)
-//   Start / Select as in the free camera (profile switch, overlay)
+//   (Start and Select are not read: the debug menu has the profile switch)
 
 #include "debug/log_queue.h"
 #include "debug/test_input.h"
@@ -73,7 +73,7 @@ class WalkMode {
     bool Init(scene::EntityId camera, scene::EntityId probe, platform::Log &log);
 
     bool Active() const { return active_; }
-    // R + Triangle. Enter puts the collider under the pose's eye (game.bb:1859: eye = collider + 0.58); Leave sets the
+    // The debug menu's Test views. Enter puts the collider under the pose's eye (game.bb:1859: eye = collider + 0.58); Leave sets the
     // type 0 so nothing sweeps any more. `floornum` is the ROOM index (0..the last floor), not PlayerFloor, which is
     // room + 1 on a floor; the caller converts it (render_test.cpp).
     void Enter(const WalkPose &pose, int floornum);
@@ -99,6 +99,13 @@ class WalkMode {
     void Fill(WalkHud &out) const;
 
     const collision::World &World() const { return world_; }
+
+    // M6 step 6.3 (D-146 item 2): the picks of the collision world for placing things on the floors (the animation view). Both see the
+    // floors the window hides (MarkFloor). FloorBelow: LinePick straight down from (x, fromY, z), at most `drop` units; false on
+    // a miss. WallAhead: LinePick sideways from (x, y, z) along (dx, dz) (a unit direction), at most `maxDist`; the distance to
+    // what it hits, or `maxDist` for a clear way.
+    bool FloorBelow(float x, float fromY, float z, float drop, float &hitY);
+    float WallAhead(float x, float y, float z, float dx, float dz, float maxDist);
 
   private:
     void Respawn(WalkPose &pose, LogQueue &queue, FloorLookup floors);

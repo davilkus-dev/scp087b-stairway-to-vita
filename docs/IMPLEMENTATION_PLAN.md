@@ -648,7 +648,7 @@ Replaces the launcher's Area/Sector buttons (lines 96–190):
 | The First — Lower sector | After the transition (floor 50) | (7.7, −98.5, −13.0) | No |
 | The Second | Second area (floor 140) | (0.5, −280.5, −0.5) | No |
 
-**Built in M5 step 5.1** (`Run::StartRun`; the debug chord Select + Square cycles the sections, the menu with locks is M6). Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
+**Built in M5 step 5.1** (`Run::StartRun`; since M6 step 6.3 the debug menu's *Run* page chooses the section, the menu with locks is step 6.4). Progress as in the original: reaching the transition records "Lower" (line 3647); finishing the
 first area records "The Second" (line 4041). The original launcher lets anyone pick any section
 freely. Decided: sections not reached yet show as locked ("???") with an **Unlock all
 sections** option in Settings for players who already finished the PC version. (P-06, approved 2026-12-01, D-119)

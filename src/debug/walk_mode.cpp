@@ -6,6 +6,7 @@
 #include "platform/log.h"
 #include "platform/runtime.h"
 
+#include <cmath>
 #include <cstdio>
 
 namespace debug {
@@ -115,6 +116,23 @@ void WalkMode::Respawn(WalkPose &pose, LogQueue &queue, FloorLookup floors) {
     pose.yaw = p.turnYaw != 0.0f ? 90.0f : -90.0f;
     pose.pitch = 0;
     scene_.RotateEntity(collider_, 0, pose.yaw, 0);
+}
+
+bool WalkMode::FloorBelow(float x, float fromY, float z, float drop, float &hitY) {
+    if (world_.LinePick(x, fromY, z, 0.0f, -drop, 0.0f) == scene::kNoEntity) {
+        return false;
+    }
+    hitY = world_.PickedY();
+    return true;
+}
+
+float WalkMode::WallAhead(float x, float y, float z, float dx, float dz, float maxDist) {
+    if (world_.LinePick(x, y, z, dx * maxDist, 0.0f, dz * maxDist) == scene::kNoEntity) {
+        return maxDist;
+    }
+    const float hx = world_.PickedX() - x, hz = world_.PickedZ() - z;
+    const float d = std::sqrt(hx * hx + hz * hz);
+    return d < maxDist ? d : maxDist;
 }
 
 void WalkMode::MarkFloor(scene::EntityId floor) {

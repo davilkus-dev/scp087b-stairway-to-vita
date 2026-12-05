@@ -86,7 +86,6 @@ struct Run::Impl {
     bool quitArmed = false;        // the enter button must be let go once after the pause screen opens (D-142)
     bool quitRequested = false;
     bool suspended = false;
-    bool debugHud = true;
     bool cantPauseShown = false;
     int cantPauseGrey = 0;
     int floorsBuilt = 0;
@@ -107,8 +106,8 @@ struct Run::Impl {
     SequenceClock introClock;
     bool introArmed = false, introPrevHeld = false, introKeyLatch = false;
     bool russian = false; // the language of the intro pictures
-    int eventPreset = 0;  // the debug tools: the event Select + L + Cross forces
-    AdvanceState advance; // Select + R + Cross: the milestone chain in progress (debug_events.h)
+    int eventPreset = 0;  // the debug tools: the set-piece preset the debug menu forces
+    AdvanceState advance; // the debug menu's next milestone: the chain in progress (debug_events.h)
     bool debugNoKill =
         false; // the milestones in the middle of a chase: the player cannot be killed until the event is over
     bool SequenceTick();
@@ -120,7 +119,12 @@ struct Run::Impl {
     // the debug enemy spawner (step 5.2): which preset the next spawn makes, and the enemies it made (they kill on
     // touch)
     int enemyPreset = 0;
-    int forcedEvent = 0; // step 5.3: the event Select + R + Up forces (an index of game/events/event_debug.h)
+    int forcedEvent = 0; // step 5.3: the event the debug menu forces (an index of game/events/event_debug.h)
+    // M6 step 6.3 (D-153): noclip. `noclipHome` is where the collider stood when it began (a valid place).
+    bool noclip = false;
+    float noclipHomeX = 0, noclipHomeY = 0, noclipHomeZ = 0, noclipHomeYaw = 0;
+    void NoclipStep(const GameInput &in);
+    void SetNoclip(bool on);
     // timing diagnostics (console finding of step 5.2: one simulation stall of 2.8 s): the phases of a RestartGame in
     // microseconds, and the slow ticks (over 50 ms) of the run
     std::uint64_t restartT0 = 0;
@@ -272,7 +276,7 @@ void Run::Impl::FreeDoorAndLabel() {
     state.door = state.label = scene::kNoEntity;
 }
 
-// What a new run (the debug restart, Select + Cross) does with the entities of the old run: everything RestartGame
+// What a new run (the debug menu's restart) does with the entities of the old run: everything RestartGame
 // frees, plus the channels. RestartGame itself (a death) is death_loop.h.
 void Run::Impl::TearDown() {
     if (!ready) {
@@ -403,6 +407,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     debugEnemyCount = 0;
     advance = AdvanceState{};
     debugNoKill = false;
+    noclip = false; // a new run starts with the collider's type set again below (the run start code), so noclip is simply over
     startHit = false;
     quitArmed = false;
     quitRequested = false;
@@ -638,12 +643,19 @@ void Run::Impl::Tick(const GameInput &in) {
     }
     // 1041-1122: sprint, stamina, the match flicker, stamina regeneration
     float speedMultiplier = SprintAndStamina(s, host, in, snd, cfg);
-    // 1124-1208: movement
-    Movement(s, host, in, snd, speedMultiplier);
-    // 1209-1211
-    UpdateEnemies(g);
-    // 1213-1262: the input history, gravity, the floor contact, ambient sounds, the fall
-    GravityAndSounds(s, host, snd, speedMultiplier);
+    if (noclip) {
+        // M6 step 6.3 (D-153, port only): the debug menu's free-flying camera replaces the player's movement and gravity;
+        // everything else of the tick (the enemies, the floors, the events, the glimpses) runs as it does
+        NoclipStep(in);
+        UpdateEnemies(g);
+    } else {
+        // 1124-1208: movement
+        Movement(s, host, in, snd, speedMultiplier);
+        // 1209-1211
+        UpdateEnemies(g);
+        // 1213-1262: the input history, gravity, the floor contact, ambient sounds, the fall
+        GravityAndSounds(s, host, snd, speedMultiplier);
+    }
     // 1264
     UpdateFloors(g);
     DebugAdvanceTick(g, advance, debugNoKill); // the debug milestone chain: what it waited for may have happened
@@ -663,8 +675,8 @@ void Run::Impl::AfterFloors(const GameInput &in) {
     // 1266-1267
     UpdateGlimpses(g);
     DebugTouchKills();
-    if (debugNoKill) {
-        s.KillTimer = 0; // the debug milestones that land in a chase (game/debug_events.h)
+    if (debugNoKill || noclip) {
+        s.KillTimer = 0; // the debug milestones that land in a chase (game/debug_events.h); noclip cannot die (D-153)
     }
     // 1269
     if (s.KillTimer > 0) {
@@ -788,7 +800,7 @@ void Run::Impl::IntroTick(const GameInput &in) {
 
 // DEBUG (step 5.2): nothing in UpdateEnemies kills the player, the events do (`If
 // Distance2(EntityX(CurrEnemy\collider), ...) < 0.8 Then KillTimer = max(KillTimer, 1)`, game.bb:4896 and a dozen
-// more). Until they are ported (steps 5.3 and 5.4) the enemies of the debug spawner (Select + R) kill the player the
+// more). Until they are ported (steps 5.3 and 5.4) the enemies of the debug spawner (debug menu) kill the player the
 // same way, right after UpdateFloors / UpdateGlimpses, where the events run. Not original logic: the owner sees the
 // kill, the death screen and the restart without waiting for an event.
 void Run::Impl::DebugTouchKills() {
@@ -1075,7 +1087,7 @@ void Run::ClearQuitRequest() {
 
 // M6 step 6.1: the way out of a run for the app flow. The pause screen's quit, the death screen's quit and the end of the
 // credits leave the original's main loop with QUIT = False (game.bb:957-959, 5527, 4352) and the program ends there; the port's
-// host decides what follows, and it is the main menu. What a new run does first (the debug restart, Select + Cross) is exactly
+// host decides what follows, and it is the main menu. What a new run does first (the debug menu's restart) is exactly
 // what ends this one: the entities of the run are freed and its channels stopped (TearDown), then the run waits for the next
 // StartRun. No tick runs in between; nothing of the run's logic changes.
 void Run::EndRun() {
@@ -1160,17 +1172,25 @@ const EnemyPreset kEnemyPresets[] = {
 constexpr int kEnemyPresetCount = static_cast<int>(sizeof(kEnemyPresets) / sizeof(kEnemyPresets[0]));
 } // namespace
 
-const char *Run::DebugEnemyPresetName() const {
-    return kEnemyPresets[impl_->enemyPreset].name;
+int Run::DebugEnemyPresetCount() {
+    return kEnemyPresetCount;
 }
 
-void Run::DebugNextEnemyPreset() {
+const char *Run::DebugEnemyPresetNameAt(int index) {
+    return kEnemyPresets[((index % kEnemyPresetCount) + kEnemyPresetCount) % kEnemyPresetCount].name;
+}
+
+int Run::DebugEnemyPreset() const {
+    return impl_->enemyPreset;
+}
+
+void Run::DebugSetEnemyPreset(int index) {
     Impl &d = *impl_;
-    d.enemyPreset = (d.enemyPreset + 1) % kEnemyPresetCount;
+    d.enemyPreset = ((index % kEnemyPresetCount) + kEnemyPresetCount) % kEnemyPresetCount;
     d.log.Write("GAME: debug enemy preset: %s", kEnemyPresets[d.enemyPreset].name);
 }
 
-// Select + R: makes the enemy of the preset 2.5 units in front of the player at the level of the player's feet (the
+// The spawner (debug menu): makes the enemy of the preset 2.5 units in front of the player at the level of the player's feet (the
 // events place theirs at FloorY - 0.5, CreateEnemy adds 0.2), or removes them all. It goes through CreateEnemy, so the
 // enemy is the original's in every respect, including the first-tick animation quirk.
 void Run::DebugSpawnEnemy() {
@@ -1231,7 +1251,7 @@ void Run::DebugSpawnEnemy() {
     }
 }
 
-// Select + Start: the fall death's own line, `KillTimer = max(1, KillTimer)` (game.bb:1238), so the whole death
+// The kill (debug menu): the fall death's own line, `KillTimer = max(1, KillTimer)` (game.bb:1238), so the whole death
 // follows: the camera falls, the red fade, YOU DIED, the restart.
 void Run::DebugKill() {
     Impl &d = *impl_;
@@ -1244,13 +1264,13 @@ void Run::DebugKill() {
 
 // --- the debug tools of step 5.4 (simulation thread)
 
-const char *Run::DebugEventPresetName() const {
-    return EventPresetAt(impl_->eventPreset).name;
+int Run::DebugEventPreset() const {
+    return impl_->eventPreset;
 }
 
-void Run::DebugNextEventPreset() {
+void Run::DebugSetEventPreset(int index) {
     Impl &d = *impl_;
-    d.eventPreset = (d.eventPreset + 1) % kEventPresetCount;
+    d.eventPreset = ((index % kEventPresetCount) + kEventPresetCount) % kEventPresetCount;
     d.log.Write("GAME: debug event preset: %s", EventPresetAt(d.eventPreset).name);
 }
 
@@ -1294,14 +1314,7 @@ void Run::DebugPlayIntro() {
     d.BeginIntro(true);
 }
 
-void Run::DebugToggleLanguage() {
-    Impl &d = *impl_;
-    d.russian = !d.russian;
-    d.log.Write("GAME: debug language of the intro pictures: %s (the voice stays English until M6)",
-                d.russian ? "ru" : "en");
-}
-
-// Select + R + Triangle: skip what blocks. The intro ends at once (its last state), the white-out has one pass left,
+// Skip what blocks (debug menu). The intro ends at once (its last state), the white-out has one pass left,
 // the credits end in two passes (FloorTimer 9259 -> QUIT = False at 9260).
 void Run::DebugSkipSequence() {
     Impl &d = *impl_;
@@ -1315,14 +1328,6 @@ void Run::DebugSkipSequence() {
         d.state.FloorTimer(d.state.events.ending_2.floor) = 9259;
         d.log.Write("GAME: debug: the credits end in two passes");
     }
-}
-
-void Run::DebugSetHudShown(bool shown) {
-    impl_->debugHud = shown;
-}
-
-bool Run::DebugHudShown() const {
-    return impl_->debugHud;
 }
 
 Section Run::CurrentSection() const {
@@ -1345,13 +1350,13 @@ const FloorStats &Run::Floors() const {
 // player. The same things CreateMap does for an event (game/events/event_debug.h): FloorActions / FloorTimer of the
 // event's floor and the room of the floor above it; the player is put one flight above, as the original has him arrive.
 // A new room means rebuilding the floors (the restart's FreeFloors / CreateMap path, without a new plan).
-const char *Run::DebugEventName() const {
-    return DebugEventAt(impl_->forcedEvent).name;
+int Run::DebugEventIndex() const {
+    return impl_->forcedEvent;
 }
 
-void Run::DebugNextEvent(int step) {
+void Run::DebugSetEvent(int index) {
     Impl &d = *impl_;
-    d.forcedEvent = ((d.forcedEvent + step) % kDebugEventCount + kDebugEventCount) % kDebugEventCount;
+    d.forcedEvent = ((index % kDebugEventCount) + kDebugEventCount) % kDebugEventCount;
     d.log.Write("GAME: debug event to force: %s (%d of %d)", DebugEventAt(d.forcedEvent).name, d.forcedEvent + 1,
                 kDebugEventCount);
 }
@@ -1382,6 +1387,98 @@ void Run::DebugForceEvent() {
                 static_cast<double>(platform::MonotonicMicros() - t0) / 1000.0);
 }
 
+// --- M6 step 6.3 (D-153): noclip, a debug tool. NOT original logic: the original has no free flight in the solo game
+// (`isFlying` of server.bb:29 only stops gravity; its keys are the multiplayer's). A free-flying camera in the real run.
+namespace {
+constexpr float kNoclipSlow = 0.05f; // units per tick: 3 per second (the walk is 0.02 per tick)
+constexpr float kNoclipFast = 0.25f; // with L held: 15 per second
+constexpr float kEyeAboveCollider = 0.58f; // game.bb:1859
+} // namespace
+
+// The collider goes where the view points: forward / back along the look direction (pitch included), left / right sideways,
+// at the speed of the stick or the D-pad (they are on or off, D-105). The camera carries the view's pitch and yaw (the mouse
+// look of the last tick), so it is moved along its own axes from the eye and the collider is put under it.
+void Run::Impl::NoclipStep(const GameInput &in) {
+    state.DropSpeed = 0.0f;
+    const float forward = (in.forward ? 1.0f : 0.0f) - (in.back ? 1.0f : 0.0f);
+    const float side = (in.right ? 1.0f : 0.0f) - (in.left ? 1.0f : 0.0f);
+    if (forward == 0.0f && side == 0.0f) {
+        return;
+    }
+    const float speed = in.sprint ? kNoclipFast : kNoclipSlow;
+    scene->PositionEntity(state.camera, scene->EntityX(state.collider), scene->EntityY(state.collider) + kEyeAboveCollider,
+                          scene->EntityZ(state.collider));
+    scene->MoveEntity(state.camera, side * speed, 0.0f, forward * speed);
+    scene->PositionEntity(state.collider, scene->EntityX(state.camera), scene->EntityY(state.camera) - kEyeAboveCollider,
+                          scene->EntityZ(state.camera));
+}
+
+void Run::Impl::SetNoclip(bool on) {
+    if (on == noclip || !ready || idle) {
+        return;
+    }
+    if (on) {
+        if (introActive || seqActive || state.DeathScreen || state.IsPaused) {
+            log.Write("GAME: debug noclip refused: the run is in the intro, an ending, the death screen or the pause");
+            return;
+        }
+        noclipHomeX = scene->EntityX(state.collider);
+        noclipHomeY = scene->EntityY(state.collider);
+        noclipHomeZ = scene->EntityZ(state.collider);
+        noclipHomeYaw = scene->EntityYaw(state.collider);
+        scene->EntityType(state.collider, 0); // nothing sweeps the collider any more, nothing is blocked by it
+        noclip = true;
+        log.Write("GAME: debug noclip on at %.2f %.2f %.2f (floor %d), home yaw %.1f", static_cast<double>(noclipHomeX),
+                  static_cast<double>(noclipHomeY), static_cast<double>(noclipHomeZ), state.PlayerFloor,
+                  static_cast<double>(noclipHomeYaw));
+        return;
+    }
+    // Back where it began, at rest: the place was valid, wherever the flight went. The type goes through hit_map around the move
+    // and back, as TeleportToFloor does (game.bb:5537-5562), so that nothing sweeps from the place of the flight.
+    noclip = false;
+    scene->EntityType(state.collider, hit_map);
+    scene->PositionEntity(state.collider, noclipHomeX, noclipHomeY, noclipHomeZ);
+    scene->RotateEntity(state.collider, 0.0f, noclipHomeYaw, 0.0f);
+    scene->EntityType(state.collider, hit_player);
+    scene->ResetEntity(state.collider);
+    state.DropSpeed = 0.0f;
+    state.PlayerFloor = PlayerFloorAtY(noclipHomeY);
+    log.Write("GAME: debug noclip off: the player is back at %.2f %.2f %.2f (floor %d)", static_cast<double>(noclipHomeX),
+              static_cast<double>(noclipHomeY), static_cast<double>(noclipHomeZ), state.PlayerFloor);
+}
+
+void Run::DebugSetNoclip(bool on) {
+    impl_->SetNoclip(on);
+}
+
+bool Run::DebugNoclip() const {
+    return impl_->noclip;
+}
+
+void Run::FillDebugCounters(RunCounters &out) {
+    Impl &d = *impl_;
+    out = RunCounters{};
+    if (d.world != nullptr) {
+        const collision::Stats &c = d.world->PeekStats();
+        out.picks = c.picks;
+        out.visibilityTests = c.visibilityTests;
+        out.pickMicros = c.pickMicros;
+        out.collisionUpdates = c.updates;
+        out.collisions = c.collisions;
+    }
+    if (d.audio.Active()) {
+        const audio::EngineStats a = d.audio.Engine()->Stats();
+        out.audioActive = true;
+        out.plays = a.plays;
+        out.refused = a.refused;
+        out.noSlot = a.noSlot;
+        out.activeVoices = a.activeVoices;
+        out.voices = a.voices;
+        out.liveChannels = a.liveChannels;
+        out.queueHighWater = a.queue.highWater;
+    }
+}
+
 void Run::FillHud(RunHud &out) const {
     const Impl &d = *impl_;
     const GameState &s = d.state;
@@ -1393,7 +1490,7 @@ void Run::FillHud(RunHud &out) const {
     out.cantPause = d.cantPauseShown;
     out.cantPauseGrey = d.cantPauseGrey;
     out.killTimer = s.KillTimer;
-    out.debugShown = d.debugHud;
+    out.noclip = d.noclip;
     out.seed = d.seed;
     out.seedForced = d.seedForced;
     out.section = d.state.section;

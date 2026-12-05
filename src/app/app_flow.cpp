@@ -6,6 +6,7 @@
 #include "app/services.h"
 #include "core/save_data.h"
 #include "core/string_table.h"
+#include "debug/debug_combo.h"
 #include "engine/assets/string_file.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
@@ -24,6 +25,12 @@ namespace {
 // Loading: the screen is shown for this many ticks before the map generation blocks the thread, so that at least a few
 // frames of it reach the display (the render thread draws the last published view while the generation runs).
 constexpr int kLoadingShowTicks = 3;
+
+// M6 step 6.3: with debug mode on, a Start press waits this long (4 ticks, 67 ms) to see whether Select makes it Select + Start.
+constexpr int kStartHoldTicks = 4;
+// ... and a press of Triangle, Square or D-pad Down (buttons of the enable hold that the test scene's views also read) waits this long (8
+// ticks, 133 ms) to see whether the other buttons of the hold follow: if they do, the press never reaches the view. Only with debug mode on.
+constexpr int kComboHoldTicks = 8;
 
 // The finger as edges (ui::Touch): down this tick, up this tick, and the last place it was seen.
 struct TouchTracker {
@@ -60,6 +67,15 @@ struct AppFlow::Impl : public Services {
     core::StringTable strings[2]; // 0 English, 1 Russian; read-only after Init (both threads read them)
     ui::ScreenStack stack;
     AppDraw draw;
+    // M6 step 6.3 (D-153): the debug menu is a stack of its own (it opens over the run, where the main menu's stack is empty, and over
+    // the main menu), and the two combinations that switch debug mode are watched here, before the state's own tick.
+    ui::ScreenStack debugStack;
+    debug::ComboWatcher combo;
+    int startDelay = 0; // debug mode on: a Start press waits this many ticks for a Select that would make it the "off" combination
+    struct DeferredPress {
+        std::uint32_t bit;
+        int ticks;
+    } deferred[3] = {{debug::kButtonTriangle, 0}, {debug::kButtonSquare, 0}, {debug::kButtonDown, 0}};
 
     AppState state = AppState::Boot;
     bool systemRussian =
@@ -80,6 +96,7 @@ struct AppFlow::Impl : public Services {
         playRequested = true;
         playSection = section;
     }
+    debug::DebugAccess DebugApi() override { return host.DebugApi(); }
     // The language of the menus is the Language setting of the save data (core::Save(), step 6.2): the one copy lives
     // there. Auto follows the system language (Russian systems: ru, every other: en, as the damaged-save notice does).
     bool Russian() const override {
@@ -113,6 +130,7 @@ struct AppFlow::Impl : public Services {
     }
 
     ui::Context MakeContext() { return ui::Context{stack, strings[Russian() ? 1 : 0], fonts}; }
+    ui::Context MakeDebugContext() { return ui::Context{debugStack, strings[Russian() ? 1 : 0], fonts}; }
 
     // --- THE transition: the only place that changes `state`, and one boot.log line for each change
     void Transition(AppState to, const char *reason) {
@@ -170,6 +188,102 @@ struct AppFlow::Impl : public Services {
         u.start = (in.pressed & debug::kButtonStart) != 0;
         u.touch = touch.Update(platform::PeekTouch()); // menus only (D-113): never read while the game runs
         return u;
+    }
+
+    // --- M6 step 6.3 (D-153): debug mode. Called first in every tick with the pad of the tick, which it may change: with debug
+    // mode on, Select held swallows the Start press (Select + Start is the "off" combination, not the pause). Returns true when
+    // the debug menu is open: it takes the tick and the run waits (no state ticks).
+    void OpenDebugMenu(debug::DebugAccess &api) {
+        ui::Context ctx = MakeDebugContext();
+        debugStack.Clear();
+        debugStack.Push("debug_menu");
+        debugStack.ApplyPending(ctx);
+        api.state.menuOpen = true;
+        api.tools.FreezeRun(true);
+    }
+    void CloseDebugMenu(debug::DebugAccess &api) {
+        if (!api.state.menuOpen) {
+            return;
+        }
+        ui::Context ctx = MakeDebugContext();
+        debugStack.Clear();
+        debugStack.ApplyPending(ctx);
+        api.state.menuOpen = false;
+        api.tools.FreezeRun(false);
+    }
+    bool TickDebug(debug::TestInput &in) {
+        debug::DebugAccess api = host.DebugApi();
+        debug::DebugState &dbg = api.state;
+        dbg.inWorld = ShowsWorld(state);
+        const bool canOpen = state == AppState::MainMenu || ShowsWorld(state); // not while the boot or the loading screen is up
+        const debug::ComboEvent event = combo.Update(debug::HeldMask(in), dbg.enabled);
+        // Select + Start is the "off" combination, not the pause. With debug mode on a Start press is held back for a few ticks (the two
+        // buttons of one press rarely reach the pad in the same 1/60 s) and dropped if Select is down by then or arrives meanwhile;
+        // with debug mode off nothing is touched: Start is the pause at once.
+        if (!dbg.enabled) {
+            startDelay = 0;
+        } else {
+            const bool selectDown = (in.held & debug::kButtonSelect) != 0;
+            const bool startPressed = (in.pressed & debug::kButtonStart) != 0;
+            if (startPressed) {
+                in.pressed &= ~static_cast<std::uint32_t>(debug::kButtonStart);
+                in.game.pauseHit = false;
+                startDelay = selectDown ? 0 : kStartHoldTicks;
+            } else if (selectDown) {
+                startDelay = 0;
+            } else if (startDelay > 0 && --startDelay == 0) {
+                in.pressed |= debug::kButtonStart; // it was a plain Start: the pause, a few ticks late
+                in.game.pauseHit = true;
+            }
+        }
+        if (!dbg.enabled) {
+            for (DeferredPress &d : deferred) {
+                d.ticks = 0;
+            }
+        } else {
+            // The buttons of the enable hold must not act on the view that is up (the test scene reads Triangle, Square and Down) while
+            // the owner is still putting the hold together: two of the four held, or the hold complete, cancels the waiting presses.
+            int formed = 0;
+            const std::uint32_t held = debug::HeldMask(in);
+            for (std::uint32_t bits = held & debug::kEnableCombo; bits != 0; bits &= bits - 1) {
+                ++formed;
+            }
+            const bool cancel = event == debug::ComboEvent::Enable || formed >= 2;
+            for (DeferredPress &d : deferred) {
+                if (cancel) {
+                    d.ticks = 0;
+                    in.pressed &= ~d.bit;
+                } else if ((in.pressed & d.bit) != 0) {
+                    in.pressed &= ~d.bit;
+                    d.ticks = kComboHoldTicks;
+                } else if (d.ticks > 0 && --d.ticks == 0) {
+                    in.pressed |= d.bit; // a plain press: delivered late
+                }
+            }
+        }
+        if (event == debug::ComboEvent::Disable) {
+            CloseDebugMenu(api);
+            host.DebugDisable();
+            Logf("DEBUG: debug mode off (%s held)", debug::kDisableComboText);
+            return false;
+        }
+        if (event == debug::ComboEvent::Enable && canOpen && !dbg.menuOpen) {
+            if (!dbg.enabled) {
+                dbg.enabled = true;
+                Logf("DEBUG: debug mode on (%s held), state %s", debug::kEnableComboText, StateName(state));
+            }
+            OpenDebugMenu(api);
+            return true; // the buttons of the combination are not the menu's input this tick
+        }
+        if (!dbg.menuOpen) {
+            return false;
+        }
+        ui::Context ctx = MakeDebugContext();
+        debugStack.Tick(ctx, BuildInput(in));
+        if (debugStack.Empty()) { // the root page was left (cancel, or its Close entry)
+            CloseDebugMenu(api);
+        }
+        return true;
     }
 
     // --- one tick of each state
@@ -246,7 +360,7 @@ struct AppFlow::Impl : public Services {
             why = "the first ending's white-out is part of the run";
             break;
         case game::Run::Phase::Idle:
-            why = "the debug render test (L + R + Triangle)";
+            why = "the debug render test (debug menu: Test views)";
             break;
         }
         if (state == AppState::Loading && firstReason != nullptr) {
@@ -266,7 +380,7 @@ struct AppFlow::Impl : public Services {
         if (shown == nullptr) {
             return;
         }
-        if (shown->state == AppState::MainMenu) {
+        if (shown->debugMenu || shown->state == AppState::MainMenu) {
             uiRenderer.Draw(shown->ui);
         } else if (shown->state == AppState::Loading) {
             draw.DrawLoading(shown->loading, shown->russian);
@@ -281,7 +395,14 @@ struct AppFlow::Impl : public Services {
         v.loading = loadingProgress;
         v.russian = Russian();
         v.ui.Clear();
-        if (state == AppState::MainMenu) {
+        v.debugMenu = host.DebugApi().state.menuOpen;
+        if (v.debugMenu) { // M6 step 6.3: the debug menu: over the world (dimmed), or alone in the main menu
+            if (ShowsWorld(state)) {
+                v.ui.Fill(0, 0, ui::kScreenWidth, ui::kScreenHeight, ui::Color{0, 0, 0, 150});
+            }
+            ui::Context ctx = MakeDebugContext();
+            debugStack.Draw(v.ui, ctx);
+        } else if (state == AppState::MainMenu) {
             ui::Context ctx = MakeContext();
             stack.Draw(v.ui, ctx);
         }
@@ -325,7 +446,8 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
     Services &services = d;
     for (const RegisteredScreen &r : RegisteredScreens()) {
         const ScreenFactory factory = r.factory;
-        if (!d.stack.Register(r.id, [factory, &services]() { return factory(services); })) {
+        if (!d.stack.Register(r.id, [factory, &services]() { return factory(services); }) ||
+            !d.debugStack.Register(r.id, [factory, &services]() { return factory(services); })) {
             log.Write("APP: FAIL two files registered the screen id \"%s\"\n", r.id);
             log.Flush();
             return false;
@@ -345,6 +467,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
         log.Write("APP: %u screens registered: %s\n", static_cast<unsigned>(RegisteredScreens().size()), ids);
     }
     d.stack.SetLogger([&d](const char *line) { d.host.PostLog(line); });
+    d.debugStack.SetLogger([&d](const char *line) { d.host.PostLog(line); }); // M6 step 6.3
 
     debug::ScreenLayer layer;
     layer.poll = &Impl::PollThunk;
@@ -364,9 +487,13 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
     return true;
 }
 
-void AppFlow::Tick(const debug::TestInput &input) {
+void AppFlow::Tick(const debug::TestInput &rawInput) {
     Impl &d = *impl_;
     ++d.ticks;
+    debug::TestInput input = rawInput; // M6 step 6.3: debug mode may take a button out of it (Select + Start is not the pause)
+    if (d.TickDebug(input)) {
+        return; // the debug menu is open: the run waits, the menu is the only thing that ticks
+    }
     switch (d.state) {
     case AppState::Boot:
         break;
@@ -398,6 +525,7 @@ void AppFlow::Publish() {
 void AppFlow::OnResume() {
     Impl &d = *impl_;
     d.touch.Reset();
+    d.combo.Reset();
     d.Logf("APP: resumed in state %s", StateName(d.state));
 }
 

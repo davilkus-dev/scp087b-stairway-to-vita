@@ -1139,7 +1139,40 @@ or on touch down? (c) the Russian words `Мультиплеер`, `Авторы`
 
 ## Proposed
 
-None at the moment (2026-12-05).
+### D-153 The debug menu: hidden debug mode, the two combinations, the tools, noclip and the animation view (M6 step 6.3)
+**Proposed by the M6 step 6.3 worker (2026-12-05); the owner picks the two combinations (D-148 item 5) and accepts after the Vita test.** Applies D-146 (all six items), D-148 item 5, D-105,
+D-126, D-139 / D-140 (WALK, the animation view), D-142 to D-145 (the run's debug tools), D-149 (nothing here is saved) and D-150 (the menu toolkit). Details and the map of the menu:
+[ARCHITECTURE.md](ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-proposed).
+1. **The two combinations** (one constant each in `src/debug/debug_combo.h`; a change is one line): **enable = L + D-pad Down + Triangle + Square held together**, **disable = Select + Start held together**.
+   Reasons: the game (D-105) uses L, R, Cross, Start, the sticks and the D-pad for movement, never Triangle or Square, and never both together, so play cannot form the enable hold; the menus use the D-pad, the left stick, Cross / Circle and Start;
+   the two sets share no button; Select appears nowhere else. System and overlays: PS button (not delivered to the app); PSVShell's Select + L + Up / Down (owner, D-146); found on the web (not tested on a console): Vita JP Overlay L + R and Select + R, PSV VSH Menu
+   L + R + Start (or Select), reVita Start + Square. None of those is a subset of either combination. **Alternatives for the owner:** (B) enable = L + R + Triangle + Square (the classic four-finger hold; contains L + R, which the Vita JP Overlay
+   and PSV VSH Menu plugins use if installed); (C) disable = Select + Circle (no Start, so no pause to avoid; Circle is back / enter, so on a system whose enter is Circle it also quits a pause screen that is open).
+   Edge detection: an event fires on the tick that completes a combination, never for a part of it, never repeating while held; disable is read only while debug mode is on (`ComboWatcher`, tested by `tests/test_debug_menu.py`).
+   With debug mode on, a Start press waits 4 ticks (67 ms) for a Select that turns it into the "off" combination, so the pause screen does not open when the two buttons arrive a tick apart; with it off Start is the pause at once.
+   Likewise a press of Triangle, Square or D-pad Down waits 8 ticks (133 ms) and is dropped if the hold forms (two of its four buttons held, or all four), so putting the hold together does not act on the test scene's views (they read those buttons: the start view, the place, the zoom).
+2. **Hidden by default, no effect when hidden (D-146 items 5 and 6).** With debug mode off: nothing is drawn (the run's debug lines, the marker, the overlays); nothing is measured; the game logic is untouched; the only lines in `boot.log` are the normal boot and error
+   lines, the `APP:` state lines and the run's one-off `GAME:` lines. **Written only while debug mode is on:** the per-second `RENDER_TEST: stats ...` line, the `INPUT: left raw=...` line every 10 s, the per-second `ANIM_VIEW:` and `SOUNDTEST:` lines (they also need their view),
+   `DEBUG:` lines. The `tick event=sample` line of `platform.log` (M1, `main.cpp`) is unchanged and is still written every few seconds: it is the tick clock's evidence, in the other log. The state (enabled, overlays) is not saved; a launch starts hidden. While debug mode is on a small
+   marker (`DEBUG`, `NOCLIP`, and the "off" combination) sits in the bottom right corner.
+3. **The menu** is a stack of its own (`AppFlow::Impl::debugStack`), opened by the enable hold in the main menu and in every state that shows the world (not in the boot or loading screens). While it is open **the run does not tick** (`Run::SetSuspended`: the voices pause too) and the world is dimmed behind it; closing it (the back button
+   at the root, *Close the menu*) goes on. Pages: Overlays, Player, Run, Enemies, Events, Test views (ARCHITECTURE has the table). Every tool of M5's chord table is an entry: floor jumps (a slider and +-1 / +-10), restart, seed, section, the HUD lines, the enemy preset, spawn and kill, the small events (38) choose and force,
+   the set pieces (11) choose and force, the two endings, the next milestone, the done screen and intro, the language of the pictures, skip; and the render test scene's views (free camera and fly-through, sign view, WALK, animation view, 2D page, sound page) and the D-108 profile switch. The chords and `ApplyChordMask` are removed (the test of it with them).
+   A button that changes the world closes the menu; toggles, choices, sliders and the floor steps stay. The run tools are grey (with a hint) when no run is going; the test scene's views are grey outside it.
+4. **Overlays (D-146 item 4a), five toggles, all off at the start:** HUD lines (the run's lines of M5; in the test scene its text, which is on while the scene is up); frame and tick stats (fps, frame ms average and worst, tick ms, draws, triangles, floors; **measured**, once a second); pick and audio counters
+   (LinePick and EntityVisible per second and their time, UpdateWorld and hits, voices, live channels, plays, refused, ring high-water); input values (raw and dead-zoned sticks, the buttons held); performance (kernel CDRAM and RAM free, vitaGL's pools, profile, MSAA, vsync; **GPU time is not available**: neither vitaGL nor the SDK
+   exposes a timer for it, the line says so).
+5. **Noclip** (`Run::DebugSetNoclip`; port only, the original has none): collider type 0, moved along the look direction by the stick or D-pad (on / off like the walk, D-105) at 0.05 per tick, 0.25 with L held; no gravity; `KillTimer` is held at 0 (the flying player cannot die, as during the debug milestones);
+   enemies, floors, events and glimpses keep running as the collider's position says (an event that the flight triggers runs). **Leaving puts the collider back where it was when noclip began**, facing the same way, at rest, through `hit_map` as `TeleportToFloor` does, so the player never ends inside geometry. Not allowed in the intro, an ending, the pause or the death screen.
+6. **The animation view** (D-146 item 2): the models are placed in the start room of floor 0 (two columns of four, 3 x 3 units), each moved 0.4 clear of any wall with four sideways `LinePick`s and stood on the floor surface with a `LinePick` down (origin = `PickedY` + 0.1, as `CreateEnemy` gives
+   an enemy; the spider too). The old grid (x -0.6 and 0.4, z -1.6 to 0.8) had the second column and the outer rows inside the corridor's walls. Each placement is logged (`ANIM_VIEW: instance n placed ...`).
+7. **Texts.** The developer menu stays English: its texts are literals in the screens, which the toolkit draws as they are, so there is no key in `en.txt` / `ru.txt` to add and `tools/check_strings.py` has nothing new to check; the screens use ASCII only (the menu font bakes it), which `tests/test_debug_menu.py` checks
+   and that no `ui.` key is named. If a Russian debug menu is ever wanted, the literals become keys in one pass.
+8. **Not changed:** game logic (the Run's tick order, RNG, timers); `main.cpp`; the profile switch itself (clocks, vsync, MSAA, the Mode setting of D-149) and its place in the test scene (it works in the test scene only, as before); D-150's menu pages and flows.
+**Pitfall found while building this (not caused by it):** `vita-elf-create` fails with "Cannot allocate N bytes for SCE data at end of segment 0; segment 1 overlaps" when the text segment of `game.elf` ends less than 3.9 KB before a 64 KiB boundary (the data segment starts on one); any change of the code size
+moves the end (this step's first build landed 488 bytes before 0x81120000). Not an error of the source: change the size or build again after the next edit.
+**Open for the owner:** (a) the two combinations (alternatives B and C above); (b) whether the buttons that change the world should keep the menu open instead of closing it; (c) whether noclip should return to where it began (as built) or stay where the flight ended when that is on a floor surface;
+(d) the `tick event=sample` line of `platform.log` stays.
 
 ## Open — owner decides
 

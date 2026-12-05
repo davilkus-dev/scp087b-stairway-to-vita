@@ -52,7 +52,7 @@ bool SoundTest::Init(audio::Engine *engine, scene::Scene &scene, scene::EntityId
             musicSound_ = static_cast<audio::SoundId>(id);
         }
     }
-    log.Write("SOUNDTEST: ready, %u sounds; circle sound=%s music sound=%s; open with L + R + Square\n", bank.Count(),
+    log.Write("SOUNDTEST: ready, %u sounds; circle sound=%s music sound=%s; open from the debug menu\n", bank.Count(),
               circleSound_ != 0 ? bank.Info(circleSound_)->name : "-",
               musicSound_ != 0 ? bank.Info(musicSound_)->name : "-");
     log.Flush();
@@ -226,15 +226,17 @@ void SoundTest::LogSecond(LogQueue &queue) {
     lastStats_ = s;
 }
 
+void SoundTest::SetOpen(bool open, LogQueue &queue) {
+    if (open == open_) {
+        return;
+    }
+    open_ = open; // without audio the page still opens, so that the owner sees why there is no sound
+    queue.Push("SOUNDTEST: page %s", open_ ? "opened" : "closed");
+}
+
 void SoundTest::Tick(TestInput &in, scene::Scene &scene, LogQueue &queue) {
     ++ticks_;
     if (engine_ == nullptr) {
-        // Without audio the chord still opens the page, so that the owner sees why there is no sound.
-        if ((in.pressed & kButtonSquare) != 0 && in.lHeld && in.rHeld) {
-            open_ = !open_;
-            in.pressed &= ~static_cast<std::uint32_t>(kButtonSquare);
-            in.lHeld = in.rHeld = false;
-        }
         return;
     }
     if (!pinLogged_) {
@@ -246,12 +248,7 @@ void SoundTest::Tick(TestInput &in, scene::Scene &scene, LogQueue &queue) {
         }
     }
 
-    if ((in.pressed & kButtonSquare) != 0 && in.lHeld && in.rHeld) {
-        open_ = !open_;
-        in.pressed &= ~static_cast<std::uint32_t>(kButtonSquare);
-        in.lHeld = in.rHeld = false;
-        queue.Push("SOUNDTEST: page %s", open_ ? "opened" : "closed");
-    } else if (open_) {
+    if (open_) {
         const std::uint32_t p = in.pressed;
         const bool l = in.lHeld, r = in.rHeld;
         if ((p & kButtonUp) != 0) {
@@ -328,7 +325,7 @@ void SoundTest::EndTick(scene::Scene &scene) {
         hud_.lines = open_ ? 1 : 0;
         hud_.colour[0] = kRed;
         std::snprintf(hud_.text[0], kSoundHudLineBytes,
-                      "AUDIO IS NOT RUNNING: read boot.log (AUDIO: FAIL ...). L+R+Square closes.");
+                      "AUDIO IS NOT RUNNING: read boot.log (AUDIO: FAIL ...). The debug menu closes it.");
         return;
     }
     sounds_->RenderWorld(scene);

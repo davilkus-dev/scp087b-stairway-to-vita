@@ -3,48 +3,31 @@
 // DEBUG HOST (M5 step 5.1): since M6 step 6.1 the game boots into the main menu (src/app/app_flow.h) and Play starts the RUN
 // (game/run.h) through BeginPlay below; this class stays the host of the render thread, the snapshot exchange, the frame
 // statistics and every debug view. The app flow decides which state is on screen; the host draws the world and the run's own
-// 2D screens, and the app's menu layer (SetScreenLayer) when the app says so. Two modes:
-//   RUN mode (the default)  the real game. Pad: left stick / D-pad move, right stick look, L sprint (L3 on a PS TV), R
-//   or
-//       Cross interact, Start pause. Debug chords with SELECT HELD (the player stands still while it is down):
-//         Select + Up / Down      jump to the floor -1 / +1: Up = up the stairs (a lower number), Down = deeper
-//         (TeleportToFloor, game.bb:5537)
-//         Select + Right / Left   jump +10 (deeper) / -10 (up)
-//         Select + Cross          restart the run (same section; the same seed when one is forced, else a new MilliSecs
-//         seed) Select + Circle         next seed preset (random, 1, 2, 3, 12345, 87087, 20261203) and restart Select +
-//         Square         next start section (upper, lower, second) and restart Select + Triangle       the debug lines
-//         on / off
-//         Select + L / R / Start  (M5 step 5.2) L = next enemy preset (mental slow / fast / still, 173 still / trick /
-//                                 charge, eyekiller, clothwander, unknown, REMOVE ALL); R = spawn the preset 2.5 units
-//                                 in front of the player (or remove every enemy); Start = kill the player
-//                                 (KillTimer = max(1, KillTimer), the fall death's own line)
-//         Select + R + Left / Right / Up  (M5 step 5.3) Left / Right = the previous / next of the 38 small floor
-//                                 events, Up = force it on the floor below the player (FloorActions, FloorTimer and
-//                                 the room of that floor as CreateMap makes them) and teleport to the floor above it
-//         Select + L + Cross / Circle / Square / Triangle  (M5 step 5.4) next set-piece preset / force it on the floor
-//                                 below with its room / jump to the first ending (floor 127) / to the second (163)
-//         Select + R + Cross / Circle / Square / Triangle  (M5 step 5.4) next milestone of the running event / the
-//                                 "SCP done" screen and the intro / language of the pictures / skip the loop or intro
+// 2D screens, and the app's menu layer (SetScreenLayer) when the app says so.
 //
-//       THE COMBINED TABLE (steps 5.1 to 5.4; nothing here uses Select + L + Up / Down, the PSVShell overlay's key):
-//         held with Select          D-pad Up/Down/Left/Right   Cross          Circle        Square         Triangle
-//         none                      5.1 floor -1/+1/-10/+10    5.1 restart    5.1 seed      5.1 section   5.1 HUD
-//         L (and not R)             nothing                    5.4 next set   5.4 force it  5.4 ending 1  5.4 ending 2
-//                                                              piece                        (floor 127)   (floor 163)
-//         R (and not L)             5.3 Left/Right event -/+,  5.4 next       5.4 SCP done  5.4 language  5.4 skip
-//                                   Up force it; Down nothing  milestone      + intro
-//         L + R                     nothing                    nothing        nothing       nothing       mode switch
-//         Start                     5.2 kill the player (with or without a shoulder)
-//         L alone, then let go      5.2 next enemy preset       R alone, then let go   5.2 spawn it
-//       The two let-go chords of 5.2 act only when NOTHING else was pressed while the shoulder was held (no face
-//       button, no D-pad, no Start, not the other shoulder), so Select + R + Up (5.3) or Select + R + Cross (5.4) never
-//       also spawns, and no face-button chord with L or R reaches 5.1's restart / seed / section / HUD (those run only
-//       when neither shoulder is held).
-//         L + R + Triangle        to the RENDER TEST mode (and back)
-//   TEST mode: the M3 / M4 test scene below with all its views (free camera, fly-through, sign view R + Select, WALK
-//       R + Triangle, animation view L + Triangle, 2D page L + Select, sound page L + R + Square, profile switch Start,
-//       overlay Select). No chord of either mode collides with the other: the run's chords need Select held, the test's
-//       view chords use L or R with a single face button, and the mode switch is L + R + Triangle in both.
+// Since M6 step 6.3 (D-146, D-153) the host has NO debug chords and NO always-on debug text. In normal play the pad is the game's
+// alone (D-105: left stick / D-pad move, right stick look, L sprint (L3 on a PS TV), R or Cross interact, Start pause). Every
+// developer tool is reached from the DEBUG MENU, which a hidden four-button hold opens (debug/debug_combo.h:
+// L + D-pad Down + Triangle + Square) and a two-button hold closes for good (Select + Start). The host implements debug::Tools
+// (debug/debug_state.h), the menu's screens (src/app/screens/debug_*.cpp) call it:
+//
+//   menu page          entries                                                      host / run call
+//   Overlays           HUD lines, stats, counters, input, perf, all off             DebugState::overlays (debug_overlay.h)
+//   Player             noclip, jump to a floor (slider, +-1, +-10), kill            Run::DebugSetNoclip, DebugJumpToFloor, DebugKill
+//   Run                restart, seed preset, start section                          StartGameRun (seed / section choices)
+//   Enemies            preset, spawn (or remove all), kill the player               Run::DebugSetEnemyPreset, DebugSpawnEnemy
+//   Events             small floor event (38): choose, force; set piece (11):       Run::DebugSetEvent, DebugForceEvent,
+//                      choose, force; ending 1 / 2; next milestone; intro;          DebugSetEventPreset, DebugForceSetPiece,
+//                      language of the pictures; skip                               DebugJumpToEnding, DebugAdvanceEvent, ...
+//   Test views         the render TEST scene on / off; its views: free camera,      Tools::EnterTestMode / LeaveTestMode,
+//                      sign view, WALK, animation view, 2D page, sound page;        SetView; SwitchProfile
+//                      the D-108 profile switch
+//
+// While the menu is open the game does not tick (the player stands still, as in the pause); closing it goes on. TEST scene
+// (the M3 / M4 scene with all its views): the free camera keeps the sticks, L / R (down / up) and its buttons below; the
+// buttons of the other views are in walk_mode.h, anim_view.h, sound_test.h and overlay_test.h and in the text at the
+// bottom of the screen while the view is on. Nothing in the game or in the test scene reads Select (but the sound page's stale-handle
+// probe) or Start (the pause).
 //
 // DEBUG ONLY (M3 step 3.4): the renderer's test scene on the Vita. Step 3.3 had two floors; step 3.4 stacks 62 of them
 // (floors 0..60 and the ending floor 200, debug/test_layout.h) placed exactly as CreateFloor places them, and measures.
@@ -61,33 +44,31 @@
 //    cube, untextured red cube), spinning slowly through TurnEntity;
 //  - the vignette (a multiply sprite, a child of the camera, order -1000, game.bb:663-668).
 //
-// Sign view controls (R + Select again leaves it; the free camera stands still, the fog / ambient state stays):
+// Sign view controls (the debug menu leaves it; the free camera stands still, the fog / ambient state stays):
 //   Cross  next test text of this sign        Circle  next fog preset (black game, wide, white 0..4.8, white wide ...)
 //   Triangle  next face of the cube (six)     Square  walk away: the camera backs off from 0.25 to 9 units in about 11
 //   s Left / Right  previous / next sign floor (1, 2, 41, 59, 60)       Up / Down  closer / farther by 0.25
 //
-// WALK mode (M4 step 4.1, debug/walk_mode.h): R + Triangle puts the player's collider (game.bb:489-491) where the
-// camera is, under the real collision world, and walks it with the left stick on the real floors; R + Triangle again
-// leaves. Its buttons are listed in walk_mode.h and in the overlay while it runs.
+// WALK mode (M4 step 4.1, debug/walk_mode.h): the debug menu puts the player's collider (game.bb:489-491) where the camera is,
+// under the real collision world, and walks it with the left stick on the real floors; the menu leaves it. Its buttons are
+// listed in walk_mode.h and in the text while it runs.
 //
-// ANIMATION view (M4 step 4.2, debug/anim_view.h): L + Triangle shows eight animated enemies (mental.b3d, the game's
-// Animate2 ranges and speeds, the five textures) and the spider on floor 0 in front of the camera; L + Triangle again
-// leaves. The free camera keeps the sticks; its buttons are listed in anim_view.h and in the overlay while it runs.
+// ANIMATION view (M4 step 4.2, debug/anim_view.h): eight animated enemies (mental.b3d, the game's Animate2 ranges and speeds, the
+// five textures) and the spider on the floor of the start room of floor 0 in front of the camera, each placed on the floor
+// surface with a pick down and clear of the walls (M6 step 6.3, D-146 item 2); the menu leaves it. The free camera keeps the
+// sticks; its buttons are listed in anim_view.h and in the text while it runs.
 //
-// Controls (the caller maps the Vita buttons):
+// Controls of the free camera (the caller maps the Vita buttons):
 //   left stick move (squared response), right stick look, L down, R up (they speed up while held: about 6 floors/s)
 //   Cross  next fog preset            Circle next ambient preset      Triangle the start view of the current place
 //   Square floor 0 / endingScene      Down   next CameraZoom           Left / Right CameraRange far 10 / 20 / 5
-//   Select overlay on / off          L + Select  the 2D layer test page (overlay_test.h; M3 step 3.5)
-//   Start  switch the D-108 profile (clocks, vsync interval, MSAA) at once; the new profile is saved as the Mode setting of the save data (M6 step 6.2)
-//   R + Triangle  the WALK mode (M4 step 4.1; debug/walk_mode.h)
-//   L + R + Square  the engine audio test page (M4 step 4.3; debug/sound_test.h)
-//   R + Select  the sign view (M3 step 3.6): the camera in front of one face of a floor's sign, see the controls below
 //   Up     start / cancel the fixed fly-through (walking speed; hold R while pressing Up for 4x). A run first puts the
 //   fog,
 //          ambient, zoom and range presets back to the game's defaults so that runs are comparable.
 
 #include "debug/anim_view.h"
+#include "debug/debug_overlay.h"
+#include "debug/debug_state.h"
 #include "debug/log_queue.h"
 #include "debug/overlay_test.h"
 #include "debug/sound_test.h"
@@ -121,8 +102,8 @@ struct HudState {
     const char *ambient = "";
     const char *place = "";
     unsigned ambientPacked = 0;
-    bool visible = true;  // the overlay text (Select)
-    OverlayState overlay; // the 2D test page (L + Select)
+    bool visible = false; // the test scene's text (the "HUD lines" overlay of the debug menu)
+    OverlayState overlay; // the 2D test page (debug menu)
     std::uint32_t ticks = 0;
     int playerFloor = 0;
     game::FloorStats floors;
@@ -134,22 +115,24 @@ struct HudState {
     int flySpeed = 1;
     int flyFloor = 0;
     float flyDistance = 0, flyTotal = 0;
-    // The sign view (R + Select, M3 step 3.6)
+    // The sign view (debug menu, M3 step 3.6)
     bool signView = false, signWalk = false;
     int signFloor = 0;
     const char *signFace = "";
     float signDist = 0;
     unsigned signGlyphs = 0;
     char signText[16] = {};
-    // The WALK mode (R + Triangle, M4 step 4.1)
+    // The WALK mode (debug menu, M4 step 4.1)
     WalkHud walk;
-    // The animation view (L + Triangle, M4 step 4.2)
+    // The animation view (debug menu, M4 step 4.2)
     AnimHud anim;
-    // The engine audio page (L + R + Square, M4 step 4.3)
+    // The engine audio page (debug menu, M4 step 4.3)
     SoundHud sound;
     // M5 step 5.1: the game's run is the default mode; `run` is what its 2D layer draws (game/run_overlay.h)
     bool runMode = false;
     game::RunHud run;
+    // M6 step 6.3 (D-153): the debug mode's marker, overlays and numbers (debug_overlay.h)
+    DebugHud dbg;
 };
 
 // M6 step 6.1 (D-150): the app's own layer over the host's frame, set by the app flow. `poll` runs first in every Frame, on
@@ -195,7 +178,7 @@ class RenderTest {
     void SetScreenLayer(const ScreenLayer &layer);
     // True if the run could be built (Init logged a FAIL line if not); the debug render test is shown instead then.
     bool RunReady() const;
-    // Simulation thread. Play: starts a run of `section` (a random seed unless a debug chord forced one), the "SCP done"
+    // Simulation thread. Play: starts a run of `section` (a random seed unless the debug menu forced one), the "SCP done"
     // screen and, if `playIntro`, the intro (game.bb:742-801), and makes the run the mode that ticks. `russian`: the language of
     // the run's pictures. Blocks for the time of the map generation (the debug restart does too).
     void BeginPlay(game::Section section, bool playIntro, bool russian);
@@ -207,6 +190,13 @@ class RenderTest {
     bool TakeQuitToMenu();
     // Simulation thread: one line into boot.log (through the log queue).
     void PostLog(const char *line);
+
+    // --- M6 step 6.3 (D-153): the debug mode. The state (enabled, overlays) lives here, the tools are this class's implementation
+    // of debug::Tools; the app flow gives both to the debug menu (app::Services::DebugApi). Simulation thread.
+    DebugAccess DebugApi();
+    // Debug mode off: the overlays go off, noclip and the test scene are left (back in the run), so that the game is as it
+    // is for a player. The app flow calls it when the two-button combination is held and when the run ends.
+    void DebugDisable();
 
   private:
     struct Impl;
