@@ -1140,13 +1140,13 @@ or on touch down? (c) the Russian words `Мультиплеер`, `Авторы`
 ## Proposed
 
 ### D-153 The debug menu: hidden debug mode, the two combinations, the tools, noclip and the animation view (M6 step 6.3)
-**Proposed by the M6 step 6.3 worker (2026-12-05); the owner picks the two combinations (D-148 item 5) and accepts after the Vita test.** Applies D-146 (all six items), D-148 item 5, D-105,
+**Proposed by the M6 step 6.3 worker (2026-12-05). The owner chose the two combinations on 2026-12-05 (D-148 item 5; relayed by the maintainer: item 1 as proposed); the rest is accepted after the Vita test.** Applies D-146 (all six items), D-148 item 5, D-105,
 D-126, D-139 / D-140 (WALK, the animation view), D-142 to D-145 (the run's debug tools), D-149 (nothing here is saved) and D-150 (the menu toolkit). Details and the map of the menu:
 [ARCHITECTURE.md](ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-proposed).
-1. **The two combinations** (one constant each in `src/debug/debug_combo.h`; a change is one line): **enable = L + D-pad Down + Triangle + Square held together**, **disable = Select + Start held together**.
+1. **The two combinations** (**the owner's choice, 2026-12-05**; one constant each in `src/debug/debug_combo.h`; a change is one line): **enable and open = L + D-pad Down + Triangle + Square held together**, **disable and hide = Select + Start held together** (read only while debug mode is on; that Start is swallowed).
    Reasons: the game (D-105) uses L, R, Cross, Start, the sticks and the D-pad for movement, never Triangle or Square, and never both together, so play cannot form the enable hold; the menus use the D-pad, the left stick, Cross / Circle and Start;
    the two sets share no button; Select appears nowhere else. System and overlays: PS button (not delivered to the app); PSVShell's Select + L + Up / Down (owner, D-146); found on the web (not tested on a console): Vita JP Overlay L + R and Select + R, PSV VSH Menu
-   L + R + Start (or Select), reVita Start + Square. None of those is a subset of either combination. **Alternatives for the owner:** (B) enable = L + R + Triangle + Square (the classic four-finger hold; contains L + R, which the Vita JP Overlay
+   L + R + Start (or Select), reVita Start + Square. None of those is a subset of either combination. **Alternatives that were offered and not chosen:** (B) enable = L + R + Triangle + Square (the classic four-finger hold; contains L + R, which the Vita JP Overlay
    and PSV VSH Menu plugins use if installed); (C) disable = Select + Circle (no Start, so no pause to avoid; Circle is back / enter, so on a system whose enter is Circle it also quits a pause screen that is open).
    Edge detection: an event fires on the tick that completes a combination, never for a part of it, never repeating while held; disable is read only while debug mode is on (`ComboWatcher`, tested by `tests/test_debug_menu.py`).
    With debug mode on, a Start press waits 4 ticks (67 ms) for a Select that turns it into the "off" combination, so the pause screen does not open when the two buttons arrive a tick apart; with it off Start is the pause at once.
@@ -1171,8 +1171,8 @@ D-126, D-139 / D-140 (WALK, the animation view), D-142 to D-145 (the run's debug
 8. **Not changed:** game logic (the Run's tick order, RNG, timers); `main.cpp`; the profile switch itself (clocks, vsync, MSAA, the Mode setting of D-149) and its place in the test scene (it works in the test scene only, as before); D-150's menu pages and flows.
 **Pitfall found while building this (not caused by it):** `vita-elf-create` fails with "Cannot allocate N bytes for SCE data at end of segment 0; segment 1 overlaps" when the text segment of `game.elf` ends less than 3.9 KB before a 64 KiB boundary (the data segment starts on one); any change of the code size
 moves the end (this step's first build landed 488 bytes before 0x81120000). Not an error of the source: change the size or build again after the next edit.
-**Open for the owner:** (a) the two combinations (alternatives B and C above); (b) whether the buttons that change the world should keep the menu open instead of closing it; (c) whether noclip should return to where it began (as built) or stay where the flight ended when that is on a floor surface;
-(d) the `tick event=sample` line of `platform.log` stays.
+**Open for the owner:** (a) whether the buttons that change the world should keep the menu open instead of closing it; (b) whether noclip should return to where it began (as built) or stay where the flight ended when that is on a floor surface;
+(c) the `tick event=sample` line of `platform.log` stays.
 
 ## Open — owner decides
 

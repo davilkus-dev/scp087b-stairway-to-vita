@@ -903,7 +903,7 @@ Every developer tool of M3 to M5 stays in the shipped game, hidden (D-146). **Hi
 `INPUT:` line and the per-second view lines are written only while debug mode is on; the boot and error lines, the `APP:` state lines and the one-off `GAME:` lines of a run are as before), no tool
 can be reached, and the game logic is untouched. The state is not saved: every launch starts hidden.
 
-**The two combinations** (`debug/debug_combo.h`, the only place that names them; the owner picks them before the merge): **L + D-pad Down + Triangle + Square** held together turn debug mode on and open the
+**The two combinations** (`debug/debug_combo.h`, the only place that names them; chosen by the owner on 2026-12-05): **L + D-pad Down + Triangle + Square** held together turn debug mode on and open the
 menu (with debug mode already on and the menu closed it opens it again); **Select + Start** held together turn debug mode off (only read while it is on; with it off Start is the pause and Select is not read at all).
 While debug mode is on a Start press waits 4 ticks (67 ms) to see whether Select joins it, so the "off" combination never opens the pause screen, and a press of Triangle, Square or Down waits 8 ticks (133 ms) and is dropped when two of the four buttons of the enable hold are down, so the test scene's views do not act while the hold is put together (`AppFlow::Impl::TickDebug`). They share no button; the game's controls (D-105) never use Triangle and
 Square together; the menus use the D-pad, the stick, Cross / Circle; the overlays named by the owner and found (PSVShell Select + L + Up / Down, L + R, Select + R, L + R + Start / Select, Start + Square) are avoided.

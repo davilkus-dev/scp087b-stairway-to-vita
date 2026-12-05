@@ -1,7 +1,7 @@
 #pragma once
 
-// THE TWO BUTTON COMBINATIONS of the debug menu (M6 step 6.3, D-146 item 5, D-148 item 5, D-153). They are the ONLY place that
-// names them: changing a combination is a change to one of the two constants below.
+// THE TWO BUTTON COMBINATIONS of the debug menu (M6 step 6.3, D-146 item 5, D-148 item 5, D-153; the owner's choice, 2026-12-05). They
+// are the ONLY place that names them: changing a combination is a change to one of the two constants below.
 //
 //   ENABLE   four buttons HELD together: L + D-pad Down + Triangle + Square. On the tick the fourth goes down, debug mode is
 //            on and the debug menu opens (with debug mode already on and the menu closed, the same hold opens it again).
