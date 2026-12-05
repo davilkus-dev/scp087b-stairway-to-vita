@@ -71,6 +71,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-148](#d-148-m6-groundwork-storage-menu-font-button-symbols-touch-debug-combos-gamma-owner-2026-12-05) | M6 groundwork: storage, menu font, button symbols, touch, debug combos, gamma (owner, 2026-12-05) |
 | [D-149](#d-149-save-data-the-system-api-ab-slots-the-writer-thread-and-the-damaged-save-notice-m6-step-62) | Save data: the system API, A/B slots, the writer thread and the damaged-save notice (M6 step 6.2) |
 | [D-150](#d-150-the-app-flow-and-the-menu-toolkit-m6-step-61) | The app flow and the menu toolkit (M6 step 6.1) |
+| [D-151](#d-151-the-main-menu-the-section-selector-the-credits-and-the-manual-screen-m6-step-64) | The main menu, the section selector, the credits and the manual screen (M6 step 6.4) |
 
 ## Accepted
 
@@ -1139,7 +1140,40 @@ or on touch down? (c) the Russian words `Мультиплеер`, `Авторы`
 
 ## Proposed
 
-None at the moment (2026-12-05).
+### D-151 The main menu, the section selector, the credits and the manual screen (M6 step 6.4)
+**Proposed by the M6 step 6.4 worker; not yet tested on the Vita.** Applies D-104, D-105, D-112, D-113, D-119 (no Quit, locked sections), D-120, D-148, D-149 and D-150 (the toolkit
+and the app flow: nothing in them changes). Plan 15.1 and 15.2; `game.bb:54-358` (the launcher) is replaced, see `SOURCE_MAP.md`.
+1. **Main menu** (`app/screens/main_menu_screen.cpp`, id `main_menu`): **Play, Multiplayer, Settings, Credits, Manual**, in that order, no Quit (D-119: the PS button closes apps). Multiplayer
+   is shown, greyed and inert, its hint "Not available in this version." (D-104). The page is the title "SCP-087-B Extended Edition" with the line "PS Vita port by Davilkus Games"
+   under it, a thin dark-red rule and the five rows, on plain black: the owner's pre-rendered picture and the music come at the end of development (plan 15.1, TODO).
+   Settings opens the screen registered as `settings` (6.5 replaces it); the cancel button does nothing at the root.
+2. **Section selector** (`section_select_screen.cpp`, id `section_select`, opened by Play): "The First — Upper sector", "The First — Lower sector", "The Second" (the three starts of plan 15.2).
+   A section that was not reached shows as **"???"**, is greyed and cannot be started; it stays focusable and its hint says what unlocks it ("Reach the transition in the Upper sector
+   to unlock this." / "Finish the first area to unlock this."). Reached = `core::Save().Progress().reachedLowerSector` / `reachedSecondArea` (set by the run where the original sets `sector` and
+   `area`, `game.bb:3646-3647`, `4040-4041`), **or** `Settings().unlockAllSections` (P-06; its row is 6.5's). Upper is always open. The cursor starts on `lastSection` (6.2, written at every run start)
+   when that section can be started, else on Upper. A row calls `Services::RequestPlay(section)`; nothing else changed in the flow (menu -> loading -> intro for Upper -> run, the intro rule
+   of 6.1 stays: `skipIntro` is read at Play). The selector is built again when it is resumed, keeping the cursor.
+3. **Progress shown: one line, "Endings seen: n / 2"**, under the selector's title, and only once the player has seen an ending (`endingsSeen`, 6.2). Nothing else (deaths, deepest floor, runs
+   are kept in the save data and not shown).
+4. **Credits and licences** (`credits_screen.cpp`): a scrolling column in the menu font (headings large, text small) built from string keys `ui.credits.*`, wrapped to 800 px: the original
+   game (Regalis, JackFastGame, SCP-087), this port (Davilkus Games), the music credit, the licences (this port CC BY-SA 4.0 with the repository address, SCP content CC BY-SA 3.0, Blitz3D
+   zlib, SoLoud and stb_vorbis, vitaGL and vitaShaRK LGPL with their source addresses, Liberation Mono OFL, VitaSDK) and the legal notice, as in `THIRD_PARTY_NOTICES.md` and the e-manual's
+   pages. D-pad or left stick scroll two lines a step (repeating while held), a finger drags the text, a thin bar at the right shows the place, Back leaves. **Left out because the
+   repository does not settle them** (`docs/HANDOVER.md` "Licensing"): the exact Creative Commons variants of the original game and the Extended Edition, credits for the tracks "Deep Hell"
+   and "Elevator" and for textures, models and other sounds, the Pretext font (used by the owner's decision, no licence), the small libraries that vitaGL links (mathneon, taiHEN stub, SceShaccCgExt),
+   and the Russian localisation team (D-112: credited once Russian audio ships, step 6.6). Each goes in when the owner has the text.
+5. **Manual: a screen that tells the player where it is, not a system call.** The manual is the system e-manual that the LiveArea opens (`sce_sys/manual`, D-112). The headers and samples of the
+   repository have **no documented call that opens it from inside an app** (`sceAppMgrLaunchAppByUri` is documented for launching an app by its Title ID, and "if flags != 0x20000, Livearea is opened"
+   without saying which page); the rule of the step is not to guess further, so no `src/platform` file and no `Services` method were added. The screen says: press the PS button to open the LiveArea of this
+   game and choose the Manual button, and what the manual contains. **Open for the owner:** whether that sentence matches what the console shows; if a call is found later, it is one `Services::OpenManual`
+   at the end of `services.h` and this screen's button.
+6. **No menu sound, no menu music.** `Button.ogg` is in `menu.pak` but the menus have no access to the audio engine: it lives in the run's host (`debug/render_test`) and the layering (rule 8) keeps SoLoud out of
+   `src/app`; a click would need a small hook in the host and in the audio module, which is more than "cheap". Music is the owner's at the end.
+7. **Strings.** Keys `ui.menu.subtitle`, `ui.prompt.scroll`, `ui.section.*`, `ui.credits.*` and `ui.manual.text`, English and Russian, checked by the build (`tools/check_strings.py`). The old placeholder
+   `StubScreen` is gone; `ui.stub.empty` stays in the tables, unused.
+8. **Not in this step:** settings rows (6.5), the pause menu, the debug menu (6.3), the language switch of the game assets and the boot (6.6), the menu art and music (owner).
+**Open for the owner:** (a) the section names and their Russian ("Первая зона — верхний сектор" ...); (b) whether "???" with a hint is what he wants for a locked row (or hiding the row); (c) the
+manual sentence above; (d) the credits that are still missing (item 4).
 
 ## Open — owner decides
 

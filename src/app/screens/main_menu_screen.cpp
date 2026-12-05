@@ -1,15 +1,17 @@
-// The PLACEHOLDER main menu (M6 step 6.1, D-150): Play, a disabled Multiplayer item, and Settings, Credits and Manual
-// as stubs that open a screen and come back. It proves the flow (menu -> loading -> intro -> run -> back to the menu)
-// with the toolkit. Step 6.4 replaces this file with the real main menu and the section selector under the same id
-// (kMainMenuScreen); plan 15.1: no Quit item, the PS button closes apps (D-119).
+// The main menu (M6 step 6.4, D-151; plan 15.1; replaces the launcher of game.bb:96-190): Play (opens the section
+// selector), Multiplayer (shown but disabled, D-104), Settings, Credits and Manual. No Quit item: on the Vita the PS
+// button closes apps (D-119). The background is plain black with the game's title and a thin rule; the owner's
+// pre-rendered picture and the music come at the end of development (plan 15.1, TODO), so there is no menu music here.
 
 #include "app/screen_registry.h"
 
 namespace {
 
+constexpr ui::Color kRule{150, 24, 24, 255};
+
 class MainMenuScreen : public ui::Screen {
   public:
-    explicit MainMenuScreen(app::Services &services) : services_(services) {}
+    explicit MainMenuScreen(app::Services &) {}
 
     void OnPush(ui::Context &ctx) override {
         stack_ = &ctx.stack;
@@ -18,9 +20,10 @@ class MainMenuScreen : public ui::Screen {
         layout.left = 280;
         layout.width = 400;
         layout.titleY = 70;
-        layout.listTop = 170;
+        layout.listTop = 180;
         page_.SetTitle("ui.menu.title");
-        page_.AddButton("ui.menu.play", [this]() { services_.RequestPlay(game::Section::Upper); });
+        page_.SetSubtitle("ui.menu.subtitle");
+        page_.AddButton("ui.menu.play", [this]() { stack_->Push("section_select"); });
         ui::Item &multiplayer = page_.AddButton("ui.menu.multiplayer", []() {});
         multiplayer.enabled = false; // shown but disabled (D-104, D-119): focusable, so that its hint can say why
         multiplayer.hint = "ui.menu.multiplayer.hint";
@@ -32,10 +35,14 @@ class MainMenuScreen : public ui::Screen {
             {{"ui.prompt.navigate", ui::PromptAction::None}, {"ui.prompt.select", ui::PromptAction::Confirm}});
     }
 
+    void Draw(ui::DrawList &out, ui::Context &ctx) override {
+        out.Fill(330, 160, 300, 2, kRule); // under the title and its subtitle
+        page_.Draw(out, ctx);
+    }
+
     void OnCancel(ui::Context &) override {} // the root: nothing to go back to
 
   private:
-    app::Services &services_;
     ui::ScreenStack *stack_ = nullptr;
 };
 
