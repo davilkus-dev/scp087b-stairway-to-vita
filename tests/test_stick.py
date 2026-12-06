@@ -6,8 +6,8 @@ one of 0.05 (full deflection from 0.95), linear between, the same for both stick
 45 degrees centred on the axes and the diagonals; and a hand-checked table of raw bytes.
 
 Console finding of 2026-12-03 (D-142 item 5): a direction is a pressed key only from a dead-zoned magnitude of 0.40 (raw
-travel 0.45), so a stick resting off the centre (0.15 to 0.25 of the travel) never walks the player; and the D-pad
-directions held with Select (the debug chords) stay off after Select is let go (game/game_input.h ApplyChordMask).
+travel 0.45), so a stick resting off the centre (0.15 to 0.25 of the travel) never walks the player. (The D-pad directions
+held with Select, which ApplyChordMask used to keep off, went with the debug chords in M6 step 6.3, D-153.)
 """
 import math
 import shutil
@@ -67,25 +67,6 @@ int main() {
             std::printf("%d %d %08x %08x %d%d%d%d\n", rx, ry, Bits(v.x), Bits(v.y), d.forward, d.back, d.left, d.right);
         }
     }
-    // ApplyChordMask: a scripted sequence "select, dpad, hold" -> the directions after each tick
-    {
-        std::uint8_t mask = 0;
-        struct Step { bool select; std::uint8_t dpad, stick; };
-        const Step steps[] = {
-            {false, 0, 0}, {true, game::kDirForward, 0}, {true, game::kDirForward, 0}, {false, game::kDirForward, 0},
-            {false, game::kDirForward, 0}, {false, 0, 0}, {false, game::kDirForward, 0}, {true, game::kDirLeft, 0},
-            {false, game::kDirLeft, game::kDirForward}, {false, 0, game::kDirForward}, {false, game::kDirRight, 0},
-        };
-        for (const Step &st : steps) {
-            game::GameInput g;
-            g.dpadDirs = st.dpad;
-            g.stickDirs = st.stick;
-            g.sensitivityDown = (st.dpad & game::kDirLeft) != 0;
-            g.sensitivityUp = (st.dpad & game::kDirRight) != 0;
-            game::ApplyChordMask(g, mask, st.select);
-            std::printf("CHORD %d%d%d%d sens %d%d\n", g.forward, g.back, g.left, g.right, g.sensitivityDown, g.sensitivityUp);
-        }
-    }
     return 0;
 }
 '''
@@ -105,8 +86,7 @@ class StickProof(unittest.TestCase):
         if r.returncode != 0:
             raise RuntimeError(r.stderr)
         out = subprocess.run([str(exe)], capture_output=True, text=True).stdout.splitlines()
-        cls.lines = [l for l in out if not l.startswith('CHORD')]
-        cls.chord = [l for l in out if l.startswith('CHORD')]
+        cls.lines = list(out)
 
     @classmethod
     def tearDownClass(cls):
@@ -181,21 +161,6 @@ class StickProof(unittest.TestCase):
         for line in pressed:
             rx, ry = int(line.split()[0]), int(line.split()[1])
             self.assertGreaterEqual(math.hypot((rx - 128) / 128.0, (ry - 128) / 128.0), 0.45, line)
-
-    def test_dpad_held_with_select_stays_off_after_select_is_let_go(self):
-        self.assertEqual(self.chord, [
-            'CHORD 0000 sens 00',   # nothing
-            'CHORD 0000 sens 00',   # Select + Up: the player stands still
-            'CHORD 0000 sens 00',
-            'CHORD 0000 sens 00',   # Select let go first, Up still down: suppressed
-            'CHORD 0000 sens 00',
-            'CHORD 0000 sens 00',   # Up released
-            'CHORD 1000 sens 00',   # Up again, alone: walks
-            'CHORD 0000 sens 00',   # Select + Left
-            'CHORD 1000 sens 00',   # Select let go, Left still down: Left off, the stick's forward on, no sensitivity step
-            'CHORD 1000 sens 00',
-            'CHORD 0001 sens 01',   # Right alone: right, and the pause screen's sensitivity key
-        ])
 
 
 if __name__ == '__main__':

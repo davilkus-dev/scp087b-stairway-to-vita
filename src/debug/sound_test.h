@@ -1,7 +1,7 @@
 #pragma once
 
-// DEBUG ONLY (M4 step 4.3): the engine audio test page, opened over the render test with L + R + Square (Square pressed
-// while both shoulder buttons are held; the same chord closes it). It lists every sound entry the engine loaded, plays
+// DEBUG ONLY (M4 step 4.3): the engine audio test page, opened over the render test from the debug menu (Test views, M6 step
+// 6.3, D-153; SetOpen, and the same entry closes it). It lists every sound entry the engine loaded, plays
 // them through the same Blitz commands the game will call (PlaySound for a sound loaded with LoadSound, EmitSound for
 // one loaded with Load3DSound), circles a 3D emitter around the listener, starts and stops a looping sound, fades a
 // music stream with ChannelVolume as game.bb:1030 does, and shows the engine's counters live.
@@ -22,13 +22,11 @@
 //   R + Left / Right  SoundVolume of the entry down / up by 0.2 (the next plays of it; Blitz does not touch playing channels)
 //   R + Down          the game's own pause call (SetGamePaused) on / off
 //   Select            a stale handle: ChannelPlaying / StopChannel / ChannelVolume on a channel that has ended, and on 0
-//   Start             (not taken by this page) the profile switch of the render test
+//   Start             (not taken by this page)
 // clang-format on
 //
-// Chords of the render test (all different from this one): L + Select (2D page), R + Select (sign view), R + Triangle
-// (WALK), L + Triangle (animation view, step 4.2), Up (fly-through), Start (profile), Select (HUD), and the plain
-// buttons. L + R + Square is checked first in RenderTest::Tick and removes what it takes from the input, so nothing
-// else fires on the same press.
+// While the page is open it takes the pad (SoundTest::Tick removes what it uses from the input), so nothing else of the
+// render test fires on the same press.
 
 #include "debug/log_queue.h"
 #include "debug/test_input.h"
@@ -60,8 +58,11 @@ class SoundTest {
     // failure.
     bool Init(audio::Engine *engine, scene::Scene &scene, scene::EntityId camera, platform::Log &log);
 
-    // Simulation thread, once per tick, before the tick's camera movement. Reads the chord, runs the page and clears
-    // the buttons the page took from `input` (everything but Start while it is open, and the L / R held flags).
+    // Simulation thread: opens or closes the page (the debug menu's Test views entry).
+    void SetOpen(bool open, LogQueue &queue);
+    bool Open() const { return open_; }
+    // Simulation thread, once per tick, before the tick's camera movement. Runs the page and clears the buttons the page took
+    // from `input` (everything but Start while it is open, and the L / R held flags).
     void Tick(TestInput &input, scene::Scene &scene, LogQueue &queue);
     // Simulation thread, once per tick, after the camera has moved: RenderWorld's audio side (emitted channels and the
     // listener follow their entities), then the end of the tick for the audio thread.

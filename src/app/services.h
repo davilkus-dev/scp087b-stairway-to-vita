@@ -8,6 +8,7 @@
 // screens take a getter and a setter for each value from it (ui::Page::AddToggle / AddSlider / AddChoice), so the one
 // copy stays where it lives. The language below is such a value: it is the Language setting of the save data.
 
+#include "debug/debug_state.h"
 #include "game/section.h"
 
 namespace app {
@@ -18,6 +19,9 @@ class Services {
     // Play: the main menu -> loading -> intro (the upper sector's) -> the run. Step 6.4's section selector passes the
     // section it chose.
     virtual void RequestPlay(game::Section section) = 0;
+    // M6 step 6.3 (D-153): the debug mode's state and tools, for the screens of the debug menu (src/app/screens/debug_*.cpp). The app
+    // flow owns when the menu is open; nothing else of the app uses these.
+    virtual debug::DebugAccess DebugApi() = 0;
     // The language of the menus and of the pictures of the run: the Language setting of the save data (Auto follows the
     // system language). SetRussian changes the setting in memory; the caller commits (core::Save().Commit()) when it
     // leaves its page. Step 6.6 builds the real switch on this.

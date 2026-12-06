@@ -13,7 +13,8 @@ struct AppView {
     AppState state = AppState::Boot;
     float loading = 0.0f; // Loading: 0..1 (the bar)
     bool russian = false; // the language of the HUD font's texts (the loading label)
-    ui::DrawList ui;      // MainMenu: the screen stack; empty otherwise
+    bool debugMenu = false; // M6 step 6.3 (D-153): `ui` is the debug menu's stack (over the world, or alone in the main menu)
+    ui::DrawList ui;      // MainMenu or debugMenu: the screen stack; empty otherwise
 };
 
 } // namespace app
