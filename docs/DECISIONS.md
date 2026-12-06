@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-153, which is Proposed; none Open)
+## Index (all Accepted; none Proposed or Open)
 
 | ID | Decision |
 |---|---|
@@ -1192,12 +1192,10 @@ manual sentence above; (d) the credits that are still missing (item 4).
 **Open for the owner:** (a) Brightness mid-run is not immediate (item 3): acceptable, or shift the current light at once? (b) Sensitivity in steps of 0.05 (item 7) or the original's 0.01 with a faster step after a long hold (a small toolkit change)? (c) the skip's two-second timeout and a press that counts on the way down (item 11); (d) the back button closing the pause menu (item 8); (e) Settings over the frozen world with a dark panel (item 8) or on black; (f) the Mode switch in the middle of a run shows ~8 black frames (D-136) and, in the main menu, the last frame of a finished run behind the menu for those frames; (g) the shortened Language hint (item 2).
 **Expected `boot.log`:** `APP: settings applied: mode performance, gamma 1.00, brightness 80, sensitivity 0.75, invert 0, volumes 100/100/100` once at start and after each Mode change; `UI: push settings (depth n)` / `UI: pop settings`; `UI: language setting is now ...`; `PROFILE: switch requested performance -> battery saver (the Mode setting)`, `PROFILE: clocks applied profile=battery saver verified=yes`, `PROFILE: render switch done: msaa=1x vsync_interval=2`; `APP: state run -> pause (...)` with `UI: push pause_menu (depth 1)`, `APP: state pause -> run (the pause screen closed)`; Quit: `GAME: the run asks to end ...`, `APP: state pause -> main_menu (...)`; after a suspend in the game: `APP: resumed in state run`, then `GAME: resumed from suspend on floor <n>: the pause screen is open (plan 15.4)` and `APP: state run -> pause (resumed from suspend ...)`, or `... pausing is not allowed here ...`; the skip: `GAME: the intro was skipped by the player (hold 60 ticks or 3 presses of the enter button, plan 15.5)` then `GAME: intro over: the first tick of the run follows`; `save.log` shows a write after leaving Settings (`SAVE: write slot=... ok=1`).
 
-## Proposed
-
 ### D-153 The debug menu: hidden debug mode, the two combinations, the tools, noclip and the animation view (M6 step 6.3)
-**Proposed by the M6 step 6.3 worker (2026-12-05). The owner chose the two combinations on 2026-12-05 (D-148 item 5; relayed by the maintainer: item 1 as proposed); the rest is accepted after the Vita test.** Applies D-146 (all six items), D-148 item 5, D-105,
+**Accepted by the owner on 2026-12-06** after the Vita pass (PR 61, the merged wave 2 build: hidden by default, both combinations, every menu page, noclip, the animation view on the floor, debug over pause). The owner chose the two combinations on 2026-12-05 (D-148 item 5). Proposed by the M6 step 6.3 worker. Applies D-146 (all six items), D-148 item 5, D-105,
 D-126, D-139 / D-140 (WALK, the animation view), D-142 to D-145 (the run's debug tools), D-149 (nothing here is saved) and D-150 (the menu toolkit). Details and the map of the menu:
-[ARCHITECTURE.md](ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-proposed).
+[ARCHITECTURE.md](ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-accepted).
 1. **The two combinations** (**the owner's choice, 2026-12-05**; one constant each in `src/debug/debug_combo.h`; a change is one line): **enable and open = L + D-pad Down + Triangle + Square held together**, **disable and hide = Select + Start held together** (read only while debug mode is on; that Start is swallowed).
    Reasons: the game (D-105) uses L, R, Cross, Start, the sticks and the D-pad for movement, never Triangle or Square, and never both together, so play cannot form the enable hold; the menus use the D-pad, the left stick, Cross / Circle and Start;
    the two sets share no button; Select appears nowhere else. System and overlays: PS button (not delivered to the app); PSVShell's Select + L + Up / Down (owner, D-146); found on the web (not tested on a console): Vita JP Overlay L + R and Select + R, PSV VSH Menu
@@ -1230,6 +1228,10 @@ D-126, D-139 / D-140 (WALK, the animation view), D-142 to D-145 (the run's debug
 moves the end (this step's first build landed 488 bytes before 0x81120000). Not an error of the source: change the size or build again after the next edit.
 **Open for the owner:** (a) whether the buttons that change the world should keep the menu open instead of closing it; (b) whether noclip should return to where it began (as built) or stay where the flight ended when that is on a floor surface;
 (c) the `tick event=sample` line of `platform.log` stays.
+
+## Proposed
+
+None at the moment (2026-12-06).
 
 ## Open — owner decides
 

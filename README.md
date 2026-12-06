@@ -8,7 +8,7 @@ generation, events, sounds and endings, adapted to the Vita's screen and control
 are held together (**L + D-pad Down + Triangle + Square**), which turns debug mode on and opens the menu; **Select + Start** held together turns it off again
 (the buttons are one constant each in `src/debug/debug_combo.h`; the state is never saved, a new launch starts hidden). The menu holds the overlays (HUD lines, frame and tick stats,
 pick and audio counters, input values, CDRAM / RAM), noclip, floor jumps, restart / seed / section, the enemy spawner, event and set-piece forcing, the endings, the intro, and the
-test views below; the Select chords and the always-on debug text of M5 are gone ([map](docs/ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-proposed)).
+test views below; the Select chords and the always-on debug text of M5 are gone ([map](docs/ARCHITECTURE.md#the-debug-menu-m6-step-63-d-153-accepted)).
 M3 (engine rendering) is done and passed on the Vita; the game VPK contains the M3 renderer test scene
 (62 stacked floors with culling and floor signs, the D-108 profile switch and a fly-through on Up), the **render TEST scene** of the debug menu's *Test views* page. It loads every English texture, mesh and font from `app0:assets/*.pak` into GPU memory, then shows
 floor 0 and floor 1 of the stairwell, a row of render-state test objects and `endingScene`, drawn from the Blitz
