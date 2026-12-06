@@ -990,7 +990,7 @@ the Vita before it is merged. Steps of the same wave run in parallel; a wave sta
 | 2 | 6.5 | Settings and the pause menu (§15.3-15.4): every row applied at once and saved; language shown disabled in the pause screen; pause menu Resume / Settings / Controls / Quit to menu (confirm); the intro skip by holding OR pressing three times (§15.5); the display gamma slider (D-148 item 6). |
 | 3 | 6.6 | Language switch and the boot sequence (§16, TODO "Boot sequence"): automatic language, switch from the main menu (strings, menu images, `ru.pak`, the sound bank: the Russian intro voice, radio and ambients); first image under 1 s, prerequisite checks with system dialogs, splashes (Davilkus Games, the credits card), loading progress, suspend-safe at every step; first-playthrough control hints (D-105). |
 
-**Wave 1 done (2026-12-05):** 6.1 (PR 56, D-150) and 6.2 (PR 55, D-149) passed on the owner's Vita Slim and are merged. Wave 2 merge order: 6.4, 6.5, 6.3; decisions D-151 (6.4), D-152 (6.5), D-153 (6.3).
+**Wave 1 done (2026-12-05):** 6.1 (PR 56, D-150) and 6.2 (PR 55, D-149) passed on the owner's Vita Slim and are merged. **Wave 2 done (2026-12-06):** 6.4 (PR 59, D-151), 6.5 (PR 60, D-152) and 6.3 (PR 61, D-153; debug menu on L + D-pad Down + Triangle + Square, off with Select + Start) passed on the owner's Vita and are merged. Next: wave 3 (6.6).
 
 Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.
 

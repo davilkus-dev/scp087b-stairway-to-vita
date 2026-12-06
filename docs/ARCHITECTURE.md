@@ -6,7 +6,7 @@ death screen's quit and the end of the credits come back to the menu ([App flow 
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
 the generation of the original (`CreateMap`, the sign texts, the glimpses), the player and the main loop in the original's
 order, the pause screen, and the dispatcher of the floor events with empty handlers (below). The debug views of M3 and M4 are
-a second mode of the same host, reached from the hidden debug menu (M6 step 6.3, D-153 proposed: [The debug menu](#the-debug-menu-m6-step-63-d-153-proposed)). Earlier steps: the VPK carries the four asset packs and the baked
+a second mode of the same host, reached from the hidden debug menu (M6 step 6.3, D-153 proposed: [The debug menu](#the-debug-menu-m6-step-63-d-153-accepted)). Earlier steps: the VPK carries the four asset packs and the baked
 shader set, the engine renders, collides, animates and plays sound (M3, M4: all passed on a Vita).
 Create folders when the first code for them is written, not before. Libraries and formats:
 [STACK.md](STACK.md) (vitaGL, SoLoud, direct Vita APIs; one implementation per area, D-015).
@@ -708,7 +708,7 @@ the player (console finding, D-142 item 5). The look stick does not use it. `mai
 Speed never scales with the tilt. The sensitivity is the original's `0.75` and its pause steps (0.01 per pass, 0.05 after a
 second of holding, 0.1 to 10); it is not saved before M6.
 
-**Debug tools** (since M6 step 6.3 in the hidden debug menu, [below](#the-debug-menu-m6-step-63-d-153-proposed); the Select chords of M5 and the always-on debug text are gone): floor jumps (up the stairs
+**Debug tools** (since M6 step 6.3 in the hidden debug menu, [below](#the-debug-menu-m6-step-63-d-153-accepted); the Select chords of M5 and the always-on debug text are gone): floor jumps (up the stairs
 is a lower floor number, deeper a higher one; `TeleportToFloor`), restart with the chosen section and seed (random, 1, 2, 3, 12345, 87087, 20261203), the HUD debug lines, and the render test scene with
 its views.
 
@@ -897,7 +897,7 @@ grown by the radius) with identical results; `CollideReference` is the old trave
 set pieces refuses where `CreateMap` cannot put an event (`game/event_floors.cpp`) and the milestones (*Next milestone*) run chains
 (`game/debug_events.cpp`: the monsters, the escape, the teleport, the credits; the player cannot be killed during them).
 
-## The debug menu (M6 step 6.3, D-153 proposed)
+## The debug menu (M6 step 6.3, D-153 accepted)
 
 Every developer tool of M3 to M5 stays in the shipped game, hidden (D-146). **Hidden** means: no debug text is drawn, nothing extra is logged (the per-second `RENDER_TEST: stats` lines, the
 `INPUT:` line and the per-second view lines are written only while debug mode is on; the boot and error lines, the `APP:` state lines and the one-off `GAME:` lines of a run are as before), no tool
@@ -1123,7 +1123,7 @@ Play reads `skipIntro` from it, leaving a run for the menu and leaving the place
 something changed, off the simulation thread). The app flow does not move 6.2's boot (the load before the first clock change, the damaged-save notice, the `powerMode` commit, `Commit()` +
 `Flush()` at quit): `AppFlow::Init` runs after them. A screen that edits a setting takes a getter and a setter on `core::Save()` (never a copy) and commits when it is left.
 
-### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 proposed)
+### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 accepted)
 
 Built and compiled; **not run on the Vita yet**. The decision entry: [D-152](DECISIONS.md#d-152-settings-the-pause-menu-and-the-intro-skip-m6-step-65).
 
