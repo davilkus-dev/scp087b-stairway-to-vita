@@ -1123,7 +1123,7 @@ Play reads `skipIntro` from it, leaving a run for the menu and leaving the place
 something changed, off the simulation thread). The app flow does not move 6.2's boot (the load before the first clock change, the damaged-save notice, the `powerMode` commit, `Commit()` +
 `Flush()` at quit): `AppFlow::Init` runs after them. A screen that edits a setting takes a getter and a setter on `core::Save()` (never a copy) and commits when it is left.
 
-### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 proposed)
+### Settings, the pause menu and the intro skip (M6 step 6.5, D-152 accepted)
 
 Built and compiled; **not run on the Vita yet**. The decision entry: [D-152](DECISIONS.md#d-152-settings-the-pause-menu-and-the-intro-skip-m6-step-65).
 
