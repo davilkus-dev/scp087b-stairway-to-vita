@@ -72,14 +72,21 @@ class Engine {
     // --- start-up, main thread ---------------------------------------------------------------------------------------
     // Starts SoLoud and the control thread (on core 2). False (logged) on failure.
     bool Start(platform::Log &log);
-    // Loads every sound entry of the opened packs (menu, game, language) into RAM and the mixer. Call before the first
-    // Play. `hook` may be null.
-    bool LoadSounds(assets::Pack *const *packs, unsigned packCount, platform::Log &log, ProgressHook hook, void *user);
+    // Loads every sound entry of the packs (menu, game, language) into RAM and the mixer, before the first Play. M7 step 7.4 (D-156):
+    // the reading is the loader thread's (assets/pack_loader.h, which also calls AddSound for each entry, on ITS thread); the three
+    // calls bracket it: BeginSoundLoad before the loader starts, EndSoundLoad (render thread) after it has been joined. AddSound does
+    // not log; SoundLoadError() says what stopped the load. `packIndex`: 0 menu, 1 game, 2 language (sound_bank.h).
+    void BeginSoundLoad() { bank_.Begin(); }
+    bool AddSound(unsigned packIndex, const assets::Pack &pack, std::uint32_t entry, std::unique_ptr<std::uint8_t[]> blob) {
+        return bank_.Add(packIndex, pack, entry, std::move(blob), mixer_);
+    }
+    bool EndSoundLoad(platform::Log &log, std::uint64_t readMicros) { return bank_.End(log, readMicros); }
+    const char *SoundLoadError() const { return bank_.Error(); }
     void Shutdown();
     bool Running() const { return running_.load(std::memory_order_acquire); }
 
     // --- M6 step 6.6 (D-154)
-    // The language switch: replaces the sounds of the language pack (list position kLanguagePackIndex of LoadSounds: en.pak or
+    // The language switch: replaces the sounds of the language pack (pack index kLanguagePackIndex of the sound load: en.pak or
     // ru.pak) with those of `languagePack`, in place (sound_bank.h ReloadPack). Call only while the game plays nothing (the loading
     // screen of Play): not from the audio thread, and with no game command of those sounds in flight.
     bool ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user);
@@ -87,7 +94,8 @@ class Engine {
     // voice (D-015: no second audio output). It follows the Master volume (SoLoud's global gain) and the EFFECTS group gain (the video
     // is a sound effect, not a music track). Start, Pause, Stop: main thread; Push: the one feeder thread, between Start and Stop.
     bool VideoAudioStart(unsigned rate, unsigned channels, platform::Log &log);
-    void VideoAudioPush(const std::int16_t *interleaved, unsigned frames) { mixer_.StreamPush(interleaved, frames); }
+    unsigned VideoAudioPush(const std::int16_t *interleaved, unsigned frames) { return mixer_.StreamPush(interleaved, frames); }
+    unsigned VideoAudioQueued() const { return mixer_.StreamQueued(); }
     void VideoAudioPause(bool paused) { mixer_.StreamPause(paused); }
     void VideoAudioStop(platform::Log &log);
 

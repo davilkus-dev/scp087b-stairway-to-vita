@@ -16,11 +16,11 @@
 //
 // Either splash can be skipped at any time with the system's enter button, also on the very first launch. Both splashes fade in and out.
 //
-// HOW THE FRAMES KEEP COMING WHILE THE PACKS LOAD. The loaders run on the main thread, which also owns vitaGL, so the sequence cannot run
-// beside them on its own thread. Instead main.cpp sets platform::SetReadPump(...): after every kernel request of every read (at most
-// 1 MiB, about 85 ms at the measured 11.8 MB/s) the file reader calls Frame(), which polls the pad and the video, advances the timeline
-// and presents one frame. Between reads the loaders only decode and upload (one entry at a time). The longest time between two presented
-// frames is measured and logged (BOOT: lines); "to be measured on the Vita" is the honest status of the 100 ms goal.
+// HOW THE FRAMES KEEP COMING WHILE THE PACKS LOAD. Since M7 step 7.4 (D-156) the files are read by a loader thread on core 1
+// (engine/assets/pack_loader.h); the main thread, which owns vitaGL, only makes the GPU objects of what the loader staged, a few
+// milliseconds at a time, and main.cpp's load hook calls Frame() between the slices (the read pump of M6 step 6.6 is gone). Frame() polls
+// the pad and the video, advances the timeline and presents one frame. The longest time between two presented frames is measured and
+// logged (BOOT: lines); "to be measured on the Vita" is the honest status of the goals.
 //
 // SUSPEND / RESUME. Frame() waits while the system has the app paused (the hook), pauses the player and the video's sound, and carries on
 // from the same point on resume: the timeline counts only the time the app runs.
@@ -61,26 +61,28 @@ class BootSequence {
     bool Start(bool russian);
 
     // Main thread. One step: asks the hooks (quit, pause, enter), advances the timeline by the time that really passed and presents a
-    // frame (unless one was presented less than a few milliseconds ago). Called by the read pump while loading and by Finish().
+    // frame (every call presents: the swap waits for the vertical blank, which paces the caller). Called by the load hook of main.cpp while
+    // loading and by Finish().
     void Frame();
 
     // The loaders tell how far they are, 0..1 of everything that has to load (shown as the loading screen's bar).
     void SetProgress(float fraction);
     // The loading is complete. From now on the sequence only has to run its timeline out.
     void LoadingDone();
-    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video and gives vitaGL
-    // its physically contiguous pool. Call after LoadingDone().
+    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video. Call after LoadingDone().
     void Finish();
     bool Done() const { return phase_ == Phase::Done; }
 
     // What the sequence measured, for the log of main.cpp.
     std::uint32_t FramesPresented() const { return framesPresented_; }
     std::uint32_t LongestGapMs() const { return static_cast<std::uint32_t>(maxGapUs_ / 1000); }
+    // How long the loading screen was up: the time the menu set needed after both splashes were over (M7 step 7.4's "menu under 3 s").
+    std::uint32_t LoadingScreenMs() const { return static_cast<std::uint32_t>(loadingScreenUs_ / 1000); }
 
   private:
     enum class Phase : std::uint8_t { Video, Card, Loading, Done };
 
-    void Step(bool force);
+    void Step();
     void HandlePause();
     void PollVideo();
     void PresentCurrent();
@@ -116,11 +118,18 @@ class BootSequence {
     bool videoEnding_ = false;
     std::uint64_t videoUs_ = 0;  // time since the first frame
     std::uint64_t endingUs_ = 0; // time since the video finished
-    std::uint32_t videoFrames_ = 0;
+    std::uint32_t videoFrames_ = 0; // DISTINCT frames drawn (not frames polled)
+    // The video's own presenter (M6 step 6.6 follow-up, D-154 item 15): one frame is taken from the player per step and held until its
+    // decoder timestamp is due on the sequence's own clock (time since the first frame); then it is drawn, for as long as the next one is not due.
+    bool pendingValid_ = false;
+    platform::VideoFrame pending_;
+    std::uint64_t firstTimestampMs_ = 0, lastTimestampMs_ = 0, lastShownUs_ = 0;
+    std::uint32_t videoPolled_ = 0, videoPresents_ = 0, videoShownLogged_ = 0;
+    std::uint64_t intervalSumUs_ = 0, intervalMaxUs_ = 0, stampSumMs_ = 0, stampMaxMs_ = 0, lateMaxMs_ = 0;
     bool audioStreamOn_ = false;
     platform::Thread feeder_;
     std::atomic<bool> feederStop_{false};
-    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0};
+    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0}, audioFramesPulled_{0}, audioStalls_{0};
     // splash 2
     bool cardSkipping_ = false;
     std::uint64_t cardSkipUs_ = 0;
@@ -128,7 +137,6 @@ class BootSequence {
     std::uint32_t framesPresented_ = 0;
     std::uint64_t maxGapUs_ = 0;
     unsigned gapLogs_ = 0;
-    bool phycontProvided_ = false;
     std::uint64_t nextMemoryUs_ = 0;
     bool memoryValid_ = false;
     std::uint32_t minUser_ = ~0u, minCdram_ = ~0u, minPhycont_ = ~0u;

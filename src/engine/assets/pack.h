@@ -100,6 +100,11 @@ class Pack {
     // is less; nothing is read then. Does not check the CRC: compare Crc32() with entry.crc32.
     Status Read(std::uint32_t index, void *buffer, std::size_t capacity);
 
+    // M7 step 7.4 (D-156): `size` bytes of the entry starting `offset` bytes into its stored data, so that the loader can read an
+    // entry in requests of its own (and look at the pause state between them). BadIndex / BufferTooSmall if the range is outside the
+    // entry. Consecutive parts of one entry are sequential reads (no seek).
+    Status ReadPart(std::uint32_t index, std::uint32_t offset, void *buffer, std::size_t size);
+
   private:
     Status Load(std::uint32_t expectedPackId);
     void Release();

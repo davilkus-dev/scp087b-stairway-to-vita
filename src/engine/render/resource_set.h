@@ -2,12 +2,11 @@
 
 // The game's GPU resources, loaded by pack entry name (M3 step 3.2, D-134 Proposed).
 //
-// Load opens game.pak plus the pack of the chosen language (en.pak or ru.pak), reads every texture
-// (type 1), mesh (type 4) and font (type 5) entry through assets::Pack and platform::FileReader, and
-// uploads it: textures with glCompressedTexImage2D (render/texture.cpp), meshes as one vertex and one
-// index buffer per surface (render/mesh.cpp), fonts as an A8 atlas (render/font.cpp). Audio and raw
-// entries are not touched here. Everything is done at load time with one reusable read buffer sized from
-// the largest entry, so nothing is allocated while a frame is drawn.
+// LoadMenu / LoadGame open menu.pak, or game.pak plus the pack of the chosen language (en.pak or ru.pak). Every texture (type 1), mesh
+// (type 4) and font (type 5) entry is READ by the loader thread (assets/pack_loader.h, M7 step 7.4, D-156) into a staging ring and made on
+// THIS thread: textures with glCompressedTexImage2D (render/texture.cpp), meshes as one vertex and one index buffer per surface
+// (render/mesh.cpp), fonts as an A8 atlas (render/font.cpp). The staging ring is the only buffer, fixed in size and made once, so nothing is
+// allocated while a frame is drawn. Audio and raw entries are not made here (the sound entries go to the caller's LoadHooks::direct).
 //
 // Failure rule (D-015): an entry that cannot be read, decoded or uploaded, a duplicate name across the
 // two packs, or a mesh texture link without a texture entry stops loading. Load logs one
@@ -17,6 +16,7 @@
 // vitaGL calls are in the loaders, not here; this file only needs the engine's own types. Needs vitaGL
 // initialised (boot_renderer::Init) and the platform log.
 
+#include "engine/assets/pack_loader.h"
 #include "engine/render/font.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
@@ -33,17 +33,31 @@ enum class Language { English, Russian };
 
 // Called between uploads with the fraction done (0..1) so that the caller can present a frame: the temporary
 // buffers vitaGL makes during an upload are freed when a frame is swapped, and a loading screen shows life.
+// (Used by SwitchLanguage; the loads below take a LoadHooks.)
 using ProgressHook = void (*)(void *user, float fraction);
+
+// What a load needs from its caller (M7 step 7.4, D-156). All three are optional; `user` is passed to each.
+struct LoadHooks {
+    // Render thread, between two slices of uploads, about once per frame: present a frame of the loading screen. `fraction` is the share of
+    // all the bytes of the load (graphics made plus sounds read) that is done. A hook that presents a frame is what paces the loop (the
+    // swap waits for the vertical blank), so the loop sleeps only when no frame took the time.
+    void (*frame)(void *user, float fraction) = nullptr;
+    // Loader thread: the system has the app paused (PS button, sleep): no request is started until it is not.
+    bool (*paused)(void *user) = nullptr;
+    // Loader thread: takes a sound entry's bytes (assets::DirectHandler). Without it the packs' sound entries are not read at all.
+    assets::DirectHandler direct = nullptr;
+    void *user = nullptr;
+};
 
 struct TypeStats {
     std::uint32_t count = 0;
     std::uint64_t diskBytes = 0;     // stored entry bytes
     std::uint64_t gpuBytes = 0;      // estimated payload on the GPU (gpu_sizes.h, mesh blocks)
-    std::uint64_t measuredBytes = 0; // change of vitaGL's free VRAM + RAM + PHYCONT over the whole type pass
+    std::uint64_t measuredBytes = 0; // not measured per type any more (the types are made in file order, interleaved): see the total line
     std::uint64_t cpuBytes = 0;      // RAM copies kept (collision, skin, glyph table)
-    std::uint64_t readMicros = 0;    // Pack::Read
+    std::uint64_t readMicros = 0;    // the loader thread's time in the read requests of this type
     std::uint64_t uploadMicros = 0;  // decode + GL calls
-    std::uint64_t totalMicros = 0;   // wall time of the pass, hook frames included
+    std::uint64_t totalMicros = 0;   // readMicros + uploadMicros (the two run on different threads and overlap in time)
 };
 
 struct NamedTexture {
@@ -85,13 +99,18 @@ class ResourceSet {
     ResourceSet(const ResourceSet &) = delete;
     ResourceSet &operator=(const ResourceSet &) = delete;
 
-    // Logs everything to `log`. `hook` may be null.
+    // Logs everything to `log`.
     // M6 step 6.6 (D-154, plan 14 "fast menu, full preload on Play"): the set is loaded in two separate objects. LoadMenu reads ONLY menu.pak
     // (the menu fonts, the credits card's emblem: what the menus and the boot draw with). LoadGame reads game.pak and the pack of `language`
     // (every texture, mesh and font of the game, the language pictures); Play does that, behind the loading screen, and the set then stays
-    // resident. `Load` (all three packs in one object) is gone.
-    bool LoadMenu(platform::Log &log, ProgressHook hook, void *hookUser);
-    bool LoadGame(Language language, platform::Log &log, ProgressHook hook, void *hookUser);
+    // resident.
+    // M7 step 7.4 (D-156): both run the same way. A loader thread on core 1 (assets/pack_loader.h) reads every entry in file order into a
+    // staging ring; THIS thread (it owns vitaGL, hard rule 8) makes the GPU objects of what the loader staged in slices of a few
+    // milliseconds, and calls `hooks.frame` between the slices, so the loading screen keeps presenting at the display's rate. The sound
+    // entries of the three packs are read by the same loader thread and given to `hooks.direct` (LoadGame only). Returns when everything is
+    // loaded; false (one "RESOURCES: FAIL" line, everything freed) otherwise.
+    bool LoadMenu(platform::Log &log, const LoadHooks &hooks);
+    bool LoadGame(Language language, platform::Log &log, const LoadHooks &hooks);
     // Deletes every GL object and frees the RAM copies. Safe to call twice.
     void Unload();
     bool Loaded() const { return loaded_; }
@@ -117,9 +136,29 @@ class ResourceSet {
 
     const TypeStats &Stats(Type type) const { return stats_[type]; }
     std::uint64_t TotalMicros() const { return totalMicros_; }
+    // What the loader thread measured in the last LoadMenu / LoadGame (read time and bytes per entry type, waits, the ring's peak).
+    const assets::LoaderStats &LoaderStats() const { return loaderStats_; }
 
   private:
-    bool LoadPacks(bool game, Language language, platform::Log &log, ProgressHook hook, void *hookUser);
+    enum class LoadStatus { Working, Done, Failed };
+    struct LoadState {
+        std::uint64_t startUs = 0;
+        std::uint64_t graphicsBytes = 0, directBytes = 0; // to make / to hand to the sound handler
+        std::uint64_t consumedBytes = 0;                  // made so far
+        std::uint64_t maxEntryMicros = 0;                 // the longest single upload
+        std::string maxEntryName;
+        MemorySnapshot memoryStart;
+        platform::FreeMemory minFree;
+        std::uint64_t nextMemoryUs = 0;
+    };
+
+    bool RunLoad(bool game, Language language, platform::Log &log, const LoadHooks &hooks);
+    LoadStatus Consume(assets::PackLoader &loader, std::uint64_t budgetMicros, std::uint64_t budgetBytes, platform::Log &log);
+    bool EndLoad(const assets::LoaderStats &read, platform::Log &log);
+    void SampleFreeMemory();
+    LoadState load_;
+    assets::LoaderStats loaderStats_;
+    std::uint32_t languageId_ = 0;
     std::vector<NamedTexture> textures_;
     std::vector<NamedMesh> meshes_;
     std::vector<NamedFont> fonts_;

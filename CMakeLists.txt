@@ -103,6 +103,7 @@ set(GAME_SOURCES
   src/engine/assets/string_file.cpp
   src/engine/assets/mesh_entry.cpp
   src/engine/assets/pack.cpp
+  src/engine/assets/pack_loader.cpp
   src/engine/assets/texture_entry.cpp
   src/engine/collision/collision.cpp
   src/engine/collision/mesh_collider.cpp

@@ -13,6 +13,7 @@
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
 #include "engine/ui/ui_renderer.h"
+#include "platform/runtime.h"
 #include "platform/stick.h"
 #include "platform/touch.h"
 
@@ -35,9 +36,9 @@ constexpr int kStartHoldTicks = 4;
 // ticks, 133 ms) to see whether the other buttons of the hold follow: if they do, the press never reaches the view. Only with debug mode on.
 constexpr int kComboHoldTicks = 8;
 
-// M6 step 6.6 (D-154): the first-playthrough control hints (D-105): shown for 5 s (300 ticks counted while the run is in the Run state) at the
+// M6 step 6.6 (D-154): the first-playthrough control hints (D-105): shown for 12.5 s (750 ticks counted while the run is in the Run state) at the
 // start of the very first run, with a short fade at both ends.
-constexpr int kHintTicks = 300;
+constexpr int kHintTicks = 750; // 12.5 s (owner, 2026-12-07: 2.5 times the first 5 s)
 constexpr int kHintFadeInTicks = 20;
 constexpr int kHintFadeOutTicks = 40;
 // Play waits at most this long (120 s of ticks) for the render thread to load the game set or switch its language.
@@ -81,6 +82,7 @@ struct AppFlow::Impl : public Services {
     // M6 step 6.6
     GameSet *gameSet = nullptr;
     bool gameSetRequested = false;
+    std::uint64_t playPressedUs = 0; // M7 step 7.4: when the Loading state began (the Play press), for the time to the first gameplay frame
     int gameSetWaitTicks = 0;
     int hintTicks = -1; // -1: no hints; otherwise the ticks they have been up
     // M6 step 6.3 (D-153): the debug menu is a stack of its own (it opens over the run, where the main menu's stack is empty, and over
@@ -165,15 +167,20 @@ struct AppFlow::Impl : public Services {
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
         const AppState from = state;
         state = to;
+        if (from == AppState::Loading && (to == AppState::Intro || to == AppState::Run)) { // M7 step 7.4: plan 14's goal is under 5 s
+            Logf("APP: Play to the first frame of the %s: %u ms (goal: under 5000; includes the map generation)", StateName(to),
+                 static_cast<unsigned>((platform::MonotonicMicros() - playPressedUs) / 1000));
+        }
         if (to == AppState::Run && from == AppState::Intro && core::Save().Settings().controlHintsShown == 0) {
             hintTicks = 0; // the very first run: the control hints (D-105)
-            Logf("APP: the first run: the control hints are shown for 5 s");
+            Logf("APP: the first run: the control hints are shown for 12.5 s");
         } else if (to == AppState::MainMenu) {
             hintTicks = -1; // left before they were over: not counted as shown
         }
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
+            playPressedUs = platform::MonotonicMicros();
             loadingTicks = 0;
             loadingProgress = 0.0f;
             gameSetRequested = false;

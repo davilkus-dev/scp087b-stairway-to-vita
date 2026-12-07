@@ -8,8 +8,12 @@ Planned work that is agreed but not scheduled yet. Decisions behind these items 
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
 **11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
 The debug read comparison is gone (M3 step 3.3): `platform::FileReader` reads in fixed 1 MiB requests, the
-`requestBytes` parameter of `ReadAt` is removed. Left to do: read on cores 1-2 while core 0 draws the
-loading screen (plan §4) once audio is loaded too; record load times in D-108.
+`requestBytes` parameter of `ReadAt` is removed. **Built in M7 step 7.4 (D-156, Proposed, waiting for the Vita test):** one loader
+thread on core 1 reads every entry of the menu set and the game set in 1 MiB requests in file order into a staging ring; core 0 makes the
+GPU objects in 6 ms slices between frames of the loading screen; the sounds' set-up runs on the loader thread; the read pump is gone. The
+floor is the card: the English game set is 48.7 MiB (17.1 MB graphics, 33.9 MB sounds) = about 4.3 s at 11.8 MB/s, so plan 14's "first
+gameplay frame under 5 s" needs fewer bytes (store assets, step 7.5), not more threads. Left to do: the owner's measurement; record load
+times in D-108; the language switch still reads on the render thread (D-156 item 9).
 
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
@@ -155,4 +159,4 @@ settings table, §19 `deadZone` field).
   of development. Placeholders until then (D-119).
 
 ## First-playthrough control hints: done in M6 step 6.6 (D-154, Proposed)
-Shown for 5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.
+Shown for 12.5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.

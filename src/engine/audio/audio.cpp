@@ -46,11 +46,6 @@ bool Engine::Start(platform::Log &log) {
     return true;
 }
 
-bool Engine::LoadSounds(assets::Pack *const *packs, unsigned packCount, platform::Log &log, ProgressHook hook,
-                        void *user) {
-    return bank_.Load(packs, packCount, mixer_, log, hook, user);
-}
-
 bool Engine::ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user) {
     return bank_.ReloadPack(languagePack, kLanguagePackIndex, mixer_, log, hook, user);
 }
