@@ -49,6 +49,8 @@ int main(int argc, char **argv) {
             std::printf("run %llu %d %d %d %d %d\n", (unsigned long long)i, r.msaa, r.clocks[0], r.clocks[1], r.clocks[2], r.clocks[3]);
         }
         RunSpec r; std::printf("past_end=%d\n", RunAt(m, m.RunCount(), r) ? 1 : 0);
+    } else if (mode == "ini") {
+        std::printf("%s", DefaultIniText());
     } else if (mode == "duration") {
         for (int i = 2; i < argc; ++i) std::printf("%s\n", DurationText(std::atof(argv[i])).c_str());
     } else if (mode == "frames") {
@@ -105,7 +107,7 @@ def kv(text):
 
 class MatrixTests(unittest.TestCase):
     def test_full_product_and_order(self):
-        out = run_harness('matrix')
+        out = run_harness('matrix', 'full = 1')
         v = kv(out)
         self.assertEqual(v['good'], '1')
         self.assertEqual(v['counts'], '5,3,4,2')
@@ -121,11 +123,33 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(v['past_end'], '0')
 
     def test_defaults_and_time(self):
-        v = kv(run_harness('matrix'))
+        # no bench.ini: the SHORT default, 2 x 2 x 3 x 2 clock sets x 3 MSAA passes = 72 runs, about 40 minutes
+        out = run_harness('matrix')
+        v = kv(out)
+        self.assertEqual(v['counts'], '2,2,3,2')
+        self.assertEqual(v['runs'], '72')
         self.assertEqual(v['seconds'], '20,8,0')
         self.assertEqual(v['per_run'], '32.0')  # 20 + 8 + 0 + the 4 s estimate
-        self.assertEqual(float(v['total']), 360 * 32.0)
-        self.assertEqual(v['text'], '3h 12m')
+        self.assertEqual(float(v['total']), 72 * 32.0)
+        self.assertEqual(v['text'], '38m 24s')
+        self.assertTrue(30 * 60 <= float(v['total']) <= 45 * 60, 'the first run is 30 to 45 minutes')
+        self.assertEqual(v['msaa'].split(':')[1].split(), ['4', '2', '1'])
+        runs = [line.split()[1:] for line in out.splitlines() if line.startswith('run ')]
+        self.assertEqual(runs[0], ['0', '4', '444', '222', '222', '166'])
+        self.assertEqual(runs[71], ['71', '1', '333', '166', '111', '111'])
+
+    def test_written_default_file_is_the_default(self):
+        # the text the game writes parses to the same matrix as no file at all, and 'full = 1' (commented out in it) is the whole product
+        text = [line for line in run_harness('ini').split('\n') if line != '']
+        self.assertTrue(text[0].startswith('# bench.ini'))
+        again = kv(run_harness('matrix', *text))
+        base = kv(run_harness('matrix'))
+        for key in ('counts', 'runs', 'seconds', 'msaa', 'good'):
+            self.assertEqual(again[key], base[key], key)
+        full = kv(run_harness('matrix', *text, 'full = 1'))
+        self.assertEqual(full['runs'], '360')
+        allone = kv(run_harness('matrix', 'arm = all'))
+        self.assertEqual(allone['counts'], '5,2,3,2')
 
     def test_ini_cuts_the_matrix(self):
         out = run_harness('matrix', 'arm = 444, 222 # two', 'bus = 222', 'gpu = 222, 111', 'xbar = 166', 'msaa = 4, 1',
@@ -143,7 +167,7 @@ class MatrixTests(unittest.TestCase):
     def test_values_that_are_no_step_are_dropped_and_said(self):
         out = run_harness('matrix', 'arm = 444, 400, 333', 'gpu = 222, 222, 41', 'xbar = 100')
         v = kv(out)
-        self.assertEqual(v['counts'], '2,3,1,0')
+        self.assertEqual(v['counts'], '2,2,1,0')
         self.assertEqual(v['notes'], '3')  # 400 (ARM), 41 (GPU) and 100 (XBAR); the duplicate 222 is merged silently
         self.assertEqual(v['runs'], '0')
 
@@ -152,7 +176,7 @@ class MatrixTests(unittest.TestCase):
         v = kv(out)
         self.assertEqual(v['good'], '0')
         self.assertEqual(v['msaa'].split(':')[1].split(), ['4'])
-        self.assertEqual(v['counts'], '5,3,4,2', 'a bad line leaves the default')
+        self.assertEqual(v['counts'], '2,2,3,2', 'a bad line leaves the default')
         self.assertEqual(v['seconds'].split(',')[0], '600', 'run_seconds is clamped')
 
     def test_duration_text(self):
@@ -248,7 +272,7 @@ class IsolationTests(unittest.TestCase):
            'src/debug/bench/benchmark.cpp', 'src/debug/bench/benchmark.h', 'src/platform/bench_power.cpp', 'src/platform/bench_power.h',
            'src/app/screens/debug_bench_screen.cpp', 'tools/bench_report.py', 'tests/test_bench.py']
     HOOKS = ['CMakeLists.txt', 'src/app/screens/debug_menu_screen.cpp', 'src/debug/render_test.cpp', 'src/engine/render/scene_renderer.cpp',
-             'src/engine/render/scene_renderer.h', 'src/game/run.cpp', 'src/game/run.h']
+             'src/engine/render/scene_renderer.h', 'src/game/run.cpp', 'src/game/run.h', 'src/app/app_flow.cpp']
 
     def test_own_files_are_marked(self):
         for name in self.OWN:

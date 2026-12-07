@@ -50,6 +50,7 @@ class Host {
     // reconfiguration is under way.
     virtual void BenchRequestRender(int msaa, int vsyncInterval) = 0;
     virtual bool BenchRenderIs(int msaa, int vsyncInterval) = 0;
+    virtual bool BenchRenderBusy() = 0; // a request is waiting or a reconfiguration is under way (do not ask again)
     virtual void BenchLog(const char *line) = 0;             // one line into boot.log
     virtual platform::ClockProfile BenchSavedProfile() = 0;  // the Mode setting
     virtual bool BenchAudioStats(unsigned &activeVoices, unsigned &lateGaps, unsigned &maxGapUs) = 0; // false: no audio

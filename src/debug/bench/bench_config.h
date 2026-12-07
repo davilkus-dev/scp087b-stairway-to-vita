@@ -3,11 +3,14 @@
 // BENCH(D-155): TEMPORARY benchmark (M7 steps 7.1 / 7.2); reverted as one commit when the owner has his numbers. Plain C++ (host-tested by
 // tests/test_bench.py): the matrix of runs, its size and time, and bench.ini.
 //
-// bench.ini (ux0:data/DAVG00087/bench.ini; every line optional; '#' starts a comment):
-//   arm = 444, 333, 222        MHz steps to sweep per clock; without the line every step the system accepted is swept
+// bench.ini (ux0:data/DAVG00087/bench.ini; every line optional; '#' starts a comment). WITHOUT the file, or without a line, the SHORT
+// default below is used (2 x 2 x 3 x 2 clock sets x 3 MSAA passes = 72 runs, about 40 minutes at 20 s + 8 s warm-up); the game writes the file with
+// these values the first time so that it can be edited over USB:
+//   arm = 444, 333             MHz steps to sweep per clock ("arm = all": every step the system accepted)
 //   bus = 222, 166
 //   gpu = 222, 166, 111
 //   xbar = 166, 111
+//   full = 1                   every step of every clock, in every combination (thousands of runs: days); later lines still narrow it
 //   msaa = 4, 2, 1             the passes, in this order (1 = no MSAA)
 //   run_seconds = 20           measured part of a run
 //   warmup_seconds = 8         the scenario's setup (spawns, forced events), not measured
@@ -27,15 +30,19 @@ constexpr int kClockCount = platform::bench::kClockCount;
 constexpr int kMaxMsaaPasses = 3;
 
 struct Config {
+    Config(); // the short default
     int list[kClockCount][platform::bench::kMaxSteps] = {};
     int listCount[kClockCount] = {0, 0, 0, 0};
-    bool listGiven[kClockCount] = {false, false, false, false};
+    bool listGiven[kClockCount] = {false, false, false, false}; // false: every step the system accepted
     int msaa[kMaxMsaaPasses] = {4, 2, 1};
     int msaaCount = kMaxMsaaPasses;
     int runSeconds = 20;
     int warmupSeconds = 8;
     int cooldownSeconds = 0;
 };
+
+// The text of the bench.ini the game writes when there is none: the short default, with the comments above.
+const char *DefaultIniText();
 
 // Parses the text of a bench.ini into `config` (which holds the defaults on entry). Lines that cannot be read are described in `notes`
 // (one per line) and skipped. True if no line was bad.

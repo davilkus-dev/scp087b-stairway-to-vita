@@ -1,4 +1,5 @@
 #include "app/app_flow.h"
+#include "debug/bench/benchmark.h" // BENCH(D-155)
 
 #include "app/app_draw.h"
 #include "app/app_view.h"
@@ -766,7 +767,8 @@ void AppFlow::OnResume() {
     // Plan 15.4: on resume the game opens the pause screen if pausing is allowed on that floor; otherwise it goes on as
     // the original would. Only in the game itself (not the intro, the death screen, the endings: the run says no).
     // M6 step 6.3: not while the debug menu is open (it holds the run; the pause layer never opens under it)
-    if (d.state == AppState::Run && !d.host.DebugApi().state.menuOpen) {
+    // BENCH(D-155): not while the benchmark runs: it notices the suspend itself and repeats the run (the pause screen would end it)
+    if (d.state == AppState::Run && !d.host.DebugApi().state.menuOpen && !debug::bench::Benchmark::Instance().Active()) {
         game::Run *run = d.host.GameRun();
         if (run != nullptr && run->OpenPauseIfAllowed()) {
             d.ObservePhase("resumed from suspend: the pause screen opens (plan 15.4)");

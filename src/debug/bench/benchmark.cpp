@@ -28,6 +28,10 @@ constexpr double kHeadroomMs = 1000.0 / 60.0 * 0.8; // p99 under 80 % of a 60 fp
 constexpr int kAbortHoldTicks = 30;
 constexpr int kRenderWaitTicks = 60 * 20; // a reconfigure takes about ten frames; 20 s is a failure
 constexpr std::uint64_t kFinishWaitUs = 3000000;
+// The run's tick stopped for longer than this: the system suspended the app (or the debug menu held the run). The clocks and the render target are the
+// system's again after a resume (main.cpp applies the saved profile) and the measured frames include the gap: the run is marked and done again.
+constexpr std::uint64_t kInterruptGapUs = 1000000;
+constexpr int kMaxRepeats = 3;
 
 const int kCandidates[] = {444, 333, 222, 166, 111, 83, 55, 41};
 
@@ -122,7 +126,8 @@ struct Benchmark::Impl {
     std::string lastResult;
     std::vector<Action> script;
     std::size_t nextAction = 0;
-    int scriptTick = 0, measureTick = 0, cooldownTicks = 0, abortHeld = 0, batteryCheckTicks = 0;
+    int scriptTick = 0, measureTick = 0, cooldownTicks = 0, abortHeld = 0, batteryCheckTicks = 0, renderRetryTicks = 0, repeats = 0;
+    std::uint64_t lastSeenUs = 0; // the end of the previous tick (simulation thread)
     std::string abortWhy;
     bool aborted = false;
     platform::ClockProfile savedProfile = platform::ClockProfile::Performance;
@@ -183,6 +188,7 @@ struct Benchmark::Impl {
     void StepRestoring();
     void WriteRow(const char *status);
     void NextRun();
+    void Interrupted(std::uint64_t gapUs);
     void PublishProgress(const char *phaseText, bool force);
     void WriteSummary();
     void ExecAction(const Action &a);
@@ -241,7 +247,14 @@ bool Benchmark::Prepare() {
             ParseConfig(text, d.config, d.notes);
             d.log->Write("bench.ini read (%u bytes)\n", static_cast<unsigned>(n));
         } else {
-            d.log->Write("no bench.ini: the full matrix with the defaults\n");
+            // none yet: the short default is used and written, so that the owner can edit it over USB (the data folder, rule 10)
+            if (std::FILE *out = std::fopen(kIniPath, "wb")) {
+                std::fputs(DefaultIniText(), out);
+                std::fclose(out);
+                d.log->Write("no bench.ini: the short default is used and was written to %s\n", kIniPath);
+            } else {
+                d.log->Write("no bench.ini and it could not be written: the short default is used\n");
+            }
         }
     }
     d.savedProfile = host.BenchSavedProfile();
@@ -283,8 +296,9 @@ bool Benchmark::Prepare() {
     line("per run: %d s warm-up + %d s measured + about %d s", d.matrix.warmupSeconds, d.matrix.runSeconds,
          d.matrix.cooldownSeconds + static_cast<int>(kRunOverheadSeconds));
     line("estimated total: %s", DurationText(EstimatedSeconds(d.matrix)).c_str());
-    line("%s", d.notes.empty() ? (iniFound ? "bench.ini: read" : "no bench.ini: the full matrix (cut it with bench.ini)")
+    line("%s", d.notes.empty() ? (iniFound ? "bench.ini: read" : "no bench.ini: the short default, written for you to edit")
                                 : "bench.ini: some lines were not used (see bench.log)");
+    line("every step in every combination: full = 1 in bench.ini");
     d.log->Write("PLAN:\n");
     for (int i = 0; i < d.planCount; ++i) {
         d.log->Write("  %s\n", d.plan[i]);
@@ -341,6 +355,8 @@ void Benchmark::Start() {
     d.sweepStartUs = platform::MonotonicMicros();
     d.currentMsaa = 0;
     d.currentVsync = -1;
+    d.lastSeenUs = 0;
+    d.repeats = 0;
     d.csv = std::make_unique<platform::Log>("bench.csv");
     d.csv->Write("run,total,msaa,vsync,req_arm,req_bus,req_gpu,req_xbar,rb_arm,rb_bus,rb_gpu,rb_xbar,status,frames,seconds,fps_avg,ms_avg,ms_min,"
                  "ms_max,ms_p50,ms_p95,ms_p99,swap_ms_avg,swap_share,bound,draws_avg,tris_avg,skinned_avg,ticks,tick_rate,tick_us_avg,tick_us_max,"
@@ -369,6 +385,13 @@ bool Benchmark::BeforeTick(const TestInput &in, game::GameInput &gin) {
         return false;
     }
     gin = game::GameInput{}; // the pad is not read: the script is
+    if (s != State::Restoring && s != State::SetupRender && d.lastSeenUs != 0) {
+        const std::uint64_t gap = platform::MonotonicMicros() - d.lastSeenUs;
+        if (gap > kInterruptGapUs) {
+            d.Interrupted(gap);
+            s = d.state.load(std::memory_order_acquire);
+        }
+    }
     if (s != State::Restoring) {
         d.StepAbortCheck(in);
         if (!d.RunStillThere()) {
@@ -408,6 +431,7 @@ bool Benchmark::BeforeTick(const TestInput &in, game::GameInput &gin) {
 
 void Benchmark::AfterTick(std::uint32_t tickUs) {
     Impl &d = *impl_;
+    d.lastSeenUs = platform::MonotonicMicros();
     if (d.state.load(std::memory_order_acquire) == State::Measure) {
         d.ticks.Add(tickUs);
     }
@@ -449,7 +473,7 @@ void Benchmark::Impl::StepSetupRender() {
         state.store(State::SetupRun, std::memory_order_release);
         return;
     }
-    if (currentMsaa != spec.msaa || currentVsync != 0) {
+    if ((currentMsaa != spec.msaa || currentVsync != 0) && !host->BenchRenderBusy()) { // not while another reconfigure (a resume's) is under way
         host->BenchRequestRender(spec.msaa, 0);
         currentMsaa = spec.msaa;
         currentVsync = 0;
@@ -459,6 +483,11 @@ void Benchmark::Impl::StepSetupRender() {
     if (host->BenchRenderIs(spec.msaa, 0)) {
         state.store(State::SetupRun, std::memory_order_release);
         return;
+    }
+    // a resume applies the saved profile's render target behind our back: when it has settled on the wrong one, ask again
+    if ((++renderRetryTicks % 90) == 0 && !host->BenchRenderBusy()) {
+        host->BenchRequestRender(spec.msaa, 0);
+        SayF("BENCH: the render target was not the asked one: asked again");
     }
     if (++renderWaitTicks > kRenderWaitTicks) {
         aborted = true;
@@ -640,7 +669,40 @@ void Benchmark::Impl::StepCooldown() {
     PublishProgress("cooling down", false);
 }
 
+// The tick stopped for a long time (a suspend, or the debug menu): what was measured is not comparable, and after a resume the clocks and the render target are
+// the saved profile's. The run is written as `suspended` (no statistics) and done again, at most kMaxRepeats times.
+void Benchmark::Impl::Interrupted(std::uint64_t gapUs) {
+    const State s = state.load(std::memory_order_acquire);
+    SayF("BENCH: run %llu: the ticks stopped for %.1f s (suspend or menu) in state %d: the run is marked and done again (repeat %d of %d)",
+         static_cast<unsigned long long>(runIndex + 1), static_cast<double>(gapUs) / 1e6, static_cast<int>(s), repeats + 1, kMaxRepeats);
+    renderPhase.store(0, std::memory_order_release);
+    if (s == State::Warmup || s == State::Measure || s == State::Finishing) {
+        frames.Reset();
+        frameSummary = FrameSummary{};
+        tickSummary = TickSummary{};
+        minCdramKb = minUserKb = minPhycontKb = minVglVramKb = 0xFFFFFFFFu;
+        audioVoices = audioLateGaps = audioMaxGapUs = 0;
+        WriteRow("suspended");
+    }
+    lastSeenUs = 0;
+    if (s == State::Cooldown) { // this run's row is written: only the pause was interrupted
+        NextRun();
+        return;
+    }
+    if (++repeats > kMaxRepeats) {
+        SayF("BENCH: run %llu was interrupted %d times: it is skipped", static_cast<unsigned long long>(runIndex + 1), kMaxRepeats);
+        ++failedRuns;
+        NextRun();
+        return;
+    }
+    currentMsaa = 0; // the render target is asked for again
+    currentVsync = -1;
+    renderWaitTicks = 0;
+    state.store(State::SetupRender, std::memory_order_release);
+}
+
 void Benchmark::Impl::NextRun() {
+    repeats = 0;
     ++runIndex;
     if (runIndex >= runCount) {
         BeginRestore("the matrix is finished");

@@ -60,7 +60,34 @@ bool ParseInts(const std::string &value, int *out, int capacity, int &count, std
     return count > 0;
 }
 
+const int kDefaultList[kClockCount][4] = {{444, 333, 0, 0}, {222, 166, 0, 0}, {222, 166, 111, 0}, {166, 111, 0, 0}};
+
 } // namespace
+
+Config::Config() {
+    for (int c = 0; c < kClockCount; ++c) {
+        for (int i = 0; i < 4 && kDefaultList[c][i] != 0; ++i) {
+            list[c][listCount[c]++] = kDefaultList[c][i];
+        }
+        listGiven[c] = true;
+    }
+}
+
+const char *DefaultIniText() {
+    return "# bench.ini: the benchmark's matrix (D-155, temporary). Edit it over USB (VitaShell), save, start the benchmark again.\n"
+           "# '#' starts a comment. This is the SHORT default: 2 x 2 x 3 x 2 clock sets x 3 MSAA passes = 72 runs, about 40 minutes.\n"
+           "arm = 444, 333\n"
+           "bus = 222, 166\n"
+           "gpu = 222, 166, 111\n"
+           "xbar = 166, 111\n"
+           "msaa = 4, 2, 1\n"
+           "run_seconds = 20\n"
+           "warmup_seconds = 8\n"
+           "cooldown_seconds = 0\n"
+           "# Every step the system accepts for every clock, in every combination (thousands of runs, days): remove the # of the next line.\n"
+           "# A clock can also be 'arm = all'. Lines after 'full = 1' narrow it again.\n"
+           "# full = 1\n";
+}
 
 bool ParseConfig(const char *text, Config &config, std::string &notes) {
     bool good = true;
@@ -100,7 +127,20 @@ bool ParseConfig(const char *text, Config &config, std::string &notes) {
         }
         std::string bad;
         int count = 0;
-        if (clock >= 0) {
+        if (key == "full") {
+            if (value == "1" || Lower(value) == "yes" || Lower(value) == "true") {
+                for (int c = 0; c < kClockCount; ++c) {
+                    config.listGiven[c] = false;
+                    config.listCount[c] = 0;
+                }
+            } else if (value != "0") {
+                notes += "bench.ini line " + std::to_string(lineNo) + ": full = 1 or 0 (skipped)\n";
+                good = false;
+            }
+        } else if (clock >= 0 && Lower(value) == "all") {
+            config.listGiven[clock] = false;
+            config.listCount[clock] = 0;
+        } else if (clock >= 0) {
             int tmp[platform::bench::kMaxSteps];
             if (!ParseInts(value, tmp, platform::bench::kMaxSteps, count, bad)) {
                 notes += "bench.ini line " + std::to_string(lineNo) + ": bad value '" + bad + "' for " + key + " (skipped)\n";

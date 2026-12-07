@@ -441,6 +441,9 @@ struct RenderTest::Impl : public Tools, public bench::Host { // BENCH(D-155): th
         return benchWant.load(std::memory_order_acquire) < 0 &&
                benchApplied.load(std::memory_order_acquire) == BenchPack(msaa, vsyncInterval);
     }
+    bool BenchRenderBusy() override {
+        return benchWant.load(std::memory_order_acquire) >= 0 || benchApplied.load(std::memory_order_acquire) < 0;
+    }
     void BenchLog(const char *line) override { logQueue.Push("%s", line); }
     platform::ClockProfile BenchSavedProfile() override {
         return core::Save().Settings().powerMode == static_cast<std::uint8_t>(core::PowerMode::BatterySaver)
