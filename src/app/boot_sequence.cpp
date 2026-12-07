@@ -28,7 +28,7 @@ constexpr std::uint64_t kCardHoldUs = 1000000;
 constexpr std::uint64_t kCardFadeOutUs = 500000;
 constexpr std::uint64_t kCardSkipFadeUs = 250000;
 
-constexpr std::uint64_t kMinFrameGapUs = 8000;   // a pump call less than this after the last frame only looks at the pad
+constexpr std::uint64_t kMinFrameGapUs = 30000;  // a pump call less than this after the last frame only looks at the pad: a frame costs a vsync wait (16.7 ms), so at most about 30 a second while loading
 constexpr std::uint64_t kMaxStepUs = 100000;     // a step is never credited with more than this (a long stall is not "time played")
 constexpr std::uint64_t kGapLogUs = 100000;      // a gap between frames above this is logged
 constexpr unsigned kMaxGapLogs = 24;

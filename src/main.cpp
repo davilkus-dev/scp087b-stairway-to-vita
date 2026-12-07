@@ -24,6 +24,7 @@
 #include "platform/save_data.h"
 #include "platform/stick.h"
 #include "platform/system_settings.h"
+#include "platform/thread.h"
 #include "platform/touch.h"
 
 #include <psp2/ctrl.h>
@@ -325,16 +326,60 @@ void BootPump(void *user) { // platform::SetReadPump: a frame of the boot betwee
     static_cast<BootContext *>(user)->sequence->Frame();
 }
 
-// The loaders' progress hook: a part (graphics, then sounds) of the whole bar, and a frame.
-struct LoadProgress {
-    BootContext *context;
-    float base;
-    float span;
+// The loading bar (M6 step 6.6): graphics (main thread) and sounds (worker thread) load AT THE SAME TIME, so the bar is the weighted
+// sum of the two fractions. Only the main thread presents frames.
+struct LoadBar {
+    BootContext *context = nullptr;
+    float graphicsShare = 0.5f;
+    float graphicsFraction = 0.0f;           // main thread
+    std::atomic<float> soundFraction{0.0f};  // worker thread
+    void Update() {
+        const float f = graphicsShare * graphicsFraction + (1.0f - graphicsShare) * soundFraction.load(std::memory_order_relaxed);
+        context->sequence->SetProgress(0.97f * f);
+    }
 };
-void LoadHook(void *user, float fraction) {
-    auto &p = *static_cast<LoadProgress *>(user);
-    p.context->sequence->SetProgress(p.base + p.span * fraction);
-    p.context->sequence->Frame();
+void GraphicsHook(void *user, float fraction) { // main thread: the resource set's progress hook
+    auto &bar = *static_cast<LoadBar *>(user);
+    bar.graphicsFraction = fraction;
+    bar.Update();
+    bar.context->sequence->Frame();
+}
+void SoundHook(void *user, float fraction) { // the sound worker: a number only (it must never touch vitaGL)
+    static_cast<LoadBar *>(user)->soundFraction.store(fraction, std::memory_order_relaxed);
+}
+
+// The sounds of the game set load on a worker thread on core 2 (D-116: cores 1 and 2 are free while booting) beside the graphics on the main
+// thread: the two read different files, so the SD card's time is shared and the decode and upload work of the one overlaps the reads of
+// the other (estimated saving 2-3 s of the 7.5 s measured on 2026-12-07 when they ran one after the other).
+struct SoundJob {
+    audio::Engine *engine = nullptr;
+    platform::Log *log = nullptr;
+    bool russian = false;
+    LoadBar *bar = nullptr;
+    std::atomic<bool> done{false};
+    bool ok = false;
+    platform::Thread thread;
+};
+void SoundMain(void *user) {
+    auto &job = *static_cast<SoundJob *>(user);
+    assets::Pack soundPacks[3];
+    const char *const soundPackFiles[3] = {"app0:assets/menu.pak", "app0:assets/game.pak",
+                                           job.russian ? "app0:assets/ru.pak" : "app0:assets/en.pak"};
+    const std::uint32_t soundPackIds[3] = {0, 1, job.russian ? 3u : 2u};
+    assets::Pack *soundPackList[3] = {&soundPacks[0], &soundPacks[1], &soundPacks[2]};
+    bool opened = true;
+    for (unsigned i = 0; i < 3 && opened; ++i) {
+        const assets::Status status = soundPacks[i].Open(soundPackFiles[i], soundPackIds[i]);
+        if (status != assets::Status::Ok) {
+            job.log->Write("AUDIO: FAIL %s: %s\n", soundPackFiles[i], assets::StatusText(status));
+            job.log->Flush();
+            opened = false;
+        }
+    }
+    if (opened) {
+        job.ok = job.engine->LoadSounds(soundPackList, 3, *job.log, SoundHook, job.bar);
+    }
+    job.done.store(true, std::memory_order_release);
 }
 
 [[noreturn]] void FatalBootFailure(app::BootFailure failure, const char *detail, platform::Log &log) {
@@ -362,7 +407,7 @@ int main() {
     // --- 1. THE FIRST FRAME (M6 step 6.6, D-154): vitaGL, the baked programs, one picture. Nothing heavy comes before it. The system showed
     // sce_sys/pic0.png until now; the logo drawn here is the same picture. A missing program or picture is a failed prerequisite: a
     // system dialog and a clean exit (boot_checks.h), never a black screen.
-    const char *error = boot_renderer::Init();
+    const char *error = boot_renderer::Init(&bootLog);
     if (error != nullptr) {
         bootLog.Write("%s\n", error);
         bootLog.Flush();
@@ -477,39 +522,40 @@ int main() {
     platform::SetReadPump(&BootPump, &context);
 
     const std::uint64_t totalBytes = checks.needs.graphicsBytes + checks.needs.soundBytes;
-    const float graphicsShare =
-        totalBytes != 0 ? static_cast<float>(checks.needs.graphicsBytes) / static_cast<float>(totalBytes) : 0.5f;
-    LoadProgress graphicsProgress{&context, 0.0f, graphicsShare * 0.97f};
-    LoadProgress soundProgress{&context, graphicsShare * 0.97f, (1.0f - graphicsShare) * 0.97f};
+    LoadBar bar;
+    bar.context = &context;
+    bar.graphicsShare = totalBytes != 0 ? static_cast<float>(checks.needs.graphicsBytes) / static_cast<float>(totalBytes) : 0.5f;
+    // M4 step 4.3: every sound of the game set (menu, game and the language pack) into RAM, as the original loads them before the first
+    // frame (game.bb:525-611). A failure is logged only. Since M6 step 6.6 on a worker thread, beside the graphics.
+    SoundJob soundJob;
+    soundJob.engine = audioEngine.get();
+    soundJob.log = &bootLog;
+    soundJob.russian = russian;
+    soundJob.bar = &bar;
+    bool soundsStarted = false;
+    if (audioStarted) {
+        soundsStarted = soundJob.thread.Start("boot_sounds", 2, &SoundMain, &soundJob);
+        if (!soundsStarted) {
+            bootLog.Write("AUDIO: FAIL the sound loading thread did not start\n");
+        }
+    }
     const std::uint64_t loadStartUs = platform::ProcessMicros();
-    const bool loaded = painter::Ready() && resources.Load(language, bootLog, LoadHook, &graphicsProgress);
+    const bool loaded = painter::Ready() && resources.Load(language, bootLog, GraphicsHook, &bar);
     bootLog.Write("BOOT: graphics loaded at %" PRIu64 " ms (%" PRIu64 " ms of loading)\n", platform::ProcessMicros() / 1000,
                   (platform::ProcessMicros() - loadStartUs) / 1000);
     if (!loaded) {
         FatalBootFailure(app::BootFailure::GameData, "boot.log, line RESOURCES: FAIL", bootLog);
     }
-    // M4 step 4.3: every sound of the game set (menu, game and the language pack) into RAM, as the original loads them before the first
-    // frame (game.bb:525-611). A failure is logged only.
-    if (audioStarted) {
-        assets::Pack soundPacks[3];
-        const char *const soundPackFiles[3] = {"app0:assets/menu.pak", "app0:assets/game.pak",
-                                               russian ? "app0:assets/ru.pak" : "app0:assets/en.pak"};
-        const std::uint32_t soundPackIds[3] = {0, 1, russian ? 3u : 2u};
-        assets::Pack *soundPackList[3] = {&soundPacks[0], &soundPacks[1], &soundPacks[2]};
-        bool opened = true;
-        for (unsigned i = 0; i < 3 && opened; ++i) {
-            const assets::Status status = soundPacks[i].Open(soundPackFiles[i], soundPackIds[i]);
-            if (status != assets::Status::Ok) {
-                bootLog.Write("AUDIO: FAIL %s: %s\n", soundPackFiles[i], assets::StatusText(status));
-                bootLog.Flush();
-                opened = false;
-            }
+    if (soundsStarted) { // frames go on while the sounds finish
+        while (!soundJob.done.load(std::memory_order_acquire)) {
+            bar.Update();
+            sequence.Frame();
+            platform::SleepMicros(2000);
         }
-        if (opened) {
-            audioEngine->LoadSounds(soundPackList, 3, bootLog, LoadHook, &soundProgress);
-        }
+        soundJob.thread.Join();
     }
-    bootLog.Write("BOOT: sounds loaded at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
+    bootLog.Write("BOOT: sounds loaded at %" PRIu64 " ms (%s)\n", platform::ProcessMicros() / 1000,
+                  soundsStarted ? (soundJob.ok ? "ok" : "FAILED, see the AUDIO lines") : "not loaded");
     sequence.SetProgress(0.97f);
     const std::uint64_t hostStartUs = platform::MonotonicMicros();
     sceneOk = test.Init(resources, bootLog, profile, enter.button) && flow.Init(resources, enter.button, bootLog);

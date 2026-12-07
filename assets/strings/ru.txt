@@ -87,7 +87,6 @@ ui.controls.skip = Пропуск: держать {enter} 1 с или нажат
 intro.skip.2 = Удерживайте {enter} или нажмите ещё 2 раза, чтобы пропустить вступление
 intro.skip.1 = Удерживайте {enter} или нажмите ещё раз, чтобы пропустить вступление
 # M6 step 6.4 (D-151): the same keys as in en.txt, in Russian.
-ui.menu.subtitle = Порт на PS Vita от Davilkus Games
 ui.prompt.scroll = {dpad} Прокрутка
 ui.section.title = Выбор раздела
 ui.section.upper = Первая зона — верхний сектор

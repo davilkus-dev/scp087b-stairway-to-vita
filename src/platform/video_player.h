@@ -54,7 +54,7 @@ class VideoPlayer {
     // this call; the first frame arrives some tens of milliseconds later). False, with the reason logged, if anything fails; the
     // object is closed then. Main thread.
     bool Open(const char *path, Log &log);
-    bool IsOpen() const { return handle_ >= 0; }
+    bool IsOpen() const { return open_; }
 
     // Render thread. True and `frame` filled if a frame newer than the last one is ready.
     bool PollVideo(VideoFrame &frame);
@@ -80,7 +80,8 @@ class VideoPlayer {
     MemoryStats Memory() const;
 
   private:
-    int handle_ = -1;
+    int handle_ = 0; // sceAvPlayerInit's result: a POINTER-valued handle, not a small non-negative number (see video_player.cpp)
+    bool open_ = false;
     bool moduleLoaded_ = false;
 };
 

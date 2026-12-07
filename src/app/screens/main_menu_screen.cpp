@@ -22,7 +22,6 @@ class MainMenuScreen : public ui::Screen {
         layout.titleY = 70;
         layout.listTop = 180;
         page_.SetTitle("ui.menu.title");
-        page_.SetSubtitle("ui.menu.subtitle");
         page_.AddButton("ui.menu.play", [this]() { stack_->Push("section_select"); });
         ui::Item &multiplayer = page_.AddButton("ui.menu.multiplayer", []() {});
         multiplayer.enabled = false; // shown but disabled (D-104, D-119): focusable, so that its hint can say why
@@ -36,7 +35,7 @@ class MainMenuScreen : public ui::Screen {
     }
 
     void Draw(ui::DrawList &out, ui::Context &ctx) override {
-        out.Fill(330, 160, 300, 2, kRule); // under the title and its subtitle
+        out.Fill(330, 160, 300, 2, kRule); // under the title (the "PS Vita port" subtitle was removed by the owner, 2026-12-07)
         page_.Draw(out, ctx);
     }
 

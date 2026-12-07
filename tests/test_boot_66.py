@@ -137,6 +137,30 @@ class TestLayering(unittest.TestCase):
         self.assertIn('SCE_GXM_TEXTURE_FORMAT_YVU420P2_CSC1', text)       # the texture unit converts: ui_2d samples it as RGB
 
 
+class TestFirstVitaTestFixes(unittest.TestCase):
+    def test_avplayer_handle_is_not_tested_for_sign(self):
+        text = (SRC / 'platform/video_player.cpp').read_text()
+        self.assertIn('HandleIsValid', text)
+        self.assertNotRegex(text, r'handle_\s*[<>]=?\s*0')                # the handle is a pointer-valued int
+        header = (SRC / 'platform/video_player.h').read_text()
+        self.assertNotRegex(header, r'handle_\s*[<>]=?\s*0')
+
+    def test_start_is_ignored_during_the_intro(self):
+        text = (SRC / 'game/run.cpp').read_text()
+        self.assertIn('DEVIATION(D-154', text)
+        self.assertLess(text.index('startHit = false;\n        IntroTick(in);'), text.index('startHit = startHit || in.pauseHit;'))
+
+    def test_menu_subtitle_is_gone(self):
+        self.assertNotIn('ui.menu.subtitle', (SRC / 'app/screens/main_menu_screen.cpp').read_text())
+        for lang in ('en', 'ru'):
+            self.assertNotIn('ui.menu.subtitle', (ROOT / f'assets/strings/{lang}.txt').read_text(encoding='utf-8'))
+
+    def test_sounds_load_beside_the_graphics(self):
+        text = (SRC / 'main.cpp').read_text()
+        self.assertIn('soundJob.thread.Start("boot_sounds", 2', text)
+        self.assertNotIn('LoadSounds(soundPackList, 3, bootLog, LoadHook', text)
+
+
 class TestBootFailureTexts(unittest.TestCase):
     def test_dialog_texts_fit_the_system_dialog(self):
         text = (SRC / 'app/boot_checks.cpp').read_text()

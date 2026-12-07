@@ -101,7 +101,6 @@ ui.controls.skip = Skip intro: hold {enter} 1 s or press it 3 times
 intro.skip.2 = Hold {enter} or press it 2 more times to skip the intro
 intro.skip.1 = Hold {enter} or press it once more to skip the intro
 # M6 step 6.4: the real main menu, the section selector, the credits and the manual screen (D-151).
-ui.menu.subtitle = PS Vita port by Davilkus Games
 ui.prompt.scroll = {dpad} Scroll
 ui.section.title = Select section
 ui.section.upper = The First — Upper sector

@@ -103,7 +103,7 @@ system: sce_sys/pic0.png (the original's scplogo, 960x544)
 
 - **Frames while loading.** One thread loads and owns vitaGL, so frames come from the *read pump* (`platform::SetReadPump`, called by
   `FileReader::ReadAt` on the thread that set it, never re-entered) and the loaders' progress hooks, not from a second renderer thread.
-  `Frame()` skips presenting if the last frame is under 8 ms old; it always polls the enter button (an edge, so no press is lost). The
+  `Frame()` skips presenting if the last frame is under 30 ms old (a frame costs a vsync wait); the pump thread reads in 256 KiB requests; the sounds load on a worker thread (core 2) beside the graphics; it always polls the enter button (an edge, so no press is lost). The
   longest gap between frames and every gap over 100 ms are logged.
 - **Video.** `VideoPlayer` (the only `<psp2/avplayer.h>`) plays `app0:assets/video/davilkus_intro.mp4` on the hardware decoder; frames are
   `YVU420P2_CSC1` planar textures whose descriptors point at the decoder's phycont blocks (`VideoSurface`, vitaGL `vglSetupTexture`, zero

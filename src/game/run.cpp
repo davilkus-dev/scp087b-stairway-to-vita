@@ -538,14 +538,18 @@ void Run::Impl::Tick(const GameInput &in) {
     LoopHost host{*this};
     GameContext g = Context();
     ++ticks;
-    startHit = startHit || in.pauseHit;
     s.MouseDown1 = in.interact; // M5 step 5.4: MouseDown(1), read by the events
 
     // 742-801 (M5 step 5.4): the "SCP done" screen and the intro run before the first tick of the run.
     if (introActive) {
+        // DEVIATION(D-154, owner 2026-12-07): a Start (Esc) pressed during the done screen or the intro is IGNORED. Blitz's KeyHit(1)
+        // counts the presses since its last call and the intro never calls it, so the original would pause the run at once after the
+        // intro; the owner finds that confusing ("ignore pause during the intro"). The latch is cleared every intro tick.
+        startHit = false;
         IntroTick(in);
         return;
     }
+    startHit = startHit || in.pauseHit;
     // 4012-4017, 4294-4357 (M5 step 5.4): a blocking loop of an ending started inside UpdateFloors on an earlier tick.
     // The original does nothing else while it runs; when it is over the handler carries on after it, UpdateFloors goes
     // on with the floors after that one and part B, and the rest of the iteration follows.

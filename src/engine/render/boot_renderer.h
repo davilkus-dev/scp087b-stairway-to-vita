@@ -1,11 +1,15 @@
 #pragma once
 
+#include "platform/log.h"
+
 #include <cstddef>
 
 namespace boot_renderer {
 
 // Returns a diagnostic if the packaged program cannot be used.
-const char *Init();
+// M6 step 6.6: with a log, writes how long vglInit took and the size of each of vitaGL's memory pools (the first frame's 2.8 s of the first test
+// is the thing to explain: vitaGL maps every pool for the GPU at init).
+const char *Init(platform::Log *log = nullptr);
 void PresentTriangle(float offsetX);
 void PresentFailure();
 // A loading frame: the background brightens from dark blue with `fraction` (0..1). It only clears and swaps

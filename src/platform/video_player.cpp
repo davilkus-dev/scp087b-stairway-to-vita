@@ -57,6 +57,15 @@ void FreeFrame(void *, void *address) {
     }
 }
 
+// sceAvPlayerInit returns a HANDLE that is a pointer into user memory (0x81xxxxxx on the console: a "negative" int, the first test of
+// this step took it for an error and the video never started, owner's boot.log 2026-12-07). The AvPlayer's own error codes are
+// 0x806Axxxx (SCE_AVPLAYER_ERROR_*). So: 0 and the 0x806A0000..0x806AFFFF range are failures, everything else is a handle. (The
+// functions that take the handle return 0 / a negative error code, or SCE_TRUE / SCE_FALSE: those results are tested as the header says.)
+bool HandleIsValid(int handle) {
+    const std::uint32_t value = static_cast<std::uint32_t>(handle);
+    return value != 0 && (value >> 16) != 0x806A;
+}
+
 } // namespace
 
 VideoPlayer::~VideoPlayer() {
@@ -86,13 +95,15 @@ bool VideoPlayer::Open(const char *path, Log &log) {
     init.basePriority = kPlayerPriority;
     init.numOutputVideoFrameBuffers = kFrameBuffers;
     init.autoStart = SCE_TRUE;
-    handle_ = sceAvPlayerInit(&init);
-    if (handle_ < 0) {
-        log.Write("VIDEO: FAIL sceAvPlayerInit returned 0x%08X\n", static_cast<unsigned>(handle_));
+    const int handle = sceAvPlayerInit(&init);
+    if (!HandleIsValid(handle)) {
+        log.Write("VIDEO: FAIL sceAvPlayerInit returned 0x%08X (0 or an AvPlayer error code)\n", static_cast<unsigned>(handle));
         log.Flush();
-        handle_ = -1;
         return false;
     }
+    handle_ = handle;
+    open_ = true;
+    log.Write("VIDEO: sceAvPlayerInit gave handle 0x%08X\n", static_cast<unsigned>(handle));
     const int added = sceAvPlayerAddSource(handle_, path);
     if (added < 0) {
         log.Write("VIDEO: FAIL sceAvPlayerAddSource(%s) returned 0x%08X\n", path, static_cast<unsigned>(added));
@@ -106,7 +117,7 @@ bool VideoPlayer::Open(const char *path, Log &log) {
 }
 
 bool VideoPlayer::PollVideo(VideoFrame &frame) {
-    if (handle_ < 0) {
+    if (!open_) {
         return false;
     }
     SceAvPlayerFrameInfo info;
@@ -122,7 +133,7 @@ bool VideoPlayer::PollVideo(VideoFrame &frame) {
 }
 
 bool VideoPlayer::PollAudio(AudioBlock &block) {
-    if (handle_ < 0) {
+    if (!open_) {
         return false;
     }
     SceAvPlayerFrameInfo info;
@@ -142,26 +153,27 @@ bool VideoPlayer::PollAudio(AudioBlock &block) {
 }
 
 bool VideoPlayer::Active() const {
-    return handle_ >= 0 && sceAvPlayerIsActive(handle_);
+    return open_ && sceAvPlayerIsActive(handle_);
 }
 
 void VideoPlayer::Pause() {
-    if (handle_ >= 0) {
+    if (open_) {
         sceAvPlayerPause(handle_);
     }
 }
 
 void VideoPlayer::Resume() {
-    if (handle_ >= 0) {
+    if (open_) {
         sceAvPlayerResume(handle_);
     }
 }
 
 void VideoPlayer::Close() {
-    if (handle_ >= 0) {
+    if (open_) {
         sceAvPlayerStop(handle_);
         sceAvPlayerClose(handle_);
-        handle_ = -1;
+        open_ = false;
+        handle_ = 0;
     }
     if (moduleLoaded_) {
         // The module stays loaded: unloading it saves little and the vitaGL sample never does.
