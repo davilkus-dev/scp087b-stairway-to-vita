@@ -1,6 +1,8 @@
 #include "boot_renderer.h"
 #include "shader_binary.h"
 
+#include "platform/runtime.h"
+
 #include <vitaGL.h>
 
 namespace boot_renderer {
@@ -22,9 +24,23 @@ void PresentWithDialog() {
 
 } // namespace
 
-const char *Init() {
-    vglInitExtended(0, kWidth, kHeight, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+const char *Init(platform::Log *log) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    // M6 step 6.6 (D-154): vglInitExtended gives vitaGL ALL free physically contiguous memory (its PHYCONT pool, the third
+    // place after VRAM and RAM for anything vitaGL allocates). The boot's intro video is decoded by the system's player into
+    // physically contiguous blocks of its own (platform/video_player.cpp), so the pool starts EMPTY here (a threshold larger than any
+    // size: the same call as vglInitExtended otherwise, with a 16 MiB RAM threshold and no dialog pool) and ProvidePhycontMemory
+    // gives vitaGL its pool when the video is closed (vitaGL's own provision for "SceAvPlayer used only for an intro video").
+    vglInitWithCustomThreshold(0, kWidth, kHeight, 16 * 1024 * 1024, 0, 0x7FFFFFFF, 0x7FFFFFFF, SCE_GXM_MULTISAMPLE_NONE);
     glViewport(0, 0, kWidth, kHeight);
+    if (log != nullptr) {
+        log->Write("BOOT: vglInit took %lu ms; vitaGL pools (MiB): vram %lu, ram %lu, phycont %lu, dialog %lu\n",
+                   static_cast<unsigned long>((platform::MonotonicMicros() - startUs) / 1000),
+                   static_cast<unsigned long>(vglMemTotal(VGL_MEM_VRAM) >> 20), static_cast<unsigned long>(vglMemTotal(VGL_MEM_RAM) >> 20),
+                   static_cast<unsigned long>(vglMemTotal(VGL_MEM_PHYCONT) >> 20),
+                   static_cast<unsigned long>(vglMemTotal(VGL_MEM_BUDGET) >> 20));
+        log->Flush();
+    }
 
     std::vector<unsigned char> bytes;
     switch (shader_binary::Read(kProgramPath, bytes)) {
@@ -63,6 +79,10 @@ const char *Init() {
     glDisable(GL_DEPTH_TEST);
     glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
     return nullptr;
+}
+
+void ProvidePhycontMemory(std::size_t bytes) {
+    vglPhycontMemLazyInit(bytes);
 }
 
 void PresentTriangle(float offsetX) {

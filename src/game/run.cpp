@@ -538,14 +538,18 @@ void Run::Impl::Tick(const GameInput &in) {
     LoopHost host{*this};
     GameContext g = Context();
     ++ticks;
-    startHit = startHit || in.pauseHit;
     s.MouseDown1 = in.interact; // M5 step 5.4: MouseDown(1), read by the events
 
     // 742-801 (M5 step 5.4): the "SCP done" screen and the intro run before the first tick of the run.
     if (introActive) {
+        // DEVIATION(D-154, owner 2026-12-07): a Start (Esc) pressed during the done screen or the intro is IGNORED. Blitz's KeyHit(1)
+        // counts the presses since its last call and the intro never calls it, so the original would pause the run at once after the
+        // intro; the owner finds that confusing ("ignore pause during the intro"). The latch is cleared every intro tick.
+        startHit = false;
         IntroTick(in);
         return;
     }
+    startHit = startHit || in.pauseHit;
     // 4012-4017, 4294-4357 (M5 step 5.4): a blocking loop of an ending started inside UpdateFloors on an earlier tick.
     // The original does nothing else while it runs; when it is over the handler carries on after it, UpdateFloors goes
     // on with the floors after that one and part B, and the rest of the iteration follows.
@@ -773,8 +777,9 @@ void Run::Impl::IntroTick(const GameInput &in) {
     introPrevHeld = in.quitHeld;
     // M6 step 6.5 (plan 15.5, D-152): the player's skip. Port only, no game.bb line: the original has none. Only once
     // the intro proper runs (the pictures and the voice, `pc` >= 4: not on the done screen, which already waits for the
-    // button) and only if the player has seen it to the end once (the save data's `introSeen`).
-    if (intro.playIntro && intro.pc >= 4 && intro.pc < 99 && core::Save().Progress().introSeen != 0) {
+    // button). Owner, 2026-12-07 (D-154, changing D-152): ALWAYS, also on the very first play; the "seen once" condition (the save data's
+    // `introSeen`) is gone, `introSeen` is still recorded below.
+    if (intro.playIntro && intro.pc >= 4 && intro.pc < 99) {
         if (introSkip.Tick(in.quitHeld)) {
             SkipIntro();
         }

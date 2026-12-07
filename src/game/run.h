@@ -63,7 +63,7 @@ class Run {
     // later). `playIntro` is the condition of line 761 (the player did not ask to skip it, and the start is the first
     // area's upper sector); the done screen is always shown, and waits for the enter button (D-105). While it runs,
     // Tick only advances it (the original's Delays pass on the clock of the ticks) and the run's first tick follows.
-    // The pictures follow SetRussian; the voice is the sound bank's, English until M6's language switch.
+    // The prompts follow SetRussian; the pictures and the voices are those of the loaded language pack (M6 step 6.6, D-154).
     void BeginIntro(bool playIntro);
     bool IntroActive() const;
     void SetRussian(bool russian);

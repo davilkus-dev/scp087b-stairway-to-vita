@@ -16,6 +16,9 @@ until real captures exist. LiveArea text uses margin-left="24"; the logo is inde
 same LEFT_MARGIN so logo and text share one left edge.
 
 Output is opaque 8-bit palette PNG, the format LiveArea expects.
+
+sce_sys/pic0.png (the system's boot image) is NOT made here since M6 step 6.6 (D-154): it is the original's scplogo.png
+and comes from tools/make_boot_image.py.
 """
 from pathlib import Path
 
@@ -128,13 +131,6 @@ def icon():
     return im
 
 
-def pic0():
-    im = stairwell((960, 544))
-    title_block(im, 900, 290, 120, 'EXTENDED EDITION', anchor_x='r')
-    ImageDraw.Draw(im).text((900, 505), 'PS VITA PORT BY DAVILKUS GAMES', font=font(18, bold=False), fill=NOTE, anchor='rs')
-    return im
-
-
 def startup():
     im = stairwell((280, 158))
     title_block(im, 266, 92, 44, 'EXTENDED EDITION', anchor_x='r')
@@ -143,7 +139,6 @@ def startup():
 
 if __name__ == '__main__':
     save(icon(), 'sce_sys/icon0.png')
-    save(pic0(), 'sce_sys/pic0.png')
     save(livearea_background(), 'sce_sys/livearea/contents/bg.png')
     save(startup(), 'sce_sys/livearea/contents/startup.png')
     for lang, subtitle in (('en', 'EXTENDED EDITION'), ('ru', 'РАСШИРЕННОЕ ИЗДАНИЕ')):

@@ -1,6 +1,6 @@
 # Architecture
 
-**Status (M6 step 6.4, D-151 proposed; built, not yet run on the Vita):** the main menu is real (Play opens the section selector, with unreached sections as "???"; the credits and licences scroll; the manual screen points at the LiveArea), see "The main menu screens" below. **Step 6.1 (D-150 accepted)**: the game boots into a placeholder main menu (Play, a disabled
+**Status (M6 step 6.6, D-154 proposed: the boot sequence, the intro video, the language switch and the control hints are built, not yet run on the Vita; see "The boot sequence" below).** Before that, **(M6 step 6.4, D-151 proposed; built, not yet run on the Vita):** the main menu is real (Play opens the section selector, with unreached sections as "???"; the credits and licences scroll; the manual screen points at the LiveArea), see "The main menu screens" below. **Step 6.1 (D-150 accepted)**: the game boots into a placeholder main menu (Play, a disabled
 Multiplayer, Settings, Credits, Manual); Play goes through the loading screen and the intro into the run, and the pause screen's quit, the
 death screen's quit and the end of the credits come back to the menu ([App flow and the menu toolkit](#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)).
 Before that (M5 step 5.1, D-142 accepted; passed on the Vita 2026-12-03) the game booted into its run (upper sector, floor 1):
@@ -84,6 +84,52 @@ with no desktop build (D-110).
 - Logs are buffered. `platform.log` appends a launch header and flushes at startup,
   transitions, the first tick batch after a resume and every five seconds of active
   sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
+
+## The boot sequence (M6 step 6.6, D-154 proposed)
+
+What happens from the tap on Start to the main menu (`src/main.cpp`; the logic is `src/app/boot_sequence.*`, `boot_checks.*`,
+`game_set.*`; the pictures `src/engine/render/boot_screens.*`, `video_surface.*`; the player `src/platform/video_player.*`):
+
+```
+system: sce_sys/pic0.png (the original's scplogo, 960x544)
+ 1  vitaGL (EMPTY phycont pool) -> baked programs -> boot_screens::Init -> PresentLogo      "first frame", same picture as pic0
+ 2  save + clocks -> prerequisite checks (packs, strings, video file, data folder)         failure: system dialog (EN/RU) + exit
+ 3  audio start (saved volumes), simulation thread, enter button
+ 4  BootSequence::Start -> splash 1 (video, sceAvPlayer) -> splash 2 (credits card) -> [loading screen if still loading] -> Done
+    meanwhile (same thread): the MENU set only (menu.pak), RenderTest::InitRenderer, AppFlow::Init; platform::SetReadPump calls
+    BootSequence::Frame after every kernel read request
+ 5  Finish(): video released, vitaGL gets its phycont pool (vglPhycontMemLazyInit), sceneReady -> render loop -> main menu
+
+FIRST PLAY (app/game_set.*): Loading state -> GameSet::Request -> the render thread's poll runs GameSet::RenderStep behind scp.jpg: sounds
+(core 2 worker) beside ResourceSet::LoadGame (game.pak + language pack), then RenderTest::InitGame (scene, run, overlays), then the map.
+The set stays resident; a changed Language setting replaces the language pictures and sounds in place at the next Play.
+```
+
+- **Frames while loading.** One thread loads and owns vitaGL, so frames come from the *read pump* (`platform::SetReadPump`, called by
+  `FileReader::ReadAt` on the thread that set it, never re-entered) and the loaders' progress hooks, not from a second renderer thread.
+  `Frame()` skips presenting if the last frame is under 30 ms old (a frame costs a vsync wait); the pump thread reads in 256 KiB requests; at the first Play the sounds load on a worker thread (core 2) beside the graphics; it always polls the enter button (an edge, so no press is lost). The
+  longest gap between frames and every gap over 100 ms are logged.
+- **Video.** `VideoPlayer` (the only `<psp2/avplayer.h>`) plays `app0:assets/video/davilkus_intro.mp4` on the hardware decoder; frames are
+  `YVU420P2_CSC1` planar textures whose descriptors point at the decoder's phycont blocks (`VideoSurface`, vitaGL `vglSetupTexture`, zero
+  copy, 5 textures); `ui_2d` samples them (no shader of its own). The audio blocks are moved by a feeder thread into
+  `audio::Engine::VideoAudioPush` -> `Mixer::StreamPush` (a lock-free ring read by SoLoud's mixer thread; the Effects gain and the Master
+  volume apply). Close order: `VideoShutdown` (glFinish, textures) -> stop the feeder -> stop the stream -> `VideoPlayer::Close` -> give vitaGL
+  its phycont pool.
+- **Timeline** (`BootSequence`): Video (fade in 0.25 s, plays 6 s, fade out 0.4 s) -> Card (0.5 in, 1.0 hold, 0.5 out; 2 s) -> Loading screen
+  (only while not loaded) -> Done. The enter button skips the splash on screen. Suspend: the hook `appPaused` stops the sequence, the player
+  and the video voice; the clock counts only running time. `BootHooks` carry the pad and the system state so that `app/` includes no `<psp2/...>`.
+- **Checks** (`RunBootChecks`): data folder probe, the four packs (also the byte totals for the loading bar), the string tables, the video file.
+  `FormatBootFailure` texts are compiled in (EN/RU): the string files may be the missing thing.
+- **Game set and language switch.** `app::LanguageIsRussian` (setting + system language) picks the language of the first Play's load. At Play,
+  `AppFlow::TickLoading` asks `GameSet::Request` when the set is not loaded or its language differs; the render thread's poll runs `RenderStep`
+  (`Load` the first time, else):
+  `ResourceSet::SwitchLanguage` (textures of the language pack replaced in place, flagged `NamedTexture::language`) and
+  `Engine::ReloadLanguageSounds` -> `SoundBank::ReloadPack` (entries replaced in place by name, `Mixer::ReplaceSource`, `SoundInfo::pack`).
+- **Control hints.** `AppFlow` counts 300 ticks in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
+  panel (small menu font, symbol column + action column) in the `AppView` (`hints`), draws it with the menu renderer, then saves the flag.
+- **Debug menu** in the main menu opens only once the game set is loaded (its tools need `InitGame`).
+- **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white; the system
+  boot image comes from `tools/make_boot_image.py`.
 
 ## Asset packs (M2 step 7)
 

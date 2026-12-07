@@ -177,6 +177,97 @@ class KeepAliveSource final : public SoLoud::AudioSource {
     MixerShared &shared_;
 };
 
+// --- the PCM stream of the boot video (M6 step 6.6, D-154) --------------------------------------------------------------
+// The video's audio is decoded by the system (sceAvPlayer) and handed over as interleaved 16-bit PCM by a feeder thread; SoLoud
+// resamples it (the stream's own rate, normally 48 kHz, to the mixer's 44.1 kHz) and mixes it like any voice. A single-producer /
+// single-consumer ring of frames: the feeder writes `write_`, the mixer thread reads `read_`; nothing locks. When the ring is
+// empty the voice plays silence (it never ends by itself: the caller stops it).
+constexpr unsigned kStreamRingFrames = 32768; // a power of two: 0.68 s at 48 kHz
+
+class StreamSource final : public SoLoud::AudioSource {
+  public:
+    StreamSource(unsigned rate, unsigned channels)
+        : ring_(new std::int16_t[static_cast<std::size_t>(kStreamRingFrames) * channels]), channels_(channels) {
+        mChannels = channels;
+        mBaseSamplerate = static_cast<float>(rate);
+    }
+    SoLoud::AudioSourceInstance *createInstance() override;
+
+    // The feeder thread.
+    void push(const std::int16_t *in, unsigned frames) {
+        const std::uint32_t w = write_.load(std::memory_order_relaxed);
+        const std::uint32_t r = read_.load(std::memory_order_acquire);
+        const std::uint32_t room = kStreamRingFrames - (w - r);
+        const unsigned n = frames < room ? frames : room;
+        for (unsigned i = 0; i < n; ++i) {
+            std::int16_t *out = ring_.get() + static_cast<std::size_t>((w + i) & (kStreamRingFrames - 1)) * channels_;
+            for (unsigned c = 0; c < channels_; ++c) {
+                out[c] = in[static_cast<std::size_t>(i) * channels_ + c];
+            }
+        }
+        write_.store(w + n, std::memory_order_release);
+        pushed_.fetch_add(frames, std::memory_order_relaxed);
+        dropped_.fetch_add(frames - n, std::memory_order_relaxed);
+        started_.store(true, std::memory_order_relaxed);
+    }
+    // The mixer thread: fills `planes` (planar, `stride` floats per channel) with up to `want` frames; returns how many.
+    unsigned pop(float *planes, unsigned stride, unsigned want) {
+        const std::uint32_t r = read_.load(std::memory_order_relaxed);
+        const std::uint32_t w = write_.load(std::memory_order_acquire);
+        const std::uint32_t have = w - r;
+        const unsigned n = want < have ? want : have;
+        for (unsigned i = 0; i < n; ++i) {
+            const std::int16_t *in = ring_.get() + static_cast<std::size_t>((r + i) & (kStreamRingFrames - 1)) * channels_;
+            for (unsigned c = 0; c < channels_; ++c) {
+                planes[static_cast<std::size_t>(c) * stride + i] = static_cast<float>(in[c]) * kInt16Scale;
+            }
+        }
+        read_.store(r + n, std::memory_order_release);
+        played_.fetch_add(n, std::memory_order_relaxed);
+        if (n < want && started_.load(std::memory_order_relaxed)) {
+            underruns_.fetch_add(1, std::memory_order_relaxed);
+        }
+        return n;
+    }
+    unsigned channels() const { return channels_; }
+    StreamStats stats() const {
+        StreamStats s;
+        s.pushedFrames = pushed_.load(std::memory_order_relaxed);
+        s.playedFrames = played_.load(std::memory_order_relaxed);
+        s.droppedFrames = dropped_.load(std::memory_order_relaxed);
+        s.underruns = underruns_.load(std::memory_order_relaxed);
+        s.queuedFrames = write_.load(std::memory_order_relaxed) - read_.load(std::memory_order_relaxed);
+        return s;
+    }
+
+  private:
+    std::unique_ptr<std::int16_t[]> ring_;
+    unsigned channels_;
+    std::atomic<std::uint32_t> write_{0}, read_{0};
+    std::atomic<std::uint32_t> pushed_{0}, played_{0}, dropped_{0}, underruns_{0};
+    std::atomic<bool> started_{false};
+};
+
+class StreamInstance final : public SoLoud::AudioSourceInstance {
+  public:
+    explicit StreamInstance(StreamSource &source) : source_(source) {}
+    void getAudio(float *buffer, unsigned requested) override {
+        const unsigned channels = source_.channels();
+        const unsigned got = source_.pop(buffer, requested, requested);
+        for (unsigned c = 0; c < channels; ++c) {
+            std::fill(buffer + c * requested + got, buffer + (c + 1) * requested, 0.0f);
+        }
+    }
+    bool hasEnded() override { return false; }
+
+  private:
+    StreamSource &source_;
+};
+
+SoLoud::AudioSourceInstance *StreamSource::createInstance() {
+    return new StreamInstance(*this);
+}
+
 } // namespace
 
 struct Mixer::Impl {
@@ -190,6 +281,10 @@ struct Mixer::Impl {
         SoLoud::WavStream *stream = nullptr; // set for an Ogg source
     };
     std::vector<Source> sources;
+    // M6 step 6.6: the boot video's PCM stream (one at a time) and its voice
+    std::unique_ptr<StreamSource> stream;
+    SoLoud::handle streamVoice = 0;
+    StreamStats lastStreamStats;
 };
 
 Mixer::Mixer() : impl_(new Impl) {}
@@ -253,22 +348,26 @@ void Mixer::Shutdown() {
     d.ready = false;
 }
 
-int Mixer::CreateSource(const SoundData &sound, SourceInfo &info, const char *&error) {
-    Impl &d = *impl_;
+namespace {
+
+// Builds the SoLoud source of one sound (shared by CreateSource and ReplaceSource). `entry.source` is null on failure.
+bool MakeSource(const SoundData &sound, SourceInfo &info, const char *&error, PcmSource *&pcmOut,
+                SoLoud::WavStream *&streamOut, std::unique_ptr<SoLoud::AudioSource> &out) {
     error = nullptr;
-    if (!d.ready || d.sources.size() >= kMaxSources || sound.data == nullptr) {
-        error = "mixer not ready or full";
-        return -1;
+    pcmOut = nullptr;
+    streamOut = nullptr;
+    if (sound.data == nullptr) {
+        error = "no sound data";
+        return false;
     }
-    Impl::Source entry;
     if (sound.pcm) {
         if (sound.channels < 1 || sound.channels > 2 || sound.frames == 0) {
             error = "bad pcm description";
-            return -1;
+            return false;
         }
-        entry.pcm =
+        pcmOut =
             new PcmSource(reinterpret_cast<const std::int16_t *>(sound.data), sound.frames, sound.rate, sound.channels);
-        entry.source.reset(entry.pcm);
+        out.reset(pcmOut);
         info.rate = sound.rate;
         info.channels = sound.channels;
         info.frames = sound.frames;
@@ -279,17 +378,56 @@ int Mixer::CreateSource(const SoundData &sound, SourceInfo &info, const char *&e
                                                       /*aCopy*/ false, /*aTakeOwnership*/ false);
         if (result != 0) {
             error = "SoLoud could not open the Ogg";
-            return -1;
+            return false;
         }
         info.rate = static_cast<std::uint32_t>(stream->mBaseSamplerate);
         info.channels = static_cast<std::uint8_t>(stream->mChannels);
         info.frames = 0;
-        entry.stream = stream.get();
-        entry.source.reset(stream.release());
+        streamOut = stream.get();
+        out.reset(stream.release());
     }
-    entry.source->setInaudibleBehavior(true, false); // a voice at volume 0 keeps playing (FMOD does: game.bb:713, 4057)
+    out->setInaudibleBehavior(true, false); // a voice at volume 0 keeps playing (FMOD does: game.bb:713, 4057)
+    return true;
+}
+
+} // namespace
+
+int Mixer::CreateSource(const SoundData &sound, SourceInfo &info, const char *&error) {
+    Impl &d = *impl_;
+    error = nullptr;
+    if (!d.ready || d.sources.size() >= kMaxSources || sound.data == nullptr) {
+        error = "mixer not ready or full";
+        return -1;
+    }
+    Impl::Source entry;
+    if (!MakeSource(sound, info, error, entry.pcm, entry.stream, entry.source)) {
+        return -1;
+    }
     d.sources.push_back(std::move(entry));
     return static_cast<int>(d.sources.size()) - 1;
+}
+
+bool Mixer::ReplaceSource(int source, const SoundData &sound, bool loop, SourceInfo &info, const char *&error) {
+    Impl &d = *impl_;
+    error = nullptr;
+    if (!d.ready || source < 0 || static_cast<std::size_t>(source) >= d.sources.size()) {
+        error = "no such source";
+        return false;
+    }
+    Impl::Source entry;
+    if (!MakeSource(sound, info, error, entry.pcm, entry.stream, entry.source)) {
+        return false;
+    }
+    if (loop) { // LoopSound belongs to the sample (gxsound.cpp:32-34): the new one keeps it
+        if (entry.pcm != nullptr) {
+            entry.pcm->setLoop();
+        } else {
+            entry.source->setLooping(true);
+        }
+    }
+    // The old source goes here: SoLoud stops every voice of it first (AudioSource's destructor), under its own audio lock.
+    d.sources[static_cast<std::size_t>(source)] = std::move(entry);
+    return true;
 }
 
 Voice Mixer::Play(int source, float volume, float left, float right, bool startPaused) {
@@ -364,6 +502,61 @@ unsigned Mixer::ActiveVoices() {
 
 unsigned Mixer::VoiceCount() {
     return impl_->ready ? impl_->soloud.getVoiceCount() : 0u;
+}
+
+bool Mixer::StreamStart(unsigned rate, unsigned channels, float volume, platform::Log &log) {
+    Impl &d = *impl_;
+    if (!d.ready || channels < 1 || channels > 2 || rate < 8000 || rate > 96000) {
+        log.Write("AUDIO: video stream not started (mixer ready %d, %u channels, %u Hz)\n", d.ready ? 1 : 0, channels, rate);
+        log.Flush();
+        return false;
+    }
+    StreamStop();
+    d.stream.reset(new StreamSource(rate, channels));
+    d.stream->setInaudibleBehavior(true, false);
+    d.streamVoice = d.soloud.play(*d.stream, volume, 0.0f, true);
+    if (d.streamVoice == 0 || !d.soloud.isValidVoiceHandle(d.streamVoice)) {
+        d.streamVoice = 0;
+        d.stream.reset();
+        log.Write("AUDIO: video stream not started (SoLoud gave no voice)\n");
+        log.Flush();
+        return false;
+    }
+    d.soloud.setPanAbsolute(d.streamVoice, 1.0f, 1.0f);
+    d.soloud.setPause(d.streamVoice, false);
+    log.Write("AUDIO: video stream started: %u Hz %u channels, ring %u frames, volume %.2f\n", rate, channels,
+              kStreamRingFrames, static_cast<double>(volume));
+    log.Flush();
+    return true;
+}
+
+void Mixer::StreamPush(const std::int16_t *interleaved, unsigned frames) {
+    if (impl_->stream != nullptr && interleaved != nullptr && frames != 0) {
+        impl_->stream->push(interleaved, frames);
+    }
+}
+
+void Mixer::StreamPause(bool paused) {
+    if (impl_->streamVoice != 0) {
+        impl_->soloud.setPause(impl_->streamVoice, paused);
+    }
+}
+
+void Mixer::StreamStop() {
+    Impl &d = *impl_;
+    if (d.streamVoice != 0) {
+        d.soloud.stop(d.streamVoice);
+        d.streamVoice = 0;
+    }
+    if (d.stream != nullptr) {
+        d.lastStreamStats = d.stream->stats();
+        d.stream.reset();
+    }
+}
+
+StreamStats Mixer::StreamStatistics() const {
+    const Impl &d = *impl_;
+    return d.stream != nullptr ? d.stream->stats() : d.lastStreamStats;
 }
 
 const MixerShared &Mixer::Shared() const {

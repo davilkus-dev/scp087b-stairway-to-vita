@@ -1,0 +1,138 @@
+#pragma once
+
+// The boot sequence (M6 step 6.6, D-154; TODO "Boot sequence", plan 14 and 15): what the player sees from the first game frame to the
+// main menu, while everything the game needs is loaded in the background.
+//
+//   1. the first frame        the boot logo, drawn by main.cpp as soon as vitaGL and the 2D programs are up (boot_screens::PresentLogo);
+//                             the system's boot image (sce_sys/pic0.png) is the same picture
+//   2. prerequisite checks    app/boot_checks.h, with a system dialog and a clean exit on failure (main.cpp)
+//   3. splash 1               the Davilkus Games intro VIDEO, decoded by the console's hardware through sceAvPlayer
+//                             (platform/video_player.h), shown by the engine renderer (video_surface.h); its sound goes through the
+//                             engine's own mixer (audio::Engine::VideoAudioPush), following the Master and Effects volumes
+//   4. splash 2               the credits card: the SCP emblem and "SCP-087-B by Regalis / Extended Edition by JackFastGame /
+//                             SCP Foundation, CC BY-SA 3.0" (EN / RU), faded in and out over about 2 s
+//   5. the loading screen     the original's scp.jpg with its label and a progress bar, ONLY if the loading outlasts the splashes
+//   6. the main menu          (the app flow, app_flow.h)
+//
+// Either splash can be skipped at any time with the system's enter button, also on the very first launch. Both splashes fade in and out.
+//
+// HOW THE FRAMES KEEP COMING WHILE THE PACKS LOAD. The loaders run on the main thread, which also owns vitaGL, so the sequence cannot run
+// beside them on its own thread. Instead main.cpp sets platform::SetReadPump(...): after every kernel request of every read (at most
+// 1 MiB, about 85 ms at the measured 11.8 MB/s) the file reader calls Frame(), which polls the pad and the video, advances the timeline
+// and presents one frame. Between reads the loaders only decode and upload (one entry at a time). The longest time between two presented
+// frames is measured and logged (BOOT: lines); "to be measured on the Vita" is the honest status of the 100 ms goal.
+//
+// SUSPEND / RESUME. Frame() waits while the system has the app paused (the hook), pauses the player and the video's sound, and carries on
+// from the same point on resume: the timeline counts only the time the app runs.
+//
+// Threads: main thread (vitaGL, the loaders, Frame) plus one small FEEDER thread (core 1, idle during the boot) that moves the decoded audio
+// from the player to the mixer every few milliseconds, so that a loader that holds the main thread for longer than a frame does not
+// starve the sound. No Vita header is used here (layering rule 8): the pad and the system state come through BootHooks.
+
+#include "core/string_table.h"
+#include "engine/audio/audio.h"
+#include "platform/log.h"
+#include "platform/thread.h"
+#include "platform/video_player.h"
+
+#include <atomic>
+#include <cstdint>
+
+namespace app {
+
+struct BootHooks {
+    bool (*enterPressed)(void *user) = nullptr;   // true once per press of the enter button (an edge): skips the splash on screen
+    bool (*appPaused)(void *user) = nullptr;      // the system has the app paused (PS button, sleep): the sequence waits
+    bool (*quitRequested)(void *user) = nullptr;  // the system asks the app to quit
+    void (*quit)(void *user) = nullptr;           // saves, flushes and ends the process; does not return
+    void *user = nullptr;
+};
+
+class BootSequence {
+  public:
+    BootSequence(platform::Log &log, audio::Engine *audio, const BootHooks &hooks);
+    ~BootSequence();
+    BootSequence(const BootSequence &) = delete;
+    BootSequence &operator=(const BootSequence &) = delete;
+
+    // Main thread, after boot_screens::Init and loading_screen::Init: loads the credits card's texts, opens the video and its sound and
+    // starts the clock. `russian` is the language of the card. If the video cannot start (a line says why) splash 1 is skipped. Always
+    // true: the sequence has no failure that stops the boot.
+    bool Start(bool russian);
+
+    // Main thread. One step: asks the hooks (quit, pause, enter), advances the timeline by the time that really passed and presents a
+    // frame (unless one was presented less than a few milliseconds ago). Called by the read pump while loading and by Finish().
+    void Frame();
+
+    // The loaders tell how far they are, 0..1 of everything that has to load (shown as the loading screen's bar).
+    void SetProgress(float fraction);
+    // The loading is complete. From now on the sequence only has to run its timeline out.
+    void LoadingDone();
+    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video and gives vitaGL
+    // its physically contiguous pool. Call after LoadingDone().
+    void Finish();
+    bool Done() const { return phase_ == Phase::Done; }
+
+    // What the sequence measured, for the log of main.cpp.
+    std::uint32_t FramesPresented() const { return framesPresented_; }
+    std::uint32_t LongestGapMs() const { return static_cast<std::uint32_t>(maxGapUs_ / 1000); }
+
+  private:
+    enum class Phase : std::uint8_t { Video, Card, Loading, Done };
+
+    void Step(bool force);
+    void HandlePause();
+    void PollVideo();
+    void PresentCurrent();
+    void EnterPhase(Phase next, const char *why);
+    void ReleaseVideo();
+    void SampleMemory(std::uint64_t now);
+    void LogSummary();
+    static void FeederEntry(void *self);
+    void FeederMain();
+    const char *PhaseName() const;
+
+    platform::Log &log_;
+    audio::Engine *audio_;
+    BootHooks hooks_;
+    bool russian_ = false;
+    core::StringTable strings_[2];
+    bool stringsReady_ = false;
+
+    Phase phase_ = Phase::Video;
+    bool started_ = false;
+    bool loadingDone_ = false;
+    float progress_ = 0.0f;
+    bool skip_ = false; // the enter button was pressed during this step
+
+    // the clock of the sequence: only the time the app runs
+    std::uint64_t lastStepUs_ = 0, lastPresentUs_ = 0;
+    std::uint64_t phaseUs_ = 0;  // time in the current phase
+    std::uint64_t startedUs_ = 0; // ProcessMicros() at Start, for the log
+    // splash 1
+    platform::VideoPlayer player_;
+    bool videoOpen_ = false;
+    bool videoFirstFrame_ = false;
+    bool videoEnding_ = false;
+    std::uint64_t videoUs_ = 0;  // time since the first frame
+    std::uint64_t endingUs_ = 0; // time since the video finished
+    std::uint32_t videoFrames_ = 0;
+    bool audioStreamOn_ = false;
+    platform::Thread feeder_;
+    std::atomic<bool> feederStop_{false};
+    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0};
+    // splash 2
+    bool cardSkipping_ = false;
+    std::uint64_t cardSkipUs_ = 0;
+    // measurements
+    std::uint32_t framesPresented_ = 0;
+    std::uint64_t maxGapUs_ = 0;
+    unsigned gapLogs_ = 0;
+    bool phycontProvided_ = false;
+    std::uint64_t nextMemoryUs_ = 0;
+    bool memoryValid_ = false;
+    std::uint32_t minUser_ = ~0u, minCdram_ = ~0u, minPhycont_ = ~0u;
+    std::uint64_t loadingScreenUs_ = 0;
+};
+
+} // namespace app

@@ -1394,22 +1394,47 @@ void RenderTest::Impl::PublishRunHud() {
 RenderTest::RenderTest() : impl_(std::make_unique<Impl>()) {}
 RenderTest::~RenderTest() = default;
 
-bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
-                      platform::EnterButton enterButton) {
+bool RenderTest::InitRenderer(platform::Log &log, platform::ClockProfile profile) {
     Impl &d = *impl_;
     d.log = &log;
-    d.resources = &resources;
     const render::ProfileSettings settings = render::SettingsFor(profile);
     d.appliedProfile.store(static_cast<int>(profile), std::memory_order_relaxed);
     d.reconfigProfile.store(static_cast<int>(profile), std::memory_order_relaxed);
-    bool ok = true;
     if (!d.renderer.Init(settings.msaaSamples, settings.vsyncInterval, log)) {
         log.Write("RENDER_TEST: FAIL the scene renderer did not initialise\n");
         log.Flush();
         return false;
     }
+    if (!d.renderer.CreateBlurImage()) {
+        log.Write("RENDER_TEST: FAIL the blur image could not be created\n");
+        log.Flush();
+        return false;
+    }
+    rendererReady_ = true;
+    log.Write("RENDER_TEST: renderer ready profile=%s msaa=%d vsync_interval=%d (M6 step 6.6: the menus draw through it; the game's world is built at the first Play)\n",
+              platform::ClockProfileName(profile), d.renderer.Samples(), d.renderer.VsyncInterval());
+    log.Flush();
+    return true;
+}
+
+bool RenderTest::Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+                      platform::EnterButton enterButton) {
+    return InitRenderer(log, profile) && InitGame(resources, log, profile, enterButton);
+}
+
+bool RenderTest::InitGame(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+                          platform::EnterButton enterButton) {
+    Impl &d = *impl_;
+    d.log = &log;
+    d.resources = &resources;
+    if (!rendererReady_) {
+        log.Write("RENDER_TEST: FAIL InitGame before InitRenderer\n");
+        log.Flush();
+        return false;
+    }
+    bool ok = true;
     d.BuildScene(ok);
-    if (!ok || !d.renderer.CreateBlurImage() || !d.overlay.Init(resources, enterButton, log)) {
+    if (!ok || !d.overlay.Init(resources, enterButton, log)) {
         log.Flush();
         return false;
     }
@@ -1982,7 +2007,7 @@ void RenderTest::Impl::FollowProfileSwitch() {
 
 void RenderTest::Frame() {
     Impl &d = *impl_;
-    if (!ready_) {
+    if (!rendererReady_) {
         return;
     }
     char line[LogQueue::kLineBytes];

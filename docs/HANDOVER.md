@@ -73,6 +73,7 @@ Test `DAVG00091`.
 | M5 | 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor events, 5.4 set pieces/endings/intro (D-142-D-145) | passed, done 2026-12-04; the whole solo game runs from the intro to both endings |
 | **M6** | plan §22 "M6 worker steps": wave 1 = 6.1 app flow + UI toolkit, 6.2 save data; wave 2 = 6.3 debug menu (D-146), 6.4 main menu and sections, 6.5 settings and pause; wave 3 = 6.6 language switch + boot sequence | **waves 1 and 2 passed and merged** (2026-12-05/06: PR 55 save data D-149, PR 56 app flow + toolkit D-150, PR 59 main menu D-151, PR 60 settings + pause D-152, PR 61 debug menu D-153); wave 3 (6.6) next; all steps critical |
 
+- **M6 step 6.6 (D-154, Proposed) is on its branch/PR, built but never run on the Vita:** the owner's test decides (boot image, first frame, the video with sound, skipping, the card, loading, the language switch with the Russian voice, the control hints, `BOOT:` timings).
 - Merged untested (PENDING_REVIEW): floor-0 walker fix (PR 34), sound-page fix (PR 39), CI and agent docs (D-147).
 - Not tested on the Vita: the Battery saver profile (press Start in the debug scene to switch; the Mode is saved in the save data since
   M6 step 6.2; expect `333/222/111/111` with `verified=yes` at start and every resume) and the other PENDING_REVIEW rows.

@@ -1,10 +1,15 @@
 #include "app/app_flow.h"
+#include "app/boot_checks.h"
+#include "app/boot_sequence.h"
+#include "app/language.h"
+#include "app/game_set.h"
 #include "core/fixed_tick.h"
 #include "core/save_data.h"
 #include "debug/render_test.h"
 #include "engine/assets/pack.h"
 #include "engine/audio/audio.h"
 #include "engine/render/boot_renderer.h"
+#include "engine/render/boot_screens.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
@@ -12,11 +17,14 @@
 #include "game/game_input.h"
 #include "game/save_notice.h"
 #include "platform/clock_profile.h"
+#include "platform/file_reader.h"
+#include "platform/memory_info.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
 #include "platform/save_data.h"
 #include "platform/stick.h"
 #include "platform/system_settings.h"
+#include "platform/thread.h"
 #include "platform/touch.h"
 
 #include <psp2/ctrl.h>
@@ -277,22 +285,53 @@ int RunSimulation(SceSize, void *args) {
     }
 }
 
-// Presents a loading frame between uploads (render/resource_set.h). While the system has
-// the app paused it waits instead of swapping.
-struct LoadingProgress {
-    Simulation *simulation;
+// M6 step 6.6 (D-154): what the boot sequence's hooks and the loaders' progress hooks need from this file.
+struct BootContext {
+    Simulation *simulation = nullptr;
+    platform::SaveData *save = nullptr;
+    platform::Log *log = nullptr;
+    app::BootSequence *sequence = nullptr;
+    platform::EnterButton enter = platform::EnterButton::Cross;
+    bool primed = false;
+    bool enterWasHeld = false;
 };
 
-void LoadingFrame(void *user, float fraction) {
-    auto &simulation = *static_cast<LoadingProgress *>(user)->simulation;
-    while (simulation.activity.load() == Activity::Paused) {
-        sceKernelDelayThread(kIdlePollUs);
-    }
-    if (loading_screen::Active()) {
-        loading_screen::Present(fraction); // scp.jpg and the thin bar (M3 step 3.5)
-    } else {
-        boot_renderer::PresentProgress(fraction);
-    }
+// The enter button as an edge (Cross or Circle by the system's setting): true once per press. A button that is already held when the
+// first call is made is not a press.
+bool BootEnterPressed(void *user) {
+    auto &ctx = *static_cast<BootContext *>(user);
+    const platform::PadState pad = platform::ReadPad();
+    const std::uint32_t bit = ctx.enter == platform::EnterButton::Circle ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS;
+    const bool held = (pad.buttons & bit) != 0;
+    const bool pressed = ctx.primed && held && !ctx.enterWasHeld;
+    ctx.enterWasHeld = held;
+    ctx.primed = true;
+    return pressed;
+}
+bool BootAppPaused(void *user) {
+    return static_cast<BootContext *>(user)->simulation->activity.load() == Activity::Paused;
+}
+bool BootQuitRequested(void *user) {
+    return static_cast<BootContext *>(user)->simulation->activity.load() == Activity::Quit;
+}
+[[noreturn]] void BootQuit(void *user) {
+    auto &ctx = *static_cast<BootContext *>(user);
+    ctx.log->Write("BOOT: the system asked the app to quit during the boot\n");
+    ctx.log->Flush();
+    core::Save().Commit();
+    ctx.save->Flush();
+    platform::ExitApp();
+}
+void BootPump(void *user) { // platform::SetReadPump: a frame of the boot between two kernel requests of a read
+    static_cast<BootContext *>(user)->sequence->Frame();
+}
+
+[[noreturn]] void FatalBootFailure(app::BootFailure failure, const char *detail, platform::Log &log) {
+    app::ShowBootFailure(failure, detail, log);
+    log.Write("BOOT: the game stops: a prerequisite is missing (see the lines above)\n");
+    log.Flush();
+    core::Save().Commit();
+    platform::ExitApp();
 }
 
 } // namespace
@@ -300,7 +339,7 @@ void LoadingFrame(void *user, float fraction) {
 int main() {
     platform::Log bootLog("boot.log");
     platform::Log platformLog("platform.log", platform::Log::Mode::AppendRotating);
-    bootLog.Write("Game boot: initialising vitaGL.\n");
+    bootLog.Write("BOOT: main() entered %" PRIu64 " ms after the process was created\n", platform::ProcessMicros() / 1000);
     bootLog.Flush();
 
     const int renderAffinity = sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_0);
@@ -308,9 +347,30 @@ int main() {
         bootLog.Write("Could not pin the renderer to core 0: %d\n", renderAffinity);
         bootLog.Flush();
     }
-    // --- M6 step 6.2 (save data): settings and progress are loaded before the first clock change, because the Mode
-    // setting chooses the clock profile (it replaces the M1 clock-profile test file). A damaged save is told to the player once,
-    // right after the renderer starts (below).
+
+    // --- 1. THE FIRST FRAME (M6 step 6.6, D-154): vitaGL, the baked programs, one picture. Nothing heavy comes before it. The system showed
+    // sce_sys/pic0.png until now; the logo drawn here is the same picture. A missing program or picture is a failed prerequisite: a
+    // system dialog and a clean exit (boot_checks.h), never a black screen.
+    const char *error = boot_renderer::Init(&bootLog);
+    if (error != nullptr) {
+        bootLog.Write("%s\n", error);
+        bootLog.Flush();
+        FatalBootFailure(app::BootFailure::Shaders, error, bootLog);
+    }
+    bootLog.Write("BOOT: vitaGL ready at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
+    if (!shader_registry::Load(bootLog)) {
+        FatalBootFailure(app::BootFailure::Shaders, "boot.log, line SHADERS", bootLog);
+    }
+    if (!boot_screens::Init(bootLog)) {
+        FatalBootFailure(app::BootFailure::GameData, "boot.log, line BOOT: FAIL", bootLog);
+    }
+    boot_screens::PresentLogo();
+    bootLog.Write("BOOT: first frame submitted at %" PRIu64 " ms after the process was created (target: under 1000 ms)\n",
+                  platform::ProcessMicros() / 1000);
+    bootLog.Flush();
+
+    // --- 2. the save and the clocks (M6 step 6.2): the Mode setting chooses the clock profile, so the save is read first. A damaged save is
+    // told to the player after the checks below.
     platform::SaveData saveData;
     const core::LoadResult saveLoad = saveData.Load();
     bootLog.Write("SAVE: load outcome=%s slot=%d seq=%u (details: save.log)\n",
@@ -320,30 +380,35 @@ int main() {
                   saveLoad.slot, static_cast<unsigned>(saveLoad.sequence));
     bootLog.Flush();
     const auto profile = platform::ClockProfileForPowerMode(core::Save().Settings().powerMode, platformLog);
-    // --- end of the save data block
     platform::ApplyClockProfileWithRetry(profile, "startup", platformLog);
+    bootLog.Write("BOOT: save and clocks done at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
 
-    const char *error = boot_renderer::Init();
-    if (error != nullptr) {
-        bootLog.Write("%s\n", error);
-        bootLog.Flush();
+    // --- 3. the prerequisite checks (boot_checks.h): game data, the data folder; the shaders were checked above
+    const bool systemRussian = platform::SystemLanguageIsRussian();
+    const bool russian = app::LanguageIsRussian(core::Save().Settings().language, systemRussian);
+    const app::BootCheckResult checks = app::RunBootChecks(bootLog);
+    if (checks.failure != app::BootFailure::None) {
+        FatalBootFailure(checks.failure, checks.detail, bootLog);
     }
-
-    // M6 step 6.2: the damaged-save notice (no valid slot): one system dialog, then the boot goes on with the defaults.
-    if (error == nullptr && saveLoad.outcome == core::LoadOutcome::Damaged) {
+    if (saveLoad.outcome == core::LoadOutcome::Damaged) { // the one notice that does not stop the boot (D-149)
         game::ShowDamagedSaveNotice(bootLog);
     }
+    bootLog.Write("BOOT: checks done at %" PRIu64 " ms; language %s (setting %u, system %s)\n", platform::ProcessMicros() / 1000,
+                  russian ? "ru" : "en", static_cast<unsigned>(core::Save().Settings().language),
+                  systemRussian ? "ru" : "not ru");
 
-    // M3 step 3.1: load and check the baked game shaders. The result is only logged: a failure never stops the
-    // boot, so the game still runs and the owner can read the log.
-    const bool shadersOk = error == nullptr && shader_registry::Load(bootLog);
-
-    // M4 step 4.3: SoLoud and the audio control thread (core 2). A failure is logged and the game boots without sound;
-    // the sound page then says why.
+    // M4 step 4.3: SoLoud and the audio control thread (core 2). A failure is logged and the game boots without sound. The saved volumes
+    // are in force from here on, so the intro video already follows them (Master, and Effects for the video).
     std::unique_ptr<audio::Engine> audioEngine(new audio::Engine);
     const bool audioStarted = audioEngine->Start(bootLog);
+    if (audioStarted) {
+        const core::SaveSettings &volumes = core::Save().Settings();
+        audioEngine->SetMasterVolume(static_cast<float>(volumes.volMaster) / 100.0f);
+        audioEngine->SetGroupVolume(audio::SoundGroup::Music, static_cast<float>(volumes.volMusic) / 100.0f);
+        audioEngine->SetGroupVolume(audio::SoundGroup::Effects, static_cast<float>(volumes.volEffects) / 100.0f);
+    }
 
-    Simulation simulation{profile, error == nullptr, platformLog};
+    Simulation simulation{profile, true, platformLog};
     simulation.audio = audioStarted ? audioEngine.get() : nullptr;
     Simulation *arg = &simulation;
     // Same thread priority and stack size as the VitaSDK power sample, on user core 1. It starts before the
@@ -368,56 +433,85 @@ int main() {
                   enter.fromSystem ? "read from the system" : "default: the query failed", enter.status);
     bootLog.Flush();
 
-    // --- M3 step 3.3 debug: load the whole English game set into GPU memory, then build the test scene ---------------
-    render::ResourceSet resources;
+    // --- 4. THE BOOT SEQUENCE (app/boot_sequence.h): splash 1 (the video), splash 2 (the credits card) and, only if the loading outlasts
+    // them, the loading screen; the packs load meanwhile and the read pump presents the frames.
+    // M6 step 6.6 (D-154, plan 14 "fast menu, full preload on Play"): the boot loads the MENU set only (menu.pak: the menu fonts, the credits
+    // card's emblem). The game set (game.pak, the language pack, the sounds, the host's game part) loads at the first Play behind the
+    // loading screen (app/game_set.h) and then stays resident.
+    render::ResourceSet menuResources; // menu.pak
+    render::ResourceSet gameResources; // game.pak + the language pack, empty until the first Play
     debug::RenderTest test;
     test.SetAudio(audioStarted ? audioEngine.get() : nullptr);
-    app::AppFlow flow(test); // M6 step 6.1: the app's states and the menu; Init below, after the host's
+    app::AppFlow flow(test); // M6 step 6.1: the app's states and the menu; Init below, after the host's renderer
     flow.SetAudio(audioStarted ? audioEngine.get() : nullptr); // M6 step 6.5: the Master / Music / Effects rows
-    bool sceneOk = false;
-    if (error == nullptr) {
-        LoadingProgress progress{&simulation};
-        if (shadersOk && loading_screen::Init(render::Language::English, bootLog)) {
-            loading_screen::Present(0.0f); // game.bb:379-387: scp.jpg first, then the loading
-        }
-        const bool loaded = shadersOk && painter::Ready() &&
-                            resources.Load(render::Language::English, bootLog, LoadingFrame, &progress);
-        // M4 step 4.3: every sound of the English game set (menu, game and en packs) into RAM, as the original loads
-        // them before the first frame (game.bb:525-611); the loading screen stays up. A failure is logged only.
-        if (loaded && audioStarted) {
-            assets::Pack soundPacks[3];
-            const char *const soundPackFiles[3] = {"app0:assets/menu.pak", "app0:assets/game.pak",
-                                                   "app0:assets/en.pak"};
-            assets::Pack *soundPackList[3] = {&soundPacks[0], &soundPacks[1], &soundPacks[2]};
-            bool opened = true;
-            for (unsigned i = 0; i < 3 && opened; ++i) {
-                const assets::Status status = soundPacks[i].Open(soundPackFiles[i], i); // pack ids 0 menu, 1 game, 2 en
-                if (status != assets::Status::Ok) {
-                    bootLog.Write("AUDIO: FAIL %s: %s\n", soundPackFiles[i], assets::StatusText(status));
-                    bootLog.Flush();
-                    opened = false;
-                }
-            }
-            if (opened) {
-                audioEngine->LoadSounds(soundPackList, 3, bootLog, LoadingFrame, &progress);
-            }
-        }
-        loading_screen::Shutdown(); // game.bb:387 FreeImage
-        sceneOk = loaded && test.Init(resources, bootLog, profile, enter.button) &&
-                  flow.Init(resources, enter.button, bootLog);
-        if (sceneOk) {
-            simulation.enterButton = enter.button;
-            simulation.scene = &test;
-            simulation.flow = &flow;
-            simulation.sceneReady.store(true, std::memory_order_release);
-        } else {
-            bootLog.Write(
-                "RENDER_TEST: the test scene is not shown (shaders ok=%d, painter ready=%d, load ok=%d); the game "
-                "keeps running on a red screen.\n",
-                shadersOk ? 1 : 0, painter::Ready() ? 1 : 0, resources.Loaded() ? 1 : 0);
-            bootLog.Flush();
-        }
+    app::GameSet gameSet;
+    flow.SetGameSet(&gameSet);
+    const render::Language language = russian ? render::Language::Russian : render::Language::English;
+
+    BootContext context;
+    context.simulation = &simulation;
+    context.save = &saveData;
+    context.log = &bootLog;
+    context.enter = enter.button;
+    app::BootHooks hooks;
+    hooks.enterPressed = &BootEnterPressed;
+    hooks.appPaused = &BootAppPaused;
+    hooks.quitRequested = &BootQuitRequested;
+    hooks.quit = &BootQuit;
+    hooks.user = &context;
+    app::BootSequence sequence(bootLog, audioStarted ? audioEngine.get() : nullptr, hooks);
+    context.sequence = &sequence;
+
+    // The loading screen's pictures (scp.jpg, its label and the bar) stay resident: the first Play draws them (game_set.h).
+    if (loading_screen::Init(language, bootLog)) {
+        bootLog.Write("BOOT: loading screen ready\n");
     }
+    sequence.Start(russian);
+    platform::SetReadPump(&BootPump, &context);
+
+    const std::uint64_t loadStartUs = platform::ProcessMicros();
+    const bool loaded = painter::Ready() && menuResources.LoadMenu(bootLog, nullptr, nullptr);
+    bootLog.Write("BOOT: menu set loaded at %" PRIu64 " ms (%" PRIu64 " ms of loading)\n", platform::ProcessMicros() / 1000,
+                  (platform::ProcessMicros() - loadStartUs) / 1000);
+    if (!loaded) {
+        FatalBootFailure(app::BootFailure::GameData, "boot.log, line RESOURCES: FAIL", bootLog);
+    }
+    sequence.SetProgress(0.9f);
+    const std::uint64_t hostStartUs = platform::MonotonicMicros();
+    const bool sceneOk = test.InitRenderer(bootLog, profile) && flow.Init(menuResources, enter.button, bootLog);
+    bootLog.Write("BOOT: the renderer and the app flow initialised in %" PRIu64 " ms\n", (platform::MonotonicMicros() - hostStartUs) / 1000);
+    bootLog.Flush();
+    if (!sceneOk) {
+        FatalBootFailure(app::BootFailure::GameData, "boot.log, line RENDER_TEST or APP: FAIL", bootLog);
+    }
+    {
+        app::GameSet::Dependencies deps;
+        deps.resources = &gameResources;
+        deps.audio = audioStarted ? audioEngine.get() : nullptr;
+        deps.host = &test;
+        deps.log = &bootLog;
+        deps.enter = enter.button;
+        deps.profile = profile;
+        deps.appPaused = &BootAppPaused;
+        deps.user = &context;
+        gameSet.Init(deps);
+    }
+    sequence.LoadingDone();
+    sequence.Finish(); // the splashes run out (or were skipped); the video is released
+    platform::SetReadPump(nullptr, nullptr);
+    boot_screens::Shutdown();
+    {
+        const platform::FreeMemory free = platform::QueryFreeMemory();
+        bootLog.Write("BOOT: the main menu is next, at %" PRIu64 " ms after the process was created; free memory now: user %u MiB, cdram %u MiB, "
+                      "phycont %u MiB\n",
+                      platform::ProcessMicros() / 1000, static_cast<unsigned>(free.user >> 20), static_cast<unsigned>(free.cdram >> 20),
+                      static_cast<unsigned>(free.phycont >> 20));
+        bootLog.Flush();
+    }
+    simulation.enterButton = enter.button;
+    simulation.scene = &test;
+    simulation.flow = &flow;
+    simulation.sceneReady.store(true, std::memory_order_release);
 
     bool firstFrame = true;
     for (;;) {
@@ -429,13 +523,11 @@ int main() {
             boot_renderer::PresentFailure();
             break;
         case Activity::Active: {
-            if (!sceneOk) {
-                boot_renderer::PresentFailure();
-                break;
-            }
             test.Frame();
             if (firstFrame) {
                 bootLog.Write("RENDER_TEST: first frame submitted.\n");
+                bootLog.Write("BOOT: first frame of the app flow (the main menu) submitted at %" PRIu64 " ms after the process was created\n",
+                              platform::ProcessMicros() / 1000);
                 bootLog.Flush();
                 firstFrame = false;
             }

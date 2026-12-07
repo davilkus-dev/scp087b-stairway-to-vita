@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, textures
+from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, port_images, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -14,6 +14,8 @@ DEFAULT_OUT = ROOT / 'build/assets'
 
 def _texture_job(item, report):
     """Picklable job for ``textures.convert_file``: every distinct use of one source image."""
+    if item.path in port_images.PORT_IMAGES:   # M6 step 6.6: made for the port, not loaded by game.bb
+        return str(item.source), item.path, [('port', 0, None)]
     found = report['uses'].get(item.original)
     if not found:
         raise ValueError(f'{item.original}: shipped image, but game.bb and the loaded models '
@@ -161,9 +163,12 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                 for e in converted[(name, it.path)]:
                     packed.append((e['path'], pack.TYPE_TEXTURE, e['data'], len(data),
                                    e['width'], e['height']))
-                    wheres = sorted({u.where for u in report['uses'][it.original]
-                                     if u.kind == e['kind'] and
-                                     (e['kind'] == 'image' or u.flags == e['flags'])})
+                    if it.path in port_images.PORT_IMAGES:
+                        wheres = [port_images.PORT_IMAGES[it.path].what]
+                    else:
+                        wheres = sorted({u.where for u in report['uses'][it.original]
+                                         if u.kind == e['kind'] and
+                                         (e['kind'] == 'image' or u.flags == e['flags'])})
                     meta[e['path']] = (it, digest, {
                         'kind': e['kind'], 'width': e['width'], 'height': e['height'],
                         'format': textures.FORMAT_NAMES[e['format']], 'mips': e['mips'],

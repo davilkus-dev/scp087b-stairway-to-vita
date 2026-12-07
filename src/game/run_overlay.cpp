@@ -31,9 +31,6 @@ RunOverlay::~RunOverlay() {
 }
 
 void RunOverlay::Shutdown() {
-    for (render::Texture &tex : introRu_) {
-        render::DestroyTexture(tex);
-    }
     ruLoaded_ = false;
 }
 
@@ -68,26 +65,15 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
                   logo_ == nullptr ? "gfx/scplogo.png.img" : "gfx/scp.jpg.img");
         ok = false;
     }
-    // The Russian side: the intro pictures of ru.pak and the Russian prompt. If ru.pak or ru.txt cannot be read the
-    // Russian intro is simply not available (the chord says so); the English one is complete (D-106; no second
-    // backend).
+    // M6 step 6.6 (D-154): the intro pictures above are the ones of the language pack that is loaded (en.pak or ru.pak, replaced in place
+    // when the language changes, ResourceSet::SwitchLanguage); only the prompt's text follows the run's language flag. Before this step
+    // the Russian pictures were loaded here a second time.
     ruLoaded_ = assets::LoadStringTable("app0:assets/strings/ru.txt", stringsRu_, log);
-    for (int i = 0; i < 5 && ruLoaded_; ++i) {
-        const char *error = nullptr;
-        if (!render::LoadLanguageTexture(render::Language::Russian, kIntroNames[i], introRu_[i], error)) {
-            log.Write("GAME: the Russian intro picture %s is not available: %s\n", kIntroNames[i],
-                      error != nullptr ? error : "?");
-            ruLoaded_ = false;
-        }
-    }
     if (ruLoaded_) {
         stringsRu_.SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle
                                                                                : core::kSymbolCross);
-    } else {
-        Shutdown();
     }
-    log.Write("GAME: run overlay pictures %s, Russian intro %s\n", ok ? "ok" : "FAIL",
-              ruLoaded_ ? "ok" : "not available");
+    log.Write("GAME: run overlay pictures %s, Russian prompts %s\n", ok ? "ok" : "FAIL", ruLoaded_ ? "ok" : "not available");
     return ok;
 }
 
@@ -132,7 +118,7 @@ void RunOverlay::DrawScreen(const RunHud &h) const {
     }
     case ScreenKind::Intro: { // 769, 781: introimg(i)
         const int i = sc.image < 5 ? sc.image : 4;
-        centred(h.russian && ruLoaded_ ? &introRu_[i] : intro_[i]);
+        centred(intro_[i]);
         break;
     }
     default:

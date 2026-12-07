@@ -48,6 +48,15 @@ constexpr std::uint32_t kLateGapUs = 35000; // 1.5 buffers
 
 using Voice = std::uint32_t; // SoLoud's voice handle; 0 = none
 
+// M6 step 6.6 (D-154): what the PCM stream of the boot video counted since it started.
+struct StreamStats {
+    std::uint32_t pushedFrames = 0;  // frames the feeder handed over
+    std::uint32_t playedFrames = 0;  // frames the mixer took
+    std::uint32_t droppedFrames = 0; // frames that did not fit (the ring was full)
+    std::uint32_t underruns = 0;     // mixer buffers that found the ring empty after the stream had begun
+    std::uint32_t queuedFrames = 0;  // waiting in the ring now
+};
+
 class Mixer {
   public:
     Mixer();
@@ -63,6 +72,11 @@ class Mixer {
 
     // Main thread, at load. Returns the source number (0..), or -1 with `error` set.
     int CreateSource(const SoundData &sound, SourceInfo &info, const char *&error);
+    // M6 step 6.6 (D-154, the language switch): puts a new sound in the place of source `source`, so that every number the game
+    // holds (SoundId, source) stays valid. Every voice of the old source stops. Only while nothing of it matters (the loading screen
+    // of the next Play): the caller guarantees that no command of the game is in flight. `loop` re-applies LoopSound. False with
+    // `error` set; the old source stays then.
+    bool ReplaceSource(int source, const SoundData &sound, bool loop, SourceInfo &info, const char *&error);
 
     // Audio control thread. Play starts the voice with the given gains (volume x left, volume x right per channel);
     // `startPaused` leaves it paused (the engine is paused). Returns 0 if SoLoud has no voice or the stream cannot
@@ -78,6 +92,16 @@ class Mixer {
     void SetGlobalVolume(float volume);
     unsigned ActiveVoices();
     unsigned VoiceCount();
+
+    // --- M6 step 6.6 (D-154): the PCM stream of the boot video (sceAvPlayer's decoded audio), through the same SoLoud mixer as every
+    // other sound (one audio output, D-015). One stream at a time. StreamStart / Pause / Stop: main thread; StreamPush: ONE other
+    // thread (the feeder), lock-free; the mixer thread reads. `volume` is the voice's own gain (the Effects setting; the master
+    // volume is SoLoud's global one).
+    bool StreamStart(unsigned rate, unsigned channels, float volume, platform::Log &log);
+    void StreamPush(const std::int16_t *interleaved, unsigned frames);
+    void StreamPause(bool paused);
+    void StreamStop();
+    StreamStats StreamStatistics() const;
 
     const MixerShared &Shared() const;
 

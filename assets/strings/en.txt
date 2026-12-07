@@ -101,7 +101,6 @@ ui.controls.skip = Skip intro: hold {enter} 1 s or press it 3 times
 intro.skip.2 = Hold {enter} or press it 2 more times to skip the intro
 intro.skip.1 = Hold {enter} or press it once more to skip the intro
 # M6 step 6.4: the real main menu, the section selector, the credits and the manual screen (D-151).
-ui.menu.subtitle = PS Vita port by Davilkus Games
 ui.prompt.scroll = {dpad} Scroll
 ui.section.title = Select section
 ui.section.upper = The First — Upper sector
@@ -138,3 +137,19 @@ ui.credits.p.legal1 = This is an unofficial, non-commercial fan project. It is n
 ui.credits.p.legal2 = "PlayStation" and "PS Vita" are trademarks or registered trademarks of Sony Interactive Entertainment Inc.
 ui.credits.p.legal3 = All original game content belongs to its respective authors.
 ui.manual.text = The manual of this game is the system e-manual. To read it, press the PS button to open the LiveArea of this game and choose the Manual button. It has the health and safety notices, the controls, how to play, the credits and the licences.
+# M6 step 6.6 (D-154): the credits card of the boot sequence (splash 2), drawn with the menu font under the SCP emblem. The owner accepted
+# this wording: "SCP-087-B by Regalis · Extended Edition by JackFastGame · SCP Foundation, CC BY-SA 3.0".
+ui.boot.credit.1 = SCP-087-B by Regalis
+ui.boot.credit.2 = Extended Edition by JackFastGame
+ui.boot.credit.3 = SCP Foundation, CC BY-SA 3.0
+# M6 step 6.6 (D-154): the first-run control hints: a symbol column and an action word per row (owner, 2026-12-07: small, top left).
+ui.hints.sym.move = {stick} {dpad}
+ui.hints.act.move = Move
+ui.hints.sym.look = {stick}
+ui.hints.act.look = Look (right stick)
+ui.hints.sym.sprint = {l}
+ui.hints.act.sprint = Sprint (L3 on PS TV)
+ui.hints.sym.interact = {r} {cross}
+ui.hints.act.interact = Interact
+ui.hints.sym.pause = {start}
+ui.hints.act.pause = Pause

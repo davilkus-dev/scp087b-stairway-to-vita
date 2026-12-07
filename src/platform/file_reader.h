@@ -16,6 +16,15 @@
 
 namespace platform {
 
+// M6 step 6.6 (D-154): the boot's render loop keeps presenting frames while the packs load. The loader runs on the main thread,
+// which also owns vitaGL, so the way to keep frames flowing is to let the thread that loads call the frame function: after every
+// kernel request of every read (at most 1 MiB, about 85 ms at the measured 11.8 MB/s) FileReader::ReadAt calls the pump, if one is
+// set for the CALLING thread. Reads on other threads (the save writer, the audio control thread) never call it, and a pump that
+// itself reads a file is not called again (no re-entry). Plain function pointer, no allocation. Set from the main thread, before
+// the loads start; clear it (nullptr) when the boot's loading is over.
+using ReadPump = void (*)(void *user);
+void SetReadPump(ReadPump pump, void *user);
+
 class FileReader {
   public:
     // Bytes asked from the kernel per sceIoRead call. A multiple of 4096: pack entries start on

@@ -1388,3 +1388,12 @@ gpu_measured= cpu= read_ms= upload_ms= total_ms= read_MBps=` per type, `RESOURCE
    original Ogg bytes, renamed only (D-121, plan §12.2). Done in step 3, see "Audio".
 8. Fonts: TTF to bitmap atlas plus metrics at the sizes the game uses (D-103). Done in step 6, see
    "Fonts".
+
+## Pictures made for the port, the boot image and the intro video (M6 step 6.6, D-154)
+
+- `menu.pak` gains `gfx/scp_emblem.png.img`: 128 x 128, opaque DXT1, one level, 8,208 bytes (entry type texture, flag 0x8000 like every 2D image).
+  `tools/assets/port_images.py` draws it, white on black, from the owner's `tools/art_sources/scp_foundation_emblem.svg` (the plan adds the item
+  to the menu pack, the cache key hashes the SVG, the manifest `uses` line says "port: credits card emblem ..."). Tests: `tests/test_boot_66.py`.
+- `sce_sys/pic0.png` (system boot image): `tools/make_boot_image.py`, 960 x 544, 8-bit palette, scplogo scaled to 960 x 540 on black.
+- `assets/video/davilkus_intro.mp4` is packaged as is (`app0:assets/video/`, not in a pack: the system's player reads the file). H.264 Main@3.1
+  960x544 24 fps + AAC-LC 48 kHz stereo, 6.0 s, 553 KB, BT.709 tags (`tools/video/encode_intro.sh`).

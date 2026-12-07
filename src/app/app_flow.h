@@ -25,6 +25,7 @@
 // restart's, a second or so, on this thread).
 
 #include "app/app_state.h"
+#include "app/game_set.h"
 #include "debug/render_test.h"
 #include "debug/test_input.h"
 #include "engine/render/resource_set.h"
@@ -49,9 +50,13 @@ class AppFlow {
     // Main thread, before Init: the engine audio that the Master, Music and Effects volumes go to (M6 step 6.5, D-152).
     // Null: SoLoud did not start, the rows then change nothing.
     void SetAudio(audio::Engine *engine);
+    // Main thread, before Init (M6 step 6.6, D-154): the game set (game_set.h). The flow asks it, in the Loading state of Play, to load the game
+    // set at the first Play and to replace its language when the setting changed since; the render thread's poll carries the request out.
+    void SetGameSet(GameSet *gameSet);
 
-    // Main thread, once, after the host's Init succeeded and before the simulation thread ticks the flow: the menu
-    // fonts, the string tables, the registered screens (screen_registry.h), the layer hook of the host; then Boot ->
+    // Main thread, once, after the host's InitRenderer succeeded (M6 step 6.6: the game's own part, InitGame, comes at the first Play) and
+    // before the simulation thread ticks the flow: the menu
+    // fonts (from `resources`, the MENU set), the string tables, the registered screens (screen_registry.h), the layer hook of the host; then Boot ->
     // MainMenu. False (a line says why) if something is missing: the caller shows its failure screen (no fallback).
     bool Init(const render::ResourceSet &resources, platform::EnterButton enterButton, platform::Log &log);
 

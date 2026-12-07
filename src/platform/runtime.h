@@ -5,6 +5,12 @@
 namespace platform {
 
 std::uint64_t MonotonicMicros();
+// Microseconds since the process was created (sceKernelGetProcessTimeWide): the clock of the boot timings (M6 step 6.6,
+// "BOOT:" lines of boot.log), so that "time to the first frame" counts from the start of main().
+std::uint64_t ProcessMicros();
+// Ends the process cleanly (sceKernelExitProcess(0)): the way out of a failed prerequisite check and of a quit during the
+// boot. The caller has flushed its logs and the save data.
+[[noreturn]] void ExitApp();
 void WaitForEvents(std::uint32_t micros);
 void KeepScreenAwake();
 

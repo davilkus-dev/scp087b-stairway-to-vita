@@ -78,6 +78,19 @@ class Engine {
     void Shutdown();
     bool Running() const { return running_.load(std::memory_order_acquire); }
 
+    // --- M6 step 6.6 (D-154)
+    // The language switch: replaces the sounds of the language pack (list position kLanguagePackIndex of LoadSounds: en.pak or
+    // ru.pak) with those of `languagePack`, in place (sound_bank.h ReloadPack). Call only while the game plays nothing (the loading
+    // screen of Play): not from the audio thread, and with no game command of those sounds in flight.
+    bool ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user);
+    // The audio of the boot video: sceAvPlayer's decoded PCM (platform/video_player.h) played through this engine's mixer, as one more
+    // voice (D-015: no second audio output). It follows the Master volume (SoLoud's global gain) and the EFFECTS group gain (the video
+    // is a sound effect, not a music track). Start, Pause, Stop: main thread; Push: the one feeder thread, between Start and Stop.
+    bool VideoAudioStart(unsigned rate, unsigned channels, platform::Log &log);
+    void VideoAudioPush(const std::int16_t *interleaved, unsigned frames) { mixer_.StreamPush(interleaved, frames); }
+    void VideoAudioPause(bool paused) { mixer_.StreamPause(paused); }
+    void VideoAudioStop(platform::Log &log);
+
     // --- Blitz commands: the simulation thread only
     // -------------------------------------------------------------------- bbaudio.cpp:13-25, 105-109: the file is a
     // pack entry name (`<normalised path>.2d` / `.3d`, D-128). 0 if absent.

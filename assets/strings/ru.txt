@@ -87,7 +87,6 @@ ui.controls.skip = Пропуск: держать {enter} 1 с или нажат
 intro.skip.2 = Удерживайте {enter} или нажмите ещё 2 раза, чтобы пропустить вступление
 intro.skip.1 = Удерживайте {enter} или нажмите ещё раз, чтобы пропустить вступление
 # M6 step 6.4 (D-151): the same keys as in en.txt, in Russian.
-ui.menu.subtitle = Порт на PS Vita от Davilkus Games
 ui.prompt.scroll = {dpad} Прокрутка
 ui.section.title = Выбор раздела
 ui.section.upper = Первая зона — верхний сектор
@@ -124,3 +123,18 @@ ui.credits.p.legal1 = Это неофициальный некоммерческ
 ui.credits.p.legal2 = «PlayStation» и «PS Vita» являются товарными знаками или зарегистрированными товарными знаками Sony Interactive Entertainment Inc.
 ui.credits.p.legal3 = Весь оригинальный игровой контент принадлежит его авторам.
 ui.manual.text = Руководство к игре — это системное электронное руководство. Чтобы его прочитать, нажмите кнопку PS, чтобы открыть LiveArea этой игры, и выберите кнопку «Руководство». В нём есть предупреждения о здоровье и безопасности, управление, описание игры, авторы и лицензии.
+# M6 step 6.6 (D-154): the same keys as in en.txt, in Russian (the translation is the worker's; the owner's wording is the English line).
+ui.boot.credit.1 = SCP-087-B — Regalis
+ui.boot.credit.2 = Расширенное издание — JackFastGame
+ui.boot.credit.3 = SCP Foundation, CC BY-SA 3.0
+# M6 step 6.6 (D-154): the same keys as in en.txt, in Russian.
+ui.hints.sym.move = {stick} {dpad}
+ui.hints.act.move = Движение
+ui.hints.sym.look = {stick}
+ui.hints.act.look = Обзор (правый стик)
+ui.hints.sym.sprint = {l}
+ui.hints.act.sprint = Бег (L3 на PS TV)
+ui.hints.sym.interact = {r} {cross}
+ui.hints.act.interact = Действие
+ui.hints.sym.pause = {start}
+ui.hints.act.pause = Пауза

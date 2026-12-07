@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import fonts, mesh, paths, sounds, uses
+from . import fonts, mesh, paths, port_images, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -115,6 +115,10 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
     port_font_uses = fonts.port_font_uses()
     for key, (source, _what) in sorted(fonts.PORT_FONTS.items()):
         items.append(Item('menu', key, source, key, False))
+    # Pictures of the port itself (M6 step 6.6, D-154): the credits card's emblem, drawn from the owner's SVG in tools/art_sources/. They
+    # belong to the menu set; `original` is the source file (a path in this repository).
+    for key, spec in sorted(port_images.PORT_IMAGES.items()):
+        items.append(Item('menu', key, port_images.ROOT / spec.source, spec.source, False))
     # Overlay files whose English counterpart is not shipped are not shipped either.
     overlay_unused = sorted(r for r, _ in overlay_files.values())
     items.sort(key=lambda it: (paths.PACK_ORDER[it.pack], it.path))

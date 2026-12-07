@@ -19,6 +19,34 @@ bool EndsWith(const char *text, std::size_t length, const char *suffix) {
     return length >= n && std::memcmp(text + length - n, suffix, n) == 0;
 }
 
+// What a bank entry needs from its stored bytes: the mixer's description of the sound and the source channel count. `blob` is the
+// whole stored entry and must outlive the mixer source (the mixer does not copy it).
+bool Describe(const assets::Entry &e, const std::uint8_t *blob, bool is3d, SoundData &data, std::uint8_t &sourceChannels,
+              const char *&error) {
+    error = nullptr;
+    if (e.type == kEntryPcm) {
+        PcmHeader header;
+        if (const char *problem = ParsePcmEntry(blob, e.dataSize, e.meta0, e.meta1, header)) {
+            error = problem;
+            return false;
+        }
+        data.pcm = true;
+        data.data = blob + kPcmHeaderBytes; // 16-byte header: the samples are 2-byte aligned
+        data.bytes = e.dataSize - static_cast<std::uint32_t>(kPcmHeaderBytes);
+        data.frames = header.frames;
+        data.rate = header.rate;
+        data.channels = header.channels;
+        sourceChannels = static_cast<std::uint8_t>(header.sourceChannels);
+    } else {
+        data.pcm = false;
+        data.data = blob;
+        data.bytes = e.dataSize;
+        data.forceMono = is3d; // D-128: a stereo 3D Ogg is mixed to mono while it plays; a mono one is unchanged
+        sourceChannels = 0;
+    }
+    return true;
+}
+
 } // namespace
 
 bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixer, platform::Log &log,
@@ -82,28 +110,20 @@ bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixe
             std::memcpy(info.name, name, nameView.length + 1);
             info.is3d = is3d;
             info.group = GroupOfSoundName(name);
+            info.pack = static_cast<std::uint8_t>(p);
             info.ramBytes = e->dataSize;
             SoundData data;
-            if (e->type == kEntryPcm) {
-                PcmHeader header;
-                if (const char *error = ParsePcmEntry(blob.get(), e->dataSize, e->meta0, e->meta1, header)) {
-                    return fail(name, error);
-                }
-                data.pcm = true;
-                data.data = blob.get() + kPcmHeaderBytes; // 16-byte header: the samples are 2-byte aligned
-                data.bytes = e->dataSize - static_cast<std::uint32_t>(kPcmHeaderBytes);
-                data.frames = header.frames;
-                data.rate = header.rate;
-                data.channels = header.channels;
+            std::uint8_t sourceChannels = 0;
+            const char *describeError = nullptr;
+            if (!Describe(*e, blob.get(), is3d, data, sourceChannels, describeError)) {
+                return fail(name, describeError != nullptr ? describeError : "bad entry");
+            }
+            if (data.pcm) {
                 info.pcm = true;
-                info.sourceChannels = static_cast<std::uint8_t>(header.sourceChannels);
+                info.sourceChannels = sourceChannels;
                 stats_.pcm++;
                 stats_.pcmBytes += e->dataSize;
             } else {
-                data.data = blob.get();
-                data.bytes = e->dataSize;
-                data.forceMono =
-                    is3d; // D-128: a stereo 3D Ogg is mixed to mono while it plays; a mono one is unchanged
                 stats_.ogg++;
                 stats_.oggBytes += e->dataSize;
             }
@@ -148,6 +168,112 @@ bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixe
               stats_.sounds, stats_.sounds2d, stats_.sounds3d, stats_.pcm,
               static_cast<double>(stats_.pcmBytes) / 1048576.0, stats_.ogg,
               static_cast<double>(stats_.oggBytes) / 1048576.0, stats_.readMicros / 1000, stats_.totalMicros / 1000);
+    log.Flush();
+    return true;
+}
+
+bool SoundBank::ReloadPack(assets::Pack &pack, unsigned packIndex, Mixer &mixer, platform::Log &log, ProgressHook hook,
+                           void *hookUser) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    const auto fail = [&](const char *name, const char *reason) {
+        log.Write("AUDIO: FAIL language reload %s: %s\n", name, reason);
+        log.Flush();
+        return false;
+    };
+    // --- first the names: the new pack must hold exactly the entries the bank has for that position
+    int slotOf[kMaxSounds];
+    unsigned entries = 0;
+    std::uint64_t totalBytes = 0;
+    bool taken[kMaxSounds] = {};
+    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
+        const assets::Entry *e = pack.At(i);
+        if (e->type != kEntryPcm && e->type != kEntryOgg) {
+            continue;
+        }
+        const assets::Name nameView = pack.PathOf(*e);
+        char name[sizeof(SoundInfo::name)];
+        if (nameView.length == 0 || nameView.length >= sizeof(name) || entries >= kMaxSounds) {
+            return fail("(entry)", "name too long or too many sounds");
+        }
+        std::memcpy(name, nameView.data, nameView.length);
+        name[nameView.length] = '\0';
+        int found = -1;
+        for (unsigned k = 0; k < count_; ++k) {
+            if (sounds_[k].pack == packIndex && !taken[k] && std::strcmp(sounds_[k].name, name) == 0) {
+                found = static_cast<int>(k);
+                break;
+            }
+        }
+        if (found < 0) {
+            return fail(name, "no sound of that name in the language set that is loaded");
+        }
+        taken[found] = true;
+        slotOf[entries++] = found;
+        totalBytes += e->dataSize;
+    }
+    unsigned have = 0;
+    for (unsigned k = 0; k < count_; ++k) {
+        have += sounds_[k].pack == packIndex ? 1u : 0u;
+    }
+    if (have != entries) {
+        return fail("(pack)", "the two language packs do not hold the same sounds");
+    }
+
+    // --- then the sounds, one at a time
+    std::uint64_t doneBytes = 0, readMicros = 0;
+    unsigned replaced = 0, pcm = 0, ogg = 0;
+    unsigned entryNo = 0;
+    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
+        const assets::Entry *e = pack.At(i);
+        if (e->type != kEntryPcm && e->type != kEntryOgg) {
+            continue;
+        }
+        SoundInfo &info = sounds_[slotOf[entryNo++]];
+        std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[e->dataSize]);
+        if (!blob) {
+            return fail(info.name, "out of memory");
+        }
+        const std::uint64_t readStart = platform::MonotonicMicros();
+        const assets::Status status = pack.Read(i, blob.get(), e->dataSize);
+        readMicros += platform::MonotonicMicros() - readStart;
+        if (status != assets::Status::Ok) {
+            return fail(info.name, assets::StatusText(status));
+        }
+        SoundData data;
+        std::uint8_t sourceChannels = 0;
+        const char *error = nullptr;
+        if (!Describe(*e, blob.get(), info.is3d, data, sourceChannels, error)) {
+            return fail(info.name, error != nullptr ? error : "bad entry");
+        }
+        SourceInfo sourceInfo;
+        if (!mixer.ReplaceSource(info.source, data, info.loop, sourceInfo, error)) {
+            return fail(info.name, error != nullptr ? error : "the mixer refused the sound");
+        }
+        // The old source is gone (ReplaceSource destroyed it), so its bytes can go with the move below.
+        info.pcm = data.pcm;
+        info.rate = sourceInfo.rate;
+        info.frames = sourceInfo.frames;
+        info.ramBytes = e->dataSize;
+        if (data.pcm) {
+            info.sourceChannels = sourceChannels;
+            info.playChannels = sourceInfo.channels;
+            ++pcm;
+        } else {
+            info.sourceChannels = sourceInfo.channels;
+            info.playChannels = data.forceMono ? 1 : sourceInfo.channels;
+            ++ogg;
+        }
+        blobs_[&info - sounds_] = std::move(blob);
+        ++replaced;
+        doneBytes += e->dataSize;
+        if (hook != nullptr) {
+            hook(hookUser, static_cast<float>(doneBytes) / static_cast<float>(totalBytes != 0 ? totalBytes : 1));
+        }
+    }
+    log.Write("AUDIO: language reload: %u sounds replaced in place (pcm %u, ogg %u, %.2f MiB) read=%" PRIu64 " ms total=%" PRIu64
+              " ms\n",
+              replaced, pcm, ogg, static_cast<double>(doneBytes) / 1048576.0, readMicros / 1000,
+              (platform::MonotonicMicros() - startUs) / 1000);
     log.Flush();
     return true;
 }
