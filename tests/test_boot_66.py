@@ -101,7 +101,7 @@ class TestStrings(unittest.TestCase):
 
 class TestLayering(unittest.TestCase):
     NEW = ['app/boot_checks.cpp', 'app/boot_checks.h', 'app/boot_sequence.cpp', 'app/boot_sequence.h', 'app/language.h',
-           'app/language_switch.cpp', 'app/language_switch.h', 'engine/render/boot_screens.cpp', 'engine/render/video_surface.cpp',
+           'app/game_set.cpp', 'app/game_set.h', 'engine/render/boot_screens.cpp', 'engine/render/video_surface.cpp',
            'platform/video_player.cpp', 'platform/data_folder.cpp']
 
     def test_vita_headers_only_in_platform(self):
@@ -156,9 +156,34 @@ class TestFirstVitaTestFixes(unittest.TestCase):
             self.assertNotIn('ui.menu.subtitle', (ROOT / f'assets/strings/{lang}.txt').read_text(encoding='utf-8'))
 
     def test_sounds_load_beside_the_graphics(self):
-        text = (SRC / 'main.cpp').read_text()
-        self.assertIn('soundJob.thread.Start("boot_sounds", 2', text)
-        self.assertNotIn('LoadSounds(soundPackList, 3, bootLog, LoadHook', text)
+        text = (SRC / 'app/game_set.cpp').read_text()
+        self.assertIn('soundThread_.Start("game_sounds", 2', text)
+        self.assertIn('LoadSounds(list, 3', text)
+
+
+class TestMenuSetAtBoot(unittest.TestCase):
+    """Owner, 2026-12-07 (plan 14, "fast menu, full preload on Play"): the boot loads the menu set only; the game set loads at the first Play."""
+
+    def test_boot_loads_only_menu_pak(self):
+        main = (SRC / 'main.cpp').read_text()
+        self.assertIn('menuResources.LoadMenu(', main)
+        self.assertNotIn('LoadGame(', main)
+        self.assertNotIn('LoadSounds(', main)
+        self.assertNotIn('test.Init(', main)                      # the host's game part (scene, run, overlays) is built at Play
+        self.assertIn('test.InitRenderer(', main)
+
+    def test_game_set_loads_at_play(self):
+        game_set = (SRC / 'app/game_set.cpp').read_text()
+        for needle in ('LoadGame(', 'InitGame(', 'LoadSounds(', 'SwitchLanguage(', 'ReloadLanguageSounds('):
+            self.assertIn(needle, game_set)
+        flow = (SRC / 'app/app_flow.cpp').read_text()
+        self.assertIn('gameSet->Request(Russian())', flow)
+        self.assertIn('gameSet->Loaded()', flow)                  # the debug menu opens in the main menu only once the set is loaded
+
+    def test_loading_screen_has_its_own_pictures(self):
+        text = (SRC / 'app/app_draw.cpp').read_text()
+        self.assertIn('LoadGameTexture', text)
+        self.assertNotIn('resources.Find', text)
 
 
 class TestBootFailureTexts(unittest.TestCase):

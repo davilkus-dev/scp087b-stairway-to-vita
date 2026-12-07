@@ -62,10 +62,10 @@ set(GAME_SOURCES
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
-  # M6 step 6.6 (D-154): the boot sequence, its checks and the language switch of the game assets
+  # M6 step 6.6 (D-154): the boot sequence, its checks and the game set (loaded at the first Play, language switch)
   src/app/boot_checks.cpp
   src/app/boot_sequence.cpp
-  src/app/language_switch.cpp
+  src/app/game_set.cpp
   src/app/screen_registry.cpp
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp

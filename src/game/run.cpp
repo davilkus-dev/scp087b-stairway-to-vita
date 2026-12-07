@@ -777,8 +777,9 @@ void Run::Impl::IntroTick(const GameInput &in) {
     introPrevHeld = in.quitHeld;
     // M6 step 6.5 (plan 15.5, D-152): the player's skip. Port only, no game.bb line: the original has none. Only once
     // the intro proper runs (the pictures and the voice, `pc` >= 4: not on the done screen, which already waits for the
-    // button) and only if the player has seen it to the end once (the save data's `introSeen`).
-    if (intro.playIntro && intro.pc >= 4 && intro.pc < 99 && core::Save().Progress().introSeen != 0) {
+    // button). Owner, 2026-12-07 (D-154, changing D-152): ALWAYS, also on the very first play; the "seen once" condition (the save data's
+    // `introSeen`) is gone, `introSeen` is still recorded below.
+    if (intro.playIntro && intro.pc >= 4 && intro.pc < 99) {
         if (introSkip.Tick(in.quitHeld)) {
             SkipIntro();
         }

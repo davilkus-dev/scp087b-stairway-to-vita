@@ -22,22 +22,13 @@ namespace app {
 
 enum class BootFailure : std::uint8_t { None, Shaders, GameData, DataFolder };
 
-struct BootNeeds {
-    // What the loading has to read, so that the loading screen's bar is a real fraction (bytes of pack entries). `language` is the pack
-    // of the language the boot loads.
-    std::uint64_t graphicsBytes = 0; // textures, meshes and fonts of menu, game and the language pack
-    std::uint64_t soundBytes = 0;    // pcm and ogg entries of the same three packs
-};
-
 struct BootCheckResult {
     BootFailure failure = BootFailure::None;
     char detail[128] = {}; // the file or the step that failed, for the dialog and the log
-    BootNeeds needs;
 };
 
-// Runs the game data and the data folder checks (the shaders are the caller's). `russian` picks the language pack whose sizes go in
-// `needs`. Logs one "BOOT: check ..." line per check. Main thread.
-BootCheckResult RunBootChecks(bool russian, platform::Log &log);
+// Runs the game data and the data folder checks (the shaders are the caller's). Logs one "BOOT: check ..." line per check. Main thread.
+BootCheckResult RunBootChecks(platform::Log &log);
 
 // Shows the notice for `failure` in the system's message dialog (the console's language: Russian or English) and presents frames
 // until the player has pressed OK. Main thread, vitaGL initialised. The caller then exits (platform::ExitApp).

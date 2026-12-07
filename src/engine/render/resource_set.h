@@ -86,7 +86,12 @@ class ResourceSet {
     ResourceSet &operator=(const ResourceSet &) = delete;
 
     // Logs everything to `log`. `hook` may be null.
-    bool Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser);
+    // M6 step 6.6 (D-154, plan 14 "fast menu, full preload on Play"): the set is loaded in two separate objects. LoadMenu reads ONLY menu.pak
+    // (the menu fonts, the credits card's emblem: what the menus and the boot draw with). LoadGame reads game.pak and the pack of `language`
+    // (every texture, mesh and font of the game, the language pictures); Play does that, behind the loading screen, and the set then stays
+    // resident. `Load` (all three packs in one object) is gone.
+    bool LoadMenu(platform::Log &log, ProgressHook hook, void *hookUser);
+    bool LoadGame(Language language, platform::Log &log, ProgressHook hook, void *hookUser);
     // Deletes every GL object and frees the RAM copies. Safe to call twice.
     void Unload();
     bool Loaded() const { return loaded_; }
@@ -114,6 +119,7 @@ class ResourceSet {
     std::uint64_t TotalMicros() const { return totalMicros_; }
 
   private:
+    bool LoadPacks(bool game, Language language, platform::Log &log, ProgressHook hook, void *hookUser);
     std::vector<NamedTexture> textures_;
     std::vector<NamedMesh> meshes_;
     std::vector<NamedFont> fonts_;

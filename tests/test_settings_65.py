@@ -219,13 +219,15 @@ class IntroSkipAgainstTheIntroLoop(unittest.TestCase):
         # the debug skip of step 5.4 ends the same state
         self.assertIn('d.intro.pc = 99;', run)
 
-    def test_the_skip_is_only_offered_once_the_intro_proper_runs_and_was_seen(self):
+    def test_the_skip_is_offered_whenever_the_intro_proper_runs(self):
+        # Owner, 2026-12-07 (D-154 changes D-152): always skippable, also on the very first play: no introSeen condition any more
         run = read('src/game/run.cpp')
-        cond = re.search(r'if \((intro\.playIntro .*?introSeen != 0)\) \{', run)
+        cond = re.search(r'if \((intro\.playIntro [^{]*?)\) \{\n\s+if \(introSkip\.Tick', run)
         self.assertIsNotNone(cond)
         self.assertIn('intro.pc >= 4', cond.group(1))
         self.assertIn('intro.pc < 99', cond.group(1))
-        self.assertIn('core::Save().Progress().introSeen != 0', cond.group(1))
+        self.assertNotIn('introSeen', cond.group(1))
+        self.assertIn('core::Save().MarkIntroSeen();', run)                 # still recorded
 
 
 @unittest.skipIf(CXX is None, 'no host C++ compiler')

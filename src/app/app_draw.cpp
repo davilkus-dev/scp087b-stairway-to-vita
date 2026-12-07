@@ -17,14 +17,18 @@ constexpr const char *kLabelKey = "loading.creating";
 
 } // namespace
 
-bool AppDraw::Init(const render::ResourceSet &resources, const core::StringTable &english,
-                   const core::StringTable &russian, platform::Log &log) {
-    logo_ = resources.FindTexture(kLogoName);
-    hud_ = resources.FindFont(kFontName);
+AppDraw::~AppDraw() {
+    render::DestroyTexture(logo_);
+    render::DestroyFont(hud_);
+}
+
+bool AppDraw::Init(const core::StringTable &english, const core::StringTable &russian, platform::Log &log) {
     strings_[0] = &english;
     strings_[1] = &russian;
-    if (logo_ == nullptr || hud_ == nullptr) {
-        log.Write("APP: FAIL the loading screen needs %s and %s from the loaded set\n", kLogoName, kFontName);
+    const char *error = nullptr;
+    if (!render::LoadGameTexture(kLogoName, logo_, error) || !render::LoadGameFont(kFontName, hud_, error)) {
+        log.Write("APP: FAIL the loading screen needs %s and %s from game.pak: %s\n", kLogoName, kFontName,
+                  error != nullptr ? error : "?");
         log.Flush();
         return false;
     }
@@ -37,21 +41,21 @@ bool AppDraw::Init(const render::ResourceSet &resources, const core::StringTable
 }
 
 void AppDraw::DrawLoading(float fraction, bool russian) const {
-    if (logo_ == nullptr || hud_ == nullptr) {
+    if (!logo_.Valid() || !hud_.Valid()) {
         return;
     }
     const float f = fraction < 0.0f ? 0.0f : (fraction > 1.0f ? 1.0f : fraction);
     draw2d::Reset();
     draw2d::Begin2d();
-    const draw2d::Point at = draw2d::CentredImage(logo_->width, logo_->height);
-    draw2d::DrawImage(*logo_, at.x, at.y);
-    draw2d::SetFont(hud_);
+    const draw2d::Point at = draw2d::CentredImage(logo_.width, logo_.height);
+    draw2d::DrawImage(logo_, at.x, at.y);
+    draw2d::SetFont(&hud_);
     draw2d::Color(255, 255, 255);
     draw2d::Text(draw2d::GraphicsWidth() / 2, draw2d::GraphicsHeight() / 2 + kLabelOffsetY,
                  strings_[russian ? 1 : 0]->Get(kLabelKey), true, true);
     draw2d::Color(kBarGrey, kBarGrey, kBarGrey);
     draw2d::Rect(at.x, draw2d::kGraphicsHeight - kBarBottomMargin,
-                 static_cast<int>(static_cast<float>(logo_->width) * f), kBarHeight, true);
+                 static_cast<int>(static_cast<float>(logo_.width) * f), kBarHeight, true);
 }
 
 } // namespace app

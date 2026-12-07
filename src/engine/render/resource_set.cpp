@@ -312,7 +312,15 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
     return true;
 }
 
-bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
+bool ResourceSet::LoadMenu(platform::Log &log, ProgressHook hook, void *hookUser) {
+    return LoadPacks(false, Language::English, log, hook, hookUser);
+}
+
+bool ResourceSet::LoadGame(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
+    return LoadPacks(true, language, log, hook, hookUser);
+}
+
+bool ResourceSet::LoadPacks(bool game, Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
     Unload();
     language_ = language;
     const std::uint64_t startUs = platform::MonotonicMicros();
@@ -333,7 +341,10 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
         assets::Pack pack;
     };
     PackSlot packs[3] = {{"menu.pak", kMenuPackId, {}}, {"game.pak", kGamePackId, {}}, {languagePack, languageId, {}}};
-    for (PackSlot &slot : packs) {
+    PackSlot *first = game ? &packs[1] : &packs[0]; // the menu set: menu.pak; the game set: game.pak and the language pack
+    PackSlot *end = game ? &packs[3] : &packs[1];
+    for (PackSlot *slotPtr = first; slotPtr != end; ++slotPtr) {
+        PackSlot &slot = *slotPtr;
         char path[48];
         std::snprintf(path, sizeof(path), "app0:assets/%s", slot.file);
         const assets::Status status = slot.pack.Open(path, slot.id);
@@ -347,7 +358,8 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
     // --- Size the one read buffer from the largest entry of the three types -------------------------
     std::uint64_t totalBytes = 0;
     std::uint32_t largest = 0;
-    for (const PackSlot &slot : packs) {
+    for (const PackSlot *slotPtr = first; slotPtr != end; ++slotPtr) {
+        const PackSlot &slot = *slotPtr;
         for (std::uint32_t i = 0; i < slot.pack.EntryCount(); ++i) {
             const assets::Entry *e = slot.pack.At(i);
             if (e->type == kEntryTexture || e->type == kEntryMesh || e->type == kEntryFont) {
@@ -374,7 +386,8 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
         TypeStats &stats = stats_[t];
         const MemorySnapshot before = TakeMemorySnapshot();
         const std::uint64_t passStartUs = platform::MonotonicMicros();
-        for (PackSlot &slot : packs) {
+        for (PackSlot *slotPtr = first; slotPtr != end; ++slotPtr) {
+            PackSlot &slot = *slotPtr;
             for (std::uint32_t i = 0; i < slot.pack.EntryCount(); ++i) {
                 const assets::Entry *entry = slot.pack.At(i);
                 if (entry->type != EntryTypeOf(type)) {

@@ -142,3 +142,14 @@ ui.manual.text = The manual of this game is the system e-manual. To read it, pre
 ui.boot.credit.1 = SCP-087-B by Regalis
 ui.boot.credit.2 = Extended Edition by JackFastGame
 ui.boot.credit.3 = SCP Foundation, CC BY-SA 3.0
+# M6 step 6.6 (D-154): the first-run control hints: a symbol column and an action word per row (owner, 2026-12-07: small, top left).
+ui.hints.sym.move = {stick} {dpad}
+ui.hints.act.move = Move
+ui.hints.sym.look = {stick}
+ui.hints.act.look = Look (right stick)
+ui.hints.sym.sprint = {l}
+ui.hints.act.sprint = Sprint (L3 on PS TV)
+ui.hints.sym.interact = {r} {cross}
+ui.hints.act.interact = Interact
+ui.hints.sym.pause = {start}
+ui.hints.act.pause = Pause

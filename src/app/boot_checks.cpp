@@ -21,8 +21,6 @@ constexpr std::uint32_t kPackIds[4] = {0, 1, 2, 3}; // the ids of the pack heade
 constexpr const char *kVideoFile = "app0:assets/video/davilkus_intro.mp4";
 constexpr const char *kStringFiles[2] = {"app0:assets/strings/en.txt", "app0:assets/strings/ru.txt"};
 
-constexpr std::uint8_t kEntryTexture = 1, kEntryPcm = 2, kEntryOgg = 3, kEntryMesh = 4, kEntryFont = 5;
-
 void Fail(BootCheckResult &result, BootFailure failure, const char *what, platform::Log &log) {
     result.failure = failure;
     std::snprintf(result.detail, sizeof result.detail, "%s", what);
@@ -66,7 +64,7 @@ void FormatBootFailure(BootFailure failure, bool russian, const char *detail, ch
     }
 }
 
-BootCheckResult RunBootChecks(bool russian, platform::Log &log) {
+BootCheckResult RunBootChecks(platform::Log &log) {
     BootCheckResult result;
 
     // --- the data folder: first, because the logs themselves need it
@@ -79,8 +77,7 @@ BootCheckResult RunBootChecks(bool russian, platform::Log &log) {
     }
     log.Write("BOOT: check ok: ux0:data/DAVG00087 is writable\n");
 
-    // --- the four packs: open, header and table valid; the sizes of what the loading will read
-    const unsigned languagePack = russian ? 3u : 2u;
+    // --- the four packs: open, header and table valid
     for (unsigned i = 0; i < 4; ++i) {
         assets::Pack pack;
         const assets::Status status = pack.Open(kPackFiles[i], kPackIds[i]);
@@ -89,17 +86,6 @@ BootCheckResult RunBootChecks(bool russian, platform::Log &log) {
             std::snprintf(what, sizeof what, "%s: %s", kPackFiles[i] + 5 /* after "app0:" */, assets::StatusText(status));
             Fail(result, BootFailure::GameData, what, log);
             return result;
-        }
-        const bool counted = i < 2 || i == languagePack;
-        if (counted) {
-            for (std::uint32_t e = 0; e < pack.EntryCount(); ++e) {
-                const std::uint8_t type = pack.At(e)->type;
-                if (type == kEntryTexture || type == kEntryMesh || type == kEntryFont) {
-                    result.needs.graphicsBytes += pack.At(e)->dataSize;
-                } else if (type == kEntryPcm || type == kEntryOgg) {
-                    result.needs.soundBytes += pack.At(e)->dataSize;
-                }
-            }
         }
         log.Write("BOOT: check ok: %s (%u entries, %u bytes)\n", kPackFiles[i], static_cast<unsigned>(pack.EntryCount()),
                   static_cast<unsigned>(pack.FileSize()));

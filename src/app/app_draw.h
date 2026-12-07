@@ -20,14 +20,16 @@ class AppDraw {
   public:
     // Main thread. `strings` are the English and the Russian table (each has "loading.creating"). False if the logo or
     // the HUD font is missing from the loaded set, or a table has no label.
-    bool Init(const render::ResourceSet &resources, const core::StringTable &english, const core::StringTable &russian,
-              platform::Log &log);
+    // M6 step 6.6 (D-154): the game set is not loaded at boot any more, so this loads its own copies of the two entries (game.pak:
+    // the logo and the HUD font, a few hundred KB) like loading_screen.h does. Destroyed with the object.
+    bool Init(const core::StringTable &english, const core::StringTable &russian, platform::Log &log);
+    ~AppDraw();
     // Render thread, inside the overlay hook (the display is black already: the empty scene).
     void DrawLoading(float fraction, bool russian) const;
 
   private:
-    const render::Texture *logo_ = nullptr; // gfx/scp.jpg.img, 640 x 480, the one shared logo (D-140)
-    const render::Font *hud_ = nullptr;     // gfx/courier.ttf.f18
+    render::Texture logo_; // gfx/scp.jpg.img, 640 x 480, the one shared logo (D-140)
+    render::Font hud_;     // gfx/courier.ttf.f18
     const core::StringTable *strings_[2] = {nullptr, nullptr};
 };
 
