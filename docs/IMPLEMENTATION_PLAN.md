@@ -991,9 +991,25 @@ the Vita before it is merged. Steps of the same wave run in parallel; a wave sta
 | 2 | 6.5 | Settings and the pause menu (§15.3-15.4): every row applied at once and saved; language shown disabled in the pause screen; pause menu Resume / Settings / Controls / Quit to menu (confirm); the intro skip by holding OR pressing three times (§15.5); the display gamma slider (D-148 item 6). |
 | 3 | 6.6 | Language switch and the boot sequence (§16, TODO "Boot sequence"): automatic language, switch from the main menu (strings, menu images, `ru.pak`, the sound bank: the Russian intro voice, radio and ambients); first image under 1 s, prerequisite checks with system dialogs, splashes (Davilkus Games, the credits card), loading progress, suspend-safe at every step; first-playthrough control hints (D-105). |
 
-**Wave 1 done (2026-12-05):** 6.1 (PR 56, D-150) and 6.2 (PR 55, D-149) passed on the owner's Vita Slim and are merged. **Wave 2 done (2026-12-06):** 6.4 (PR 59, D-151), 6.5 (PR 60, D-152) and 6.3 (PR 61, D-153; debug menu on L + D-pad Down + Triangle + Square, off with Select + Start) passed on the owner's Vita and are merged. Next: wave 3 (6.6).
+**Wave 1 done (2026-12-05):** 6.1 (PR 56, D-150) and 6.2 (PR 55, D-149) passed on the owner's Vita Slim and are merged. **Wave 2 done (2026-12-06):** 6.4 (PR 59, D-151), 6.5 (PR 60, D-152) and 6.3 (PR 61, D-153; debug menu on L + D-pad Down + Triangle + Square, off with Select + Start) passed on the owner's Vita and are merged. **Wave 3 done (2026-12-07):** 6.6 (PR 63, D-154: boot image, checks, the Davilkus Games video through sceAvPlayer, the credits card, menu-first loading with the game set at the first Play, the language switch with the Russian sounds, control hints, intro always skippable) passed on the owner's Vita and is merged; a follow-up PR fixes the video speed, the control-hint time (12.5 s) and the card stall. **M6 is done (2026-12-07).**
 
 Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.
+
+### M7 and M8 worker steps (proposed by the maintainer 2026-12-07; not approved yet)
+
+The owner approves or changes these before any worker starts. All game-package steps are critical (Vita test before merge).
+
+| Block | Step | Content |
+|---|---|---|
+| M7 | 7.1 | Clocks and frame budgets (plan §3, D-108): per-frame CPU / GPU / tick timing over full runs in both profiles from the debug overlay and logs, the worst floors (the 51-57 ms `EntityVisible` ticks of 5.3 are known), final clock numbers for Performance and Battery saver; boot timings of D-154 (vglInit 2.3 s, the vitaGL RAM pool size). |
+| M7 | 7.2 | MSAA and image quality per profile (4x or none), measured against cost; record in D-108. |
+| M7 | 7.3 | Memory budget: CDRAM / RAM / phycont at the menu, at Play and at both endings; a fatal check in debug builds (plan §11, §23); drop the 62-floor render-test scene from the first Play if the owner agrees (TODO). |
+| M7 | 7.4 | Loading on cores 1-2 while core 0 draws (TODO "Asset loading speed"): first gameplay frame under 5 s (plan §14), menu under 3 s after the splashes. |
+| M7 | 7.5 | Store and LiveArea: real screenshots, the opaque LiveArea text frames (TODO), the manual's controls page for the final controls (D-105, `tools/manual/`), changeinfo; the owner's menu art and music when they arrive. |
+| M8 | 8.1 | Release candidate: the owner's full playthroughs EN / RU in both profiles, intro to both endings; findings become fix steps. |
+| M8 | 8.2 | Credits and licences complete (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`), version and changelog, the final VPK. |
+
+After M8 (post-port, each with its own decision and the owner's test; plan §21, TODO): the ORIGINAL_BUGS fix pass, logic speed-ups, the line-of-sight distance cut-off, no blur build-up in the pause, sign mipmaps, anisotropic filtering, "Davilkus Games" and "Regalis" in the second ending's credits, saving between floors, the first-launch gamma screen; later ideas: subtitles, a statistics screen, multiplayer.
 
 ## 23. Verification
 

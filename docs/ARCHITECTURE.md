@@ -109,8 +109,8 @@ The set stays resident; a changed Language setting replaces the language picture
 - **Frames while loading (M7 step 7.4, D-156).** The files are read by a loader thread on core 1 (see "The loader thread" below); the thread
   that owns vitaGL only makes GPU objects of what the loader staged, about 6 ms per frame, and presents one frame between the slices
   (`ResourceSet::LoadMenu` / `LoadGame`, the `LoadHooks::frame` hook), so the loading screen keeps the display's rate. At boot the hook is
-  `BootSequence::Frame`, which presents at most one frame per 30 ms (a frame costs a vsync wait) and always polls the enter button (an edge, so
-  no press is lost); at the first Play it is `GameSet::Frame`, one frame per call. The longest gap between frames, the gaps over 20 ms and every
+  `BootSequence::Frame`, which presents one frame per call (the old 30 ms gate belonged to the read pump and is gone; the swap waits for the
+  vertical blank) and always polls the enter button (an edge, so no press is lost); at the first Play it is `GameSet::Frame`, one frame per call. The longest gap between frames, the gaps over 20 ms and every
   gap over 33 ms (Play) or 100 ms (boot) are logged. The read pump of M6 step 6.6 no longer exists.
 - **Video.** `VideoPlayer` (the only `<psp2/avplayer.h>`) plays `app0:assets/video/davilkus_intro.mp4` on the hardware decoder; frames are
   `YVU420P2_CSC1` planar textures whose descriptors point at the decoder's phycont blocks (`VideoSurface`, vitaGL `vglSetupTexture`, zero
@@ -128,7 +128,7 @@ The set stays resident; a changed Language setting replaces the language picture
   (`Load` the first time, else):
   `ResourceSet::SwitchLanguage` (textures of the language pack replaced in place, flagged `NamedTexture::language`) and
   `Engine::ReloadLanguageSounds` -> `SoundBank::ReloadPack` (entries replaced in place by name, `Mixer::ReplaceSource`, `SoundInfo::pack`).
-- **Control hints.** `AppFlow` counts 300 ticks in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
+- **Control hints.** `AppFlow` counts 750 ticks (12.5 s) in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
   panel (small menu font, symbol column + action column) in the `AppView` (`hints`), draws it with the menu renderer, then saves the flag.
 - **Debug menu** in the main menu opens only once the game set is loaded (its tools need `InitGame`).
 - **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white; the system

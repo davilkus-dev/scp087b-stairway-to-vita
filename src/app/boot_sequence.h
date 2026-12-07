@@ -61,15 +61,15 @@ class BootSequence {
     bool Start(bool russian);
 
     // Main thread. One step: asks the hooks (quit, pause, enter), advances the timeline by the time that really passed and presents a
-    // frame (unless one was presented less than a few milliseconds ago). Called by the read pump while loading and by Finish().
+    // frame (every call presents: the swap waits for the vertical blank, which paces the caller). Called by the load hook of main.cpp while
+    // loading and by Finish().
     void Frame();
 
     // The loaders tell how far they are, 0..1 of everything that has to load (shown as the loading screen's bar).
     void SetProgress(float fraction);
     // The loading is complete. From now on the sequence only has to run its timeline out.
     void LoadingDone();
-    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video and gives vitaGL
-    // its physically contiguous pool. Call after LoadingDone().
+    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video. Call after LoadingDone().
     void Finish();
     bool Done() const { return phase_ == Phase::Done; }
 
@@ -82,7 +82,7 @@ class BootSequence {
   private:
     enum class Phase : std::uint8_t { Video, Card, Loading, Done };
 
-    void Step(bool force);
+    void Step();
     void HandlePause();
     void PollVideo();
     void PresentCurrent();
@@ -118,11 +118,18 @@ class BootSequence {
     bool videoEnding_ = false;
     std::uint64_t videoUs_ = 0;  // time since the first frame
     std::uint64_t endingUs_ = 0; // time since the video finished
-    std::uint32_t videoFrames_ = 0;
+    std::uint32_t videoFrames_ = 0; // DISTINCT frames drawn (not frames polled)
+    // The video's own presenter (M6 step 6.6 follow-up, D-154 item 15): one frame is taken from the player per step and held until its
+    // decoder timestamp is due on the sequence's own clock (time since the first frame); then it is drawn, for as long as the next one is not due.
+    bool pendingValid_ = false;
+    platform::VideoFrame pending_;
+    std::uint64_t firstTimestampMs_ = 0, lastTimestampMs_ = 0, lastShownUs_ = 0;
+    std::uint32_t videoPolled_ = 0, videoPresents_ = 0, videoShownLogged_ = 0;
+    std::uint64_t intervalSumUs_ = 0, intervalMaxUs_ = 0, stampSumMs_ = 0, stampMaxMs_ = 0, lateMaxMs_ = 0;
     bool audioStreamOn_ = false;
     platform::Thread feeder_;
     std::atomic<bool> feederStop_{false};
-    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0};
+    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0}, audioFramesPulled_{0}, audioStalls_{0};
     // splash 2
     bool cardSkipping_ = false;
     std::uint64_t cardSkipUs_ = 0;
@@ -130,7 +137,6 @@ class BootSequence {
     std::uint32_t framesPresented_ = 0;
     std::uint64_t maxGapUs_ = 0;
     unsigned gapLogs_ = 0;
-    bool phycontProvided_ = false;
     std::uint64_t nextMemoryUs_ = 0;
     bool memoryValid_ = false;
     std::uint32_t minUser_ = ~0u, minCdram_ = ~0u, minPhycont_ = ~0u;

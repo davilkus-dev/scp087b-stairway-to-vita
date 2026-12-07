@@ -159,4 +159,4 @@ settings table, §19 `deadZone` field).
   of development. Placeholders until then (D-119).
 
 ## First-playthrough control hints: done in M6 step 6.6 (D-154, Proposed)
-Shown for 5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.
+Shown for 12.5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.

@@ -16,6 +16,7 @@ namespace {
 constexpr const char *kVideoPath = "app0:assets/video/davilkus_intro.mp4";
 // The encode contract (tools/video/encode_intro.sh): AAC-LC 48 kHz stereo. A block of another format is not played (one line says so).
 constexpr unsigned kVideoAudioRate = 48000, kVideoAudioChannels = 2;
+constexpr unsigned kAudioTargetFrames = 6144; // the feeder pulls from the player while the ring holds fewer (about 130 ms)
 
 // splash 1 (microseconds)
 constexpr std::uint64_t kVideoFadeInUs = 250000;
@@ -28,7 +29,6 @@ constexpr std::uint64_t kCardHoldUs = 1000000;
 constexpr std::uint64_t kCardFadeOutUs = 500000;
 constexpr std::uint64_t kCardSkipFadeUs = 250000;
 
-constexpr std::uint64_t kMinFrameGapUs = 30000;  // a pump call less than this after the last frame only looks at the pad: a frame costs a vsync wait (16.7 ms), so at most about 30 a second while loading
 constexpr std::uint64_t kMaxStepUs = 100000;     // a step is never credited with more than this (a long stall is not "time played")
 constexpr std::uint64_t kGapLogUs = 100000;      // a gap between frames above this is logged
 constexpr unsigned kMaxGapLogs = 24;
@@ -97,7 +97,6 @@ bool BootSequence::Start(bool russian) {
     } else {
         log_.Write("BOOT: the intro video could not be started: splash 1 is skipped\n");
         boot_screens::VideoShutdown();
-        ReleaseVideo(); // gives vitaGL its physically contiguous pool
         phase_ = Phase::Card;
     }
     log_.Flush();
@@ -118,7 +117,7 @@ void BootSequence::LoadingDone() {
 }
 
 void BootSequence::Frame() {
-    Step(false);
+    Step();
 }
 
 void BootSequence::Finish() {
@@ -126,7 +125,7 @@ void BootSequence::Finish() {
         LoadingDone(); // a caller that forgot: the loading screen would wait for ever
     }
     while (phase_ != Phase::Done) {
-        Step(true);
+        Step();
     }
     ReleaseVideo();
     LogSummary();
@@ -138,20 +137,47 @@ void BootSequence::FeederEntry(void *self) {
     static_cast<BootSequence *>(self)->FeederMain();
 }
 
+// The audio feeder PACES the player. sceAvPlayer runs its clock on the audio that is taken from it (the first Vita test, 2026-12-07: the feeder
+// took the whole 6 s of audio in under 2 s, the ring dropped the excess and the whole clip, pictures included, ran 3-5 times too fast). So the
+// next block is pulled only while the ring holds less than kAudioTargetFrames (about 130 ms), the mixer's real consumption lets it drain, and
+// what the ring cannot take yet is kept and offered again: nothing is ever dropped. With no audio output (no SoLoud) a block is "played" in
+// real time by waiting its duration, so the clip still runs at its own speed.
 void BootSequence::FeederMain() {
     platform::AudioBlock block;
+    unsigned offset = 0;
+    bool have = false;
     while (!feederStop_.load(std::memory_order_acquire)) {
-        while (player_.PollAudio(block)) {
+        if (!have) {
+            if (audioStreamOn_ && audio_->VideoAudioQueued() >= kAudioTargetFrames) {
+                platform::SleepMicros(3000);
+                continue;
+            }
+            if (!player_.PollAudio(block)) {
+                platform::SleepMicros(3000);
+                continue;
+            }
             audioBlocks_.fetch_add(1, std::memory_order_relaxed);
             if (block.rate != kVideoAudioRate || block.channels != kVideoAudioChannels) {
                 audioFormatErrors_.fetch_add(1, std::memory_order_relaxed);
                 continue; // not the format of the encode contract: dropped, counted, logged by the main thread
             }
-            if (audioStreamOn_) {
-                audio_->VideoAudioPush(block.samples, block.frames);
+            audioFramesPulled_.fetch_add(block.frames, std::memory_order_relaxed);
+            have = true;
+            offset = 0;
+            if (!audioStreamOn_) { // no sound output: play the block in real time
+                platform::SleepMicros(static_cast<std::uint32_t>(static_cast<std::uint64_t>(block.frames) * 1000000u / block.rate));
+                have = false;
+                continue;
             }
         }
-        platform::SleepMicros(4000);
+        const unsigned taken = audio_->VideoAudioPush(block.samples + static_cast<std::size_t>(offset) * block.channels, block.frames - offset);
+        offset += taken;
+        if (offset >= block.frames) {
+            have = false;
+        } else {
+            audioStalls_.fetch_add(1, std::memory_order_relaxed); // the ring is full: wait for the mixer
+            platform::SleepMicros(3000);
+        }
     }
 }
 
@@ -187,28 +213,71 @@ void BootSequence::HandlePause() {
     log_.Flush();
 }
 
+// THE VIDEO'S PRESENTER (D-154 item 15). The first follow-up took up to 3 frames per step and drew only the newest: the log counted 143 "frames
+// shown" while the screen showed every third one (the owner saw 5-10 fps instead of 24). Now ONE frame is taken per step (the player may hand
+// frames out early, it is not known to be clock-gated) and HELD until its decoder timestamp is due on our own clock (the time since the first
+// frame); it is then drawn and stays on screen until the next one is due. Behind schedule it catches up one frame per step (60 a second), it
+// never skips. Everything is measured: distinct frames drawn, the interval between consecutive new frames on screen, the decoder timestamps.
 void BootSequence::PollVideo() {
-    platform::VideoFrame frame;
-    if (!player_.PollVideo(frame)) {
+    if (!pendingValid_) {
+        platform::VideoFrame frame;
+        if (!player_.PollVideo(frame)) {
+            return;
+        }
+        pending_ = frame;
+        pendingValid_ = true;
+        ++videoPolled_;
+        if (!videoFirstFrame_) {
+            videoFirstFrame_ = true;
+            videoUs_ = 0;
+            firstTimestampMs_ = frame.timeMs;
+            const platform::VideoPlayer::MemoryStats mem = player_.Memory();
+            log_.Write("BOOT: video first frame %ux%u (decoder timestamp %" PRIu64 " ms) at %" PRIu64 " ms after the process started (%" PRIu64
+                       " ms after the video was opened); player memory: %u frame blocks (%u MiB, last request %u bytes aligned %u), "
+                       "%u heap blocks, %u failures\n",
+                       static_cast<unsigned>(frame.width), static_cast<unsigned>(frame.height), frame.timeMs, platform::ProcessMicros() / 1000,
+                       phaseUs_ / 1000, static_cast<unsigned>(mem.frameAllocs), static_cast<unsigned>(mem.frameBytes / kMiB),
+                       static_cast<unsigned>(mem.lastFrameSize), static_cast<unsigned>(mem.lastFrameAlignment),
+                       static_cast<unsigned>(mem.heapAllocs), static_cast<unsigned>(mem.frameAllocFailures));
+            log_.Flush();
+        }
+    }
+    const std::uint64_t clockMs = videoUs_ / 1000;
+    const std::uint64_t dueMs = pending_.timeMs >= firstTimestampMs_ ? pending_.timeMs - firstTimestampMs_ : 0;
+    if (dueMs > clockMs) {
+        return; // not due yet: held, the previous frame stays
+    }
+    if (!boot_screens::VideoSetFrame(pending_.data, pending_.width, pending_.height)) {
+        pendingValid_ = false;
         return;
     }
-    if (!boot_screens::VideoSetFrame(frame.data, frame.width, frame.height)) {
-        return;
+    pendingValid_ = false;
+    const std::uint64_t now = platform::MonotonicMicros();
+    const std::uint64_t interval = lastShownUs_ != 0 ? now - lastShownUs_ : 0;
+    const std::uint64_t stampDelta = videoFrames_ != 0 && pending_.timeMs >= lastTimestampMs_ ? pending_.timeMs - lastTimestampMs_ : 0;
+    const std::uint64_t late = clockMs - dueMs;
+    if (videoFrames_ != 0) {
+        intervalSumUs_ += interval;
+        stampSumMs_ += stampDelta;
+        if (interval > intervalMaxUs_) {
+            intervalMaxUs_ = interval;
+        }
+        if (stampDelta > stampMaxMs_) {
+            stampMaxMs_ = stampDelta;
+        }
+    }
+    if (late > lateMaxMs_) {
+        lateMaxMs_ = late;
+    }
+    if (videoShownLogged_ < 12) {
+        ++videoShownLogged_;
+        log_.Write("BOOT: video frame %u drawn: decoder timestamp %" PRIu64 " ms (+%" PRIu64 "), clock %" PRIu64 " ms, late %" PRIu64
+                   " ms, %" PRIu64 " ms since the last new frame, player time %" PRIu64 " ms\n",
+                   videoFrames_ + 1, pending_.timeMs, stampDelta, clockMs, late, interval / 1000, player_.CurrentTimeMs());
     }
     ++videoFrames_;
-    if (!videoFirstFrame_) {
-        videoFirstFrame_ = true;
-        videoUs_ = 0;
-        const platform::VideoPlayer::MemoryStats mem = player_.Memory();
-        log_.Write("BOOT: video first frame %ux%u at %" PRIu64 " ms after the process started (%" PRIu64
-                   " ms after the video was opened); player memory: %u frame blocks (%u MiB, last request %u bytes aligned %u), "
-                   "%u heap blocks, %u failures\n",
-                   static_cast<unsigned>(frame.width), static_cast<unsigned>(frame.height), platform::ProcessMicros() / 1000,
-                   phaseUs_ / 1000, static_cast<unsigned>(mem.frameAllocs), static_cast<unsigned>(mem.frameBytes / kMiB),
-                   static_cast<unsigned>(mem.lastFrameSize), static_cast<unsigned>(mem.lastFrameAlignment),
-                   static_cast<unsigned>(mem.heapAllocs), static_cast<unsigned>(mem.frameAllocFailures));
-        log_.Flush();
-    }
+    lastTimestampMs_ = pending_.timeMs;
+    lastShownUs_ = now;
 }
 
 void BootSequence::EnterPhase(Phase next, const char *why) {
@@ -248,7 +317,7 @@ void BootSequence::SampleMemory(std::uint64_t now) {
     }
 }
 
-void BootSequence::Step(bool force) {
+void BootSequence::Step() {
     if (!started_ || phase_ == Phase::Done) {
         return;
     }
@@ -261,9 +330,6 @@ void BootSequence::Step(bool force) {
     }
     HandlePause();
     std::uint64_t now = platform::MonotonicMicros();
-    if (!force && lastPresentUs_ != 0 && now - lastPresentUs_ < kMinFrameGapUs) {
-        return;
-    }
     std::uint64_t dt = now - lastStepUs_;
     if (dt > kMaxStepUs) {
         dt = kMaxStepUs;
@@ -282,10 +348,16 @@ void BootSequence::Step(bool force) {
         PollVideo();
         if (videoFirstFrame_) {
             videoUs_ += dt;
-            if (!videoEnding_ && !player_.Active()) {
+            if (!videoEnding_ && !player_.Active() && !pendingValid_) {
                 videoEnding_ = true;
                 endingUs_ = 0;
-                log_.Write("BOOT: the video finished after %" PRIu64 " ms of playing, %u frames shown\n", videoUs_ / 1000, videoFrames_);
+                const unsigned gaps = videoFrames_ > 1 ? videoFrames_ - 1 : 1;
+                log_.Write("BOOT: the video finished after %" PRIu64 " ms of playing: %u distinct frames drawn of 144 (%u polled), %u frames presented "
+                           "(%u a second), interval between new frames on screen avg %" PRIu64 " ms max %" PRIu64 " ms (target 41.7), decoder timestamps "
+                           "avg +%" PRIu64 " ms max +%" PRIu64 " ms, latest a frame was drawn after its due time %" PRIu64 " ms\n",
+                           videoUs_ / 1000, videoFrames_, videoPolled_, videoPresents_,
+                           videoUs_ != 0 ? static_cast<unsigned>(static_cast<std::uint64_t>(videoPresents_) * 1000000u / videoUs_) : 0u,
+                           intervalSumUs_ / gaps / 1000, intervalMaxUs_ / 1000, stampSumMs_ / gaps, stampMaxMs_, lateMaxMs_);
             } else if (videoEnding_) {
                 endingUs_ += dt;
             }
@@ -363,6 +435,7 @@ void BootSequence::PresentCurrent() {
             alpha = alpha < out ? alpha : out;
         }
         boot_screens::PresentVideo(alpha);
+        ++videoPresents_;
         break;
     }
     case Phase::Card: {
@@ -399,32 +472,29 @@ void BootSequence::PresentCurrent() {
 // --- the video's end ----------------------------------------------------------------------------------------------------------------
 
 void BootSequence::ReleaseVideo() {
-    if (videoOpen_) {
-        const platform::FreeMemory before = platform::QueryFreeMemory();
-        boot_screens::VideoShutdown(); // glFinish, then the textures: no GPU job reads a decoder frame any more
-        feederStop_.store(true, std::memory_order_release);
-        feeder_.Join();
-        if (audioStreamOn_) {
-            audio_->VideoAudioStop(log_);
-            audioStreamOn_ = false;
-        }
-        player_.Close();
-        videoOpen_ = false;
-        const platform::FreeMemory after = platform::QueryFreeMemory();
-        log_.Write("BOOT: video released after %u frames shown (audio blocks %u, wrong-format blocks %u); free phycont %u MiB -> %u MiB\n",
-                   videoFrames_, audioBlocks_.load(), audioFormatErrors_.load(), static_cast<unsigned>(before.phycont / kMiB),
-                   static_cast<unsigned>(after.phycont / kMiB));
-        log_.Flush();
+    if (!videoOpen_) {
+        return;
     }
-    if (!phycontProvided_) {
-        // vitaGL gets the physically contiguous pool that vglInitExtended would have given it at the start (boot_renderer.cpp).
-        const platform::FreeMemory free = platform::QueryFreeMemory();
-        const std::size_t bytes = free.valid ? static_cast<std::size_t>(free.phycont & ~(kMiB - 1)) : 0;
-        boot_renderer::ProvidePhycontMemory(bytes);
-        phycontProvided_ = true;
-        log_.Write("BOOT: vitaGL's physically contiguous pool provided: %u MiB\n", static_cast<unsigned>(bytes / kMiB));
-        log_.Flush();
+    // Black first: closing the player takes a moment, and a video that was skipped must not leave its bright last frame on the screen meanwhile.
+    boot_screens::PresentBlack();
+    const platform::FreeMemory before = platform::QueryFreeMemory();
+    boot_screens::VideoShutdown(); // glFinish, then the textures: no GPU job reads a decoder frame any more
+    feederStop_.store(true, std::memory_order_release);
+    feeder_.Join();
+    if (audioStreamOn_) {
+        audio_->VideoAudioStop(log_);
+        audioStreamOn_ = false;
     }
+    player_.Close();
+    videoOpen_ = false;
+    const platform::FreeMemory after = platform::QueryFreeMemory();
+    log_.Write("BOOT: video released: %u frames shown (the file has 144), audio: %u blocks, %u frames pulled, %u times the ring was full, "
+               "%u wrong-format blocks; free phycont %u MiB -> %u MiB (vitaGL gets its phycont pool at the first Play, game_set.cpp)\n",
+               videoFrames_, audioBlocks_.load(), audioFramesPulled_.load(), audioStalls_.load(), audioFormatErrors_.load(),
+               static_cast<unsigned>(before.phycont / kMiB), static_cast<unsigned>(after.phycont / kMiB));
+    log_.Flush();
+    lastStepUs_ = platform::MonotonicMicros(); // the time spent here is not played time of the next splash
+    lastPresentUs_ = 0;
 }
 
 void BootSequence::LogSummary() {

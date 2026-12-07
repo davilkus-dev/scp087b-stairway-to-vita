@@ -194,7 +194,7 @@ class StreamSource final : public SoLoud::AudioSource {
     SoLoud::AudioSourceInstance *createInstance() override;
 
     // The feeder thread.
-    void push(const std::int16_t *in, unsigned frames) {
+    unsigned push(const std::int16_t *in, unsigned frames) {
         const std::uint32_t w = write_.load(std::memory_order_relaxed);
         const std::uint32_t r = read_.load(std::memory_order_acquire);
         const std::uint32_t room = kStreamRingFrames - (w - r);
@@ -206,10 +206,12 @@ class StreamSource final : public SoLoud::AudioSource {
             }
         }
         write_.store(w + n, std::memory_order_release);
-        pushed_.fetch_add(frames, std::memory_order_relaxed);
-        dropped_.fetch_add(frames - n, std::memory_order_relaxed);
+        pushed_.fetch_add(n, std::memory_order_relaxed);
+        dropped_.fetch_add(frames - n, std::memory_order_relaxed); // counted for the log; the feeder offers what was refused again
         started_.store(true, std::memory_order_relaxed);
+        return n;
     }
+    unsigned queued() const { return write_.load(std::memory_order_relaxed) - read_.load(std::memory_order_relaxed); }
     // The mixer thread: fills `planes` (planar, `stride` floats per channel) with up to `want` frames; returns how many.
     unsigned pop(float *planes, unsigned stride, unsigned want) {
         const std::uint32_t r = read_.load(std::memory_order_relaxed);
@@ -530,10 +532,15 @@ bool Mixer::StreamStart(unsigned rate, unsigned channels, float volume, platform
     return true;
 }
 
-void Mixer::StreamPush(const std::int16_t *interleaved, unsigned frames) {
+unsigned Mixer::StreamPush(const std::int16_t *interleaved, unsigned frames) {
     if (impl_->stream != nullptr && interleaved != nullptr && frames != 0) {
-        impl_->stream->push(interleaved, frames);
+        return impl_->stream->push(interleaved, frames);
     }
+    return 0;
+}
+
+unsigned Mixer::StreamQueued() const {
+    return impl_->stream != nullptr ? impl_->stream->queued() : 0u;
 }
 
 void Mixer::StreamPause(bool paused) {

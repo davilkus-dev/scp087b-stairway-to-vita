@@ -98,7 +98,11 @@ class Mixer {
     // thread (the feeder), lock-free; the mixer thread reads. `volume` is the voice's own gain (the Effects setting; the master
     // volume is SoLoud's global one).
     bool StreamStart(unsigned rate, unsigned channels, float volume, platform::Log &log);
-    void StreamPush(const std::int16_t *interleaved, unsigned frames);
+    // Returns how many frames were taken (the ring has room for kStreamRingFrames): the feeder keeps the rest and offers it again, it never drops.
+    unsigned StreamPush(const std::int16_t *interleaved, unsigned frames);
+    // Frames waiting in the ring now: the feeder pulls the next block from the player only while this is small, so that the MIXER's real
+    // consumption paces sceAvPlayer's clock (the player runs its clock on the audio that is taken from it).
+    unsigned StreamQueued() const;
     void StreamPause(bool paused);
     void StreamStop();
     StreamStats StreamStatistics() const;

@@ -123,6 +123,19 @@ bool GameSet::Load(bool russian) {
     gapsOver20_ = gapsOver33_ = 0;
 
     PresentLoading(); // the loading screen is up at once
+    if (!phycontProvided_) {
+        // vitaGL's physically contiguous pool (empty since boot_renderer::Init, so that the intro video's decoder could use that memory) is
+        // provided HERE, behind the loading screen, where its cost is hidden (the first Vita test: 423 ms for 26 MiB, about 16 ms per MiB,
+        // was a stall in the credits card when it was done at the end of the video).
+        const platform::FreeMemory free = platform::QueryFreeMemory();
+        const std::size_t bytes = free.valid ? static_cast<std::size_t>(free.phycont & ~static_cast<std::uint32_t>(1024 * 1024 - 1)) : 0;
+        const std::uint64_t t0 = platform::MonotonicMicros();
+        boot_renderer::ProvidePhycontMemory(bytes);
+        phycontProvided_ = true;
+        log.Write("GAMESET: vitaGL's physically contiguous pool provided: %u MiB in %" PRIu64 " ms\n", static_cast<unsigned>(bytes >> 20),
+                  (platform::MonotonicMicros() - t0) / 1000);
+        PresentLoading();
+    }
     soundsOk_ = deps_.audio != nullptr;
     if (soundsOk_) {
         deps_.audio->BeginSoundLoad();

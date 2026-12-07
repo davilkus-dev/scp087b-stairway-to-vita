@@ -87,6 +87,7 @@ class GameSet {
     std::uint64_t lastFrameUs_ = 0, maxGapUs_ = 0;
     unsigned frames_ = 0, gapsOver20_ = 0, gapsOver33_ = 0;
     bool soundsOk_ = false; // the loader thread writes it while the load runs, the render thread reads it after the loader is joined
+    bool phycontProvided_ = false; // D-154 item 14: vitaGL's physically contiguous pool is handed over at the start of the first Play
 };
 
 } // namespace app
