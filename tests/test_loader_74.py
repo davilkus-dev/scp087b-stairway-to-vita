@@ -111,6 +111,15 @@ class TestWiring(unittest.TestCase):
         self.assertIn('PresentLoading();', body)
         self.assertIn('kGapLogUs', body)
 
+    def test_boot_sequence_presents_every_step(self):
+        # the 30 ms gate belonged to the read pump (M7 step 7.4): the splashes and the loading screen present every vsync
+        cpp = text('app/boot_sequence.cpp')
+        self.assertNotIn('kMinFrameGapUs', cpp)
+        self.assertNotIn('void BootSequence::Step(bool', cpp)
+
+    def test_first_play_still_hands_phycont_to_vitagl(self):
+        self.assertIn('ProvidePhycontMemory(bytes)', text('app/game_set.cpp'))
+
     def test_new_source_is_listed_once(self):
         cmake = (ROOT / 'CMakeLists.txt').read_text()
         self.assertEqual(cmake.count('src/engine/assets/pack_loader.cpp'), 1)
