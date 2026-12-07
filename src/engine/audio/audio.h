@@ -87,7 +87,8 @@ class Engine {
     // voice (D-015: no second audio output). It follows the Master volume (SoLoud's global gain) and the EFFECTS group gain (the video
     // is a sound effect, not a music track). Start, Pause, Stop: main thread; Push: the one feeder thread, between Start and Stop.
     bool VideoAudioStart(unsigned rate, unsigned channels, platform::Log &log);
-    void VideoAudioPush(const std::int16_t *interleaved, unsigned frames) { mixer_.StreamPush(interleaved, frames); }
+    unsigned VideoAudioPush(const std::int16_t *interleaved, unsigned frames) { return mixer_.StreamPush(interleaved, frames); }
+    unsigned VideoAudioQueued() const { return mixer_.StreamQueued(); }
     void VideoAudioPause(bool paused) { mixer_.StreamPause(paused); }
     void VideoAudioStop(platform::Log &log);
 

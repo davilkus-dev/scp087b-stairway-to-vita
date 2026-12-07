@@ -68,8 +68,7 @@ class BootSequence {
     void SetProgress(float fraction);
     // The loading is complete. From now on the sequence only has to run its timeline out.
     void LoadingDone();
-    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video and gives vitaGL
-    // its physically contiguous pool. Call after LoadingDone().
+    // Presents frames until both splashes are over (played or skipped) and the loading is done, then releases the video. Call after LoadingDone().
     void Finish();
     bool Done() const { return phase_ == Phase::Done; }
 
@@ -120,7 +119,7 @@ class BootSequence {
     bool audioStreamOn_ = false;
     platform::Thread feeder_;
     std::atomic<bool> feederStop_{false};
-    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0};
+    std::atomic<std::uint32_t> audioBlocks_{0}, audioFormatErrors_{0}, audioFramesPulled_{0}, audioStalls_{0};
     // splash 2
     bool cardSkipping_ = false;
     std::uint64_t cardSkipUs_ = 0;
@@ -128,7 +127,6 @@ class BootSequence {
     std::uint32_t framesPresented_ = 0;
     std::uint64_t maxGapUs_ = 0;
     unsigned gapLogs_ = 0;
-    bool phycontProvided_ = false;
     std::uint64_t nextMemoryUs_ = 0;
     bool memoryValid_ = false;
     std::uint32_t minUser_ = ~0u, minCdram_ = ~0u, minPhycont_ = ~0u;

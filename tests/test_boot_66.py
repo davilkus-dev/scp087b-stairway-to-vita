@@ -186,6 +186,32 @@ class TestMenuSetAtBoot(unittest.TestCase):
         self.assertNotIn('resources.Find', text)
 
 
+class TestFollowUp(unittest.TestCase):
+    """The second Vita test (2026-12-07): the video ran 3-5 times too fast, the hints should last 12.5 s, the phycont pool stalled the card."""
+
+    def test_hints_last_12_5_seconds(self):
+        self.assertIn('constexpr int kHintTicks = 750;', (SRC / 'app/app_flow.cpp').read_text())
+
+    def test_feeder_paces_the_player_and_never_drops(self):
+        text = (SRC / 'app/boot_sequence.cpp').read_text()
+        self.assertIn('VideoAudioQueued() >= kAudioTargetFrames', text)       # pull only while the ring is nearly empty
+        self.assertIn('VideoAudioPush(block.samples + ', text)                # the rest of a block is offered again
+        self.assertIn('real time', text)                                      # no audio output: the clip still runs at its own speed
+        mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
+        self.assertIn('unsigned push(const std::int16_t *in, unsigned frames)', mixer)
+
+    def test_phycont_pool_is_provided_behind_the_loading_screen(self):
+        self.assertNotIn('ProvidePhycontMemory', (SRC / 'app/boot_sequence.cpp').read_text())
+        game_set = (SRC / 'app/game_set.cpp').read_text()
+        self.assertIn('ProvidePhycontMemory', game_set)
+        self.assertLess(game_set.index('PresentLoading(); // the loading screen is up at once'), game_set.index('ProvidePhycontMemory'))
+
+    def test_release_shows_black_first(self):
+        text = (SRC / 'app/boot_sequence.cpp').read_text()
+        a = text.index('void BootSequence::ReleaseVideo()')
+        self.assertLess(text.index('boot_screens::PresentBlack();', a), text.index('boot_screens::VideoShutdown();', a))
+
+
 class TestBootFailureTexts(unittest.TestCase):
     def test_dialog_texts_fit_the_system_dialog(self):
         text = (SRC / 'app/boot_checks.cpp').read_text()

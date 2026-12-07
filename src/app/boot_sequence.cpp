@@ -16,6 +16,7 @@ namespace {
 constexpr const char *kVideoPath = "app0:assets/video/davilkus_intro.mp4";
 // The encode contract (tools/video/encode_intro.sh): AAC-LC 48 kHz stereo. A block of another format is not played (one line says so).
 constexpr unsigned kVideoAudioRate = 48000, kVideoAudioChannels = 2;
+constexpr unsigned kAudioTargetFrames = 6144; // the feeder pulls from the player while the ring holds fewer (about 130 ms)
 
 // splash 1 (microseconds)
 constexpr std::uint64_t kVideoFadeInUs = 250000;
@@ -97,7 +98,6 @@ bool BootSequence::Start(bool russian) {
     } else {
         log_.Write("BOOT: the intro video could not be started: splash 1 is skipped\n");
         boot_screens::VideoShutdown();
-        ReleaseVideo(); // gives vitaGL its physically contiguous pool
         phase_ = Phase::Card;
     }
     log_.Flush();
@@ -138,20 +138,47 @@ void BootSequence::FeederEntry(void *self) {
     static_cast<BootSequence *>(self)->FeederMain();
 }
 
+// The audio feeder PACES the player. sceAvPlayer runs its clock on the audio that is taken from it (the first Vita test, 2026-12-07: the feeder
+// took the whole 6 s of audio in under 2 s, the ring dropped the excess and the whole clip, pictures included, ran 3-5 times too fast). So the
+// next block is pulled only while the ring holds less than kAudioTargetFrames (about 130 ms), the mixer's real consumption lets it drain, and
+// what the ring cannot take yet is kept and offered again: nothing is ever dropped. With no audio output (no SoLoud) a block is "played" in
+// real time by waiting its duration, so the clip still runs at its own speed.
 void BootSequence::FeederMain() {
     platform::AudioBlock block;
+    unsigned offset = 0;
+    bool have = false;
     while (!feederStop_.load(std::memory_order_acquire)) {
-        while (player_.PollAudio(block)) {
+        if (!have) {
+            if (audioStreamOn_ && audio_->VideoAudioQueued() >= kAudioTargetFrames) {
+                platform::SleepMicros(3000);
+                continue;
+            }
+            if (!player_.PollAudio(block)) {
+                platform::SleepMicros(3000);
+                continue;
+            }
             audioBlocks_.fetch_add(1, std::memory_order_relaxed);
             if (block.rate != kVideoAudioRate || block.channels != kVideoAudioChannels) {
                 audioFormatErrors_.fetch_add(1, std::memory_order_relaxed);
                 continue; // not the format of the encode contract: dropped, counted, logged by the main thread
             }
-            if (audioStreamOn_) {
-                audio_->VideoAudioPush(block.samples, block.frames);
+            audioFramesPulled_.fetch_add(block.frames, std::memory_order_relaxed);
+            have = true;
+            offset = 0;
+            if (!audioStreamOn_) { // no sound output: play the block in real time
+                platform::SleepMicros(static_cast<std::uint32_t>(static_cast<std::uint64_t>(block.frames) * 1000000u / block.rate));
+                have = false;
+                continue;
             }
         }
-        platform::SleepMicros(4000);
+        const unsigned taken = audio_->VideoAudioPush(block.samples + static_cast<std::size_t>(offset) * block.channels, block.frames - offset);
+        offset += taken;
+        if (offset >= block.frames) {
+            have = false;
+        } else {
+            audioStalls_.fetch_add(1, std::memory_order_relaxed); // the ring is full: wait for the mixer
+            platform::SleepMicros(3000);
+        }
     }
 }
 
@@ -188,14 +215,19 @@ void BootSequence::HandlePause() {
 }
 
 void BootSequence::PollVideo() {
+    // The player hands out a frame when it is DUE by its clock (which the paced audio now drives); if two are due since the last step (the
+    // steps are 17-50 ms apart, a frame lasts 41.7 ms) take both and show the newest.
     platform::VideoFrame frame;
-    if (!player_.PollVideo(frame)) {
+    bool any = false;
+    for (int i = 0; i < 3 && player_.PollVideo(frame); ++i) {
+        if (boot_screens::VideoSetFrame(frame.data, frame.width, frame.height)) {
+            ++videoFrames_;
+            any = true;
+        }
+    }
+    if (!any) {
         return;
     }
-    if (!boot_screens::VideoSetFrame(frame.data, frame.width, frame.height)) {
-        return;
-    }
-    ++videoFrames_;
     if (!videoFirstFrame_) {
         videoFirstFrame_ = true;
         videoUs_ = 0;
@@ -399,32 +431,29 @@ void BootSequence::PresentCurrent() {
 // --- the video's end ----------------------------------------------------------------------------------------------------------------
 
 void BootSequence::ReleaseVideo() {
-    if (videoOpen_) {
-        const platform::FreeMemory before = platform::QueryFreeMemory();
-        boot_screens::VideoShutdown(); // glFinish, then the textures: no GPU job reads a decoder frame any more
-        feederStop_.store(true, std::memory_order_release);
-        feeder_.Join();
-        if (audioStreamOn_) {
-            audio_->VideoAudioStop(log_);
-            audioStreamOn_ = false;
-        }
-        player_.Close();
-        videoOpen_ = false;
-        const platform::FreeMemory after = platform::QueryFreeMemory();
-        log_.Write("BOOT: video released after %u frames shown (audio blocks %u, wrong-format blocks %u); free phycont %u MiB -> %u MiB\n",
-                   videoFrames_, audioBlocks_.load(), audioFormatErrors_.load(), static_cast<unsigned>(before.phycont / kMiB),
-                   static_cast<unsigned>(after.phycont / kMiB));
-        log_.Flush();
+    if (!videoOpen_) {
+        return;
     }
-    if (!phycontProvided_) {
-        // vitaGL gets the physically contiguous pool that vglInitExtended would have given it at the start (boot_renderer.cpp).
-        const platform::FreeMemory free = platform::QueryFreeMemory();
-        const std::size_t bytes = free.valid ? static_cast<std::size_t>(free.phycont & ~(kMiB - 1)) : 0;
-        boot_renderer::ProvidePhycontMemory(bytes);
-        phycontProvided_ = true;
-        log_.Write("BOOT: vitaGL's physically contiguous pool provided: %u MiB\n", static_cast<unsigned>(bytes / kMiB));
-        log_.Flush();
+    // Black first: closing the player takes a moment, and a video that was skipped must not leave its bright last frame on the screen meanwhile.
+    boot_screens::PresentBlack();
+    const platform::FreeMemory before = platform::QueryFreeMemory();
+    boot_screens::VideoShutdown(); // glFinish, then the textures: no GPU job reads a decoder frame any more
+    feederStop_.store(true, std::memory_order_release);
+    feeder_.Join();
+    if (audioStreamOn_) {
+        audio_->VideoAudioStop(log_);
+        audioStreamOn_ = false;
     }
+    player_.Close();
+    videoOpen_ = false;
+    const platform::FreeMemory after = platform::QueryFreeMemory();
+    log_.Write("BOOT: video released: %u frames shown (the file has 144), audio: %u blocks, %u frames pulled, %u times the ring was full, "
+               "%u wrong-format blocks; free phycont %u MiB -> %u MiB (vitaGL gets its phycont pool at the first Play, game_set.cpp)\n",
+               videoFrames_, audioBlocks_.load(), audioFramesPulled_.load(), audioStalls_.load(), audioFormatErrors_.load(),
+               static_cast<unsigned>(before.phycont / kMiB), static_cast<unsigned>(after.phycont / kMiB));
+    log_.Flush();
+    lastStepUs_ = platform::MonotonicMicros(); // the time spent here is not played time of the next splash
+    lastPresentUs_ = 0;
 }
 
 void BootSequence::LogSummary() {

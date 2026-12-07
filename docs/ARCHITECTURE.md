@@ -125,7 +125,7 @@ The set stays resident; a changed Language setting replaces the language picture
   (`Load` the first time, else):
   `ResourceSet::SwitchLanguage` (textures of the language pack replaced in place, flagged `NamedTexture::language`) and
   `Engine::ReloadLanguageSounds` -> `SoundBank::ReloadPack` (entries replaced in place by name, `Mixer::ReplaceSource`, `SoundInfo::pack`).
-- **Control hints.** `AppFlow` counts 300 ticks in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
+- **Control hints.** `AppFlow` counts 750 ticks (12.5 s) in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
   panel (small menu font, symbol column + action column) in the `AppView` (`hints`), draws it with the menu renderer, then saves the flag.
 - **Debug menu** in the main menu opens only once the game set is loaded (its tools need `InitGame`).
 - **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white; the system
