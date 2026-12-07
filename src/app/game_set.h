@@ -3,33 +3,39 @@
 // The game set: everything that needs game.pak and the language pack, loaded at the FIRST PLAY, not at boot (M6 step 6.6, D-154; plan 14
 // "fast menu, full preload on Play"; owner, 2026-12-07: "at boot load ONLY the menu set"). The boot loads menu.pak only (the menu fonts, the
 // credits card's emblem) and the app flow shows the main menu; when the player presses Play (after choosing a section) the app flow's Loading
-// state asks this class, and the RENDER thread (it owns vitaGL) does the work behind the original's loading screen (scp.jpg, "Creating
+// state asks this class, and the RENDER thread (it owns vitaGL) works behind the original's loading screen (scp.jpg, "Creating
 // stairwell . . .", a progress bar):
 //
-//   1. the sounds (menu, game and the language pack) load on a worker thread on core 2, beside
-//   2. the graphics (game.pak and the language pack: every texture, mesh with its collider, and font) on the render thread, frames of the
-//      loading screen coming from the read pump (platform::SetReadPump) as at boot;
-//   3. the host's game part (RenderTest::InitGame: the scene, the run, the overlays) is built.
+//   1. a LOADER THREAD on core 1 (assets/pack_loader.h, M7 step 7.4, D-156) reads every entry of menu.pak (sounds), game.pak and the
+//      language pack in file order, in 1 MiB requests, and nothing else: no frame, no upload ever waits for it or it for them;
+//   2. the render thread makes the GPU objects of the graphics (every texture, mesh with its collider, and font) from what the loader
+//      staged, a few milliseconds at a time (ResourceSet::LoadGame), and presents a frame of the loading screen between the slices, at
+//      the display's rate (about 60 a second; the longest gap and every gap over 33 ms are logged);
+//   3. the sound entries go to the sound bank on the loader thread itself (audio::Engine::AddSound), so the sounds' set-up stays off
+//      core 0 and off core 2, which belongs to the audio mixer;
+//   4. the host's game part (RenderTest::InitGame: the scene, the run, the overlays) is built.
 //
 // After that the set STAYS RESIDENT: the next Play only regenerates the map. When the language setting has changed since the set was loaded,
 // the next Play replaces the language pictures and sounds IN PLACE (ResourceSet::SwitchLanguage, SoundBank::ReloadPack: every pointer and id
 // the game holds stays valid; plan 14's "unload and reload only when the language changes"). The pause screen's Language row is disabled
 // (D-152), so a run never sees a swap. No fallback (D-015): a load that fails is logged and the flow goes back to the menu; a swap that fails
-// is logged and the game plays with what is loaded.
+// is logged and the game plays with what is loaded. The swap is the one read left on the render thread (about a second, only after a
+// language change; the loading screen holds still meanwhile).
 //
 // Threads: Request, Loaded, Finished: the simulation thread (any thread may read the flags); RenderStep: the render thread, at the start of a
 // frame (the app layer's poll); it blocks for the time of the load, which is why the loading screen is drawn from inside it.
 
 #include "debug/render_test.h"
+#include "engine/assets/pack_loader.h"
 #include "engine/audio/audio.h"
 #include "engine/render/resource_set.h"
 #include "platform/clock_profile.h"
 #include "platform/log.h"
 #include "platform/system_settings.h"
-#include "platform/thread.h"
 
 #include <atomic>
 #include <cstdint>
+#include <memory>
 
 namespace app {
 
@@ -65,11 +71,10 @@ class GameSet {
   private:
     bool Load(bool russian);
     bool SwitchLanguage(bool russian);
-    static void PumpThunk(void *self);
-    static void GraphicsHook(void *self, float fraction);
-    static void SoundHook(void *self, float fraction);
-    static void SoundMain(void *self);
-    void Pump();
+    static void FrameThunk(void *self, float fraction);
+    static bool PausedThunk(void *self);
+    static const char *SoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob);
+    void Frame(float fraction);
     void PresentLoading();
 
     Dependencies deps_;
@@ -78,17 +83,11 @@ class GameSet {
     std::atomic<bool> pending_{false}, finished_{false}, succeeded_{false};
 
     // the load in progress (render thread, except where marked)
-    float graphicsShare_ = 0.5f;
-    float graphicsFraction_ = 0.0f;
-    std::atomic<float> soundFraction_{0.0f}; // the sound worker
     float progress_ = 0.0f;
     std::uint64_t lastFrameUs_ = 0, maxGapUs_ = 0;
-    unsigned frames_ = 0;
-    platform::Thread soundThread_;
-    std::atomic<bool> soundsDone_{false};
-    bool soundsOk_ = false;
-    bool russianLoading_ = false;
-    bool phycontProvided_ = false;
+    unsigned frames_ = 0, gapsOver20_ = 0, gapsOver33_ = 0;
+    bool soundsOk_ = false; // the loader thread writes it while the load runs, the render thread reads it after the loader is joined
+    bool phycontProvided_ = false; // D-154 item 14: vitaGL's physically contiguous pool is handed over at the start of the first Play
 };
 
 } // namespace app

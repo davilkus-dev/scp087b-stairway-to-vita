@@ -5,6 +5,7 @@
 #include "platform/runtime.h"
 
 #include <cinttypes>
+#include <cstdio>
 #include <cstring>
 #include <new>
 
@@ -49,109 +50,101 @@ bool Describe(const assets::Entry &e, const std::uint8_t *blob, bool is3d, Sound
 
 } // namespace
 
-bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixer, platform::Log &log,
-                     ProgressHook hook, void *hookUser) {
-    const std::uint64_t startUs = platform::MonotonicMicros();
+void SoundBank::Begin() {
     stats_ = BankStats{};
     count_ = 0;
-    std::uint64_t totalBytes = 0;
-    for (unsigned p = 0; p < packCount; ++p) {
-        for (std::uint32_t i = 0; i < packs[p]->EntryCount(); ++i) {
-            const assets::Entry *e = packs[p]->At(i);
-            if (e->type == kEntryPcm || e->type == kEntryOgg) {
-                totalBytes += e->dataSize;
-            }
-        }
+    failed_ = false;
+    error_[0] = '\0';
+    beginUs_ = platform::MonotonicMicros();
+}
+
+bool SoundBank::Fail(const char *name, const char *reason) {
+    if (!failed_) {
+        std::snprintf(error_, sizeof(error_), "%s: %s", name, reason);
     }
-    const auto fail = [&](const char *name, const char *reason) {
-        log.Write("AUDIO: FAIL %s: %s\n", name, reason);
-        log.Flush();
-        count_ = 0;
+    failed_ = true;
+    count_ = 0;
+    return false;
+}
+
+// The per-entry work of the old Load, one entry at a time as the loader thread (assets/pack_loader.h) hands them over (M7 step 7.4, D-156).
+// The entries arrive in the file order of each pack, packs in list order; the result is the same bank: ids in arrival order, the sorted
+// index made by End. No logging here: the loader thread must not touch the log (it is not thread safe); the caller logs Error().
+bool SoundBank::Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t entryIndex, std::unique_ptr<std::uint8_t[]> blob,
+                    Mixer &mixer) {
+    if (failed_) {
         return false;
-    };
-    std::uint64_t doneBytes = 0;
-    for (unsigned p = 0; p < packCount; ++p) {
-        assets::Pack &pack = *packs[p];
-        for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
-            const assets::Entry *e = pack.At(i);
-            if (e->type != kEntryPcm && e->type != kEntryOgg) {
-                continue;
-            }
-            const assets::Name nameView = pack.PathOf(*e);
-            char name[sizeof(SoundInfo::name)];
-            if (nameView.length == 0 || nameView.length >= sizeof(name) || count_ >= kMaxSounds) {
-                return fail("(entry)", "name too long or too many sounds");
-            }
-            std::memcpy(name, nameView.data, nameView.length);
-            name[nameView.length] = '\0';
-            const bool is3d = EndsWith(name, nameView.length, ".3d");
-            if (!is3d && !EndsWith(name, nameView.length, ".2d")) {
-                return fail(name, "sound entry without a .2d or .3d suffix");
-            }
-            for (unsigned k = 0; k < count_; ++k) {
-                if (std::strcmp(sounds_[k].name, name) == 0) {
-                    return fail(name, "duplicate sound entry across the packs");
-                }
-            }
-
-            std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[e->dataSize]);
-            if (!blob) {
-                return fail(name, "out of memory");
-            }
-            const std::uint64_t readStart = platform::MonotonicMicros();
-            const assets::Status status = pack.Read(i, blob.get(), e->dataSize);
-            stats_.readMicros += platform::MonotonicMicros() - readStart;
-            if (status != assets::Status::Ok) {
-                return fail(name, assets::StatusText(status));
-            }
-
-            SoundInfo &info = sounds_[count_];
-            info = SoundInfo{};
-            std::memcpy(info.name, name, nameView.length + 1);
-            info.is3d = is3d;
-            info.group = GroupOfSoundName(name);
-            info.pack = static_cast<std::uint8_t>(p);
-            info.ramBytes = e->dataSize;
-            SoundData data;
-            std::uint8_t sourceChannels = 0;
-            const char *describeError = nullptr;
-            if (!Describe(*e, blob.get(), is3d, data, sourceChannels, describeError)) {
-                return fail(name, describeError != nullptr ? describeError : "bad entry");
-            }
-            if (data.pcm) {
-                info.pcm = true;
-                info.sourceChannels = sourceChannels;
-                stats_.pcm++;
-                stats_.pcmBytes += e->dataSize;
-            } else {
-                stats_.ogg++;
-                stats_.oggBytes += e->dataSize;
-            }
-            SourceInfo sourceInfo;
-            const char *error = nullptr;
-            const int source = mixer.CreateSource(data, sourceInfo, error);
-            if (source < 0) {
-                return fail(name, error != nullptr ? error : "the mixer refused the sound");
-            }
-            info.source = source;
-            info.rate = sourceInfo.rate;
-            info.frames = sourceInfo.frames;
-            if (info.pcm) {
-                info.playChannels = sourceInfo.channels;
-            } else {
-                info.sourceChannels = sourceInfo.channels;
-                info.playChannels = data.forceMono ? 1 : sourceInfo.channels; // a stereo 3D Ogg plays as mono
-            }
-            blobs_[count_] = std::move(blob);
-            (is3d ? stats_.sounds3d : stats_.sounds2d)++;
-            ++count_;
-            doneBytes += e->dataSize;
-            if (hook != nullptr) {
-                hook(hookUser, static_cast<float>(doneBytes) / static_cast<float>(totalBytes != 0 ? totalBytes : 1));
-            }
+    }
+    const assets::Entry *e = pack.At(entryIndex);
+    if (e == nullptr || (e->type != kEntryPcm && e->type != kEntryOgg)) {
+        return Fail("(entry)", "not a sound entry");
+    }
+    const assets::Name nameView = pack.PathOf(*e);
+    char name[sizeof(SoundInfo::name)];
+    if (nameView.length == 0 || nameView.length >= sizeof(name) || count_ >= kMaxSounds) {
+        return Fail("(entry)", "name too long or too many sounds");
+    }
+    std::memcpy(name, nameView.data, nameView.length);
+    name[nameView.length] = '\0';
+    const bool is3d = EndsWith(name, nameView.length, ".3d");
+    if (!is3d && !EndsWith(name, nameView.length, ".2d")) {
+        return Fail(name, "sound entry without a .2d or .3d suffix");
+    }
+    for (unsigned k = 0; k < count_; ++k) {
+        if (std::strcmp(sounds_[k].name, name) == 0) {
+            return Fail(name, "duplicate sound entry across the packs");
         }
     }
 
+    SoundInfo &info = sounds_[count_];
+    info = SoundInfo{};
+    std::memcpy(info.name, name, nameView.length + 1);
+    info.is3d = is3d;
+    info.group = GroupOfSoundName(name);
+    info.pack = static_cast<std::uint8_t>(packIndex);
+    info.ramBytes = e->dataSize;
+    SoundData data;
+    std::uint8_t sourceChannels = 0;
+    const char *describeError = nullptr;
+    if (!Describe(*e, blob.get(), is3d, data, sourceChannels, describeError)) {
+        return Fail(name, describeError != nullptr ? describeError : "bad entry");
+    }
+    if (data.pcm) {
+        info.pcm = true;
+        info.sourceChannels = sourceChannels;
+        stats_.pcm++;
+        stats_.pcmBytes += e->dataSize;
+    } else {
+        stats_.ogg++;
+        stats_.oggBytes += e->dataSize;
+    }
+    SourceInfo sourceInfo;
+    const char *error = nullptr;
+    const int source = mixer.CreateSource(data, sourceInfo, error);
+    if (source < 0) {
+        return Fail(name, error != nullptr ? error : "the mixer refused the sound");
+    }
+    info.source = source;
+    info.rate = sourceInfo.rate;
+    info.frames = sourceInfo.frames;
+    if (info.pcm) {
+        info.playChannels = sourceInfo.channels;
+    } else {
+        info.sourceChannels = sourceInfo.channels;
+        info.playChannels = data.forceMono ? 1 : sourceInfo.channels; // a stereo 3D Ogg plays as mono
+    }
+    blobs_[count_] = std::move(blob);
+    (is3d ? stats_.sounds3d : stats_.sounds2d)++;
+    ++count_;
+    return true;
+}
+
+bool SoundBank::End(platform::Log &log, std::uint64_t readMicros) {
+    if (failed_) {
+        log.Write("AUDIO: FAIL %s\n", error_);
+        log.Flush();
+        return false;
+    }
     // The sorted index for Find (insertion sort: 112 entries, once).
     for (unsigned k = 0; k < count_; ++k) {
         unsigned at = k;
@@ -162,7 +155,8 @@ bool SoundBank::Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixe
         order_[at] = static_cast<std::uint16_t>(k);
     }
     stats_.sounds = count_;
-    stats_.totalMicros = platform::MonotonicMicros() - startUs;
+    stats_.readMicros = readMicros;
+    stats_.totalMicros = platform::MonotonicMicros() - beginUs_;
     log.Write("AUDIO: bank sounds=%u (2d %u, 3d %u) pcm=%u (%.2f MiB RAM) ogg=%u (%.2f MiB RAM) read=%" PRIu64
               " ms total=%" PRIu64 " ms\n",
               stats_.sounds, stats_.sounds2d, stats_.sounds3d, stats_.pcm,

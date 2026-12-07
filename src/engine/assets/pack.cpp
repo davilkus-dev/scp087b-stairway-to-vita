@@ -322,4 +322,24 @@ Status Pack::Read(std::uint32_t index, void *buffer, std::size_t capacity) {
     return Status::Ok;
 }
 
+Status Pack::ReadPart(std::uint32_t index, std::uint32_t offset, void *buffer, std::size_t size) {
+    if (!file_.IsOpen() || entries_ == nullptr) {
+        return Status::NotOpen;
+    }
+    if (index >= entryCount_) {
+        return Status::BadIndex;
+    }
+    const Entry &e = entries_[index];
+    if (offset > e.dataSize || size > e.dataSize - offset) {
+        return Status::BufferTooSmall;
+    }
+    if (size == 0) {
+        return Status::Ok;
+    }
+    if (!file_.ReadAt(static_cast<std::uint64_t>(e.dataOffset) + offset, buffer, size)) {
+        return Status::IoError;
+    }
+    return Status::Ok;
+}
+
 } // namespace assets

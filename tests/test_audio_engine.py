@@ -418,7 +418,7 @@ class TestPathsAndEntries(unittest.TestCase):
 
 @unittest.skipUnless(plan.GAME_DIR.is_dir(), 'reference/original not present')
 class TestRealPacks(unittest.TestCase):
-    """SoundBank::Load's classification on the packs the pipeline writes (the English game set)."""
+    """SoundBank::Add's classification on the packs the pipeline writes (the English game set)."""
 
     @classmethod
     def setUpClass(cls):

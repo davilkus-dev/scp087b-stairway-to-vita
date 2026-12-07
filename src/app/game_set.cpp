@@ -1,6 +1,7 @@
 #include "app/game_set.h"
 
 #include "engine/assets/pack.h"
+#include "engine/audio/sound_bank.h"
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
 #include "platform/file_reader.h"
@@ -12,9 +13,15 @@
 namespace app {
 namespace {
 
-constexpr std::uint64_t kMinFrameGapUs = 30000; // a frame costs a vsync wait: about 30 a second at most while loading
-constexpr std::uint64_t kGapLogUs = 100000;
-constexpr std::uint8_t kEntryTexture = 1, kEntryPcm = 2, kEntryOgg = 3, kEntryMesh = 4, kEntryFont = 5;
+// A frame of the loading screen takes a vertical blank (16.7 ms at 60 Hz). M7 step 7.4's goal: no gap between two frames over about 20 ms;
+// every gap over 33 ms (two missed frames) is logged, at most this many lines.
+constexpr std::uint64_t kGapGoalUs = 20000;
+constexpr std::uint64_t kGapLogUs = 33000;
+constexpr unsigned kMaxGapLogs = 16;
+constexpr float kLoadShare = 0.97f; // the bar's share of the file reads and uploads; the host's own set-up fills the rest
+
+// The pack ids of docs/ASSETS.md: the sound bank's list position of a sound is its pack's (menu 0, game 1, language 2).
+constexpr std::uint32_t kMenuSet = 0, kGameSet = 1;
 
 } // namespace
 
@@ -38,10 +45,6 @@ void GameSet::RenderStep() {
 
 // --- the frames of the loading screen -------------------------------------------------------------------------------------------
 
-void GameSet::PumpThunk(void *self) {
-    static_cast<GameSet *>(self)->Pump();
-}
-
 void GameSet::PresentLoading() {
     if (loading_screen::Active()) {
         loading_screen::Present(progress_); // scp.jpg, the label and the bar
@@ -50,68 +53,59 @@ void GameSet::PresentLoading() {
     }
 }
 
-void GameSet::Pump() {
+bool GameSet::PausedThunk(void *self) { // the loader thread
+    auto &set = *static_cast<GameSet *>(self);
+    return set.deps_.appPaused != nullptr && set.deps_.appPaused(set.deps_.user);
+}
+
+void GameSet::FrameThunk(void *self, float fraction) {
+    static_cast<GameSet *>(self)->Frame(fraction);
+}
+
+// One frame, from the resource set's loop between two slices of uploads. The loop does no waiting of its own, so the gap between two
+// frames is the slice plus the frame (the swap waits for the vertical blank): 16.7 ms when the slice fits in what is left of it.
+void GameSet::Frame(float fraction) {
     if (deps_.appPaused != nullptr) {
         bool waited = false;
-        while (deps_.appPaused(deps_.user)) { // PS button, sleep: nothing is presented, the load waits
+        while (deps_.appPaused(deps_.user)) { // PS button, sleep: nothing is presented, the load waits (the loader waits with it)
             waited = true;
             platform::SleepMicros(10000);
         }
         if (waited) {
-            lastFrameUs_ = 0;
+            lastFrameUs_ = 0; // the time the app was paused is not a gap between frames
         }
     }
-    const std::uint64_t now = platform::MonotonicMicros();
-    if (lastFrameUs_ != 0 && now - lastFrameUs_ < kMinFrameGapUs) {
-        return;
-    }
-    const float f = graphicsShare_ * graphicsFraction_ + (1.0f - graphicsShare_) * soundFraction_.load(std::memory_order_relaxed);
-    progress_ = 0.97f * f;
+    progress_ = kLoadShare * fraction;
     PresentLoading();
     const std::uint64_t after = platform::MonotonicMicros();
     if (lastFrameUs_ != 0) {
         const std::uint64_t gap = after - lastFrameUs_;
-        if (gap > maxGapUs_) {
-            maxGapUs_ = gap;
-        }
-        if (gap > kGapLogUs && deps_.log != nullptr) {
-            deps_.log->Write("GAMESET: %" PRIu64 " ms between two loading frames (target: under 100 ms)\n", gap / 1000);
+        maxGapUs_ = gap > maxGapUs_ ? gap : maxGapUs_;
+        gapsOver20_ += gap > kGapGoalUs ? 1u : 0u;
+        if (gap > kGapLogUs) {
+            ++gapsOver33_;
+            if (gapsOver33_ <= kMaxGapLogs && deps_.log != nullptr) {
+                deps_.log->Write("GAMESET: %" PRIu64 " ms between two loading frames (goal: under 20 ms) at %.0f%%\n", gap / 1000,
+                                 static_cast<double>(progress_ * 100.0f));
+            }
         }
     }
     lastFrameUs_ = after;
     ++frames_;
 }
 
-void GameSet::GraphicsHook(void *self, float fraction) {
+// The loader thread: one sound entry, in file order. A sound that fails stops the sounds, not the game (the game plays without them, as
+// before M7); the first failure is logged by End on the render thread, the loader thread never writes the log.
+const char *GameSet::SoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob) {
     auto &set = *static_cast<GameSet *>(self);
-    set.graphicsFraction_ = fraction;
-    set.Pump();
-}
-
-void GameSet::SoundHook(void *self, float fraction) { // the sound worker: a number only, it must never touch vitaGL
-    static_cast<GameSet *>(self)->soundFraction_.store(fraction, std::memory_order_relaxed);
-}
-
-void GameSet::SoundMain(void *self) {
-    auto &set = *static_cast<GameSet *>(self);
-    assets::Pack packs[3];
-    const char *const files[3] = {"app0:assets/menu.pak", "app0:assets/game.pak",
-                                  set.russianLoading_ ? "app0:assets/ru.pak" : "app0:assets/en.pak"};
-    const std::uint32_t ids[3] = {0, 1, set.russianLoading_ ? 3u : 2u};
-    assets::Pack *list[3] = {&packs[0], &packs[1], &packs[2]};
-    bool opened = true;
-    for (unsigned i = 0; i < 3 && opened; ++i) {
-        const assets::Status status = packs[i].Open(files[i], ids[i]);
-        if (status != assets::Status::Ok) {
-            set.deps_.log->Write("AUDIO: FAIL %s: %s\n", files[i], assets::StatusText(status));
-            set.deps_.log->Flush();
-            opened = false;
-        }
+    if (!set.soundsOk_) {
+        return nullptr;
     }
-    if (opened) {
-        set.soundsOk_ = set.deps_.audio->LoadSounds(list, 3, *set.deps_.log, &GameSet::SoundHook, &set);
+    const unsigned packIndex = job.set == kMenuSet ? 0u : (job.set == kGameSet ? 1u : audio::kLanguagePackIndex);
+    if (!set.deps_.audio->AddSound(packIndex, *job.pack, job.entry, std::move(blob))) {
+        set.soundsOk_ = false;
     }
-    set.soundsDone_.store(true, std::memory_order_release);
+    return nullptr;
 }
 
 // --- the first Play: load the game set ------------------------------------------------------------------------------------------
@@ -122,40 +116,12 @@ bool GameSet::Load(bool russian) {
     log.Write("GAMESET: loading the game set (language %s) at %" PRIu64 " ms after the process was created\n", russian ? "ru" : "en",
               platform::ProcessMicros() / 1000);
     log.Flush();
-    russianLoading_ = russian;
-    graphicsFraction_ = 0.0f;
-    soundFraction_.store(0.0f);
     progress_ = 0.0f;
     lastFrameUs_ = 0;
     maxGapUs_ = 0;
     frames_ = 0;
+    gapsOver20_ = gapsOver33_ = 0;
 
-    // The bar is a real fraction: bytes of graphics against bytes of sounds, from the pack tables.
-    std::uint64_t graphicsBytes = 0, soundBytes = 0;
-    {
-        const char *const files[3] = {"app0:assets/menu.pak", "app0:assets/game.pak", russian ? "app0:assets/ru.pak" : "app0:assets/en.pak"};
-        const std::uint32_t ids[3] = {0, 1, russian ? 3u : 2u};
-        for (unsigned i = 0; i < 3; ++i) {
-            assets::Pack pack;
-            if (pack.Open(files[i], ids[i]) != assets::Status::Ok) {
-                log.Write("GAMESET: FAIL %s does not open\n", files[i]);
-                log.Flush();
-                return false;
-            }
-            for (std::uint32_t e = 0; e < pack.EntryCount(); ++e) {
-                const std::uint8_t type = pack.At(e)->type;
-                if (i > 0 && (type == kEntryTexture || type == kEntryMesh || type == kEntryFont)) {
-                    graphicsBytes += pack.At(e)->dataSize;
-                } else if (type == kEntryPcm || type == kEntryOgg) {
-                    soundBytes += pack.At(e)->dataSize;
-                }
-            }
-        }
-    }
-    const std::uint64_t total = graphicsBytes + soundBytes;
-    graphicsShare_ = total != 0 ? static_cast<float>(graphicsBytes) / static_cast<float>(total) : 0.5f;
-
-    platform::SetReadPump(&GameSet::PumpThunk, this);
     PresentLoading(); // the loading screen is up at once
     if (!phycontProvided_) {
         // vitaGL's physically contiguous pool (empty since boot_renderer::Init, so that the intro video's decoder could use that memory) is
@@ -170,39 +136,35 @@ bool GameSet::Load(bool russian) {
                   (platform::MonotonicMicros() - t0) / 1000);
         PresentLoading();
     }
-    soundsDone_.store(false);
-    soundsOk_ = false;
-    bool soundsStarted = false;
-    if (deps_.audio != nullptr) {
-        soundsStarted = soundThread_.Start("game_sounds", 2, &GameSet::SoundMain, this);
-        if (!soundsStarted) {
-            log.Write("AUDIO: FAIL the sound loading thread did not start\n");
-        }
+    soundsOk_ = deps_.audio != nullptr;
+    if (soundsOk_) {
+        deps_.audio->BeginSoundLoad();
     }
-    const bool graphics = deps_.resources->LoadGame(russian ? render::Language::Russian : render::Language::English, log,
-                                                    &GameSet::GraphicsHook, this);
-    log.Write("GAMESET: graphics loaded at %" PRIu64 " ms (%" PRIu64 " ms since the request)\n", platform::ProcessMicros() / 1000,
-              (platform::MonotonicMicros() - startUs) / 1000);
-    if (soundsStarted) { // frames go on while the sounds finish
-        while (!soundsDone_.load(std::memory_order_acquire)) {
-            Pump();
-            platform::SleepMicros(2000);
-        }
-        soundThread_.Join();
-    }
-    log.Write("GAMESET: sounds loaded at %" PRIu64 " ms (%s)\n", platform::ProcessMicros() / 1000,
-              soundsStarted ? (soundsOk_ ? "ok" : "FAILED, see the AUDIO lines") : "not loaded");
+    render::LoadHooks hooks;
+    hooks.frame = &GameSet::FrameThunk;
+    hooks.paused = &GameSet::PausedThunk;
+    hooks.direct = deps_.audio != nullptr ? &GameSet::SoundThunk : nullptr;
+    hooks.user = this;
+    const bool graphics = deps_.resources->LoadGame(russian ? render::Language::Russian : render::Language::English, log, hooks);
+    log.Write("GAMESET: files read and graphics made at %" PRIu64 " ms (%" PRIu64 " ms since the request): %u loading frames, longest "
+              "gap %" PRIu64 " ms, %u gaps over 20 ms, %u over 33 ms\n",
+              platform::ProcessMicros() / 1000, (platform::MonotonicMicros() - startUs) / 1000, frames_, maxGapUs_ / 1000, gapsOver20_,
+              gapsOver33_);
     if (!graphics) {
-        platform::SetReadPump(nullptr, nullptr);
         log.Write("GAMESET: FAIL the graphics did not load (RESOURCES lines above)\n");
         log.Flush();
         return false;
     }
-    progress_ = 0.97f;
+    if (deps_.audio != nullptr) {
+        const assets::LoaderStats &read = deps_.resources->LoaderStats();
+        const bool bankOk = deps_.audio->EndSoundLoad(log, read.readMicros[2] + read.readMicros[3]);
+        soundsOk_ = soundsOk_ && bankOk;
+    }
+    log.Write("GAMESET: sounds %s\n", deps_.audio == nullptr ? "not loaded (no audio engine)" : (soundsOk_ ? "ok" : "FAILED, see the AUDIO line"));
+    progress_ = kLoadShare;
     PresentLoading();
     const std::uint64_t hostStartUs = platform::MonotonicMicros();
     const bool host = deps_.host->InitGame(*deps_.resources, log, deps_.profile, deps_.enter);
-    platform::SetReadPump(nullptr, nullptr);
     log.Write("GAMESET: the host's game part %s in %" PRIu64 " ms\n", host ? "initialised" : "FAILED", (platform::MonotonicMicros() - hostStartUs) / 1000);
     if (!host) {
         log.Flush();

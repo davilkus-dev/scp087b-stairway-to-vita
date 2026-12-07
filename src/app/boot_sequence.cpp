@@ -29,7 +29,6 @@ constexpr std::uint64_t kCardHoldUs = 1000000;
 constexpr std::uint64_t kCardFadeOutUs = 500000;
 constexpr std::uint64_t kCardSkipFadeUs = 250000;
 
-constexpr std::uint64_t kMinFrameGapUs = 30000;  // a pump call less than this after the last frame only looks at the pad: a frame costs a vsync wait (16.7 ms), so at most about 30 a second while loading
 constexpr std::uint64_t kMaxStepUs = 100000;     // a step is never credited with more than this (a long stall is not "time played")
 constexpr std::uint64_t kGapLogUs = 100000;      // a gap between frames above this is logged
 constexpr unsigned kMaxGapLogs = 24;
@@ -118,7 +117,7 @@ void BootSequence::LoadingDone() {
 }
 
 void BootSequence::Frame() {
-    Step(false);
+    Step();
 }
 
 void BootSequence::Finish() {
@@ -126,7 +125,7 @@ void BootSequence::Finish() {
         LoadingDone(); // a caller that forgot: the loading screen would wait for ever
     }
     while (phase_ != Phase::Done) {
-        Step(true);
+        Step();
     }
     ReleaseVideo();
     LogSummary();
@@ -318,7 +317,7 @@ void BootSequence::SampleMemory(std::uint64_t now) {
     }
 }
 
-void BootSequence::Step(bool force) {
+void BootSequence::Step() {
     if (!started_ || phase_ == Phase::Done) {
         return;
     }
@@ -331,9 +330,6 @@ void BootSequence::Step(bool force) {
     }
     HandlePause();
     std::uint64_t now = platform::MonotonicMicros();
-    if (!force && lastPresentUs_ != 0 && now - lastPresentUs_ < kMinFrameGapUs) {
-        return;
-    }
     std::uint64_t dt = now - lastStepUs_;
     if (dt > kMaxStepUs) {
         dt = kMaxStepUs;

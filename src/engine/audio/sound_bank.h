@@ -9,7 +9,9 @@
 // Failure rule (D-015): an entry that is malformed, a duplicate name across the packs or a mixer that cannot open an
 // Ogg stops loading with one "AUDIO: FAIL ..." line; there is no placeholder sound.
 //
-// THREADING: Load runs once on the main thread, before the control thread plays anything. Afterwards the arrays are
+// THREADING: the bank is built once, before the control thread plays anything: Begin on the render thread, then Add for every sound
+// entry on the LOADER thread (assets/pack_loader.h, core 1: M7 step 7.4, D-156; the reads and this set-up stay off core 0 and off the
+// mixer's core 2), then End on the render thread after the loader has been joined. Afterwards the arrays are
 // read by both threads; the fields marked "simulation thread" (SoundVolume, LoopSound) are written and read by the
 // simulation thread only, the audio thread reads only the immutable ones.
 
@@ -26,7 +28,7 @@ namespace audio {
 
 using ProgressHook = void (*)(void *user, float fraction);
 
-// The list position of the language pack in Engine::LoadSounds (menu, game, language): what ReloadPack replaces.
+// The list position of the language pack in the bank (menu 0, game 1, language 2: the pack index given to Add): what ReloadPack replaces.
 constexpr unsigned kLanguagePackIndex = 2;
 
 struct SoundInfo {
@@ -49,8 +51,8 @@ struct BankStats {
     unsigned sounds = 0;
     unsigned pcm = 0, ogg = 0, sounds2d = 0, sounds3d = 0;
     std::uint64_t pcmBytes = 0, oggBytes = 0;
-    std::uint64_t readMicros = 0;  // Pack::Read
-    std::uint64_t totalMicros = 0; // wall time of Load
+    std::uint64_t readMicros = 0;  // the loader's time in the sound read requests
+    std::uint64_t totalMicros = 0; // wall time from Begin to End
 };
 
 class SoundBank {
@@ -59,8 +61,15 @@ class SoundBank {
     SoundBank(const SoundBank &) = delete;
     SoundBank &operator=(const SoundBank &) = delete;
 
-    bool Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixer, platform::Log &log, ProgressHook hook,
-              void *hookUser);
+    // Empties the bank. Then, one call per sound entry in the order the loader reads them (the pack list position `packIndex`: 0 menu,
+    // 1 game, 2 language, as ReloadPack expects): Add takes the entry's stored bytes (the bank keeps them: the mixer does not copy them),
+    // checks and describes them and makes the mixer source. False after the first failure (nothing more is added; Error() says which
+    // entry and why; the bank is empty). Add does not log. End sorts the index for Find and logs the one AUDIO: line (or the failure);
+    // `readMicros` is the loader's time in the sound reads, for that line.
+    void Begin();
+    bool Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t entry, std::unique_ptr<std::uint8_t[]> blob, Mixer &mixer);
+    bool End(platform::Log &log, std::uint64_t readMicros);
+    const char *Error() const { return error_; }
     bool Loaded() const { return count_ != 0; }
 
     // M6 step 6.6 (D-154, plan 14: "unload and reload only when the language changes"): replaces the sounds of the language pack
@@ -90,6 +99,10 @@ class SoundBank {
     std::uint16_t order_[kMaxSounds] = {}; // sound indices sorted by name, for Find
     unsigned count_ = 0;
     BankStats stats_;
+    bool Fail(const char *name, const char *reason);
+    bool failed_ = false;
+    char error_[160] = {};
+    std::uint64_t beginUs_ = 0;
 };
 
 } // namespace audio
