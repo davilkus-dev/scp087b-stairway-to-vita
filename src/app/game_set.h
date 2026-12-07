@@ -88,6 +88,7 @@ class GameSet {
     std::atomic<bool> soundsDone_{false};
     bool soundsOk_ = false;
     bool russianLoading_ = false;
+    bool phycontProvided_ = false;
 };
 
 } // namespace app

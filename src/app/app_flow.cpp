@@ -35,9 +35,9 @@ constexpr int kStartHoldTicks = 4;
 // ticks, 133 ms) to see whether the other buttons of the hold follow: if they do, the press never reaches the view. Only with debug mode on.
 constexpr int kComboHoldTicks = 8;
 
-// M6 step 6.6 (D-154): the first-playthrough control hints (D-105): shown for 5 s (300 ticks counted while the run is in the Run state) at the
+// M6 step 6.6 (D-154): the first-playthrough control hints (D-105): shown for 12.5 s (750 ticks counted while the run is in the Run state) at the
 // start of the very first run, with a short fade at both ends.
-constexpr int kHintTicks = 300;
+constexpr int kHintTicks = 750; // 12.5 s (owner, 2026-12-07: 2.5 times the first 5 s)
 constexpr int kHintFadeInTicks = 20;
 constexpr int kHintFadeOutTicks = 40;
 // Play waits at most this long (120 s of ticks) for the render thread to load the game set or switch its language.
@@ -167,7 +167,7 @@ struct AppFlow::Impl : public Services {
         state = to;
         if (to == AppState::Run && from == AppState::Intro && core::Save().Settings().controlHintsShown == 0) {
             hintTicks = 0; // the very first run: the control hints (D-105)
-            Logf("APP: the first run: the control hints are shown for 5 s");
+            Logf("APP: the first run: the control hints are shown for 12.5 s");
         } else if (to == AppState::MainMenu) {
             hintTicks = -1; // left before they were over: not counted as shown
         }
