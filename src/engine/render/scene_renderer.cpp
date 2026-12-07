@@ -11,6 +11,7 @@
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
 #include "engine/scene/view_cull.h"
+#include "platform/runtime.h" // BENCH(D-155): the swap timer
 
 #include <algorithm>
 #include <cmath>
@@ -552,7 +553,7 @@ void SceneRenderer::RequestReconfigure(int msaaSamples, int vsyncInterval) {
         return;
     }
     impl_->nextSamples = msaaSamples >= 4 ? 4 : (msaaSamples >= 2 ? 2 : 1);
-    impl_->nextInterval = vsyncInterval >= 2 ? 2 : 1;
+    impl_->nextInterval = vsyncInterval <= 0 ? 0 : (vsyncInterval >= 2 ? 2 : 1); // BENCH(D-155): 0 = unlocked (the benchmark only; vitaGL does not wait for the vblank)
     impl_->reconfigPending = true;
 }
 
@@ -1338,7 +1339,9 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     if (hooks.overlay != nullptr) {
         hooks.overlay(hooks.user);
     }
+    const std::uint64_t benchSwapStartUs = platform::MonotonicMicros(); // BENCH(D-155)
     vglSwapBuffers(GL_FALSE);
+    stats_.swapMicros = static_cast<unsigned>(platform::MonotonicMicros() - benchSwapStartUs); // BENCH(D-155)
     if (d.memCheckPending) {
         d.FinishTargetCheck(samples_);
     }

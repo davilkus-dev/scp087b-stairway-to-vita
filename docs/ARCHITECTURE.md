@@ -998,6 +998,22 @@ carries the job out (`RunPendingJob`). A free is preceded by `FreeDebugScenes` o
 snapshot or HUD that the frame holds points into the freed cube mesh or test entities. A built scene stays while debug mode is on (turning the test scene off and on again is instant); a freed scene is rebuilt on the next use (the test scene takes about a second; the line says how long). The one exception is a host whose run did
 not start (`GAME: the run did not start`): its debug scenes are built at once on the render thread, because they are all there is to show.
 
+## The temporary benchmark (M7 steps 7.1 and 7.2, D-155 Proposed)
+
+Debug menu > *Benchmark (temporary, D-155)*. One commit, removable by a revert (D-155 item 10). It sweeps the clocks and MSAA over a fixed heavy scene and writes `bench.csv` / `bench.log` to `ux0:data/DAVG00087/`; the decision has the scenario, the matrix, the numbers recorded and the abort button.
+
+| Piece | File | Role |
+|---|---|---|
+| Matrix, `bench.ini`, run list, ETA | `src/debug/bench/bench_config.{h,cpp}` | Plain C++, host-tested (`tests/test_bench.py` compiles the real file) |
+| Frame and tick statistics | `src/debug/bench/bench_stats.{h,cpp}` | 0.1 ms histogram (constant memory), min / max / average / percentiles; tick time, ticks over 1/60 s, tick rate; plain C++, host-tested |
+| The state machine, the script, the files, the progress text | `src/debug/bench/benchmark.{h,cpp}` | One singleton. Simulation thread: `BeforeTick` / `AfterTick` (called by `RenderTest::Impl::TickRun`) run the sweep and replace the pad with the script while it runs. Render thread: `OnFrame` (called by `Frame` for every drawn frame while a run is measured) and `Draw` (the progress text in the overlay hook). The two meet through atomics and one triple buffer (`scene::TripleBuffer<Progress>`) |
+| The four clocks, battery | `src/platform/bench_power.{h,cpp}` | `<psp2/power.h>` (rule 8): set / read back, step discovery (never above stock), battery numbers |
+| The confirmation page | `src/app/screens/debug_bench_screen.cpp` | The matrix size and time, the start button (needs a running game) |
+| Hooks | lines marked `BENCH(D-155)` | `render_test.cpp` (the host implements `bench::Host`: start the fixed run, ask the renderer for a target, audio numbers; `TickRun`, `Frame`, `DrawOverlay`, `EndPlay`, `DisableDebug`), `scene_renderer.*` (vsync interval 0 and `FrameStats::swapMicros`), `run.cpp/.h` (`BenchSetInvulnerable`, one flag), `debug_menu_screen.cpp` (one button), `CMakeLists.txt` |
+| Report for the maintainer | `tools/bench_report.py` | Standard library only: the fastest run and the cheapest clock sets that hold 60 fps with 20 % headroom (and 30 fps) per MSAA mode, sensitivity per clock |
+
+State machine (one run): `SetupRender` (the renderer to this pass's MSAA and vsync 0, the black frames of a reconfigure are not measured) > `SetupRun` (clocks set and read back, a new run of the fixed seed) > `Warmup` (the player invulnerable and walking a circle; the script: set piece, jump to floor 30, twelve events forced one floor deeper each, fourteen enemies) > `Measure` (frames and ticks recorded) > `Finishing` (the render thread takes its last memory sample, `bench.csv` gets the line) > `Cooldown` > the next run; the end is `Restoring` (the saved Mode's clocks, MSAA and vsync) > `Done`.
+
 ## Save data (M6 step 6.2, D-149; plan section 19, D-114, D-148 item 1)
 
 Settings and progress live in one payload, written through the system save data API (they show in Settings > Saved Data

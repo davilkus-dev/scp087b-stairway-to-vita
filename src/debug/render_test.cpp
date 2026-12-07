@@ -1,6 +1,8 @@
 #include "debug/render_test.h"
 
 #include "core/blitz_cube.h"
+#include "core/save_data.h" // BENCH(D-155): the saved Mode
+#include "debug/bench/benchmark.h" // BENCH(D-155)
 #include "debug/anim_view.h"
 #include "debug/debug_combo.h"
 #include "debug/debug_overlay.h"
@@ -212,7 +214,7 @@ struct Accumulator {
 
 } // namespace
 
-struct RenderTest::Impl : public Tools {
+struct RenderTest::Impl : public Tools, public bench::Host { // BENCH(D-155): the benchmark's Host
     platform::Log *log = nullptr;
     const render::ResourceSet *resources = nullptr;
     std::unique_ptr<scene::Scene> scene;
@@ -425,6 +427,36 @@ struct RenderTest::Impl : public Tools {
     void DrawDebugLayer();
     void DrawTestOverlay();
     void TickRun(const TestInput &in);
+
+    // --- BENCH(D-155): bench::Host, what the temporary benchmark (debug/bench/) asks of the host
+    std::atomic<int> benchWant{-1};    // msaa << 8 | vsync interval, set by the simulation thread, taken by Frame
+    std::atomic<int> benchApplied{-1}; // what the scene renderer is now (-1: a reconfigure is under way), set by Frame
+    static int BenchPack(int msaa, int vsync) { return (msaa << 8) | vsync; }
+    game::Run *BenchRun() override { return gameRun.get(); }
+    void BenchStartRun() override;
+    void BenchRequestRender(int msaa, int vsyncInterval) override {
+        benchWant.store(BenchPack(msaa, vsyncInterval), std::memory_order_release);
+    }
+    bool BenchRenderIs(int msaa, int vsyncInterval) override {
+        return benchWant.load(std::memory_order_acquire) < 0 &&
+               benchApplied.load(std::memory_order_acquire) == BenchPack(msaa, vsyncInterval);
+    }
+    void BenchLog(const char *line) override { logQueue.Push("%s", line); }
+    platform::ClockProfile BenchSavedProfile() override {
+        return core::Save().Settings().powerMode == static_cast<std::uint8_t>(core::PowerMode::BatterySaver)
+                   ? platform::ClockProfile::BatterySaver
+                   : platform::ClockProfile::Performance;
+    }
+    bool BenchAudioStats(unsigned &activeVoices, unsigned &lateGaps, unsigned &maxGapUs) override {
+        if (audioEngine == nullptr) {
+            return false;
+        }
+        const audio::EngineStats st = audioEngine->Stats();
+        activeVoices = st.activeVoices;
+        lateGaps = st.mixerLateGaps;
+        maxGapUs = st.mixerMaxGapUs;
+        return true;
+    }
 
     // --- debug::Tools (M6 step 6.3, D-153): what the debug menu may ask for. Simulation thread.
     bool RunLive() const override { return gameRun != nullptr && gameRun->Ready() && !gameRun->Idle() && runMode; }
@@ -1558,11 +1590,30 @@ void RenderTest::Impl::LogInput(const TestInput &in, const game::GameInput &gin)
                   static_cast<double>(mag), lastMoving ? 1 : 0);
 }
 
+// BENCH(D-155): a new run of the upper sector with the fixed seed 87087, no intro; the debug menu's own section and seed choices are left as they were.
+void RenderTest::Impl::BenchStartRun() {
+    const unsigned savedSeed = seedPreset;
+    const game::Section savedSection = runSection;
+    for (unsigned i = 0; i < kSeedPresetCount; ++i) {
+        if (kSeedPresets[i] == 87087) {
+            seedPreset = i;
+        }
+    }
+    runSection = game::Section::Upper;
+    StartGameRun("benchmark");
+    seedPreset = savedSeed;
+    runSection = savedSection;
+}
+
 void RenderTest::Impl::TickRun(const TestInput &in) {
-    const game::GameInput &gin = in.game;
+    game::GameInput gin = in.game; // BENCH(D-155): a copy, the benchmark replaces the pad with its script while it runs
+    const bool benchDrives = bench::Benchmark::Instance().BeforeTick(in, gin); // BENCH(D-155)
     LogInput(in, gin);
-    const std::uint64_t t0 = dbg.enabled ? platform::MonotonicMicros() : 0;
+    const std::uint64_t t0 = (dbg.enabled || benchDrives) ? platform::MonotonicMicros() : 0;
     gameRun->Tick(gin);
+    if (benchDrives) { // BENCH(D-155)
+        bench::Benchmark::Instance().AfterTick(static_cast<std::uint32_t>(platform::MonotonicMicros() - t0));
+    }
     if (dbg.enabled) {
         NoteTickTime(platform::MonotonicMicros() - t0);
     } else {
@@ -1670,6 +1721,7 @@ bool RenderTest::InitGame(const render::ResourceSet &resources, platform::Log &l
         // M6 step 6.1: the run is built and idle; Play (BeginPlay) starts it. The first frames show no world: the app's
         // layer takes the display.
         d.runMode = true;
+        bench::Benchmark::Instance().SetHost(&d); // BENCH(D-155)
         log.Write("RENDER_TEST: game part ready; no debug scene is built (they are built from the debug menu, D-153 item 11)\n");
         log.Flush();
         ready_ = true;
@@ -1881,6 +1933,7 @@ void RenderTest::BeginPlay(game::Section section, bool playIntro, bool russian) 
 
 void RenderTest::EndPlay() {
     Impl &d = *impl_;
+    bench::Benchmark::Instance().Abort("the run ended"); // BENCH(D-155)
     if (d.gameRun != nullptr) {
         d.gameRun->EndRun();
     }
@@ -1912,6 +1965,7 @@ void RenderTest::DebugDisable() {
 }
 
 void RenderTest::Impl::DisableDebug() {
+    bench::Benchmark::Instance().Abort("debug mode turned off"); // BENCH(D-155)
     if (gameRun != nullptr) {
         gameRun->DebugSetNoclip(false); // the player is put back where it was
     }
@@ -1975,6 +2029,9 @@ void RenderTest::Impl::DrawOverlay() {
         DrawTestOverlay();
     }
     DrawDebugLayer();
+    if (font != nullptr) { // BENCH(D-155): the progress text while the benchmark runs
+        bench::Benchmark::Instance().Draw(*font);
+    }
 }
 
 // The marker and the overlays of the debug menu (debug_overlay.h): nothing at all unless debug mode is on. The sound page has the screen.
@@ -2260,6 +2317,10 @@ void RenderTest::Frame() {
     // M7 7.1: a request to build or free a debug scene is taken BEFORE the snapshot and the HUD are acquired and carried out after, so
     // that a free the simulation thread asked for (after publishing an empty snapshot) never leaves the frame holding a stale one.
     const int pendingJob = d.jobRequest.exchange(Impl::kJobNone, std::memory_order_acq_rel);
+    const int benchWant = d.benchWant.exchange(-1, std::memory_order_acq_rel); // BENCH(D-155): the render target the benchmark asked for
+    if (benchWant >= 0) {
+        d.renderer.RequestReconfigure(benchWant >> 8, benchWant & 255);
+    }
     d.layerTakes = d.layer.poll != nullptr && d.layer.poll(d.layer.user);
     d.exchange.Acquire();
     if (d.hud.Acquire()) {
@@ -2279,6 +2340,8 @@ void RenderTest::Frame() {
         d.renderer.DrawFrame(d.exchange.Front(), hooks);
     }
 
+    d.benchApplied.store(d.renderer.Reconfiguring() ? -1 : Impl::BenchPack(d.renderer.Samples(), d.renderer.VsyncInterval()),
+                         std::memory_order_release); // BENCH(D-155)
     const std::uint64_t now = platform::MonotonicMicros();
     const render::FrameStats &st = d.renderer.Stats();
     if (st.reconfiguring || d.renderer.Reconfiguring()) {
@@ -2301,6 +2364,7 @@ void RenderTest::Frame() {
     if (d.lastFrameUs != 0) {
         const std::uint64_t frameUs = now - d.lastFrameUs;
         d.second.Add(frameUs, st, d.shownHud.floors);
+        bench::Benchmark::Instance().OnFrame(frameUs, st); // BENCH(D-155)
         if (d.runActive) {
             d.run.Add(frameUs, st, d.shownHud.floors);
         }

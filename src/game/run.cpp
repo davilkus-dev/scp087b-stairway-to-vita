@@ -128,6 +128,7 @@ struct Run::Impl {
     int forcedEvent = 0; // step 5.3: the event the debug menu forces (an index of game/events/event_debug.h)
     // M6 step 6.3 (D-153): noclip. `noclipHome` is where the collider stood when it began (a valid place).
     bool noclip = false;
+    bool benchInvulnerable = false; // BENCH(D-155): the benchmark's player cannot die (KillTimer held at 0), and walks like a player
     float noclipHomeX = 0, noclipHomeY = 0, noclipHomeZ = 0, noclipHomeYaw = 0;
     void NoclipStep(const GameInput &in);
     void SetNoclip(bool on);
@@ -413,6 +414,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     debugEnemyCount = 0;
     advance = AdvanceState{};
     debugNoKill = false;
+    benchInvulnerable = false; // BENCH(D-155)
     noclip = false; // a new run starts with the collider's type set again below (the run start code), so noclip is simply over
     startHit = false;
     pauseQuitFromMenu = false;
@@ -671,7 +673,7 @@ void Run::Impl::AfterFloors(const GameInput &in) {
     // 1266-1267
     UpdateGlimpses(g);
     DebugTouchKills();
-    if (debugNoKill || noclip) {
+    if (debugNoKill || noclip || benchInvulnerable) { // BENCH(D-155): benchInvulnerable
         s.KillTimer = 0; // the debug milestones that land in a chase (game/debug_events.h); noclip cannot die (D-153)
     }
     // 1269
@@ -1530,6 +1532,11 @@ void Run::DebugSetNoclip(bool on) {
 
 bool Run::DebugNoclip() const {
     return impl_->noclip;
+}
+
+// BENCH(D-155): the benchmark's player: nothing kills him (the debug milestones' and noclip's own KillTimer hold), everything else is the game.
+void Run::BenchSetInvulnerable(bool on) {
+    impl_->benchInvulnerable = on;
 }
 
 void Run::FillDebugCounters(RunCounters &out) {

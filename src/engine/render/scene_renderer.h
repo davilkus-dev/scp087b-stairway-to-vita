@@ -44,6 +44,7 @@ struct FrameStats {
     unsigned itemsDropped = 0;     // snapshot overflow (scene::kMaxItems)
     unsigned skinnedDraws = 0;     // surfaces drawn with world_skinned (M4 step 4.2); each uploads one bone palette
     unsigned bonesUploaded = 0; // animator objects (matrices) uploaded for them: skinnedDraws x anim::kMaxSkinObjects
+    unsigned swapMicros = 0;       // BENCH(D-155): time inside vglSwapBuffers (the wait for the GPU / the display queue)
     bool reconfiguring = false;    // this frame was a black frame of a profile switch: nothing was drawn
     bool blurDrawn = false;        // the history was drawn over the world (power > 0)
     bool historyCopied = false;    // UpdateBlur was seen: the frame was copied to the history
@@ -63,7 +64,7 @@ class SceneRenderer {
     SceneRenderer &operator=(const SceneRenderer &) = delete;
 
     // Needs vitaGL initialised and shader_registry::Load done. `msaaSamples` is 1 (none), 2 or 4; `vsyncInterval` is
-    // the number of display refreshes per frame (1 = 60 fps, 2 = 30 fps), set through eglSwapInterval of vitaGL. Logs
+    // the number of display refreshes per frame (1 = 60 fps, 2 = 30 fps; 0 = unlocked, the benchmark's, D-155), set through eglSwapInterval of vitaGL. Logs
     // one line with the result. False if the target could not be made or a program is missing.
     bool Init(int msaaSamples, int vsyncInterval, platform::Log &log);
     bool Ready() const { return ready_; }

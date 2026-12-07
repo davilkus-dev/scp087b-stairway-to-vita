@@ -140,6 +140,7 @@ class Run {
     // noclip began (a place that was valid), at rest.
     void DebugSetNoclip(bool on);
     bool DebugNoclip() const;
+    void BenchSetInvulnerable(bool on); // BENCH(D-155): the temporary benchmark's player cannot die; a new run clears it
     // Totals since the run began, for the debug overlay's counters (the host turns them into per-second values).
     void FillDebugCounters(RunCounters &out);
     Section CurrentSection() const;

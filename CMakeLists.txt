@@ -70,6 +70,8 @@ set(GAME_SOURCES
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
   # M6 step 6.3 (D-153): the debug menu, one file per group of pages
+  # BENCH(D-155): the temporary benchmark
+  src/app/screens/debug_bench_screen.cpp
   src/app/screens/debug_events_screen.cpp
   src/app/screens/debug_menu_screen.cpp
   src/app/screens/debug_run_screen.cpp
@@ -86,6 +88,10 @@ set(GAME_SOURCES
   src/core/save_data.cpp
   src/core/string_table.cpp
   src/debug/anim_view.cpp
+  # BENCH(D-155): the temporary benchmark
+  src/debug/bench/bench_config.cpp
+  src/debug/bench/bench_stats.cpp
+  src/debug/bench/benchmark.cpp
   src/debug/debug_overlay.cpp
   src/debug/fly_path.cpp
   src/debug/overlay_test.cpp
@@ -192,6 +198,8 @@ set(GAME_SOURCES
   src/game/events/floor_env.cpp
   src/game/events/small_events_host.cpp
   src/platform/app_util.cpp
+  # BENCH(D-155)
+  src/platform/bench_power.cpp
   src/platform/clock_profile.cpp
   src/platform/data_folder.cpp
   src/platform/file_reader.cpp

@@ -26,6 +26,7 @@ class DebugMenuScreen : public ui::Screen {
         page_.AddButton("Enemies", [this]() { stack_->Push("debug_enemies"); });
         page_.AddButton("Events, endings, intro", [this]() { stack_->Push("debug_events"); });
         page_.AddButton("Test views and D-108 profile", [this]() { stack_->Push("debug_views"); });
+        page_.AddButton("Benchmark (temporary, D-155)", [this]() { stack_->Push("debug_bench"); }); // BENCH(D-155)
         page_.AddButton("Close the menu", [this]() { stack_->Clear(); });
         page_.AddButton("Turn debug mode off", [this]() {
             api_.tools.DisableDebug(); // the overlays go off, noclip and the test scene are left
