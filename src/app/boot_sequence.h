@@ -115,7 +115,14 @@ class BootSequence {
     bool videoEnding_ = false;
     std::uint64_t videoUs_ = 0;  // time since the first frame
     std::uint64_t endingUs_ = 0; // time since the video finished
-    std::uint32_t videoFrames_ = 0;
+    std::uint32_t videoFrames_ = 0; // DISTINCT frames drawn (not frames polled)
+    // The video's own presenter (M6 step 6.6 follow-up, D-154 item 15): one frame is taken from the player per step and held until its
+    // decoder timestamp is due on the sequence's own clock (time since the first frame); then it is drawn, for as long as the next one is not due.
+    bool pendingValid_ = false;
+    platform::VideoFrame pending_;
+    std::uint64_t firstTimestampMs_ = 0, lastTimestampMs_ = 0, lastShownUs_ = 0;
+    std::uint32_t videoPolled_ = 0, videoPresents_ = 0, videoShownLogged_ = 0;
+    std::uint64_t intervalSumUs_ = 0, intervalMaxUs_ = 0, stampSumMs_ = 0, stampMaxMs_ = 0, lateMaxMs_ = 0;
     bool audioStreamOn_ = false;
     platform::Thread feeder_;
     std::atomic<bool> feederStop_{false};

@@ -156,6 +156,10 @@ bool VideoPlayer::Active() const {
     return open_ && sceAvPlayerIsActive(handle_);
 }
 
+std::uint64_t VideoPlayer::CurrentTimeMs() const {
+    return open_ ? static_cast<std::uint64_t>(sceAvPlayerCurrentTime(handle_)) : 0;
+}
+
 void VideoPlayer::Pause() {
     if (open_) {
         sceAvPlayerPause(handle_);

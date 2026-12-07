@@ -212,6 +212,21 @@ class TestFollowUp(unittest.TestCase):
         self.assertLess(text.index('boot_screens::PresentBlack();', a), text.index('boot_screens::VideoShutdown();', a))
 
 
+class TestVideoPresenter(unittest.TestCase):
+    """D-154 item 15: the 3-frames-per-step burst showed every third frame (5-10 fps); one frame per step, held until due."""
+
+    def test_one_frame_per_step_held_until_due(self):
+        text = (SRC / 'app/boot_sequence.cpp').read_text()
+        self.assertNotIn('i < 3 && player_.PollVideo', text)
+        self.assertIn('if (dueMs > clockMs)', text)
+        self.assertIn('pendingValid_', text)
+
+    def test_the_presenter_is_measured(self):
+        text = (SRC / 'app/boot_sequence.cpp').read_text()
+        for needle in ('distinct frames drawn', 'interval between new frames on screen', 'decoder timestamps', 'videoPresents_', 'CurrentTimeMs()'):
+            self.assertIn(needle, text)
+
+
 class TestBootFailureTexts(unittest.TestCase):
     def test_dialog_texts_fit_the_system_dialog(self):
         text = (SRC / 'app/boot_checks.cpp').read_text()
