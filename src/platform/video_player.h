@@ -64,6 +64,8 @@ class VideoPlayer {
     // True while the player is playing (sceAvPlayerIsActive): false before the first frame arrives AND after the end; the caller
     // combines it with "a frame has arrived" to tell the two apart (the vitaGL sample does).
     bool Active() const;
+    // The player's own playback time in ms (sceAvPlayerCurrentTime), for the log: 0 when not open.
+    std::uint64_t CurrentTimeMs() const;
     void Pause();
     void Resume();
     // Stops and closes the player and frees its memory. The caller must have finished every GPU job that reads a frame (glFinish)

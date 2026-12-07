@@ -214,33 +214,71 @@ void BootSequence::HandlePause() {
     log_.Flush();
 }
 
+// THE VIDEO'S PRESENTER (D-154 item 15). The first follow-up took up to 3 frames per step and drew only the newest: the log counted 143 "frames
+// shown" while the screen showed every third one (the owner saw 5-10 fps instead of 24). Now ONE frame is taken per step (the player may hand
+// frames out early, it is not known to be clock-gated) and HELD until its decoder timestamp is due on our own clock (the time since the first
+// frame); it is then drawn and stays on screen until the next one is due. Behind schedule it catches up one frame per step (60 a second), it
+// never skips. Everything is measured: distinct frames drawn, the interval between consecutive new frames on screen, the decoder timestamps.
 void BootSequence::PollVideo() {
-    // The player hands out a frame when it is DUE by its clock (which the paced audio now drives); if two are due since the last step (the
-    // steps are 17-50 ms apart, a frame lasts 41.7 ms) take both and show the newest.
-    platform::VideoFrame frame;
-    bool any = false;
-    for (int i = 0; i < 3 && player_.PollVideo(frame); ++i) {
-        if (boot_screens::VideoSetFrame(frame.data, frame.width, frame.height)) {
-            ++videoFrames_;
-            any = true;
+    if (!pendingValid_) {
+        platform::VideoFrame frame;
+        if (!player_.PollVideo(frame)) {
+            return;
+        }
+        pending_ = frame;
+        pendingValid_ = true;
+        ++videoPolled_;
+        if (!videoFirstFrame_) {
+            videoFirstFrame_ = true;
+            videoUs_ = 0;
+            firstTimestampMs_ = frame.timeMs;
+            const platform::VideoPlayer::MemoryStats mem = player_.Memory();
+            log_.Write("BOOT: video first frame %ux%u (decoder timestamp %" PRIu64 " ms) at %" PRIu64 " ms after the process started (%" PRIu64
+                       " ms after the video was opened); player memory: %u frame blocks (%u MiB, last request %u bytes aligned %u), "
+                       "%u heap blocks, %u failures\n",
+                       static_cast<unsigned>(frame.width), static_cast<unsigned>(frame.height), frame.timeMs, platform::ProcessMicros() / 1000,
+                       phaseUs_ / 1000, static_cast<unsigned>(mem.frameAllocs), static_cast<unsigned>(mem.frameBytes / kMiB),
+                       static_cast<unsigned>(mem.lastFrameSize), static_cast<unsigned>(mem.lastFrameAlignment),
+                       static_cast<unsigned>(mem.heapAllocs), static_cast<unsigned>(mem.frameAllocFailures));
+            log_.Flush();
         }
     }
-    if (!any) {
+    const std::uint64_t clockMs = videoUs_ / 1000;
+    const std::uint64_t dueMs = pending_.timeMs >= firstTimestampMs_ ? pending_.timeMs - firstTimestampMs_ : 0;
+    if (dueMs > clockMs) {
+        return; // not due yet: held, the previous frame stays
+    }
+    if (!boot_screens::VideoSetFrame(pending_.data, pending_.width, pending_.height)) {
+        pendingValid_ = false;
         return;
     }
-    if (!videoFirstFrame_) {
-        videoFirstFrame_ = true;
-        videoUs_ = 0;
-        const platform::VideoPlayer::MemoryStats mem = player_.Memory();
-        log_.Write("BOOT: video first frame %ux%u at %" PRIu64 " ms after the process started (%" PRIu64
-                   " ms after the video was opened); player memory: %u frame blocks (%u MiB, last request %u bytes aligned %u), "
-                   "%u heap blocks, %u failures\n",
-                   static_cast<unsigned>(frame.width), static_cast<unsigned>(frame.height), platform::ProcessMicros() / 1000,
-                   phaseUs_ / 1000, static_cast<unsigned>(mem.frameAllocs), static_cast<unsigned>(mem.frameBytes / kMiB),
-                   static_cast<unsigned>(mem.lastFrameSize), static_cast<unsigned>(mem.lastFrameAlignment),
-                   static_cast<unsigned>(mem.heapAllocs), static_cast<unsigned>(mem.frameAllocFailures));
-        log_.Flush();
+    pendingValid_ = false;
+    const std::uint64_t now = platform::MonotonicMicros();
+    const std::uint64_t interval = lastShownUs_ != 0 ? now - lastShownUs_ : 0;
+    const std::uint64_t stampDelta = videoFrames_ != 0 && pending_.timeMs >= lastTimestampMs_ ? pending_.timeMs - lastTimestampMs_ : 0;
+    const std::uint64_t late = clockMs - dueMs;
+    if (videoFrames_ != 0) {
+        intervalSumUs_ += interval;
+        stampSumMs_ += stampDelta;
+        if (interval > intervalMaxUs_) {
+            intervalMaxUs_ = interval;
+        }
+        if (stampDelta > stampMaxMs_) {
+            stampMaxMs_ = stampDelta;
+        }
     }
+    if (late > lateMaxMs_) {
+        lateMaxMs_ = late;
+    }
+    if (videoShownLogged_ < 12) {
+        ++videoShownLogged_;
+        log_.Write("BOOT: video frame %u drawn: decoder timestamp %" PRIu64 " ms (+%" PRIu64 "), clock %" PRIu64 " ms, late %" PRIu64
+                   " ms, %" PRIu64 " ms since the last new frame, player time %" PRIu64 " ms\n",
+                   videoFrames_ + 1, pending_.timeMs, stampDelta, clockMs, late, interval / 1000, player_.CurrentTimeMs());
+    }
+    ++videoFrames_;
+    lastTimestampMs_ = pending_.timeMs;
+    lastShownUs_ = now;
 }
 
 void BootSequence::EnterPhase(Phase next, const char *why) {
@@ -314,10 +352,16 @@ void BootSequence::Step(bool force) {
         PollVideo();
         if (videoFirstFrame_) {
             videoUs_ += dt;
-            if (!videoEnding_ && !player_.Active()) {
+            if (!videoEnding_ && !player_.Active() && !pendingValid_) {
                 videoEnding_ = true;
                 endingUs_ = 0;
-                log_.Write("BOOT: the video finished after %" PRIu64 " ms of playing, %u frames shown\n", videoUs_ / 1000, videoFrames_);
+                const unsigned gaps = videoFrames_ > 1 ? videoFrames_ - 1 : 1;
+                log_.Write("BOOT: the video finished after %" PRIu64 " ms of playing: %u distinct frames drawn of 144 (%u polled), %u frames presented "
+                           "(%u a second), interval between new frames on screen avg %" PRIu64 " ms max %" PRIu64 " ms (target 41.7), decoder timestamps "
+                           "avg +%" PRIu64 " ms max +%" PRIu64 " ms, latest a frame was drawn after its due time %" PRIu64 " ms\n",
+                           videoUs_ / 1000, videoFrames_, videoPolled_, videoPresents_,
+                           videoUs_ != 0 ? static_cast<unsigned>(static_cast<std::uint64_t>(videoPresents_) * 1000000u / videoUs_) : 0u,
+                           intervalSumUs_ / gaps / 1000, intervalMaxUs_ / 1000, stampSumMs_ / gaps, stampMaxMs_, lateMaxMs_);
             } else if (videoEnding_) {
                 endingUs_ += dt;
             }
@@ -395,6 +439,7 @@ void BootSequence::PresentCurrent() {
             alpha = alpha < out ? alpha : out;
         }
         boot_screens::PresentVideo(alpha);
+        ++videoPresents_;
         break;
     }
     case Phase::Card: {
