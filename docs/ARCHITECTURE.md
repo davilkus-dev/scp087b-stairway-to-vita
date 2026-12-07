@@ -981,6 +981,23 @@ ends with a restart, the end of the run and *Turn debug mode off*.
 walls), is moved 0.4 clear of any wall by four sideways `LinePick`s from the height of its middle, and is stood on the floor surface by a `LinePick` straight down (the spawner's way): origin at `PickedY + 0.1`; the spider is picked too.
 Each placement is one `ANIM_VIEW:` line of boot.log.
 
+**The debug scenes are lazy (M7 step 7.1 commit A, D-153 item 11).** The game set builds none of them: after the first Play `boot.log` has no `RENDER_TEST: floors added`, `WALK: init`, `ANIM_VIEW: ready`, `SOUNDTEST: ready` or `OVERLAY: 2D test page ready` line
+(it has `RENDER_TEST: game part ready; no debug scene is built ...`). Each is built the first time the debug menu opens it, and every one that is built is freed when debug mode is turned off (Select + Start, *Turn debug mode off*), one line each in `boot.log`:
+
+| Scene | Built by the first | Line when built |
+|---|---|---|
+| test scene (scene, cube mesh, camera, 62 test floors, test row, vignette, signs) | *Render test scene* on | `DEBUG_SCENE: built the test scene (62 floors, N entities) in N ms` |
+| WALK collision world | WALK view (or the animation view, which places its models with its picks) | `DEBUG_SCENE: built the WALK collision world ok in N ms` |
+| animation view models | animation view | `DEBUG_SCENE: built the animation view ok in N ms` |
+| sound page (listener, emitters) | sound page | `DEBUG_SCENE: built the sound page ok` |
+| 2D test page (pictures, string tables) | 2D page | `DEBUG_SCENE: built the 2D test page ok` |
+| all of the above | debug mode off | `DEBUG_SCENE: freed the debug scenes (debug mode off)` |
+
+The simulation thread asks, the **render thread builds and frees** (vitaGL: the cube mesh and the page's pictures are GL objects): `Impl::RunJob` stores the request and waits (a sleep loop, 60 s limit) for `Frame()`, which takes the request first thing, acquires the newest snapshot and HUD, then
+carries the job out (`RunPendingJob`). A free is preceded by `FreeDebugScenes` on the simulation thread: the test scene has been left (the run is the mode), the sound page's channels are stopped, an empty snapshot and the run's HUD are published; because the frame takes the request before it acquires them, no
+snapshot or HUD that the frame holds points into the freed cube mesh or test entities. A built scene stays while debug mode is on (turning the test scene off and on again is instant); a freed scene is rebuilt on the next use (the test scene takes about a second; the line says how long). The one exception is a host whose run did
+not start (`GAME: the run did not start`): its debug scenes are built at once on the render thread, because they are all there is to show.
+
 ## Save data (M6 step 6.2, D-149; plan section 19, D-114, D-148 item 1)
 
 Settings and progress live in one payload, written through the system save data API (they show in Settings > Saved Data

@@ -22,6 +22,7 @@
 #include "game/run.h"
 #include "game/run_overlay.h"
 #include "platform/runtime.h"
+#include "platform/thread.h"
 
 #include <atomic>
 #include <cmath>
@@ -240,6 +241,21 @@ struct RenderTest::Impl : public Tools {
     scene::ViewCull view;
     FlyPath path;
 
+    // M7 step 7.1 commit A (D-153 item 11): the debug scenes are built when they are first opened from the debug menu and freed when
+    // debug mode is turned off; the normal game (menu, Play, run) builds none of them. Each flag is written by the render thread
+    // (which owns vitaGL and runs the jobs) and read by the simulation thread after the job has finished (acquire on jobDone).
+    //   sceneBuilt  the test scene: scene, cube, camera, the 62 test floors, the test row, vignette (first "Render test scene" on)
+    //   walkBuilt   the collision world and the walker (first WALK view or animation view: the latter places its models with it)
+    //   animBuilt   the animation view's models
+    //   soundBuilt  the sound page's listener and emitters (first sound page)
+    //   pageBuilt   the 2D test page's fonts, pictures and string tables (first 2D page)
+    enum Job : int { kJobNone = 0, kJobScene, kJobWalk, kJobAnim, kJobSound, kJobPage, kJobFree };
+    std::atomic<int> jobRequest{kJobNone};
+    std::atomic<bool> jobDone{true};
+    std::atomic<bool> jobOk{true};
+    bool sceneBuilt = false, walkBuilt = false, animBuilt = false, soundBuilt = false, pageBuilt = false;
+    platform::EnterButton enterButton = platform::EnterButton::Cross;
+
     // M5 step 5.1: the game's run and its 2D layer
     std::unique_ptr<game::Run> gameRun;
     game::RunOverlay runOverlay;
@@ -364,6 +380,23 @@ struct RenderTest::Impl : public Tools {
     }
 
     void BuildScene(bool &ok);
+    // M7 7.1 commit A: the lazy debug scenes. Build*/FreeTestWorld run on the RENDER thread (vitaGL: the cube mesh, the page's pictures);
+    // the simulation thread asks through Ensure*, which blocks until the job is done.
+    bool BuildWalk();
+    bool BuildAnim();
+    bool BuildSound();
+    bool BuildPage();
+    void FreeTestWorld(const char *why);
+    bool RunJob(Job job);
+    void RunPendingJob(int job);
+    void FreeDebugScenes();
+    bool EnsureScene() { return sceneBuilt || RunJob(kJobScene); }
+    bool EnsureWalk() { return walkBuilt || (EnsureScene() && RunJob(kJobWalk)); }
+    bool EnsureAnim() { return animBuilt || (EnsureWalk() && RunJob(kJobAnim)); }
+    bool EnsureSound() { return soundBuilt || (EnsureScene() && RunJob(kJobSound)); }
+    bool EnsurePage() { return pageBuilt || (EnsureScene() && RunJob(kJobPage)); }
+    bool WalkActive() const { return walkBuilt && walk->Active(); }
+    bool AnimActive() const { return animBuilt && animView->Active(); }
     void LogState(const char *what);
     int SignFloor() const { return kSignViewFloors[signFloorIndex]; }
     const char *SignText() { return SignTextFor(signTextIndex, SignFloor(), signTextBuf, sizeof signTextBuf); }
@@ -457,6 +490,23 @@ struct RenderTest::Impl : public Tools {
 };
 
 void RenderTest::Impl::BuildScene(bool &ok) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    // a fresh scene starts at the start view with the game's presets (the state of a freshly launched test scene)
+    posX = kStartX;
+    posY = kStartY;
+    posZ = kStartZ;
+    yaw = kStartYaw;
+    pitch = kStartPitch;
+    fogIndex = ambientIndex = zoomIndex = farIndex = 0;
+    endingShown = false;
+    verticalHeld = 0;
+    playerFloor = 0;
+    flyState = FlyState::Idle;
+    flyDistance = 0;
+    signView = signWalk = false;
+    signFloorIndex = signFace = signTextIndex = 0;
+    signDist = kSignDistStart;
+    spinningCount = 0;
     scene = std::make_unique<scene::Scene>();
     scene::Scene &s = *scene;
 
@@ -472,11 +522,6 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     const TextureId label = MakeTexture("gfx/map/label.jpg.t9", ok);
     const TextureId fog = MakeTexture("gfx/fog.jpg.t9", ok);
     const TextureId white = MakeTexture("gfx/white.jpg.t9", ok);
-    font = resources->FindFont("gfx/courier.ttf.f18");
-    if (font == nullptr) {
-        log->Write("RENDER_TEST: FAIL font gfx/courier.ttf.f18 is not in the loaded set\n");
-        ok = false;
-    }
     // The floor signs (M3 step 3.6): the shared sign.jpg texture with the flags of a never-mipmapped canvas, and the
     // Pretext atlas of the glyphs.
     {
@@ -600,41 +645,6 @@ void RenderTest::Impl::BuildScene(bool &ok) {
         s.EntityColor(e, 255.0f, 0.0f, 0.0f);
     }
 
-    // The collision world and the walker (M4 step 4.1); the collision table of game.bb:644-652.
-    walk = std::make_unique<WalkMode>(s);
-    if (!walk->Init(camera, doorEntity, *log)) {
-        ok = false;
-    }
-    for (int n = 0; n <= kLayoutLastFloor; ++n) {
-        walk->MarkFloor(floors.EntityOf(n)); // picks see the floors the window hides (D-139 item 6, step 4.1b)
-    }
-
-    // The animation view (M4 step 4.2): the five textures of CreateEnemy (game.bb:625-629), mental.b3d and spider.x.
-    {
-        TextureId enemyTextures[5];
-        const char *const names[5] = {"gfx/npc/mental.jpg.t9", "gfx/npc/173.jpg.t9", "gfx/npc/eyekiller.jpg.t9",
-                                      "gfx/npc/clothwander.jpg.t9", "gfx/npc/unknown.jpg.t9"};
-        for (unsigned i = 0; i < 5; ++i) {
-            enemyTextures[i] = MakeTexture(names[i], ok);
-        }
-        const render::Mesh *mental = FindMesh("gfx/npc/mental.b3d.h", ok);
-        const render::Mesh *spiderMesh = FindMesh("gfx/map/spider.x.h", ok);
-        animView = std::make_unique<AnimView>(s);
-        if (!animView->Init(mental, spiderMesh, enemyTextures, *log)) {
-            ok = false;
-        }
-        // M6 step 6.3: the view places its models with the walker's picks (it has the collision world)
-        FloorProbe probe;
-        probe.user = walk.get();
-        probe.floorBelow = [](void *user, float x, float fromY, float z, float drop, float &hitY) {
-            return static_cast<WalkMode *>(user)->FloorBelow(x, fromY, z, drop, hitY);
-        };
-        probe.wallAhead = [](void *user, float x, float y, float z, float dx, float dz, float maxDist) {
-            return static_cast<WalkMode *>(user)->WallAhead(x, y, z, dx, dz, maxDist);
-        };
-        animView->SetProbe(probe);
-    }
-
     // Vignette (game.bb:663-668, OB-003, widened for 16:9): the engine's helper.
     vignette = scene::CreateVignette(s, camera, fog);
 
@@ -649,6 +659,187 @@ void RenderTest::Impl::BuildScene(bool &ok) {
     ApplyFog();
     ApplyAmbient();
     ApplyCamera();
+    log->Write("DEBUG_SCENE: built the test scene (%d floors, %d entities) in %u ms\n", added, s.EntityCount(),
+               static_cast<unsigned>((platform::MonotonicMicros() - startUs) / 1000));
+}
+
+// --- the lazy debug scenes (M7 step 7.1 commit A, D-153 item 11)
+
+bool RenderTest::Impl::BuildWalk() {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    // The collision world and the walker (M4 step 4.1); the collision table of game.bb:644-652.
+    walk = std::make_unique<WalkMode>(*scene);
+    bool ok = walk->Init(camera, doorEntity, *log);
+    for (int n = 0; n <= kLayoutLastFloor; ++n) {
+        walk->MarkFloor(floors.EntityOf(n)); // picks see the floors the window hides (D-139 item 6, step 4.1b)
+    }
+    walkBuilt = ok;
+    log->Write("DEBUG_SCENE: built the WALK collision world %s in %u ms\n", ok ? "ok" : "FAILED",
+               static_cast<unsigned>((platform::MonotonicMicros() - startUs) / 1000));
+    return ok;
+}
+
+bool RenderTest::Impl::BuildAnim() {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    bool ok = true;
+    // The animation view (M4 step 4.2): the five textures of CreateEnemy (game.bb:625-629), mental.b3d and spider.x.
+    TextureId enemyTextures[5];
+    const char *const names[5] = {"gfx/npc/mental.jpg.t9", "gfx/npc/173.jpg.t9", "gfx/npc/eyekiller.jpg.t9",
+                                  "gfx/npc/clothwander.jpg.t9", "gfx/npc/unknown.jpg.t9"};
+    for (unsigned i = 0; i < 5; ++i) {
+        enemyTextures[i] = MakeTexture(names[i], ok);
+    }
+    const render::Mesh *mental = FindMesh("gfx/npc/mental.b3d.h", ok);
+    const render::Mesh *spiderMesh = FindMesh("gfx/map/spider.x.h", ok);
+    animView = std::make_unique<AnimView>(*scene);
+    if (!animView->Init(mental, spiderMesh, enemyTextures, *log)) {
+        ok = false;
+    }
+    // M6 step 6.3: the view places its models with the walker's picks (it has the collision world)
+    FloorProbe probe;
+    probe.user = walk.get();
+    probe.floorBelow = [](void *user, float x, float fromY, float z, float drop, float &hitY) {
+        return static_cast<WalkMode *>(user)->FloorBelow(x, fromY, z, drop, hitY);
+    };
+    probe.wallAhead = [](void *user, float x, float y, float z, float dx, float dz, float maxDist) {
+        return static_cast<WalkMode *>(user)->WallAhead(x, y, z, dx, dz, maxDist);
+    };
+    animView->SetProbe(probe);
+    animBuilt = ok;
+    log->Write("DEBUG_SCENE: built the animation view %s in %u ms\n", ok ? "ok" : "FAILED",
+               static_cast<unsigned>((platform::MonotonicMicros() - startUs) / 1000));
+    return ok;
+}
+
+bool RenderTest::Impl::BuildSound() {
+    const bool ok = sound.Init(audioEngine, *scene, camera, *log); // M4 step 4.3: the listener and the sound page
+    soundBuilt = ok;
+    log->Write("DEBUG_SCENE: built the sound page %s\n", ok ? "ok" : "FAILED");
+    return ok;
+}
+
+bool RenderTest::Impl::BuildPage() {
+    const bool ok = overlay.Init(*resources, enterButton, *log); // the 2D test page's pictures and string tables
+    pageBuilt = ok;
+    log->Write("DEBUG_SCENE: built the 2D test page %s\n", ok ? "ok" : "FAILED");
+    return ok;
+}
+
+// Frees every debug scene that is built (render thread). The simulation thread has left the test scene first (DisableDebug) and
+// has published an empty snapshot and the run's HUD (FreeDebugScenes), and the render thread takes the request before it acquires
+// them, so the frame that runs this holds neither a snapshot nor a HUD that points into what is freed here (the cube mesh, the
+// test entities).
+void RenderTest::Impl::FreeTestWorld(const char *why) {
+    if (!sceneBuilt) {
+        return;
+    }
+    if (soundBuilt) {
+        sound.Shutdown();
+        soundBuilt = false;
+    }
+    if (pageBuilt) {
+        overlay.Shutdown();
+        pageBuilt = false;
+    }
+    animView.reset();
+    animBuilt = false;
+    walk.reset();
+    walkBuilt = false;
+    floors.Clear(*scene); // the sign cubes and the floor entities (the scene's destructor would free them anyway)
+    scene.reset();
+    if (cubeBuilt) {
+        render::DestroyMesh(cube);
+        cubeBuilt = false;
+    }
+    camera = vignette = doorEntity = kNoEntity;
+    spinningCount = 0;
+    signTexture = kNoTexture;
+    sceneBuilt = false;
+    log->Write("DEBUG_SCENE: freed the debug scenes (%s)\n", why);
+}
+
+// The simulation thread asks the render thread (the owner of vitaGL) to build or free a debug scene and waits for the answer. The
+// render thread runs ServiceJob at the start of every Frame. Simulation thread only (InitGame, on the render thread, builds directly).
+bool RenderTest::Impl::RunJob(Job job) {
+    jobOk.store(false, std::memory_order_relaxed);
+    jobDone.store(false, std::memory_order_relaxed);
+    jobRequest.store(job, std::memory_order_release);
+    constexpr std::uint64_t kTimeoutUs = 60u * 1000000u;
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    while (!jobDone.load(std::memory_order_acquire)) {
+        if (platform::MonotonicMicros() - startUs > kTimeoutUs) {
+            logQueue.Push("DEBUG_SCENE: FAIL job %d did not finish in 60 s (the render thread is not drawing)", static_cast<int>(job));
+            return false;
+        }
+        platform::SleepMicros(1000);
+    }
+    return jobOk.load(std::memory_order_acquire);
+}
+
+// Render thread, in Frame, with the request taken BEFORE the frame acquires the newest snapshot and HUD (so that a job the simulation
+// thread asked for after publishing sees what it published).
+void RenderTest::Impl::RunPendingJob(int job) {
+    if (job == kJobNone) {
+        return;
+    }
+    bool ok = false;
+    switch (job) {
+    case kJobScene: {
+        bool built = true;
+        BuildScene(built);
+        sceneBuilt = true; // so that a failed build is freed again
+        if (!built) {
+            FreeTestWorld("the build failed");
+        }
+        ok = built;
+        break;
+    }
+    case kJobWalk:
+        ok = BuildWalk();
+        break;
+    case kJobAnim:
+        ok = BuildAnim();
+        break;
+    case kJobSound:
+        ok = BuildSound();
+        break;
+    case kJobPage:
+        ok = BuildPage();
+        break;
+    case kJobFree:
+        FreeTestWorld("debug mode off");
+        ok = true;
+        break;
+    default:
+        break;
+    }
+    log->Flush();
+    jobOk.store(ok, std::memory_order_release);
+    jobDone.store(true, std::memory_order_release);
+}
+
+// Simulation thread: debug mode is being turned off. The test scene has been left (the run is the mode). An empty snapshot and the
+// run's HUD replace the test scene's last ones, then the render thread frees the scenes. The next tick of the run publishes its own
+// frame (until then the display shows the layer, or a black frame).
+void RenderTest::Impl::FreeDebugScenes() {
+    if (!sceneBuilt || !runMode || gameRun == nullptr) {
+        return;
+    }
+    if (soundBuilt) { // the page's channels stop through the simulation thread's ring, then the tick ends
+        sound.StopAll();
+        if (audioEngine != nullptr) {
+            audioEngine->EndTick();
+        }
+    }
+    scene::Snapshot &back = exchange.Back();
+    back.itemCount = 0;
+    back.cameraCount = 0;
+    back.skinCount = 0;
+    back.canvasTextCount = 0;
+    back.blurCreated = false;
+    exchange.Publish();
+    PublishRunHud();
+    RunJob(kJobFree);
 }
 
 // --- the sign view (DEBUG ONLY, debug menu) ---------------------------------------------------------------------
@@ -796,8 +987,8 @@ void RenderTest::Impl::CullAndPublish() {
     // could not be built: this scene is all there is, and its text is how that is diagnosed).
     h.visible = (dbg.enabled && dbg.overlays.hudLines) || gameRun == nullptr || !gameRun->Ready();
     FillDebugHud(h.dbg);
-    h.overlay = overlay.State();
-    h.sound = sound.Hud();
+    h.overlay = pageBuilt ? overlay.State() : OverlayState{};
+    h.sound = soundBuilt ? sound.Hud() : SoundHud{};
     h.ticks = ticks;
     h.playerFloor = playerFloor;
     h.floors = floors.Stats();
@@ -810,9 +1001,17 @@ void RenderTest::Impl::CullAndPublish() {
     h.flyFloor = flyFloor;
     h.flyDistance = flyDistance;
     h.flyTotal = path.TotalLength();
-    walk->Fill(h.walk);
-    animView->Publish(logQueue);
-    animView->Fill(h.anim);
+    if (walkBuilt) {
+        walk->Fill(h.walk);
+    } else {
+        h.walk = WalkHud{};
+    }
+    if (animBuilt) {
+        animView->Publish(logQueue);
+        animView->Fill(h.anim);
+    } else {
+        h.anim = AnimHud{};
+    }
     h.signView = signView;
     h.signWalk = signWalk;
     if (signView) {
@@ -930,6 +1129,10 @@ int FloorOfEntity(void *user, EntityId e) {
 }
 
 void RenderTest::Impl::ToggleWalk() {
+    if (!EnsureWalk()) {
+        logQueue.Push("WALK: FAIL the collision world could not be built");
+        return;
+    }
     WalkPose pose;
     pose.x = posX;
     pose.y = posY;
@@ -993,6 +1196,10 @@ void RenderTest::Impl::StepWalk(const TestInput &in) {
 // --- the animation view (DEBUG ONLY, debug menu, M4 step 4.2) --------------------------------------------------
 
 void RenderTest::Impl::ToggleAnimView() {
+    if (!EnsureAnim()) {
+        logQueue.Push("ANIM_VIEW: FAIL the models could not be built");
+        return;
+    }
     AnimViewPose pose;
     pose.x = posX;
     pose.y = posY;
@@ -1023,6 +1230,10 @@ void RenderTest::Impl::EnterTestMode() {
     if (!runMode) {
         return;
     }
+    if (!EnsureScene()) { // the first time: the render thread builds the debug scene (D-153 item 11)
+        logQueue.Push("DEBUG: the test scene could not be built; staying in the run");
+        return;
+    }
     SwitchToTestMode();
     dbg.overlays.hudLines = true; // the views are their text: it is on while the test scene is up
 }
@@ -1046,32 +1257,34 @@ void RenderTest::Impl::LeaveViews() {
     if (signView) {
         LeaveSignView();
     }
-    if (walk->Active()) {
+    if (WalkActive()) {
         ToggleWalk();
     }
-    if (animView->Active()) {
+    if (AnimActive()) {
         ToggleAnimView();
     }
-    if (overlay.SetOpen(false, logQueue)) {
+    if (pageBuilt && overlay.SetOpen(false, logQueue)) {
         scene->UpdateBlur(0.0f); // dreamfilter.bb UpdateBlur(0) once: the history is no longer drawn
     }
-    sound.SetOpen(false, logQueue);
+    if (soundBuilt) {
+        sound.SetOpen(false, logQueue);
+    }
 }
 
 TestView RenderTest::Impl::View() const {
     if (signView) {
         return TestView::SignView;
     }
-    if (walk->Active()) {
+    if (WalkActive()) {
         return TestView::Walk;
     }
-    if (animView->Active()) {
+    if (AnimActive()) {
         return TestView::Animation;
     }
-    if (overlay.State().open) {
+    if (pageBuilt && overlay.State().open) {
         return TestView::Page2D;
     }
-    if (sound.Open()) {
+    if (soundBuilt && sound.Open()) {
         return TestView::SoundPage;
     }
     return TestView::Free;
@@ -1095,10 +1308,14 @@ void RenderTest::Impl::SetView(TestView view) {
         ToggleAnimView();
         break;
     case TestView::Page2D:
-        overlay.SetOpen(true, logQueue);
+        if (EnsurePage()) {
+            overlay.SetOpen(true, logQueue);
+        }
         break;
     case TestView::SoundPage:
-        sound.SetOpen(true, logQueue);
+        if (EnsureSound()) {
+            sound.SetOpen(true, logQueue);
+        }
         break;
     }
     logQueue.Push("DEBUG: test view %d", static_cast<int>(View()));
@@ -1432,13 +1649,14 @@ bool RenderTest::InitGame(const render::ResourceSet &resources, platform::Log &l
         log.Flush();
         return false;
     }
-    bool ok = true;
-    d.BuildScene(ok);
-    if (!ok || !d.overlay.Init(resources, enterButton, log)) {
+    d.enterButton = enterButton;
+    // M7 step 7.1 (D-153 item 11): the game set builds NO debug scene here. The test scene, WALK, the animation view, the sound page and
+    // the 2D page are built when the debug menu first opens them and freed when debug mode goes off. Only the HUD font (the debug
+    // marker and overlays draw with it) is looked up.
+    d.font = resources.FindFont("gfx/courier.ttf.f18");
+    if (d.font == nullptr) {
+        log.Write("RENDER_TEST: FAIL font gfx/courier.ttf.f18 is not in the loaded set\n");
         log.Flush();
-        return false;
-    }
-    if (!d.sound.Init(d.audioEngine, *d.scene, d.camera, log)) { // M4 step 4.3: the listener and the sound page
         return false;
     }
     // M5 step 5.1: the game's run is the default mode. If it cannot start (a FAIL line says why) the render test is
@@ -1452,12 +1670,23 @@ bool RenderTest::InitGame(const render::ResourceSet &resources, platform::Log &l
         // M6 step 6.1: the run is built and idle; Play (BeginPlay) starts it. The first frames show no world: the app's
         // layer takes the display.
         d.runMode = true;
-    } else {
-        log.Write("GAME: the run did not start; the render test is shown instead (debug host)\n");
-        // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
-        // this function returns (the caller hands over with a release store).
-        d.CullAndPublish();
+        log.Write("RENDER_TEST: game part ready; no debug scene is built (they are built from the debug menu, D-153 item 11)\n");
+        log.Flush();
+        ready_ = true;
+        return true;
     }
+    log.Write("GAME: the run did not start; the render test is shown instead (debug host)\n");
+    // The fallback is the one case where the debug scenes are built here, on this (render) thread: they are all there is to show.
+    bool built = true;
+    d.BuildScene(built);
+    d.sceneBuilt = true;
+    if (!built || !d.BuildWalk() || !d.BuildAnim() || !d.BuildSound() || !d.BuildPage()) {
+        log.Flush();
+        return false;
+    }
+    // First snapshot, so that the first frame already has a scene; the simulation thread takes over the scene after
+    // this function returns (the caller hands over with a release store).
+    d.CullAndPublish();
     log.Write("RENDER_TEST: init ok profile=%s msaa=%d vsync_interval=%d entities=%d items_in_first_snapshot=%u "
               "cameras=%u\n",
               platform::ClockProfileName(profile), d.renderer.Samples(), d.renderer.VsyncInterval(),
@@ -1490,10 +1719,15 @@ void RenderTest::Tick(const TestInput &rawInput) {
         d.TickRun(rawInput);
         return;
     }
+    if (!d.sceneBuilt) {
+        return; // not reachable: the test scene is the mode only after it was built
+    }
     const std::uint64_t tickStartUs = d.dbg.enabled ? platform::MonotonicMicros() : 0; // the stats overlay's tick time
     // M4 step 4.3: the engine audio page takes the pad while it is open; `in` is what is left.
     TestInput in = rawInput;
-    d.sound.Tick(in, *d.scene, d.logQueue);
+    if (d.soundBuilt) {
+        d.sound.Tick(in, *d.scene, d.logQueue);
+    }
     bool changed = false;
     const char *what = nullptr;
     const bool flying = d.flyState == FlyState::Running;
@@ -1501,20 +1735,20 @@ void RenderTest::Tick(const TestInput &rawInput) {
     // The 2D test page (M3 step 3.5) takes the buttons while it is open; the sticks still move the camera.
     bool callUpdateBlur = false;
     float blurPower = 0.0f;
-    const bool pageTookInput = d.overlay.Tick(in.pressed, d.logQueue, callUpdateBlur, blurPower);
+    const bool pageTookInput = d.pageBuilt && d.overlay.Tick(in.pressed, d.logQueue, callUpdateBlur, blurPower);
     if (callUpdateBlur) {
         d.scene->UpdateBlur(blurPower); // dreamfilter.bb UpdateBlur, once per tick
     }
     // The views are entered and left from the debug menu (SetView); the buttons below are what a view does once it is on.
-    const std::uint32_t pressed = d.overlay.State().open || pageTookInput ? 0u : in.pressed;
+    const std::uint32_t pressed = (d.pageBuilt && d.overlay.State().open) || pageTookInput ? 0u : in.pressed;
     if (d.signView) {
         // The sign view takes the pad: the camera follows the sign, not the sticks.
         d.StepSignView(pressed);
-    } else if (d.animView->Active()) {
+    } else if (d.AnimActive()) {
         // The animation view: its buttons (anim_view.h); the sticks and L / R still move the camera.
         d.animView->Tick(pressed, d.logQueue);
         d.StepFreeCamera(in);
-    } else if (d.walk->Active()) {
+    } else if (d.WalkActive()) {
         // The walker takes the pad (the free camera's own buttons are off)
         TestInput walkIn = in;
         walkIn.pressed = pressed & ~static_cast<std::uint32_t>(kButtonTriangle | kButtonUp);
@@ -1569,7 +1803,11 @@ void RenderTest::Tick(const TestInput &rawInput) {
     for (unsigned i = 0; i < d.spinningCount; ++i) {
         d.scene->TurnEntity(d.spinning[i], 0.0f, kRowSpinDegrees, 0.0f);
     }
-    d.sound.EndTick(*d.scene); // RenderWorld's audio side and the end of the tick for the audio thread (M4 step 4.3)
+    if (d.soundBuilt) {
+        d.sound.EndTick(*d.scene); // RenderWorld's audio side and the end of the tick for the audio thread (M4 step 4.3)
+    } else if (d.audioEngine != nullptr) {
+        d.audioEngine->EndTick(); // the end of the tick for the audio thread (the run's voices wait while this scene is up)
+    }
     if (changed) {
         d.LogState(what);
     }
@@ -1687,6 +1925,7 @@ void RenderTest::Impl::DisableDebug() {
     dbg.enabled = false;
     dbg.menuOpen = false;
     logQueue.Push("DEBUG: debug mode off");
+    FreeDebugScenes(); // M7 7.1 (D-153 item 11): the debug scenes built since debug mode went on are freed
 }
 
 // --- M6 step 6.5 (D-152)
@@ -1749,7 +1988,9 @@ void RenderTest::Impl::DrawDebugLayer() {
 void RenderTest::Impl::DrawTestOverlay() {
     // M4 step 4.3: the engine audio page (draws nothing while it is closed; while it is open it has the screen)
     SoundTest::Draw(font, shownHud.sound);
-    overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
+    if (pageBuilt) {
+        overlay.Draw(shownHud.overlay); // the 2D layer test page (draws nothing while it is closed)
+    }
     if (!shownHud.visible || shownHud.sound.open || font == nullptr) {
         return;
     }
@@ -2016,11 +2257,15 @@ void RenderTest::Frame() {
     }
     // M6 step 6.1: the app's state first, then the run's snapshot. The simulation thread publishes in the opposite order (the
     // run's snapshot and HUD, then the app's view), so a new view is never paired with an older snapshot.
+    // M7 7.1: a request to build or free a debug scene is taken BEFORE the snapshot and the HUD are acquired and carried out after, so
+    // that a free the simulation thread asked for (after publishing an empty snapshot) never leaves the frame holding a stale one.
+    const int pendingJob = d.jobRequest.exchange(Impl::kJobNone, std::memory_order_acq_rel);
     d.layerTakes = d.layer.poll != nullptr && d.layer.poll(d.layer.user);
     d.exchange.Acquire();
     if (d.hud.Acquire()) {
         d.shownHud = d.hud.Front();
     }
+    d.RunPendingJob(pendingJob);
     d.FollowProfileSwitch();
     d.renderer.SetDisplayGamma(d.playerGamma.load(std::memory_order_acquire) * kGammaPresets[d.shownHud.overlay.gamma]);
     render::FrameHooks hooks;
