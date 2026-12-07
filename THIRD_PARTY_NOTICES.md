@@ -89,10 +89,9 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   separate licence by the owner's decision.
 
 - **Boot sequence (M6 step 6.6, D-154).** The credits card shows a small **SCP Foundation emblem**, drawn white from the SVG the project owner
-  supplied (2026-12-07), kept as `tools/art_sources/scp_foundation_emblem.svg`. The SVG carries no author or licence information. The SCP
-  Foundation emblem is SCP Wiki / SCP Foundation material (CC BY-SA 3.0, as the owner said for the Wikimedia Commons version). **Open, for the
-  owner:** the source URL and author of this exact file; add them here when known. (The build session could not download from Wikimedia
-  Commons; the proxy refused the host.) The system boot image `sce_sys/pic0.png` is the original's `GFX/scplogo.png`, scaled. The Davilkus Games
+  uploaded to the build session (2026-12-07), kept as `tools/art_sources/scp_foundation_emblem.svg`. It is the Wikimedia Commons file "SCP_Foundation_(emblem).svg" (its original name). The file itself carries no author or licence information. The SCP
+  Foundation emblem is SCP Wiki / SCP Foundation material; the licence is **to be confirmed by the owner** (CC BY-SA 3.0 is expected for the
+  Commons file). Add the Commons URL, author and licence here when confirmed. The system boot image `sce_sys/pic0.png` is the original's `GFX/scplogo.png`, scaled. The Davilkus Games
   intro video `assets/video/davilkus_intro.mp4` is the owner's own work, re-encoded (`tools/video/encode_intro.sh`).
 
 ## Trademarks
