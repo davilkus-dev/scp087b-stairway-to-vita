@@ -33,7 +33,7 @@ class DebugViewsScreen : public ui::Screen {
                     }
                 }),
             [&tools, &state]() { return tools.TestMode() || state.inWorld; }, kNeedsWorld,
-            "Floors 0..60 and the test row. Off: back to the run.");
+            "Floors 0..60 and the test row; built on first use (about a second). Off: back to the run.");
         page_.AddChoice(
             "View",
             {"free camera and fly-through", "sign view", "WALK mode", "animation view", "2D layer page", "sound page"},

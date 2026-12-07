@@ -59,6 +59,25 @@ bool SoundTest::Init(audio::Engine *engine, scene::Scene &scene, scene::EntityId
     return true;
 }
 
+void SoundTest::StopAll() {
+    if (engine_ == nullptr) {
+        return;
+    }
+    for (unsigned id = 0; id <= audio::kMaxSounds; ++id) {
+        for (unsigned k = 0; k < kCopies; ++k) {
+            if (copies_[id][k] != 0) {
+                engine_->StopChannel(copies_[id][k]);
+            }
+        }
+    }
+    engine_->StopChannel(circleChannel_);
+    engine_->StopChannel(musicChannel_);
+}
+
+void SoundTest::Shutdown() {
+    *this = SoundTest{}; // sounds_ (the listener of the freed scene) and every handle of the page
+}
+
 void SoundTest::Select(int delta) {
     const int count = static_cast<int>(engine_->Bank().Count());
     if (count == 0) {
