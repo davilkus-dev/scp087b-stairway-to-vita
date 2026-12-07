@@ -24,6 +24,17 @@ std::uint64_t MonotonicMicros() {
     return static_cast<std::uint64_t>(sceKernelGetSystemTimeWide());
 }
 
+std::uint64_t ProcessMicros() {
+    return static_cast<std::uint64_t>(sceKernelGetProcessTimeWide());
+}
+
+void ExitApp() {
+    sceKernelExitProcess(0);
+    for (;;) { // sceKernelExitProcess does not return; the loop only satisfies [[noreturn]]
+        sceKernelDelayThread(1000000);
+    }
+}
+
 void WaitForEvents(std::uint32_t micros) {
     sceKernelDelayThreadCB(micros);
 }

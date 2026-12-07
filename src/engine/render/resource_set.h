@@ -49,6 +49,7 @@ struct TypeStats {
 struct NamedTexture {
     std::string name;
     Texture value;
+    bool language = false; // M6 step 6.6: from the language pack (en.pak / ru.pak): SwitchLanguage replaces it in place
 };
 struct NamedMesh {
     std::string name;
@@ -70,6 +71,10 @@ bool LoadLanguageTexture(Language language, const char *name, Texture &out, cons
 // (the set loads them again with everything else).
 bool LoadGameTexture(const char *name, Texture &out, const char *&error);
 bool LoadGameFont(const char *name, Font &out, const char *&error);
+// M6 step 6.6 (D-154): the same for the menu pack (menu.pak, pack id 0): the credits card's emblem and the menu font the splash
+// screens draw with, loaded before ResourceSet::Load (the set loads them again with everything else).
+bool LoadMenuTexture(const char *name, Texture &out, const char *&error);
+bool LoadMenuFont(const char *name, Font &out, const char *&error);
 
 class ResourceSet {
   public:
@@ -85,6 +90,15 @@ class ResourceSet {
     // Deletes every GL object and frees the RAM copies. Safe to call twice.
     void Unload();
     bool Loaded() const { return loaded_; }
+
+    // M6 step 6.6 (D-154, plan 14 "unload and reload only when the language changes"): replaces the pictures that came from the
+    // language pack with those of the other pack (en.pak <-> ru.pak), IN PLACE: each texture keeps its slot, so every pointer to it
+    // (the scene's textures, the run overlay's intro pictures, the meshes' resolved links) stays valid and only the GL texture
+    // behind it changes. The two packs must hold the same texture names and nothing else of a kind this function replaces (checked
+    // first; nothing changes if they differ). Render thread only (it makes GL textures), while nothing draws the language pictures
+    // (the loading screen of Play). `hook` as in Load. False (one "RESOURCES: FAIL" line) on any error.
+    bool SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser);
+    Language CurrentLanguage() const { return language_; }
 
     // `name` is the pack entry path, e.g. "gfx/map0.x.m". nullptr if there is none.
     const Texture *FindTexture(const char *name) const;
@@ -106,6 +120,7 @@ class ResourceSet {
     TypeStats stats_[kTypeCount];
     std::uint64_t totalMicros_ = 0;
     bool loaded_ = false;
+    Language language_ = Language::English;
 };
 
 } // namespace render

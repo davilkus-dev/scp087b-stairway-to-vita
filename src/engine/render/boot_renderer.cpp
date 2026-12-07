@@ -23,7 +23,12 @@ void PresentWithDialog() {
 } // namespace
 
 const char *Init() {
-    vglInitExtended(0, kWidth, kHeight, 16 * 1024 * 1024, SCE_GXM_MULTISAMPLE_NONE);
+    // M6 step 6.6 (D-154): vglInitExtended gives vitaGL ALL free physically contiguous memory (its PHYCONT pool, the third
+    // place after VRAM and RAM for anything vitaGL allocates). The boot's intro video is decoded by the system's player into
+    // physically contiguous blocks of its own (platform/video_player.cpp), so the pool starts EMPTY here (a threshold larger than any
+    // size: the same call as vglInitExtended otherwise, with a 16 MiB RAM threshold and no dialog pool) and ProvidePhycontMemory
+    // gives vitaGL its pool when the video is closed (vitaGL's own provision for "SceAvPlayer used only for an intro video").
+    vglInitWithCustomThreshold(0, kWidth, kHeight, 16 * 1024 * 1024, 0, 0x7FFFFFFF, 0x7FFFFFFF, SCE_GXM_MULTISAMPLE_NONE);
     glViewport(0, 0, kWidth, kHeight);
 
     std::vector<unsigned char> bytes;
@@ -63,6 +68,10 @@ const char *Init() {
     glDisable(GL_DEPTH_TEST);
     glClearColor(0.03f, 0.04f, 0.08f, 1.0f);
     return nullptr;
+}
+
+void ProvidePhycontMemory(std::size_t bytes) {
+    vglPhycontMemLazyInit(bytes);
 }
 
 void PresentTriangle(float offsetX) {

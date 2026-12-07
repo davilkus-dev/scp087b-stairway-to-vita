@@ -2,6 +2,7 @@
 
 #include "app/app_draw.h"
 #include "app/app_view.h"
+#include "app/language.h"
 #include "app/screen_registry.h"
 #include "app/services.h"
 #include "core/save_data.h"
@@ -15,6 +16,7 @@
 #include "platform/stick.h"
 #include "platform/touch.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdarg>
 #include <cstdio>
@@ -32,6 +34,14 @@ constexpr int kStartHoldTicks = 4;
 // ... and a press of Triangle, Square or D-pad Down (buttons of the enable hold that the test scene's views also read) waits this long (8
 // ticks, 133 ms) to see whether the other buttons of the hold follow: if they do, the press never reaches the view. Only with debug mode on.
 constexpr int kComboHoldTicks = 8;
+
+// M6 step 6.6 (D-154): the first-playthrough control hints (D-105): shown for 5 s (300 ticks counted while the run is in the Run state) at the
+// start of the very first run, with a short fade at both ends.
+constexpr int kHintTicks = 300;
+constexpr int kHintFadeInTicks = 20;
+constexpr int kHintFadeOutTicks = 40;
+// The language switch of Play waits at most this long (30 s of ticks) for the render thread; then the game plays with what is loaded.
+constexpr int kLanguageWaitMaxTicks = 60 * 30;
 
 // The finger as edges (ui::Touch): down this tick, up this tick, and the last place it was seen.
 struct TouchTracker {
@@ -68,6 +78,11 @@ struct AppFlow::Impl : public Services {
     core::StringTable strings[2]; // 0 English, 1 Russian; read-only after Init (both threads read them)
     ui::ScreenStack stack;
     AppDraw draw;
+    // M6 step 6.6
+    LanguageSwitch *languageSwitch = nullptr;
+    bool languageRequested = false;
+    int languageWaitTicks = 0;
+    int hintTicks = -1; // -1: no hints; otherwise the ticks they have been up
     // M6 step 6.3 (D-153): the debug menu is a stack of its own (it opens over the run, where the main menu's stack is empty, and over
     // the main menu), and the two combinations that switch debug mode are watched here, before the state's own tick.
     ui::ScreenStack debugStack;
@@ -106,16 +121,7 @@ struct AppFlow::Impl : public Services {
     debug::DebugAccess DebugApi() override { return host.DebugApi(); }
     // The language of the menus is the Language setting of the save data (core::Save(), step 6.2): the one copy lives
     // there. Auto follows the system language (Russian systems: ru, every other: en, as the damaged-save notice does).
-    bool Russian() const override {
-        switch (static_cast<core::Language>(core::Save().Settings().language)) {
-        case core::Language::Russian:
-            return true;
-        case core::Language::English:
-            return false;
-        default:
-            return systemRussian;
-        }
-    }
+    bool Russian() const override { return LanguageIsRussian(core::Save().Settings().language, systemRussian); }
     void SetRussian(bool r) override {
         if (r == Russian()) {
             return;
@@ -159,11 +165,19 @@ struct AppFlow::Impl : public Services {
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
         const AppState from = state;
         state = to;
+        if (to == AppState::Run && from == AppState::Intro && core::Save().Settings().controlHintsShown == 0) {
+            hintTicks = 0; // the very first run: the control hints (D-105)
+            Logf("APP: the first run: the control hints are shown for 5 s");
+        } else if (to == AppState::MainMenu) {
+            hintTicks = -1; // left before they were over: not counted as shown
+        }
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
             loadingTicks = 0;
             loadingProgress = 0.0f;
+            languageRequested = false;
+            languageWaitTicks = 0;
         } else if (to == AppState::Pause) {
             OpenPauseMenu();
         } else if (from == AppState::Pause) { // the game goes on (or ends): the pause menu closes
@@ -347,6 +361,23 @@ struct AppFlow::Impl : public Services {
         if (++loadingTicks <= kLoadingShowTicks) {
             return; // the loading screen reaches the display first
         }
+        // M6 step 6.6 (D-154): the Language setting differs from the pack the boot loaded: the render thread replaces the language pictures
+        // and the sound bank's language sounds first (language_switch.h), while the loading screen is up.
+        if (languageSwitch != nullptr && languageSwitch->LoadedRussian() != Russian()) {
+            if (!languageRequested) {
+                languageRequested = true;
+                languageWaitTicks = 0;
+                Logf("APP: Play with the language changed to %s: loading its pictures and sounds", Russian() ? "ru" : "en");
+                languageSwitch->Request(Russian());
+            }
+            if (!languageSwitch->Finished() && ++languageWaitTicks < kLanguageWaitMaxTicks) {
+                return;
+            }
+            if (!languageSwitch->Finished() || !languageSwitch->Succeeded()) {
+                Logf("APP: the language switch did not finish (%s): the game plays with the assets that are loaded",
+                     languageSwitch->Finished() ? "failed" : "timed out");
+            }
+        }
         // The map generation of game.bb:707-849 (Run::StartRun, a second or so on this thread): the bar shows 0 until
         // it is done, then 1 (it is one step; the per-step progress of the boot's loading is step 6.6's)
         // The intro runs for the first area's upper sector unless the player asked to skip it: `skipintro` of
@@ -360,6 +391,14 @@ struct AppFlow::Impl : public Services {
     }
 
     void TickRun(const debug::TestInput &in) {
+        if (state == AppState::Run && hintTicks >= 0 && ++hintTicks >= kHintTicks) {
+            hintTicks = -1; // shown: the flag is set and committed (D-149 layout, the byte controlHintsShown)
+            core::SaveSettings settings = core::Save().Settings();
+            settings.controlHintsShown = 1;
+            core::Save().SetSettings(settings);
+            core::Save().Commit();
+            Logf("APP: the control hints were shown (controlHintsShown saved)");
+        }
         debug::TestInput runInput = in;
         if (state == AppState::Pause) {
             TickPauseMenu(in);
@@ -484,6 +523,9 @@ struct AppFlow::Impl : public Services {
 
     // --- the render thread's side
     bool Poll() {
+        if (languageSwitch != nullptr) {
+            languageSwitch->RenderStep(); // M6 step 6.6: a pending language switch runs here, on the render thread
+        }
         if (view.Acquire()) {
             shown = &view.Front();
         }
@@ -493,7 +535,8 @@ struct AppFlow::Impl : public Services {
         if (shown == nullptr) {
             return;
         }
-        if (shown->debugMenu || shown->state == AppState::MainMenu || shown->state == AppState::Pause) { // Pause: over the run's own frame
+        if (shown->debugMenu || shown->hints || shown->state == AppState::MainMenu ||
+            shown->state == AppState::Pause) { // Pause: over the run's own frame; hints: over the run
             uiRenderer.Draw(shown->ui);
         } else if (shown->state == AppState::Loading) {
             draw.DrawLoading(shown->loading, shown->russian);
@@ -502,6 +545,49 @@ struct AppFlow::Impl : public Services {
     static bool PollThunk(void *user) { return static_cast<Impl *>(user)->Poll(); }
     static void DrawThunk(void *user) { static_cast<Impl *>(user)->DrawLayer(); }
 
+    // M6 step 6.6 (D-154, D-105): the first-playthrough control hints, a translucent panel near the bottom with the rows of the Controls page
+    // (move, look, sprint, interact, pause) and the button symbols of the menu font, in the language of the menus.
+    void BuildHints(ui::DrawList &out) {
+        static const char *const kRows[5] = {"ui.controls.move", "ui.controls.look", "ui.controls.sprint", "ui.controls.interact",
+                                             "ui.controls.pause"};
+        const core::StringTable &table = strings[Russian() ? 1 : 0];
+        float alpha = 1.0f;
+        if (hintTicks < kHintFadeInTicks) {
+            alpha = static_cast<float>(hintTicks) / static_cast<float>(kHintFadeInTicks);
+        } else if (hintTicks > kHintTicks - kHintFadeOutTicks) {
+            alpha = static_cast<float>(kHintTicks - hintTicks) / static_cast<float>(kHintFadeOutTicks);
+        }
+        alpha = alpha < 0.0f ? 0.0f : (alpha > 1.0f ? 1.0f : alpha);
+        const char *title = table.Get("ui.controls.title");
+        int width = title != nullptr ? fonts.Width(ui::FontId::Large, title) : 0;
+        for (const char *key : kRows) {
+            const char *text = table.Get(key);
+            if (text != nullptr) {
+                width = std::max(width, fonts.Width(ui::FontId::Small, text));
+            }
+        }
+        const int rowHeight = fonts.Height(ui::FontId::Small) + 6;
+        const int titleHeight = fonts.Height(ui::FontId::Large) + 8;
+        const int panelWidth = width + 64;
+        const int panelHeight = titleHeight + 5 * rowHeight + 28;
+        const int left = (ui::kScreenWidth - panelWidth) / 2;
+        const int top = ui::kScreenHeight - 32 - panelHeight;
+        out.Fill(left, top, panelWidth, panelHeight, ui::Color{0, 0, 0, static_cast<std::uint8_t>(165.0f * alpha)});
+        const ui::Color ink{235, 235, 235, static_cast<std::uint8_t>(255.0f * alpha)};
+        int y = top + 14;
+        if (title != nullptr) {
+            out.Text(ui::FontId::Large, left + 32, y, title, ink);
+        }
+        y += titleHeight;
+        for (const char *key : kRows) {
+            const char *text = table.Get(key);
+            if (text != nullptr) {
+                out.Text(ui::FontId::Small, left + 32, y, text, ink);
+            }
+            y += rowHeight;
+        }
+    }
+
     void PublishView() {
         AppView &v = view.Back();
         v.state = state;
@@ -509,6 +595,7 @@ struct AppFlow::Impl : public Services {
         v.russian = Russian();
         v.ui.Clear();
         v.debugMenu = host.DebugApi().state.menuOpen;
+        v.hints = false;
         if (v.debugMenu) { // M6 step 6.3: the debug menu: over the world (dimmed), or alone in the main menu; it covers the pause menu
             if (ShowsWorld(state)) {
                 v.ui.Fill(0, 0, ui::kScreenWidth, ui::kScreenHeight, ui::Color{0, 0, 0, 150});
@@ -518,6 +605,9 @@ struct AppFlow::Impl : public Services {
         } else if (state == AppState::MainMenu || state == AppState::Pause) {
             ui::Context ctx = MakeContext();
             stack.Draw(v.ui, ctx);
+        } else if (state == AppState::Run && hintTicks >= 0) {
+            v.hints = true;
+            BuildHints(v.ui);
         }
         view.Publish();
     }
@@ -532,6 +622,10 @@ AppState AppFlow::State() const {
 
 void AppFlow::SetAudio(audio::Engine *engine) {
     impl_->audioEngine = engine;
+}
+
+void AppFlow::SetLanguageSwitch(LanguageSwitch *languageSwitch) {
+    impl_->languageSwitch = languageSwitch;
 }
 
 bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton enterButton, platform::Log &log) {

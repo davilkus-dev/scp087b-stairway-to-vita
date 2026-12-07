@@ -62,6 +62,10 @@ set(GAME_SOURCES
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
+  # M6 step 6.6 (D-154): the boot sequence, its checks and the language switch of the game assets
+  src/app/boot_checks.cpp
+  src/app/boot_sequence.cpp
+  src/app/language_switch.cpp
   src/app/screen_registry.cpp
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
@@ -99,6 +103,8 @@ set(GAME_SOURCES
   src/engine/collision/world.cpp
   src/engine/draw2d/canvas_text.cpp
   src/engine/render/boot_renderer.cpp
+  src/engine/render/boot_screens.cpp
+  src/engine/render/video_surface.cpp
   src/engine/render/draw2d.cpp
   src/engine/render/font.cpp
   src/engine/render/gpu_memory.cpp
@@ -187,6 +193,7 @@ set(GAME_SOURCES
   src/game/events/small_events_host.cpp
   src/platform/app_util.cpp
   src/platform/clock_profile.cpp
+  src/platform/data_folder.cpp
   src/platform/file_reader.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
@@ -195,6 +202,7 @@ set(GAME_SOURCES
   src/platform/save_data.cpp
   src/platform/system_settings.cpp
   src/platform/touch.cpp
+  src/platform/video_player.cpp
   # M4 step 4.3, engine audio (D-141): SoLoud only in mixer_soloud.cpp; the debug page is src/debug/sound_test.cpp
   src/debug/sound_test.cpp
   src/engine/audio/audio.cpp
@@ -241,12 +249,15 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 # (sceKernelGetFreeMemorySize); SceAppUtil_stub: platform/app_util.cpp, system_settings.cpp (the enter button, M3 step 3.5),
 # save_data.cpp (the save data, M6 step 6.2); SceCommonDialog_stub (platform/message_dialog.cpp) comes with vitaGL. All are
 # VitaSDK stubs, as the other Sce*_stub libraries.
+# M6 step 6.6: SceAvPlayer_stub (platform/video_player.cpp: the intro video through the system's player; SceSysmodule_stub and SceGxm_stub come
+# with vitaGL and are named here because video_player.cpp calls them itself).
 # M4 step 4.3: soloud and SceAudio_stub, the VitaSDK package named in docs/STACK.md (nothing vendored); m for SoLoud's maths.
 # ORDER MATTERS (static link): libsoloud.a (soloud_thread.o) and libstdc++.a need pthread_* symbols, and the linker resolves a
 # symbol only from archives that come AFTER the one asking for it. So `pthread` comes after `soloud`, and
 # SceKernelThreadMgr_stub after `pthread` (VitaSDK's pthread uses it). The platform probe links `soloud pthread m` the same way.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl
   ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub SceTouch_stub
+  SceAvPlayer_stub SceSysmodule_stub SceGxm_stub
   soloud SceAudio_stub pthread SceKernelThreadMgr_stub m)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 

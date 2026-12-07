@@ -25,6 +25,7 @@
 // restart's, a second or so, on this thread).
 
 #include "app/app_state.h"
+#include "app/language_switch.h"
 #include "debug/render_test.h"
 #include "debug/test_input.h"
 #include "engine/render/resource_set.h"
@@ -49,6 +50,10 @@ class AppFlow {
     // Main thread, before Init: the engine audio that the Master, Music and Effects volumes go to (M6 step 6.5, D-152).
     // Null: SoLoud did not start, the rows then change nothing.
     void SetAudio(audio::Engine *engine);
+    // Main thread, before Init (M6 step 6.6, D-154): what loads the other language's game assets when the Language setting differs from
+    // what the boot loaded (language_switch.h). The flow asks for it in the Loading state of Play and the render thread's poll carries it
+    // out. Null: no switch (the language of the boot stays).
+    void SetLanguageSwitch(LanguageSwitch *languageSwitch);
 
     // Main thread, once, after the host's Init succeeded and before the simulation thread ticks the flow: the menu
     // fonts, the string tables, the registered screens (screen_registry.h), the layer hook of the host; then Boot ->

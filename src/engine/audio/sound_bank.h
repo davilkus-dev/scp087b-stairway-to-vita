@@ -26,6 +26,9 @@ namespace audio {
 
 using ProgressHook = void (*)(void *user, float fraction);
 
+// The list position of the language pack in Engine::LoadSounds (menu, game, language): what ReloadPack replaces.
+constexpr unsigned kLanguagePackIndex = 2;
+
 struct SoundInfo {
     char name[64] = {};                  // the pack entry name, e.g. "sfx/button.ogg.2d"
     bool is3d = false;                   // loaded with Load3DSound
@@ -39,6 +42,7 @@ struct SoundInfo {
     int source = -1;                     // mixer source
     std::uint8_t defaultVolume255 = 255; // SoundVolume, simulation thread (gxsound.cpp:41-44)
     bool loop = false;                   // LoopSound, simulation thread (gxsound.cpp:32-34)
+    std::uint8_t pack = 0;               // M6 step 6.6: the place of the entry's pack in the list Load was given (0 menu, 1 game, 2 language)
 };
 
 struct BankStats {
@@ -58,6 +62,15 @@ class SoundBank {
     bool Load(assets::Pack *const *packs, unsigned packCount, Mixer &mixer, platform::Log &log, ProgressHook hook,
               void *hookUser);
     bool Loaded() const { return count_ != 0; }
+
+    // M6 step 6.6 (D-154, plan 14: "unload and reload only when the language changes"): replaces the sounds of the language pack
+    // (the entries Load read from the pack at list position `packIndex`) with those of another language pack, IN PLACE: every
+    // SoundId, mixer source number and the name order stay valid, so the game's ids and the loop and volume it set remain. The two
+    // packs must hold exactly the same names (checked first: nothing is changed if they differ). Each old entry is freed as its
+    // replacement is made, so the peak is one entry more than the set. Only while no voice and no game command of the language
+    // sounds is in flight (the loading screen of Play): the caller guarantees it. False with one "AUDIO: FAIL" line.
+    bool ReloadPack(assets::Pack &pack, unsigned packIndex, Mixer &mixer, platform::Log &log, ProgressHook hook,
+                    void *hookUser);
 
     // `path` is the Blitz string ("SFX\\Button.ogg") or an already normalised one. 0 if there is no such entry (Blitz:
     // the file could not be loaded).

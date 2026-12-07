@@ -17,43 +17,13 @@ When the page opens, the Vita's bounce animation scales the elements slightly an
 blocks visibly stick out of the game card. Check `sce_sys/livearea/contents/template.xml` (text frame
 background) and the frame images, fix if possible. Owner tests on the Vita; not urgent.
 
-## Boot sequence (production-grade)
-
-Implement with the engine's platform layer. Goal: the player sees something within a second of
-tapping Start, never stares at a black or frozen screen, and reaches the main menu quickly.
-
-1. **System launch.** The gate's Start button launches the app. With `ATTRIBUTE_HEALTH_WARNING`
-   set (D-112) the system may show its health notice; nothing for the game to do.
-2. **First image (target: under 1 s).** Initialise vitaGL and immediately show a static boot
-   image (same artwork as `pic0.png`, so the transition from the system looks seamless). Load
-   nothing heavy before this frame.
-3. **Prerequisite checks, before anything can crash.** All precompiled shader binaries present
-   and loadable (D-101; no `libshacccg.suprx` needed), game data present and readable,
-   `ux0:data/DAVG00087/` writable. On failure: a system message
-   dialog in the system language (English or Russian) saying what is missing and how to fix it,
-   then a clean exit. Never a crash or a black screen.
-4. **Splash screens while loading in the background.** Davilkus Games logo, then a credits card
-   (SCP-087-B by Regalis, Extended Edition by JackFastGame, SCP Foundation / CC BY-SA). Each
-   splash fades in and out, about 2 s, and can be skipped with Cross after the first launch.
-   Meanwhile the renderer loads the baked shader programs, and startup loads fonts and menu assets and starts
-   SoLoud. The render loop keeps running and presenting frames (no stall over ~100 ms).
-5. **Loading screen with progress** if loading outlasts the splashes. Show the original game's
-   splash (`GFX/scp.jpg`) as the original does.
-6. **First launch only:**
-   - Language from the system setting (English or Russian, no prompt).
-   - Brightness setup (see below).
-   - Create the save data slot through the save data API (D-114; built in M6 step 6.2, D-149); handle a damaged or missing
-     save with a system dialog, not a crash.
-7. **Main menu** with music. Confirm and cancel buttons follow the system's enter-button setting
-   (Cross or Circle). Optional touch in the menu only (D-113).
-8. **Throughout:** suspend and resume (PS button, sleep) pause the game and audio and resume
-   cleanly at any boot step; the screen does not dim during splashes and loading.
-
-**Before step 6.6 (D-148 item 7):** the maintainer asks the owner for the splash wording, the credits card text and the
-menu placeholders.
-
-Targets to measure on hardware and record in D-108: time to first image, time to main menu
-(cold and warm start), peak memory during boot.
+## Boot sequence (production-grade): built in M6 step 6.6 (D-154, Proposed), waiting for the Vita test
+The boot order, the checks, the splashes (the intro video and the credits card), the loading screen only when needed, the boot image
+and the first-launch language are done; see D-154 and `docs/ARCHITECTURE.md` "The boot sequence". What is left:
+- **Measure on the Vita and record in D-108 / D-154:** time to the first game frame, time to the main menu (cold and warm start), the
+  longest gap between frames while loading (goal: under about 100 ms), peak memory while booting. The `BOOT:` lines of `boot.log` have them.
+- **Brightness setup on first launch** (below, post-port): not part of the boot yet.
+- The system's own first-launch language dialog is not used: the language comes from the system setting (D-149 Auto).
 
 ## Graphics groundwork
 
@@ -160,8 +130,8 @@ settings table, §19 `deadZone` field).
   that one file; D-141 item 10 lists the calls.
 - **If RAM or load time matters later:** Ogg entries could be streamed from the pack through a SoLoud `File` instead of staying
   compressed in RAM (about 20 MiB less, an SD read on the mixer thread); not done, D-141 item 2.
-- **Russian:** `main.cpp` loads `menu`, `game` and `en`; the language switch (M6) must load `ru.pak` (pack id 3) instead and
-  rebuild the `SoundBank` (plan 14: unload and reload only when the language changes). `SoundBank` has no `Unload` yet.
+- **Russian: done in M6 step 6.6 (D-154).** The boot loads the pack of the set language; a change is carried out at the next Play
+  (`SoundBank::ReloadPack`, `ResourceSet::SwitchLanguage`, in place).
 - **M5 hook-up (done in M5 step 5.1, `game/run.cpp`, `game/game_audio.h`; D-142 accepted):** `SoundScene::RenderWorld` next to the game's `RenderWorld`, `Engine::EndTick` once per tick, `EntityFreed` before
   `FreeEntity`, `SetGamePaused` from the pause screen, `SetMasterVolume` from the settings (M6). The ported `While ChannelPlaying(...)`
   loops at `game.bb:775, 795` become states of the intro sequence.
@@ -183,8 +153,5 @@ settings table, §19 `deadZone` field).
 - **Main-menu music** (file) and **main-menu background image**: the owner provides both at the end
   of development. Placeholders until then (D-119).
 
-## First-playthrough control hints
-
-Show the control hints (move, look, sprint on L or L3, interact on R or Cross, pause on Start) for
-the first few seconds of the very first playthrough only, tracked by a flag in the save data
-(D-105, D-114). Not shown on later runs.
+## First-playthrough control hints: done in M6 step 6.6 (D-154, Proposed)
+Shown for 5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.

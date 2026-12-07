@@ -131,6 +131,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual(where, {
                 ('menu', 'sfx/button.ogg.2d'), ('en', 'gfx/wall.jpg.t9'), ('ru', 'gfx/wall.jpg.t9'),
                 ('menu', 'gfx/menu.ttf.f30'), ('menu', 'gfx/menu.ttf.f24'),     # the port's menu font (M6 step 6.1)
+                ('menu', 'gfx/scp_emblem.png.img'),                          # the credits card's emblem (M6 step 6.6)
                 ('game', 'gfx/pretext.ttf.f18'), ('game', 'sfx/step1.ogg.2d'),
                 ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),
                 ('game', 'sfx/both.ogg.2d'), ('game', 'sfx/both.ogg.3d'),
@@ -212,11 +213,12 @@ class TestRealTree(unittest.TestCase):
             by.setdefault(it.pack, []).append(it)
         # 239 files - 33 unused - 9 replaced (7 launcher images, player.jpg, scpdone.jpg: the shared logo, D-140)
         # = 197 distinct paths, plus the substitute for the missing GFX\\Courier.ttf (D-103) = 198 items, plus the port's
-        # own menu font (M6 step 6.1, D-148 item 2: one item, two entries f30 and f24) = 199; 26 of
+        # own menu font (M6 step 6.1, D-148 item 2: one item, two entries f30 and f24) = 199, plus the credits card's emblem drawn
+        # from the owner's SVG (M6 step 6.6, D-154) = 200; 26 of
         # them also exist in the Russian overlay (35 minus 7 launcher images minus scp.jpg and scpdone.jpg: the
         # logo ships once, from the English file, in game.pak).
-        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 199)
-        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (2, 26, 26))   # menu: button.ogg, the menu font
+        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 200)
+        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (3, 26, 26))   # menu: button.ogg, the menu font, the emblem
         self.assertEqual(len(self.report['unused']), 33)
         self.assertEqual(len(self.report['excluded']), 9)
         self.assertEqual(len([i for i in by['game'] if i.path.endswith('.x')]), 47)

@@ -124,3 +124,7 @@ ui.credits.p.legal1 = Это неофициальный некоммерческ
 ui.credits.p.legal2 = «PlayStation» и «PS Vita» являются товарными знаками или зарегистрированными товарными знаками Sony Interactive Entertainment Inc.
 ui.credits.p.legal3 = Весь оригинальный игровой контент принадлежит его авторам.
 ui.manual.text = Руководство к игре — это системное электронное руководство. Чтобы его прочитать, нажмите кнопку PS, чтобы открыть LiveArea этой игры, и выберите кнопку «Руководство». В нём есть предупреждения о здоровье и безопасности, управление, описание игры, авторы и лицензии.
+# M6 step 6.6 (D-154): the same keys as in en.txt, in Russian (the translation is the worker's; the owner's wording is the English line).
+ui.boot.credit.1 = SCP-087-B — Regalis
+ui.boot.credit.2 = Расширенное издание — JackFastGame
+ui.boot.credit.3 = SCP Foundation, CC BY-SA 3.0

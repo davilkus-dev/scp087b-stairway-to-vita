@@ -1,8 +1,34 @@
 #include "file_reader.h"
 
 #include <psp2/io/fcntl.h>
+#include <psp2/kernel/threadmgr.h>
 
 namespace platform {
+namespace {
+
+// The read pump (file_reader.h). Written by the main thread before the loads start and after they end; read by the thread that
+// loads (the same one), so nothing here is shared between running threads.
+ReadPump g_pump = nullptr;
+void *g_pumpUser = nullptr;
+int g_pumpThread = 0;
+bool g_inPump = false;
+
+void RunPump() {
+    if (g_pump == nullptr || g_inPump || sceKernelGetThreadId() != g_pumpThread) {
+        return;
+    }
+    g_inPump = true;
+    g_pump(g_pumpUser);
+    g_inPump = false;
+}
+
+} // namespace
+
+void SetReadPump(ReadPump pump, void *user) {
+    g_pump = pump;
+    g_pumpUser = user;
+    g_pumpThread = pump != nullptr ? sceKernelGetThreadId() : 0;
+}
 
 FileReader::~FileReader() {
     Close();
@@ -62,6 +88,7 @@ bool FileReader::ReadAt(std::uint64_t offset, void *destination, std::size_t siz
         out += got;
         remaining -= static_cast<std::size_t>(got);
         position_ += static_cast<std::uint64_t>(got);
+        RunPump(); // M6 step 6.6: a frame of the boot between two requests (a no-op unless the boot set a pump)
     }
     return true;
 }

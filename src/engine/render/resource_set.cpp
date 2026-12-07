@@ -190,8 +190,131 @@ bool LoadGameFont(const char *name, Font &out, const char *&error) {
     return CreateFont(entry, buffer.data(), buffer.size(), out, error);
 }
 
+bool LoadMenuTexture(const char *name, Texture &out, const char *&error) {
+    error = nullptr;
+    assets::Entry entry;
+    std::vector<std::uint8_t> buffer;
+    if (!ReadEntry("app0:assets/menu.pak", kMenuPackId, name, kEntryTexture, entry, buffer, error)) {
+        return false;
+    }
+    return CreateTexture(entry, buffer.data(), buffer.size(), out, error);
+}
+
+bool LoadMenuFont(const char *name, Font &out, const char *&error) {
+    error = nullptr;
+    assets::Entry entry;
+    std::vector<std::uint8_t> buffer;
+    if (!ReadEntry("app0:assets/menu.pak", kMenuPackId, name, kEntryFont, entry, buffer, error)) {
+        return false;
+    }
+    return CreateFont(entry, buffer.data(), buffer.size(), out, error);
+}
+
+bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser) {
+    if (!loaded_) {
+        log.Write("RESOURCES: FAIL language switch: nothing is loaded\n");
+        log.Flush();
+        return false;
+    }
+    if (to == language_) {
+        return true;
+    }
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    const char *packFile = to == Language::English ? "app0:assets/en.pak" : "app0:assets/ru.pak";
+    const auto fail = [&](const char *entry, const char *reason) {
+        log.Write("RESOURCES: FAIL language switch %s: %s\n", entry, reason);
+        log.Flush();
+        return false;
+    };
+    assets::Pack pack;
+    const assets::Status opened = pack.Open(packFile, to == Language::English ? kEnPackId : kRuPackId);
+    if (opened != assets::Status::Ok) {
+        return fail(packFile, assets::StatusText(opened));
+    }
+    // --- the names first: every texture of the pack has a language slot of the same name, no slot is left over, and the pack
+    // holds no mesh or font (this function replaces textures only)
+    std::vector<NamedTexture *> slots;
+    std::uint32_t largest = 0;
+    std::uint64_t totalBytes = 0;
+    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
+        const assets::Entry *e = pack.At(i);
+        if (e->type == kEntryMesh || e->type == kEntryFont) {
+            return fail(packFile, "the language pack holds a mesh or a font (not supported by the switch)");
+        }
+        if (e->type != kEntryTexture) {
+            continue;
+        }
+        const assets::Name nameView = pack.PathOf(*e);
+        const std::string name(nameView.data, nameView.length);
+        NamedTexture *slot = nullptr;
+        for (NamedTexture &t : textures_) {
+            if (t.language && t.name == name) {
+                slot = &t;
+                break;
+            }
+        }
+        if (slot == nullptr) {
+            return fail(name.c_str(), "no picture of that name in the language set that is loaded");
+        }
+        for (const NamedTexture *seen : slots) {
+            if (seen == slot) {
+                return fail(name.c_str(), "listed twice");
+            }
+        }
+        slots.push_back(slot);
+        largest = std::max(largest, e->dataSize);
+        totalBytes += e->dataSize;
+    }
+    std::size_t languageSlots = 0;
+    for (const NamedTexture &t : textures_) {
+        languageSlots += t.language ? 1u : 0u;
+    }
+    if (languageSlots != slots.size()) {
+        return fail(packFile, "the two language packs do not hold the same pictures");
+    }
+
+    // --- then the pictures, one at a time: the new one is made before the old one goes
+    std::vector<std::uint8_t> buffer(largest);
+    std::uint64_t doneBytes = 0;
+    std::size_t next = 0;
+    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
+        const assets::Entry *e = pack.At(i);
+        if (e->type != kEntryTexture) {
+            continue;
+        }
+        NamedTexture &slot = *slots[next++];
+        const assets::Status status = pack.Read(i, buffer.data(), buffer.size());
+        if (status != assets::Status::Ok) {
+            return fail(slot.name.c_str(), assets::StatusText(status));
+        }
+        Texture fresh;
+        const char *error = nullptr;
+        if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
+            return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
+        }
+        DestroyTexture(slot.value);
+        slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
+        doneBytes += e->dataSize;
+        if (hook != nullptr) {
+            hook(hookUser, static_cast<float>(doneBytes) / static_cast<float>(totalBytes != 0 ? totalBytes : 1));
+        }
+    }
+    if (hook != nullptr) {
+        for (unsigned i = 0; i < kSettleFrames; ++i) { // vitaGL frees what it kept for the old uploads when a frame is swapped
+            hook(hookUser, 1.0f);
+        }
+    }
+    language_ = to;
+    log.Write("RESOURCES: language switch to %s: %lu pictures replaced in place, %.2f MiB, %lu ms\n",
+              to == Language::English ? "en" : "ru", static_cast<unsigned long>(slots.size()),
+              static_cast<double>(totalBytes) / 1048576.0, Ms(platform::MonotonicMicros() - startUs));
+    log.Flush();
+    return true;
+}
+
 bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook, void *hookUser) {
     Unload();
+    language_ = language;
     const std::uint64_t startUs = platform::MonotonicMicros();
     const char *languagePack = language == Language::English ? "en.pak" : "ru.pak";
     const std::uint32_t languageId = language == Language::English ? kEnPackId : kRuPackId;
@@ -274,6 +397,7 @@ bool ResourceSet::Load(Language language, platform::Log &log, ProgressHook hook,
                 case kTexture: {
                     NamedTexture item;
                     item.name = path;
+                    item.language = slot.id == languageId; // M6 step 6.6: SwitchLanguage replaces these
                     if (!CreateTexture(*entry, data, entry->dataSize, item.value, error)) {
                         return fail(slot.file, path.c_str(), error);
                     }

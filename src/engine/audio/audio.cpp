@@ -51,6 +51,22 @@ bool Engine::LoadSounds(assets::Pack *const *packs, unsigned packCount, platform
     return bank_.Load(packs, packCount, mixer_, log, hook, user);
 }
 
+bool Engine::ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user) {
+    return bank_.ReloadPack(languagePack, kLanguagePackIndex, mixer_, log, hook, user);
+}
+
+bool Engine::VideoAudioStart(unsigned rate, unsigned channels, platform::Log &log) {
+    return mixer_.StreamStart(rate, channels, GroupGain(SoundGroup::Effects), log);
+}
+
+void Engine::VideoAudioStop(platform::Log &log) {
+    mixer_.StreamStop();
+    const StreamStats stats = mixer_.StreamStatistics();
+    log.Write("AUDIO: video stream stopped: pushed %u frames, played %u, dropped %u, underruns %u, still queued %u\n",
+              stats.pushedFrames, stats.playedFrames, stats.droppedFrames, stats.underruns, stats.queuedFrames);
+    log.Flush();
+}
+
 void Engine::Shutdown() {
     if (!running_.exchange(false, std::memory_order_acq_rel)) {
         return;

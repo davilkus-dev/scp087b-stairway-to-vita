@@ -12,7 +12,7 @@ from PIL import Image
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
-from assets import cli, dxt, pack, plan, resize, textures, uses  # noqa: E402
+from assets import cli, dxt, pack, plan, port_images, resize, textures, uses  # noqa: E402
 import dxt_decode  # noqa: E402
 import psnr_report  # noqa: E402
 from test_assets import make_game  # noqa: E402
@@ -564,7 +564,7 @@ class TestRealTreeFlags(unittest.TestCase):
 
     def test_every_shipped_image_has_a_use(self):
         for it in self.items:
-            if plan.pack_type(it.path) == 'texture':
+            if plan.pack_type(it.path) == 'texture' and it.path not in port_images.PORT_IMAGES:   # M6 step 6.6: made for the port
                 self.assertIn(it.original, self.report['uses'], it.path)
 
     def test_flag_table(self):

@@ -4,7 +4,7 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is under way: wave 1 passed on the Vita: **step 6.1** adds the app flow and the menu toolkit, so the game now starts in a placeholder main menu (Play, a disabled Multiplayer, and Settings, Credits and Manual stubs; D-pad, left stick, the enter button, optional touch) and Play goes through the loading screen and the intro into the run; the pause screen's quit, the death screen's quit and the end of the credits return to the menu ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)). **Step 6.4** (D-151, proposed, not yet run on the Vita) replaces the stubs: the real main menu, a section selector with unreached sections shown as "???", a scrolling credits and licences screen and a manual screen. **Step 6.3 (D-153, proposed)** puts every developer tool behind one hidden **debug menu**: nothing shows and nothing extra is logged until four buttons
+**Current stage:** **M6 step 6.6 (D-154, proposed; built, not yet run on the Vita, the last step of M6)** adds the real boot: the system's boot image (`sce_sys/pic0.png`, now the original's logo) and the game's first frame show the same picture; prerequisite checks with a system dialog on failure; splash 1 is the Davilkus Games intro **video** (hardware-decoded through `sceAvPlayer`, its sound through the engine's mixer), splash 2 a credits card; the loading screen appears only if loading outlasts them; both splashes can be skipped with the enter button; switching the language in the main menu now also switches the game's Russian or English pictures and voices at the next Play; the first run shows the control hints for 5 s ([map](docs/ARCHITECTURE.md#the-boot-sequence-m6-step-66-d-154-proposed)). The boot timings are logged as `BOOT:` lines in `boot.log` for the owner's test. Earlier: M4 is done (collisions and picks, animation and GPU skinning, engine audio, all passed on the Vita); M5 is done: the whole solo game (generation, player, enemies, every floor event, both endings, the intro) runs and passed on the Vita; M6 (menus, settings, saves) is under way: wave 1 passed on the Vita: **step 6.1** adds the app flow and the menu toolkit, so the game now starts in a placeholder main menu (Play, a disabled Multiplayer, and Settings, Credits and Manual stubs; D-pad, left stick, the enter button, optional touch) and Play goes through the loading screen and the intro into the run; the pause screen's quit, the death screen's quit and the end of the credits return to the menu ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md#app-flow-and-the-menu-toolkit-m6-step-61-d-150-accepted)). **Step 6.4** (D-151, proposed, not yet run on the Vita) replaces the stubs: the real main menu, a section selector with unreached sections shown as "???", a scrolling credits and licences screen and a manual screen. **Step 6.3 (D-153, proposed)** puts every developer tool behind one hidden **debug menu**: nothing shows and nothing extra is logged until four buttons
 are held together (**L + D-pad Down + Triangle + Square**), which turns debug mode on and opens the menu; **Select + Start** held together turns it off again
 (the buttons are one constant each in `src/debug/debug_combo.h`; the state is never saved, a new launch starts hidden). The menu holds the overlays (HUD lines, frame and tick stats,
 pick and audio counters, input values, CDRAM / RAM), noclip, floor jumps, restart / seed / section, the enemy spawner, event and set-piece forcing, the endings, the intro, and the
@@ -80,7 +80,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 .
 ├── src/                    Vita platform services, fixed tick, asset packs, GPU resources, Blitz scene graph and renderer, the game (game/), the app flow and placeholder screens (app/), the menu toolkit (engine/ui/), debug test scene
 ├── assets/                 Game resources packed as app0:/assets/...
-├── sce_sys/                LiveArea: icon0, pic0, bg, startup, EN/RU logos, template.xml (credits)
+├── sce_sys/                LiveArea: icon0, pic0 (boot image), bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
 ├── CMakeLists.txt          Target, sources (explicit list), VPK packaging
 ├── CMakePresets.json       vita / vita-release / vita-debug → build/<preset>/
@@ -109,7 +109,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 | [docs/DECISIONS.md](docs/DECISIONS.md) | What is decided, proposed, and still open |
 | [docs/ASSETS.md](docs/ASSETS.md) | Original media inventory, quirks, pipeline requirements |
 | [docs/DEPLOYMENT.md](docs/DEPLOYMENT.md) | USB deployment, safety, recovery |
-| [docs/TODO.md](docs/TODO.md) | Agreed future work: production boot sequence, brightness setup |
+| [docs/TODO.md](docs/TODO.md) | Agreed future work: brightness setup, boot timings to measure, post-port improvements |
 | [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) | Full port plan: threading, rendering, shaders, culling, formats, menus, localisation, save data |
 | [reference/README.md](reference/README.md) | What each reference snapshot is and how much to trust it |
 | [reference/PROVENANCE.md](reference/PROVENANCE.md) | Upstream URLs, commits, removed parts |
@@ -146,8 +146,8 @@ All identity values live in `cmake/Game.cmake`:
 The LiveArea screen (`sce_sys/livearea/contents/template.xml`, `a5` style) shows the logo,
 credits, a link to the SCP-087 article with the licence line, and cycling screenshots under the
 Start gate, in English or Russian depending on the console language. Images are placeholders generated by `tools/make_art.py` (opaque 8-bit
-palette PNG: icon0 128×128, pic0 960×544, bg 840×500, startup 280×158, logo_en/ru_1..2
-480×68 each, screenshot_0..2 280×158 placeholders); replace them with real art before release.
+palette PNG: icon0 128×128, bg 840×500, startup 280×158, logo_en/ru_1..2
+480×68 each, screenshot_0..2 280×158 placeholders); replace them with real art before release. `sce_sys/pic0.png` (the system boot image, 960×544) is not a placeholder: it is the original's `scplogo.png` made by `tools/make_boot_image.py` (D-154).
 The app also ships an e-manual (`sce_sys/manual/`, English + Russian, from
 `tools/make_manual.py`), an update history (`sce_sys/changeinfo/`) and the system
 health-warning flag. Details: D-112.
