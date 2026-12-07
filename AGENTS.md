@@ -4,8 +4,9 @@ Native PS Vita port (VitaSDK, C++17, CMake/Ninja) of the Blitz3D game SCP-087-B 
 Davilkus Games. Goal: behave like the original; the engine is to be reused later for SCP – Containment Breach.
 PS Vita only; the owner's tests on the console are the acceptance test. Stack ([docs/STACK.md](docs/STACK.md)): vitaGL,
 SoLoud, direct Vita APIs, offline-converted assets (DXT textures, own mesh format, baked bitmap fonts, original Ogg).
-**Stage:** M1-M5 done and passed on the Vita (boot, tick, input, pause/resume, clocks, Blitz primitives; asset pipeline;
-rendering; collisions, animation, GPU skinning, audio; the whole solo game). **Now: M6** (UI, settings, saves, debug menu).
+**Stage:** M1-M6 done and passed on the Vita (boot, tick, input, pause/resume, clocks, Blitz primitives; asset pipeline;
+rendering; collisions, animation, GPU skinning, audio; the whole solo game; menus, settings, saves, debug menu, boot
+sequence, language switch). **Next: M7** (polish and tuning; plan §22, proposed steps await the owner's approval).
 
 This file is the single source of agent rules. `CLAUDE.md` only imports it; `docs/HANDOVER.md` holds the state and the
 maintainer's how-to, not rules.
