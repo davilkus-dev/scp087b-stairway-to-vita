@@ -159,9 +159,10 @@ ring is 512 commands of 52 bytes, published once per tick; a channel started in 
 simulation thread keeps its own channel table and only the end of a channel comes back through the mirror; the control thread
 is a thread of its own on core 2 that applies each published tick, and SoLoud's mixer thread is pinned to core 2 as in S-4.
 
-**Loading (on Play) uses all three cores:** cores 1 and 2 read and prepare data (mesh and
-collision data, audio buffers, map generation), core 0 uploads textures and buffers to the GPU
-and keeps drawing the loading screen.
+**Loading (on Play), as built in M7 step 7.4 (D-156, Proposed):** one loader thread on core 1 does all the file reading
+(1 MiB requests, file order) and the sounds' set-up; core 0 makes the GPU objects of the staged graphics in short slices between
+frames of the loading screen; core 2 stays with the audio mixer (its real-time margin is not spent on loading). The simulation
+thread (core 1) only polls a flag during the load.
 
 vitaGL's own garbage-collector thread is created by vitaGL; its affinity is set to core 2 after
 init if vitaGL exposes the thread id, otherwise it is left to the scheduler (measure).

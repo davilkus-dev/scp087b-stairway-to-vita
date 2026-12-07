@@ -156,9 +156,12 @@ class TestFirstVitaTestFixes(unittest.TestCase):
             self.assertNotIn('ui.menu.subtitle', (ROOT / f'assets/strings/{lang}.txt').read_text(encoding='utf-8'))
 
     def test_sounds_load_beside_the_graphics(self):
+        # M7 step 7.4 (D-156): one loader thread reads graphics and sounds; the sounds' set-up runs on it, not on core 0 or 2
         text = (SRC / 'app/game_set.cpp').read_text()
-        self.assertIn('soundThread_.Start("game_sounds", 2', text)
-        self.assertIn('LoadSounds(list, 3', text)
+        self.assertIn('hooks.direct = deps_.audio != nullptr', text)
+        self.assertIn('AddSound(', text)
+        self.assertNotIn('soundThread_', text)
+        self.assertNotIn('LoadSounds(', text)
 
 
 class TestMenuSetAtBoot(unittest.TestCase):
@@ -174,7 +177,7 @@ class TestMenuSetAtBoot(unittest.TestCase):
 
     def test_game_set_loads_at_play(self):
         game_set = (SRC / 'app/game_set.cpp').read_text()
-        for needle in ('LoadGame(', 'InitGame(', 'LoadSounds(', 'SwitchLanguage(', 'ReloadLanguageSounds('):
+        for needle in ('LoadGame(', 'InitGame(', 'BeginSoundLoad(', 'EndSoundLoad(', 'SwitchLanguage(', 'ReloadLanguageSounds('):
             self.assertIn(needle, game_set)
         flow = (SRC / 'app/app_flow.cpp').read_text()
         self.assertIn('gameSet->Request(Russian())', flow)

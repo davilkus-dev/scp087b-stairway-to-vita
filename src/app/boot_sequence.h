@@ -16,11 +16,11 @@
 //
 // Either splash can be skipped at any time with the system's enter button, also on the very first launch. Both splashes fade in and out.
 //
-// HOW THE FRAMES KEEP COMING WHILE THE PACKS LOAD. The loaders run on the main thread, which also owns vitaGL, so the sequence cannot run
-// beside them on its own thread. Instead main.cpp sets platform::SetReadPump(...): after every kernel request of every read (at most
-// 1 MiB, about 85 ms at the measured 11.8 MB/s) the file reader calls Frame(), which polls the pad and the video, advances the timeline
-// and presents one frame. Between reads the loaders only decode and upload (one entry at a time). The longest time between two presented
-// frames is measured and logged (BOOT: lines); "to be measured on the Vita" is the honest status of the 100 ms goal.
+// HOW THE FRAMES KEEP COMING WHILE THE PACKS LOAD. Since M7 step 7.4 (D-156) the files are read by a loader thread on core 1
+// (engine/assets/pack_loader.h); the main thread, which owns vitaGL, only makes the GPU objects of what the loader staged, a few
+// milliseconds at a time, and main.cpp's load hook calls Frame() between the slices (the read pump of M6 step 6.6 is gone). Frame() polls
+// the pad and the video, advances the timeline and presents one frame. The longest time between two presented frames is measured and
+// logged (BOOT: lines); "to be measured on the Vita" is the honest status of the goals.
 //
 // SUSPEND / RESUME. Frame() waits while the system has the app paused (the hook), pauses the player and the video's sound, and carries on
 // from the same point on resume: the timeline counts only the time the app runs.
@@ -76,6 +76,8 @@ class BootSequence {
     // What the sequence measured, for the log of main.cpp.
     std::uint32_t FramesPresented() const { return framesPresented_; }
     std::uint32_t LongestGapMs() const { return static_cast<std::uint32_t>(maxGapUs_ / 1000); }
+    // How long the loading screen was up: the time the menu set needed after both splashes were over (M7 step 7.4's "menu under 3 s").
+    std::uint32_t LoadingScreenMs() const { return static_cast<std::uint32_t>(loadingScreenUs_ / 1000); }
 
   private:
     enum class Phase : std::uint8_t { Video, Card, Loading, Done };

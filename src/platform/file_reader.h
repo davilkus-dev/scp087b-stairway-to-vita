@@ -10,20 +10,15 @@
 //
 // D-134 (accepted): sceIoRead in 1 MiB requests is the one read path, measured at 11.8 MB/s on the owner's
 // SD2Vita against 3.0 MB/s for stdio.
+//
+// M7 step 7.4 (D-156): the read pump of M6 step 6.6 (a frame of the loading screen called back after every request) is gone. Reads of
+// the loading phases run on the loader thread (engine/assets/pack_loader.h), which does nothing else, so a read is never interleaved
+// with frames or uploads and never calls back into the caller.
 
 #include <cstddef>
 #include <cstdint>
 
 namespace platform {
-
-// M6 step 6.6 (D-154): the boot's render loop keeps presenting frames while the packs load. The loader runs on the main thread,
-// which also owns vitaGL, so the way to keep frames flowing is to let the thread that loads call the frame function: after every
-// kernel request of every read (at most 1 MiB, about 85 ms at the measured 11.8 MB/s) FileReader::ReadAt calls the pump, if one is
-// set for the CALLING thread. Reads on other threads (the save writer, the audio control thread) never call it, and a pump that
-// itself reads a file is not called again (no re-entry). Plain function pointer, no allocation. Set from the main thread, before
-// the loads start; clear it (nullptr) when the boot's loading is over.
-using ReadPump = void (*)(void *user);
-void SetReadPump(ReadPump pump, void *user);
 
 class FileReader {
   public:

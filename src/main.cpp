@@ -17,7 +17,6 @@
 #include "game/game_input.h"
 #include "game/save_notice.h"
 #include "platform/clock_profile.h"
-#include "platform/file_reader.h"
 #include "platform/memory_info.h"
 #include "platform/log.h"
 #include "platform/runtime.h"
@@ -322,8 +321,12 @@ bool BootQuitRequested(void *user) {
     ctx.save->Flush();
     platform::ExitApp();
 }
-void BootPump(void *user) { // platform::SetReadPump: a frame of the boot between two kernel requests of a read
-    static_cast<BootContext *>(user)->sequence->Frame();
+// M7 step 7.4 (D-156): the menu set's load (ResourceSet::LoadMenu) calls this between two slices of uploads; the loader thread has done the
+// reading meanwhile. The bar follows the bytes made (the first 90 %, the host's set-up is the rest).
+void BootLoadFrame(void *user, float fraction) {
+    auto &ctx = *static_cast<BootContext *>(user);
+    ctx.sequence->SetProgress(0.9f * fraction);
+    ctx.sequence->Frame();
 }
 
 [[noreturn]] void FatalBootFailure(app::BootFailure failure, const char *detail, platform::Log &log) {
@@ -467,10 +470,13 @@ int main() {
         bootLog.Write("BOOT: loading screen ready\n");
     }
     sequence.Start(russian);
-    platform::SetReadPump(&BootPump, &context);
 
     const std::uint64_t loadStartUs = platform::ProcessMicros();
-    const bool loaded = painter::Ready() && menuResources.LoadMenu(bootLog, nullptr, nullptr);
+    render::LoadHooks menuHooks; // the loader thread reads menu.pak; this thread makes the GPU objects and presents the splash's frames
+    menuHooks.frame = &BootLoadFrame;
+    menuHooks.paused = &BootAppPaused;
+    menuHooks.user = &context;
+    const bool loaded = painter::Ready() && menuResources.LoadMenu(bootLog, menuHooks);
     bootLog.Write("BOOT: menu set loaded at %" PRIu64 " ms (%" PRIu64 " ms of loading)\n", platform::ProcessMicros() / 1000,
                   (platform::ProcessMicros() - loadStartUs) / 1000);
     if (!loaded) {
@@ -498,13 +504,13 @@ int main() {
     }
     sequence.LoadingDone();
     sequence.Finish(); // the splashes run out (or were skipped); the video is released
-    platform::SetReadPump(nullptr, nullptr);
     boot_screens::Shutdown();
     {
         const platform::FreeMemory free = platform::QueryFreeMemory();
-        bootLog.Write("BOOT: the main menu is next, at %" PRIu64 " ms after the process was created; free memory now: user %u MiB, cdram %u MiB, "
-                      "phycont %u MiB\n",
-                      platform::ProcessMicros() / 1000, static_cast<unsigned>(free.user >> 20), static_cast<unsigned>(free.cdram >> 20),
+        bootLog.Write("BOOT: the main menu is next, at %" PRIu64 " ms after the process was created (the loading screen was up %u ms after the "
+                      "splashes: 0 means the menu set was ready before they ended; plan 14 goal: under 3000); free memory now: user %u MiB, "
+                      "cdram %u MiB, phycont %u MiB\n",
+                      platform::ProcessMicros() / 1000, sequence.LoadingScreenMs(), static_cast<unsigned>(free.user >> 20), static_cast<unsigned>(free.cdram >> 20),
                       static_cast<unsigned>(free.phycont >> 20));
         bootLog.Flush();
     }

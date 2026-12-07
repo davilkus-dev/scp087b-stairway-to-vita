@@ -13,6 +13,7 @@
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
 #include "engine/ui/ui_renderer.h"
+#include "platform/runtime.h"
 #include "platform/stick.h"
 #include "platform/touch.h"
 
@@ -81,6 +82,7 @@ struct AppFlow::Impl : public Services {
     // M6 step 6.6
     GameSet *gameSet = nullptr;
     bool gameSetRequested = false;
+    std::uint64_t playPressedUs = 0; // M7 step 7.4: when the Loading state began (the Play press), for the time to the first gameplay frame
     int gameSetWaitTicks = 0;
     int hintTicks = -1; // -1: no hints; otherwise the ticks they have been up
     // M6 step 6.3 (D-153): the debug menu is a stack of its own (it opens over the run, where the main menu's stack is empty, and over
@@ -165,6 +167,10 @@ struct AppFlow::Impl : public Services {
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
         const AppState from = state;
         state = to;
+        if (from == AppState::Loading && (to == AppState::Intro || to == AppState::Run)) { // M7 step 7.4: plan 14's goal is under 5 s
+            Logf("APP: Play to the first frame of the %s: %u ms (goal: under 5000; includes the map generation)", StateName(to),
+                 static_cast<unsigned>((platform::MonotonicMicros() - playPressedUs) / 1000));
+        }
         if (to == AppState::Run && from == AppState::Intro && core::Save().Settings().controlHintsShown == 0) {
             hintTicks = 0; // the very first run: the control hints (D-105)
             Logf("APP: the first run: the control hints are shown for 5 s");
@@ -174,6 +180,7 @@ struct AppFlow::Impl : public Services {
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
+            playPressedUs = platform::MonotonicMicros();
             loadingTicks = 0;
             loadingProgress = 0.0f;
             gameSetRequested = false;
