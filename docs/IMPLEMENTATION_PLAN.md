@@ -473,7 +473,7 @@ enforces the rule itself:
   CDRAM budget before Play and checks `vglMemFree(VGL_MEM_VRAM)` before and after each upload.
   A mismatch (texture placed outside CDRAM) is a fatal error in debug builds, naming the file.
 
-**As built in M7 step 7.3 (D-157, Proposed):** the pools are fixed sizes (`vglInitWithCustomSizes`: CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB at the
+**As built in M7 step 7.3 (D-157, accepted 2026-12-08):** the pools are fixed sizes (`vglInitWithCustomSizes`: CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB at the
 first Play) instead of "everything free"; `vglUseExtraMem` stays at its default; the check observes through the kernel's block type of every
 texture's data, the pool deltas of every load and the pool margins of every sample (`spill_check.h`), and the memory is logged at fixed points
 (`memory_monitor.h`). Fatal = a build without `NDEBUG` (`./build.sh --debug`).
@@ -1002,7 +1002,7 @@ Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floor
 
 ### M7 and M8 worker steps (proposed by the maintainer 2026-12-07)
 
-**Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 built (D-157, Proposed, waiting for the Vita test): the `MEM:` log at fixed points, the spill check (fatal in debug builds), vitaGL pools sized from the measurements (CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB), the 4x target's 32 MiB explained (a measuring window that included the game set load; the 14,280 KiB estimate was right). 7.5 not started (owner: do not touch 7.5).
+**Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 done (PR 70, D-157 accepted; measured `vglInit` 1,769 ms, lowest free vram 27 MiB / ram 19 MiB in play, no spill): the `MEM:` log at fixed points, the spill check (fatal in debug builds), vitaGL pools sized from the measurements (CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB), the 4x target's 32 MiB explained (a measuring window that included the game set load; the 14,280 KiB estimate was right). 7.5 done (PR 71, D-158: icon, five LiveArea screenshots, LiveArea logos without black boxes, manual EN/RU, update history); a follow-up reorders the screenshots and replaces the start-button picture.
 
 The owner approves or changes these before any worker starts. All game-package steps are critical (Vita test before merge).
 
