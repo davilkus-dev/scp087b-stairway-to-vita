@@ -4,6 +4,62 @@ Planned work that is agreed but not scheduled yet. Decisions behind these items 
 [DECISIONS.md](DECISIONS.md).
 
 
+## Post-port list (owner, 2026-12-08)
+
+Everything left for after the faithful port, in one place. Each item gets its own decision entry and the owner's Vita test when it is
+done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md`.
+
+**A. Bugs and issues found during the port (not fixed yet)**
+1. **The player's facing at the entrance is wrong after the first run (owner, 2026-12-08).** At every spawn in the entrance (upper
+   sector start) the player must face the corridor, exactly away from the door, as intended (`game.bb:805-806`, 1853: the collider's
+   start yaw, the camera follows it). Today that holds only for the first run after launching the game; every later run (Play again
+   from the menu, or a restart) starts with a random-looking facing (e.g. to the right). Likely a state the port does not reset
+   between runs (the collider's / camera's rotation or the mouse-look averaging of `MouseLook`); check what the original's
+   `RestartGame` resets and what a fresh launch sets, and make every new run start as the first one does.
+2. **SCP sign artifacts in the entrance section** (owner; section below).
+3. **The 60 Hz logic falls behind under heavy load** (benchmark 25-55 ticks/s, 18-39 ms per tick); check that Battery saver (ARM 333)
+   keeps 60 ticks/s in real play (section "CPU ticks under heavy load").
+4. **Single 38-46 ms frame hitches** in about half the benchmark runs; cause unknown.
+5. **Slow `EntityVisible` for far-away enemies** (51-57 ms ticks in step 5.3); fixed by C3.
+6. **The debug menu's ending-2 refusal text** names the old "Select + Square" chord (debug only).
+7. **First boot frame at about 2.0 s** (target under 1 s; `vglInit` 1.5 s; the system shows the same picture meanwhile).
+8. **First Play to gameplay about 6.4 s** (plan 14 goal 5 s): stream the game's music (item D1), shorten the sound set-up (1.1 s).
+9. **One 126 ms hitch on the loading screen** while `gfx/npc/mental.b3d` uploads.
+10. **Frame gaps of 144-156 ms when the boot video opens.**
+11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
+12. **Launch error C1-2755-9** after many reinstalls (developer only so far; section below).
+
+**B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
+OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
+ending blur gets the camera handle), OB-011 (two sounds loaded twice), OB-012 (4:3 logic frustum on the 16:9 view), OB-014 (3D sounds
+played with `PlaySound`), OB-015 (undeclared `StartX` / `EndX`), OB-016 (undeclared `SoundChannel2`), OB-017 (Int position fields),
+OB-020 (ACT_MENTAL_TRAP comparison), OB-021 (ACT_WAIT timer index), OB-022 (ACT_TRICK trigger radius), OB-040 (integer division in the
+transition music volume), OB-042 (elevator timer overwritten). No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only
+(not ported): OB-008, OB-009, OB-010.
+
+**C. Improvements over the original (owner's ideas)**
+1. Saving between floors (save icon, two files, deleted on death; section "Post-port improvements" item 2).
+2. First-launch gamma calibration screen (section "Brightness setup on first launch").
+3. Distance cut-off for the line-of-sight checks (item 5 there).
+4. No blur build-up while paused (item 4 there).
+5. Mipmaps for the floor signs (item 3 there).
+6. Anisotropic filtering (plan §21).
+7. "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
+8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
+9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
+
+**D. Technical notes**
+1. Stream the game's own music (about 20 MiB RAM less, faster first Play; D-141 item 2, D-159).
+2. vitaGL's 32 MiB circular pool could shrink, if measured (D-157 item 5).
+3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
+4. SCP – Containment Breach: audio from a given position (section below; not decided).
+
+**E. Housekeeping**
+1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`).
+2. The `docs/PENDING_REVIEW.md` batch check.
+3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
+4. `deploy.cmd` / `build.cmd` fail from a `\\wsl.localhost\...` working directory (fix parked).
+
 ## Asset loading speed (measured 2026-12-02, solved for now)
 M2 measured 2.6-3.0 MB/s with plain `fread` from `app0:` on the owner's SD2Vita. M3 step 3.2 measured
 **11.8 MB/s** with `sceIoRead` in 1 MiB requests (D-134): the English GPU set (16.5 MiB) loads in 1.6 s.
@@ -20,13 +76,13 @@ The owner saw rendering artifacts on the SCP sign in the entrance section (upper
 later: likely z-fighting with the wall or the sign/label texture. The step 7.5 renders of the WebGL port needed a 24-bit depth
 buffer for the same kind of sign (D-158 item 1(b)).
 
-## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), waiting for the Vita test
+## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), passed on the Vita 2026-12-08
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
 When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
 blocks visibly stick out of the game card. Check `sce_sys/livearea/contents/template.xml` (text frame
 background) and the frame images, fix if possible. Owner tests on the Vita; not urgent.
 
-## Boot sequence (production-grade): built in M6 step 6.6 (D-154, Proposed), waiting for the Vita test
+## Boot sequence (production-grade): done in M6 step 6.6 (D-154, accepted 2026-12-07; follow-ups PR 65, 66)
 The boot order, the checks, the splashes (the intro video and the credits card), the loading screen only when needed, the boot image
 and the first-launch language are done; see D-154 and `docs/ARCHITECTURE.md` "The boot sequence". What is left:
 - **Measure on the Vita and record in D-108 / D-154:** time to the first game frame, time to the main menu (cold and warm start), the
@@ -191,5 +247,5 @@ Recommendation when the time comes: try 1, then 2; they keep everything D-141 me
 - **Main-menu music** (file) and **main-menu background image**: the owner provides both at the end
   of development. Placeholders until then (D-119).
 
-## First-playthrough control hints: done in M6 step 6.6 (D-154, Proposed)
-Shown for 12.5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Waiting for the Vita test.
+## First-playthrough control hints: done in M6 step 6.6 (D-154, accepted)
+Shown for 12.5 s at the start of the very first run, `controlHintsShown` of the save set afterwards. Passed on the Vita.
