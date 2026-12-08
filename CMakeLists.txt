@@ -109,6 +109,9 @@ set(GAME_SOURCES
   src/engine/render/draw2d.cpp
   src/engine/render/font.cpp
   src/engine/render/gpu_memory.cpp
+  # M7 step 7.3 (D-157): the MEM: log with low-water marks and the CDRAM spill check
+  src/engine/render/memory_monitor.cpp
+  src/engine/render/spill_check.cpp
   src/engine/render/loading_screen.cpp
   src/engine/render/mesh.cpp
   src/engine/render/painter.cpp

@@ -26,7 +26,7 @@ The boot order, the checks, the splashes (the intro video and the credits card),
 and the first-launch language are done; see D-154 and `docs/ARCHITECTURE.md` "The boot sequence". What is left:
 - **Measure on the Vita and record in D-108 / D-154:** time to the first game frame, time to the main menu (cold and warm start), the
   longest gap between frames while loading (goal: under about 100 ms), peak memory while booting. The `BOOT:` lines of `boot.log` have them.
-- **Drop the test floors from `RenderTest::InitGame`** (the 62-floor render-test scene is still built at the first Play although the run builds its own; plan 14's "first gameplay frame under 5 s" may need it). Not done in 6.6.
+- **Drop the test floors from `RenderTest::InitGame`** (the 62-floor render-test scene is still built at the first Play although the run builds its own; plan 14's "first gameplay frame under 5 s" may need it). Not done in 6.6. **Done in M7 7.1 (D-153 item 11): the debug scenes are built only when the debug menu opens them; their memory is logged (`MEM:`, D-157).**
 - **Brightness setup on first launch** (below, post-port): not part of the boot yet.
 - The system's own first-launch language dialog is not used: the language comes from the system setting (D-149 Auto).
 

@@ -10,6 +10,15 @@ namespace {
 
 constexpr int kWidth = 960;
 constexpr int kHeight = 544;
+// M7 step 7.3 (D-157, plan 11): vitaGL's pools, sized from what the game needs instead of "everything that is free" (vglInitExtended took
+// all of CDRAM, 96 MiB, and all user RAM but 16 MiB, 97 MiB; vglInit maps and clears every byte of them: 2.3-2.6 s measured on the Vita Slim).
+// CDRAM: the measured use is 46,189 KiB (45.1 MiB) after the first scene frame (4x MSAA target, both blur targets, the English game
+// set), plus the debug scenes and the Russian pictures (not measured; the margin covers them); 72 MiB leaves about 27 MiB (a third of the
+// pool) free. RAM: vitaGL's own use is about 37 MiB (measured: the 32 MiB circular pool for temporary vertex data, shader patcher memory,
+// index tables); 56 MiB leaves about 19 MiB. The phycont pool is given at the first Play (game_set.cpp) and the dialog pool is not used.
+// The memory log and the spill check (memory_monitor.h, spill_check.h) report when a margin is gone.
+constexpr int kCdramPoolBytes = 72 * 1024 * 1024;
+constexpr int kRamPoolBytes = 56 * 1024 * 1024;
 constexpr char kProgramPath[] = "app0:assets/shaders/boot-triangle.bin";
 GLint offsetLocation = -1;
 
@@ -28,10 +37,10 @@ const char *Init(platform::Log *log) {
     const std::uint64_t startUs = platform::MonotonicMicros();
     // M6 step 6.6 (D-154): vglInitExtended gives vitaGL ALL free physically contiguous memory (its PHYCONT pool, the third
     // place after VRAM and RAM for anything vitaGL allocates). The boot's intro video is decoded by the system's player into
-    // physically contiguous blocks of its own (platform/video_player.cpp), so the pool starts EMPTY here (a threshold larger than any
-    // size: the same call as vglInitExtended otherwise, with a 16 MiB RAM threshold and no dialog pool) and ProvidePhycontMemory
+    // physically contiguous blocks of its own (platform/video_player.cpp), so the pool starts EMPTY here and ProvidePhycontMemory
     // gives vitaGL its pool when the video is closed (vitaGL's own provision for "SceAvPlayer used only for an intro video").
-    vglInitWithCustomThreshold(0, kWidth, kHeight, 16 * 1024 * 1024, 0, 0x7FFFFFFF, 0x7FFFFFFF, SCE_GXM_MULTISAMPLE_NONE);
+    // M7 step 7.3 (D-157): the CDRAM and RAM pools have explicit sizes (vglInitWithCustomSizes, the call the thresholds end in), no dialog pool.
+    vglInitWithCustomSizes(0, kWidth, kHeight, kRamPoolBytes, kCdramPoolBytes, 0, 0, SCE_GXM_MULTISAMPLE_NONE);
     glViewport(0, 0, kWidth, kHeight);
     if (log != nullptr) {
         log->Write("BOOT: vglInit took %lu ms; vitaGL pools (MiB): vram %lu, ram %lu, phycont %lu, dialog %lu\n",

@@ -6,6 +6,7 @@
 #include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
 #include "engine/render/shader_registry.h"
+#include "engine/render/spill_check.h"
 #include "engine/render/texture.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
@@ -149,8 +150,10 @@ constexpr unsigned short kSpriteUnit = 0xFFFF; // PendingUnit::surface of a spri
 // swaps, so the new target is created one swap after that (D-136). HAVE_GC_ON_FINISH, which would drain at glFinish, is
 // not set in this vitaGL build.
 constexpr unsigned kSettleFrames = 8;
-// Estimates for the memory check: the scene target's colour texture and the depth/stencil buffer of a 1x framebuffer
-// object (vitaGL: 4 bytes per pixel each), the multisampled depth buffer is that times the sample count.
+// Estimates for the memory check: the scene target's colour texture and the depth buffer of a 1x framebuffer object (vitaGL
+// gxm.c init_depth_stencil_buffer: DF32M, 4 bytes per sample; a stencil plane of 1 byte per sample only if the framebuffer asked for one,
+// ours does not), the multisampled depth buffer is that times the sample count. The sizes are multiples of the 32 x 32 tile, so the
+// 960 x 544 target has no padding. M7 step 7.3 (D-157): these estimates were right; what was wrong was the measuring window (below).
 constexpr std::uint32_t kTargetColourBytes = static_cast<std::uint32_t>(kWidth) * kHeight * 4;
 constexpr std::uint32_t kTargetDepthBytes1x = static_cast<std::uint32_t>(kWidth) * kHeight * 4;
 
@@ -279,7 +282,10 @@ struct SceneRenderer::Impl {
     // first frame has been drawn on it (vitaGL allocates the depth buffer of a framebuffer object at its first scene)
     bool memCheckPending = false;
     bool historyInCheck = false; // the blur history was created while the check was pending
-    MemorySnapshot memBeforeTarget;
+    MemorySnapshot memBeforeTarget; // before the target was created
+    MemorySnapshot memAfterCreate;  // right after glFramebufferTexture2D(Multisample): the colour texture exists, the depth buffer does not yet
+    MemorySnapshot memBeforeFrame;  // at the start of the first scene frame drawn on the target
+    bool memFrameStarted = false;
     const char *memCheckWhy = "";
 
     // --- profile switch (RequestReconfigure) ---
@@ -393,8 +399,14 @@ bool SceneRenderer::Impl::CreateTarget(int samples) {
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (!complete) {
         DestroyTarget();
+        return false;
     }
-    return complete;
+    glBindTexture(GL_TEXTURE_2D, sceneTexture);
+    spill_check::CheckBoundTexture(samples > 1 ? "scene target colour (multisampled)" : "scene target colour"); // M7 step 7.3 (D-157)
+    if (memCheckPending) {
+        memAfterCreate = TakeMemorySnapshot();
+    }
+    return true;
 }
 
 // The history of the feedback blur (dreamfilter.bb CreateBlurImage): a non-multisampled RGBA8 target of the screen's
@@ -417,6 +429,10 @@ bool SceneRenderer::Impl::CreateHistory() {
         glDisable(GL_SCISSOR_TEST);
         glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        glBindTexture(GL_TEXTURE_2D, historyTexture);
+        spill_check::CheckBoundTexture("blur history colour"); // M7 step 7.3 (D-157)
+        glBindFramebuffer(GL_FRAMEBUFFER, historyFramebuffer);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);
     if (!complete) {
@@ -476,23 +492,33 @@ void SceneRenderer::SetDisplayGamma(float gamma) {
 void SceneRenderer::Impl::BeginTargetCheck(const char *why) {
     memCheckPending = true;
     memBeforeTarget = TakeMemorySnapshot();
+    memAfterCreate = memBeforeTarget;
+    memBeforeFrame = memBeforeTarget;
+    memFrameStarted = false;
     memCheckWhy = why;
     historyInCheck = false;
 }
 
+// M7 step 7.3 (D-157, task 4): the first Vita test measured 32,772 KiB against 14,280 KiB estimated because the window ran from the
+// target's creation (at boot) to the first SCENE frame, which is after the first Play: the whole game set (textures, meshes) was loaded in
+// between and counted. The window is now cut in three: the creation (colour texture), the first scene frame (the depth buffer vitaGL makes
+// then) and everything made between the two (other loads, not the target; the blur history's colour texture is in it).
 void SceneRenderer::Impl::FinishTargetCheck(int samples) {
     memCheckPending = false;
     const MemorySnapshot after = TakeMemorySnapshot();
-    const unsigned long measured = static_cast<unsigned long>(VitaGlBytesUsed(memBeforeTarget, after) / 1024);
-    unsigned long expected = static_cast<unsigned long>((kTargetColourBytes + kTargetDepthBytes1x * samples) / 1024);
-    if (historyInCheck) {
-        expected += static_cast<unsigned long>((kTargetColourBytes + kTargetDepthBytes1x) / 1024);
-    }
+    const auto kib = [](std::uint64_t bytes) { return static_cast<unsigned long>(bytes / 1024); };
+    const std::uint64_t creation = VitaGlBytesUsed(memBeforeTarget, memAfterCreate);
+    const std::uint64_t between = VitaGlBytesUsed(memAfterCreate, memBeforeFrame);
+    const std::uint64_t firstFrame = VitaGlBytesUsed(memBeforeFrame, after);
+    const std::uint64_t estCreation = kTargetColourBytes;
+    const std::uint64_t estFrame = static_cast<std::uint64_t>(kTargetDepthBytes1x) * samples + (historyInCheck ? kTargetDepthBytes1x : 0);
     log->Write(
-        "SCENE: target check (%s): requested %dx, framebuffer complete, vitaGL has no GL_SAMPLES query; memory taken "
-        "since before the target was created, measured %lu KiB, estimated %lu KiB (colour %lu + depth %lu%s)\n",
-        memCheckWhy, samples, measured, expected, static_cast<unsigned long>(kTargetColourBytes / 1024),
-        static_cast<unsigned long>(kTargetDepthBytes1x * samples / 1024), historyInCheck ? " + blur history 4080" : "");
+        "SCENE: target check (%s): requested %dx, framebuffer complete, vitaGL has no GL_SAMPLES query. vitaGL memory (KiB, measured / "
+        "estimated): creation (colour texture) %lu / %lu; first scene frame (the %dx depth buffer%s) %lu / %lu; made in between by other "
+        "loads (not the target) %lu%s; target total %lu / %lu\n",
+        memCheckWhy, samples, kib(creation), kib(estCreation), samples, historyInCheck ? " + the blur history's depth" : "", kib(firstFrame),
+        kib(estFrame), kib(between), historyInCheck ? ", incl. the blur history's colour texture 2040" : "", kib(creation + firstFrame),
+        kib(estCreation + estFrame));
     LogMemory(*log, "after the first frame on the new target", after);
     log->Flush();
 }
@@ -1289,6 +1315,10 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     d.stats = &stats_;
     d.ResetState();
 
+    if (d.memCheckPending && !d.memFrameStarted) {
+        d.memFrameStarted = true;
+        d.memBeforeFrame = TakeMemorySnapshot(); // M7 step 7.3 (D-157): the window of the depth buffer vitaGL makes at the first scene
+    }
     glBindFramebuffer(GL_FRAMEBUFFER, d.sceneFramebuffer);
     glViewport(0, 0, kWidth, kHeight); // after the bind: vitaGL's viewport depends on the target (misc.c)
     if (snapshot.cameraCount == 0) {

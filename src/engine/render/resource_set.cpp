@@ -1,6 +1,7 @@
 #include "resource_set.h"
 
 #include "engine/assets/pack.h"
+#include "engine/render/spill_check.h"
 #include "platform/runtime.h"
 
 #include <algorithm>
@@ -686,6 +687,7 @@ bool ResourceSet::EndLoad(const assets::LoaderStats &read, platform::Log &log) {
                   static_cast<unsigned long>((load_.memoryStart.kernel.user - std::min(load_.minFree.user, load_.memoryStart.kernel.user)) >> 10));
     }
     LogMemory(log, "after loading", memoryEnd);
+    spill_check::CheckLoad("load", gpu, load_.memoryStart, memoryEnd); // M7 step 7.3 (D-157): buffers have no pointer query, the pools tell
     log.Write("RESOURCES: OK\n");
     log.Flush();
     loaded_ = true;

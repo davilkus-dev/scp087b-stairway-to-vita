@@ -151,6 +151,28 @@ core 2  audio mixer + control thread: untouched by loading
 
 Logs: `LOADER:` (MB/s per kind, waits, ring, memory), `RESOURCES:`, `GAMESET:`, `APP: Play to the first frame`, `BOOT:` (D-156 item 8).
 
+## Memory budget, the MEM: log and the spill check (M7 step 7.3, D-157 proposed)
+
+Pools (`boot_renderer::Init`, `vglInitWithCustomSizes`): vitaGL CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB (given at the first Play, `GameSet::Load`),
+dialog none. The RAM pool is 32 MiB circular temporary-data pool + about 5 MiB of vitaGL's own tables; the CDRAM pool holds every texture,
+render target and vertex / index buffer (about 45 MiB measured at 4x MSAA with the English game set). A texture's data that is not in CDRAM,
+a pool below its margin (CDRAM free 8 MiB, RAM free 6 MiB, any phycont or dialog use, kernel free user 6 MiB) or a load that grew the RAM pool
+is a spill: `SPILL:` in the log; fatal (log, flush, exit) when `NDEBUG` is not defined, i.e. `./build.sh --debug`.
+
+```
+render thread  RenderTest::Frame -> memory_monitor::Service(playing)
+                 requests from other threads (AppFlow: "returned to the main menu") -> Point(label) -> one MEM: line
+                 1 s sample -> low-water marks + margin check;  every 30 s of play -> "play +30 s" line + window lows
+               Points taken in place: boot, menu, GameSet::Load / SwitchLanguage, first gameplay frame, ENDING (sequence 1),
+                 ENDING_2 (sequence 2), debug scene jobs (RunPendingJob), Quit -> Summary
+               spill_check::CheckBoundTexture (CreateTexture, scene target, blur history), CheckLoad (ResourceSet::EndLoad)
+```
+
+`platform/memory_info.*` holds the kernel side (`QueryFreeMemory`, `QueryHeapUse` = newlib `mallinfo`, `KindOfAddress` =
+`sceKernelGetMemBlockInfoByAddr` block type); `engine/render/memory_monitor.*` and `spill_check.*` hold the vitaGL side (`vglMemFree`,
+`vglMemTotal`, `vglGetTexDataPointer`). Logs: `MEM:`, `SPILL:`, `SCENE: target check` (now three windows: creation, first scene frame, other
+loads in between).
+
 ## Asset packs (M2 step 7)
 
 - `build.sh` (game target) runs `tools/assets` through the CMake target `game_assets`; the packs

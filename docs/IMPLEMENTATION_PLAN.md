@@ -473,6 +473,11 @@ enforces the rule itself:
   CDRAM budget before Play and checks `vglMemFree(VGL_MEM_VRAM)` before and after each upload.
   A mismatch (texture placed outside CDRAM) is a fatal error in debug builds, naming the file.
 
+**As built in M7 step 7.3 (D-157, Proposed):** the pools are fixed sizes (`vglInitWithCustomSizes`: CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB at the
+first Play) instead of "everything free"; `vglUseExtraMem` stays at its default; the check observes through the kernel's block type of every
+texture's data, the pool deltas of every load and the pool margins of every sample (`spill_check.h`), and the memory is logged at fixed points
+(`memory_monitor.h`). Fatal = a build without `NDEBUG` (`./build.sh --debug`).
+
 **CDRAM budget (estimates; measured in M2/M3):**
 
 | Item | Size |
@@ -483,7 +488,7 @@ enforces the rule itself:
 | 3D textures (DXT, with mips, §12.1) | ≈ 15 MiB |
 | 2D images, menu background, fonts (§12.1) | ≈ 8 MiB |
 | Vertex and index buffers (52k vertices, measured 1.2 MiB; was ≈ 128k, ≈ 6 MiB) | ≈ 1.2 MiB |
-| vitaGL internal pools (to measure) | ≈ 16 MiB |
+| vitaGL internal pools (to measure) | ≈ 16 MiB (M7 7.3, D-157: CDRAM pool 72 MiB, of which about 45 MiB measured in use at 4x MSAA; RAM pool 56 MiB, of which about 37 MiB in use, 32 MiB of it vitaGL's circular temporary pool) |
 | **Total** | **≈ 60 MiB** — about half of CDRAM, leaves room for Containment Breach later |
 
 **Main RAM budget (estimates):** audio ≈ 51 MiB (§12.2, incl. menu music), collision meshes
@@ -997,7 +1002,7 @@ Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floor
 
 ### M7 and M8 worker steps (proposed by the maintainer 2026-12-07)
 
-**Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 and 7.5 not started (owner: do not touch 7.5).
+**Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 built (D-157, Proposed, waiting for the Vita test): the `MEM:` log at fixed points, the spill check (fatal in debug builds), vitaGL pools sized from the measurements (CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB), the 4x target's 32 MiB explained (a measuring window that included the game set load; the 14,280 KiB estimate was right). 7.5 not started (owner: do not touch 7.5).
 
 The owner approves or changes these before any worker starts. All game-package steps are critical (Vita test before merge).
 
@@ -1005,7 +1010,7 @@ The owner approves or changes these before any worker starts. All game-package s
 |---|---|---|
 | M7 | 7.1 | Clocks and frame budgets (plan §3, D-108): per-frame CPU / GPU / tick timing over full runs in both profiles from the debug overlay and logs, the worst floors (the 51-57 ms `EntityVisible` ticks of 5.3 are known), final clock numbers for Performance and Battery saver; boot timings of D-154 (vglInit 2.3 s, the vitaGL RAM pool size). |
 | M7 | 7.2 | MSAA and image quality per profile (4x or none), measured against cost; record in D-108. |
-| M7 | 7.3 | Memory budget: CDRAM / RAM / phycont at the menu, at Play and at both endings; a fatal check in debug builds (plan §11, §23); drop the 62-floor render-test scene from the first Play if the owner agrees (TODO). |
+| M7 | 7.3 | **Built, waiting for the Vita test (D-157).** Memory budget: CDRAM / RAM / phycont at the menu, at Play and at both endings; a fatal check in debug builds (plan §11, §23); drop the 62-floor render-test scene from the first Play if the owner agrees (TODO). |
 | M7 | 7.4 | Loading on cores 1-2 while core 0 draws (TODO "Asset loading speed"): first gameplay frame under 5 s (plan §14), menu under 3 s after the splashes. |
 | M7 | 7.5 | Store and LiveArea: real screenshots, the opaque LiveArea text frames (TODO), the manual's controls page for the final controls (D-105, `tools/manual/`), changeinfo; the owner's menu art and music when they arrive. |
 | M8 | 8.1 | Release candidate: the owner's full playthroughs EN / RU in both profiles, intro to both endings; findings become fix steps. |
@@ -1023,7 +1028,7 @@ After M8 (post-port, each with its own decision and the owner's test; plan §21,
 | Visuals | The owner compares on the Vita by eye against the original (fog, ambient levels, blur, vignette, signs); no screenshots are asked for |
 | Audio | Listening tests on hardware against the original; 3D panning and falloff |
 | Performance | Overlay numbers on hardware in both modes; no frame over budget during a full playthrough |
-| Memory | CDRAM spill check (fatal in debug), peak RAM logged at Play and at the endings |
+| Memory | CDRAM spill check (fatal in debug), peak RAM logged at Play and at the endings (built in M7 7.3, D-157: `MEM:` and `SPILL:` lines of `boot.log`; debug = `./build.sh --debug`) |
 | Boot without shader compiler | Console with `ur0:data/libshacccg.suprx` renamed boots and plays |
 
 Hardware results are only reported when observed on a console; Vita3K-only observations are
