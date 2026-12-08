@@ -226,7 +226,6 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                 packed.append((it.path, pack.TYPE_RAW, stream, len(data), rate, channels))
                 meta[it.path] = (it, digest, {'kind': 'stream', 'sample_rate': rate, 'channels': channels, 'frames': frames,
                                               'duration': round(frames / rate, 6),
-                                              'start_seconds': port_streams.PORT_STREAMS[it.path].start or 0.0,
                                               'uses': [port_streams.PORT_STREAMS[it.path].what]})
                 continue
             typ = pack.TYPE_RAW

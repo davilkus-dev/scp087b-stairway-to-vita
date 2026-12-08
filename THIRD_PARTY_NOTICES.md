@@ -82,7 +82,7 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
 - **Main menu music (M7, D-159): Glenn Leroi**, "SCP-087-B song (Endless Staircase) (extended version)",
   https://www.youtube.com/@GlennLeroi, licensed under **Creative Commons Attribution-ShareAlike 3.0** (CC BY-SA 3.0), as stated
   by the project owner (2026-12-08); see [licenses/CC-BY-SA-3.0.md](licenses/CC-BY-SA-3.0.md). `assets/music/menu_endless_staircase.ogg`
-  is the owner's MP3 re-encoded to Ogg Vorbis, trimmed and faded at the end (`assets/music/README.md`). Credited in the
+  is the owner's MP3 re-encoded to Ogg Vorbis, trimmed and faded at the end, and cut to start at 38.0 s (`assets/music/README.md`). Credited in the
   in-game Credits screen and the e-manual (Licences page).
 - Other sounds, textures and models carry no authorship information in the files. Two music tracks
   have different tags: "Deep Hell" (artist tag `SCP-9341-D`, described as a part of "Gathering

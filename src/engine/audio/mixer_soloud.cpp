@@ -748,6 +748,14 @@ Voice Mixer::MusicPlay(int slot, float volume, bool startPaused) {
     return voice;
 }
 
+double Mixer::MusicLength(int slot) const {
+    return MusicLoaded(slot) ? static_cast<double>(impl_->music[slot]->getLength()) : 0.0;
+}
+
+double Mixer::VoiceTime(Voice voice) {
+    return static_cast<double>(impl_->soloud.getStreamTime(voice));
+}
+
 MusicStats Mixer::MusicStatistics(int slot) const {
     if (!MusicLoaded(slot)) {
         return MusicStats{};

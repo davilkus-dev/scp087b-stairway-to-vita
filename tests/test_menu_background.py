@@ -59,30 +59,24 @@ class TestPicture(unittest.TestCase):
 
 
 class TestMusic(unittest.TestCase):
-    FULL = 'music/menu_endless_staircase.ogg.stream'
-    FIRST = 'music/menu_endless_staircase_from38.ogg.stream'
+    KEY = 'music/menu_endless_staircase.ogg.stream'
 
-    def test_stream_entries(self):
-        for key in (self.FULL, self.FIRST):
-            self.assertEqual(plan.pack_type(key), 'raw')   # never a pcm/ogg sound entry: never read into RAM
+    def test_one_stream_entry(self):
+        self.assertEqual(list(port_streams.PORT_STREAMS), [self.KEY])
+        self.assertEqual(plan.pack_type(self.KEY), 'raw')   # never a pcm/ogg sound entry: never read into RAM
         items, _ = plan.build_plan()
-        where = {(i.pack, i.path) for i in items}
-        self.assertTrue({('menu', self.FULL), ('menu', self.FIRST)} <= where)
+        self.assertIn(('menu', self.KEY), {(i.pack, i.path) for i in items})
 
-    def test_first_pass_is_the_track_from_38_s(self):
-        self.assertEqual(port_streams.MENU_MUSIC_START_SECONDS, 38.0)
-        full, rate, channels, frames = port_streams.build(self.FULL)
-        cut, rate2, channels2, frames2 = port_streams.build(self.FIRST)
-        self.assertEqual((rate, channels, rate2, channels2), (44100, 2, 44100, 2))
-        self.assertEqual(frames2, frames - 38 * 44100)                           # exactly the source minus 38.0 s
-        self.assertEqual(port_streams.last_granule(cut), frames2)               # what stb_vorbis / SoLoud will play
-        self.assertEqual(cut, port_streams.build(self.FIRST)[0])                 # reproducible bytes
-        self.assertLess(len(cut), len(full))
+    def test_the_cut_track(self):
+        data, rate, channels, frames = port_streams.build(self.KEY)
+        self.assertEqual((rate, channels), (44100, 2))
+        self.assertEqual(frames, 10257660)                     # 232.6 s: the maintainer's 270.6 s file from 38.0 s (README)
+        self.assertEqual(port_streams.last_granule(data), frames)
+        self.assertEqual(data, (port_streams.ROOT / port_streams.PORT_STREAMS[self.KEY].source).read_bytes())   # packed unchanged
 
     def test_wiring(self):
         main = (SRC / 'main.cpp').read_text()
-        self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream",', main)
-        self.assertIn('"music/menu_endless_staircase_from38.ogg.stream"', main)
+        self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream", bootLog)', main)
         flow = (SRC / 'app/app_flow.cpp').read_text()
         self.assertIn('SetMusic(d.MusicWanted())', flow)
         self.assertIn('return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;', flow)
@@ -90,6 +84,11 @@ class TestMusic(unittest.TestCase):
         mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
         self.assertIn('music->loadFile(file.get())', mixer)          # streamed from the pack, not loadMem
         self.assertIn('class PackStreamFile final : public SoLoud::File', mixer)
+        engine = (SRC / 'engine/audio/audio.cpp').read_text()
+        self.assertIn('/*loop*/ false', engine)                       # each pass once: the engine loops with a crossfade
+        header = (SRC / 'engine/audio/audio.h').read_text()
+        self.assertIn('kLoopOverlapUs = 1500000', header)
+        self.assertIn('kLoopFadeInUs = 750000', header)
         loader = (SRC / 'engine/assets/pack_loader.h').read_text()
         self.assertIn('kSoundTypes = TypeBit(2) | TypeBit(3)', loader)   # raw (0) is never read into the sound bank
 

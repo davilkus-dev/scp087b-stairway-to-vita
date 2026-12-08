@@ -1380,7 +1380,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 5. **Not darkened further:** the render at the game's default light is already dark around the centre where the menu text sits;
    `kMenuBackgroundLevel` (app_draw.cpp) is the one knob if the owner wants it darker.
 6. **The music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)", CC BY-SA 3.0** (owner), `assets/music/
-   menu_endless_staircase.ogg` (Ogg Vorbis 44.1 kHz stereo, about 121 kbit/s, 270.6 s, 4.1 MB). Credited in THIRD_PARTY_NOTICES,
+   menu_endless_staircase.ogg` (Ogg Vorbis 44.1 kHz stereo, about 121 kbit/s; since item 9: 232.6 s, 3.6 MB). Credited in THIRD_PARTY_NOTICES,
    the in-game Credits screen (EN/RU, `ui.credits.p.music.menu`) and the e-manual's Licences page.
 7. **Streamed, not in RAM (owner: "turn on streaming").** The game's own Ogg sounds are compressed in RAM (`WavStream::loadMem`,
    D-141 item 2); the menu track is the first STREAMED source. The pipeline stores the file unchanged as a **raw** entry of menu.pak,
@@ -1390,42 +1390,46 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
    SoLoud file, rule 8) gives SoLoud's WavStream a `SoLoud::File` over the entry (`PackStreamFile`: its own `assets::Pack` handle,
    `ReadPart`, a 64 KiB read-ahead buffer made once at boot): stb_vorbis's small reads come from the buffer, a miss reads the next
    64 KiB (about 4 s of music) on SoLoud's mixer thread. A failed read reopens the pack once (a handle across the system's sleep),
-   then ends the voice. RAM: 64 KiB + the decoder instead of 4.1 MB. menu.pak: 6 entries, 4.47 MiB on the card (7 entries, 7.94 MiB with the first-pass stream of item 9); the boot reads
+   then ends the voice. RAM: 64 KiB per open stream + the decoder instead of the whole file. menu.pak: 6 entries, 4.47 MiB on the card at first (since item 9: 6 entries, 4.0 MiB); the boot reads
    only its TOC and the music's first 64 KiB (the Vorbis headers, `MusicLoad`). **Risk to watch on the Vita:** a 64 KiB `sceIoRead`
    on the mixer thread every 4 s (estimated 5-10 ms against a 23 ms buffer): the `AUDIO:` page's late mixer gaps and the music
    stats (`MenuMusicStats`: reads, errors, reopens, longest read) show it; if it crackles, the reads move to the control thread
    (double buffer). **The game's music** (20.7 MiB of Ogg in RAM, D-141) could move to the same streaming later and save that RAM;
    not done here (one change at a time; the game's sounds keep their tested path).
 8. **Behaviour.** The app flow sets `Engine::SetMusic(mode)` every tick: **Menu** in the main menu (not while Play is leaving),
-   **Credits** during the ending-2 credits, **Off** otherwise. The audio control thread follows it: from silence it starts a voice
-   and fades it in over 1 s; Off fades out over 1 s and stops; Menu <-> Credits while playing changes nothing (no restart, no gap).
-   The fade is the control thread's own (4 ms steps of real time, paused with the system); volume = fade x the Music group's gain
-   (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every screen of it (and the debug menu
-   opened there); **Play** keeps the menu on screen, taking no input, until the music is silent (at most 1.25 s), then the loading
-   screen; never in the loading screen, intro, run, pause or death; it starts again when the app returns to the main menu. The
-   system's pause pauses it like every voice. *Owner's Vita check of PR 75 (2026-12-08): everything works, boot.log clean.*
-9. **The menu starts where the music begins: 38.0 s** (`MENU_MUSIC_START_SECONDS`, `tools/assets/port_streams.py`; measured on the
-   file, EBU R128: the first ~38 s are a quiet hum, short-term about -25 LUFS from 0 to 38 s; it rises at 38.5 s, -19.6 LUFS
-   momentary, -20 at 40 s, -16 at 46 s, about -13 LUFS from 56 s on). The menu's FIRST pass plays 38.0 s -> end (with the usual
-   1 s fade-in), every later pass loops from **0:00**. **Not a seek:** SoLoud 111's WavStream has no seek of its own (the generic
-   one would decode the first 38 s while holding the mixer's lock), and it ends or loops a stream only when it has played the
-   stream's length (the last page's granule position): a shortened view of the file would make its `getAudio` spin forever. So the
-   pipeline makes a SECOND stream, `music/menu_endless_staircase_from38.ogg.stream`: ffmpeg copies the Vorbis packets from 38.0 s
-   (`-c:a copy`, no re-encoding, the same audio bits; granule positions rebased so the decoder trims to the exact sample;
-   `-fflags +bitexact`, reproducible), and the build checks its length is the source's minus 38.0 s to the sample (10,257,660 =
-   11,933,460 - 1,675,800). The engine plays it once (slot 1, not looped); when it ends, the whole track (slot 0, looped) starts at
-   once at the reached level. The switch is between the first pass's last note (the track's own 1 s fade-out to silence) and the
-   quiet hum at 0:00; the gap is at most the control thread's 4 ms poll plus one mixer buffer (23 ms), estimated, in silence. Cost:
-   3.5 MiB more on the card (menu.pak 7 entries, 7.94 MiB), nothing more in RAM (64 KiB per stream), nothing at boot but the two
-   files' Vorbis headers. No seek happens at run time; `MusicPlay`'s time (the decoder opening, on the control thread, before the
-   voice is mixed) is measured and logged with the reads (`APP: music stream ...` lines when Play is pressed).
-10. **Ending-2 credits** (`DEVIATION(D-159)`, presentation only): the original's credits (game.bb:4294-4357) have no music of their
-    own; the port plays the whole track from **0:00** (fade-in 1 s), looping, until the credits end; the main menu then takes the
-    same voice over without a restart or gap. The credits' own sounds and logic are untouched.
-11. **To check on the Vita (owner):** the menu music starts with the loud part (38 s) and fades in; at the end of that first pass
-    it starts again from the quiet beginning (0:00) with no click; it loops from 0:00 after that; fades out on Play before the
-    loading screen; the ending-2 credits play the track from 0:00 and the menu continues it after them without a restart; Music and
-    Master volumes work; no crackle; the background and flicker as before (send `boot.log`, `platform.log`).
+   **Credits** during the ending-2 credits, **Off** otherwise. The audio control thread follows it: from silence it starts a pass
+   from the track's start and fades it in over 1 s; Off fades every voice out over 1 s and stops; Menu <-> Credits while playing
+   changes nothing (no restart, no gap). The fades are the control thread's own (4 ms steps of real time, paused with the system);
+   volume = fade x the Music group's gain (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every
+   screen of it (and the debug menu opened there); **Play** keeps the menu on screen, taking no input, until the music is silent
+   (at most 1.25 s), then the loading screen; never in the loading screen, intro, run, pause or death; it starts again from the
+   track's start when the app returns to the main menu. The system's pause pauses it like every voice. *Owner's Vita check of
+   PR 75 (2026-12-08): everything worked, boot.log clean.*
+9. **ONE track, cut where the music begins (owner, 2026-12-08).** The maintainer's 270.6 s file began with ~38 s of quiet hum
+   (measured, EBU R128: short-term about -25 LUFS from 0 to 38 s; it rises at 38.5 s, -19.6 LUFS momentary, -20 at 40 s, -16 at
+   46 s, about -13 LUFS from 56 s on). `assets/music/menu_endless_staircase.ogg` IS now the cut: the Vorbis packets from 38.0 s
+   copied by ffmpeg (`-c:a copy`, no re-encoding, the same audio bits; granule positions rebased so the decoder trims to the exact
+   sample; `-fflags +bitexact`), 232.6 s, 10,257,660 samples; command and source in `assets/music/README.md`. Not a run-time seek:
+   SoLoud 111's WavStream has no Ogg seek (its generic seek decodes everything before the point under the mixer's lock). The
+   pipeline packs it unchanged (one raw stream entry) after checking its last granule position (what stb_vorbis and so SoLoud
+   play) against what it decodes to (it must not ask for samples the file does not hold: SoLoud 111 ends a streamed Ogg only after
+   that many). menu.pak: 6 entries, 4.0 MiB. Every pass, in the menu and in the credits, starts at the track's own start.
+10. **The loop, smoothed by a crossfade in the engine** (no second file, no re-encoding, no seek). The file ends in a 1 s fade to
+    silence and starts loud, so a plain loop would jump. The track is opened TWICE (two mixer slots on the same entry, each with
+    its own file handle and 64 KiB read-ahead: 128 KiB of RAM), each pass is played ONCE (not looped by SoLoud): when the playing
+    pass has **1.5 s** left (`kLoopOverlapUs`; `Soloud::getStreamTime` against `WavStream::getLength`), the next pass starts on the
+    other voice from the track's start and fades in over **0.75 s** (`kLoopFadeInUs`), while the ending pass fades out over those
+    1.5 s (under its own 1 s fade-out) and stops. Starting a voice opens its decoder on the control thread before it is mixed
+    (`MusicPlay`, its time logged). For 1.5 s two streams decode at once (estimated: twice the decoding of one stream, and one more
+    64 KiB read at the start of the new pass). The number of crossfaded loops is logged (`APP: music stream ...` when Play is
+    pressed).
+11. **Ending-2 credits** (`DEVIATION(D-159)`, presentation only): the original's credits (game.bb:4294-4357) have no music of their
+    own; the port plays the same track from its start (fade-in 1 s), looping as above, until the credits end; the main menu then
+    takes the same voices over without a restart or gap. The credits' own sounds and logic are untouched.
+12. **To check on the Vita (owner):** the menu music starts with the music (no long hum) and fades in; at each loop point the end
+    blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
+    the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
+    (send `boot.log`, `platform.log`).
 
 ## Open — owner decides
 

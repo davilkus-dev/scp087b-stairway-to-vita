@@ -6,37 +6,25 @@ A stream is an Ogg Vorbis file stored UNCHANGED as a ``raw`` pack entry named ``
 (engine/audio/music_stream.h). The pipeline checks that the file is Ogg Vorbis at the mixer's 44.1 kHz with one or two channels
 (no resampling at run time) and records its length in the manifest.
 
-A stream may also START LATER in its source (``start`` seconds): the main menu's first pass begins where the music itself begins
-(MENU_MUSIC_START_SECONDS). SoLoud 111's WavStream cannot seek a streamed Ogg without decoding everything before the point under the
-mixer's lock, and it ends or loops only when it has played the stream's length (taken from the last page's granule position), so the
-start cannot be faked inside the engine's file either. Instead ffmpeg copies the Vorbis packets from ``start`` on into a second,
-complete Ogg file (``-c:a copy``: no re-encoding, the same audio bits; the granule positions are rebased by ffmpeg so the decoder
-trims to the exact sample). The build checks that its last granule position is the source's minus ``start`` (to one sample): that
-is the length the engine's decoder will play.
+The main menu's track (assets/music/README.md) is already cut to where its music begins (38.0 s of the maintainer's file, Vorbis
+packets copied, no re-encoding); it is packed as it is. The build checks its last page's granule position (the length that
+stb_vorbis, and so SoLoud's WavStream, will play) against the samples ffmpeg decodes: SoLoud 111 ends a streamed Ogg only once it has
+played that length, so the file must hold at least that many.
 """
 import struct
-import tempfile
 from collections import namedtuple
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-PortStream = namedtuple('PortStream', 'source what start')
+PortStream = namedtuple('PortStream', 'source what')
 
-# M7 (D-159): where the music of the main menu's track begins. Measured on the file (owner/maintainer, 2026-12-08, EBU R128): the first
-# ~38 s are a quiet hum, short-term loudness about -25 LUFS from 0 to 38 s; it rises at 38.5 s (-19.6 LUFS momentary), -20 at 40 s,
-# -16 at 46 s, about -13 LUFS from 56 s on. The menu's first pass starts here; every later pass loops from 0:00.
-MENU_MUSIC_START_SECONDS = 38.0
 
 # entry name -> how it is made; ``source`` is relative to the repository root
 PORT_STREAMS = {
     'music/menu_endless_staircase.ogg.stream': PortStream(
         source='assets/music/menu_endless_staircase.ogg',
-        what='port: main menu music, Glenn Leroi "SCP-087-B song (Endless Staircase) (extended version)", CC BY-SA 3.0 (M7, D-159)',
-        start=None),
-    'music/menu_endless_staircase_from38.ogg.stream': PortStream(
-        source='assets/music/menu_endless_staircase.ogg',
-        what='port: the same track from 38.0 s (the main menu\'s first pass), Vorbis packets copied by ffmpeg (M7, D-159)',
-        start=MENU_MUSIC_START_SECONDS),
+        what='port: music of the main menu and the ending-2 credits, Glenn Leroi "SCP-087-B song (Endless Staircase) (extended '
+             'version)" from 38.0 s, CC BY-SA 3.0 (M7, D-159)'),
 }
 
 MIXER_RATE = 44100
@@ -66,23 +54,15 @@ def check(source):
 
 
 def build(key):
-    """(bytes, sample rate, channels, frames) of the stream entry ``key``."""
+    """(bytes, sample rate, channels, frames) of the stream entry ``key``: the source file, unchanged."""
     from . import audio
-    spec = PORT_STREAMS[key]
-    source = ROOT / spec.source
+    source = ROOT / PORT_STREAMS[key].source
     rate, channels, frames = check(source)
-    if spec.start is None:
-        data = source.read_bytes()
-        if last_granule(data) != frames:
-            raise audio.AudioError(f'{source}: last granule {last_granule(data)} != {frames} decoded frames')
-        return data, rate, channels, frames
-    with tempfile.TemporaryDirectory() as tmp:
-        out = Path(tmp) / 'cut.ogg'
-        audio._run([audio._tool('ffmpeg'), '-v', 'error', '-y', '-ss', f'{spec.start:.3f}', '-i', str(source), '-c:a', 'copy',
-                    '-map_metadata', '-1', '-fflags', '+bitexact', str(out)], f'cut {source} at {spec.start} s')
-        data = out.read_bytes()
-    want = frames - round(spec.start * rate)
-    got = last_granule(data)
-    if abs(got - want) > 1:
-        raise audio.AudioError(f'{key}: the cut is {got} samples long, wanted {want} (the source minus {spec.start} s)')
-    return data, rate, channels, got
+    data = source.read_bytes()
+    length = last_granule(data)
+    # stb_vorbis plays exactly `length` samples (it trims the start by the first audio page's granule position, which ffmpeg's
+    # decoder does not: a cut file decodes a few thousand samples longer there). The stream must hold at least that many samples, or
+    # SoLoud 111's WavStream would wait for samples that never come.
+    if not 0 <= frames - length < rate:
+        raise audio.AudioError(f'{source}: last granule {length} does not fit the {frames} decoded frames')
+    return data, rate, channels, length

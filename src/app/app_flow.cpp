@@ -193,9 +193,9 @@ struct AppFlow::Impl : public Services {
                 for (int slot = 0; slot < 2; ++slot) {
                     const audio::MusicStats m = audioEngine->MenuMusicStats(slot);
                     Logf("APP: music stream %d: reads %u (%.1f KiB), errors %u, reopens %u, longest read %u us, last start %u us; "
-                         "first pass -> loop switches %u",
+                         "crossfaded loops %u",
                          slot, m.reads, static_cast<double>(m.bytes) / 1024.0, m.readErrors, m.reopens, m.maxReadUs, m.lastStartUs,
-                         audioEngine->MenuMusicSwitches());
+                         audioEngine->MenuMusicLoops());
                 }
             }
             playPressedUs = platform::MonotonicMicros();
@@ -398,7 +398,7 @@ struct AppFlow::Impl : public Services {
     // M7 (D-159): the music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not while Play is
     // fading it out; and during the ending-2 credits. Never in the loading screen, the intro, the run, the pause menu or death.
     // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
-    // from 0:00 (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
+    // from its start (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
     // same voice over: Credits -> Menu does not restart it.
     audio::MusicMode MusicWanted() const {
         if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested) {

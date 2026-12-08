@@ -88,7 +88,7 @@ overlay file is shipped only if its English counterpart ships. See D-122 for the
 
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
-| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-150); since M6 step 6.6 the credits card's emblem `gfx/scp_emblem.png.img` (D-154); since M7 the main menu background `gfx/menu_background.png.img` (960x544 DXT1) and the main menu music `music/menu_endless_staircase.ogg.stream` plus its first pass from 38 s `music/menu_endless_staircase_from38.ogg.stream` (raw entries: Ogg files streamed by the engine, never loaded into RAM; the second is the first one's Vorbis packets from 38 s, copied by ffmpeg; `tools/assets/port_streams.py`, D-159) | 3 (7 since M7: 7.94 MiB, of which 7.4 MiB are the two streams) |
+| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-150); since M6 step 6.6 the credits card's emblem `gfx/scp_emblem.png.img` (D-154); since M7 the main menu background `gfx/menu_background.png.img` (960x544 DXT1) and the music of the main menu and the ending-2 credits `music/menu_endless_staircase.ogg.stream` (a raw entry: the Ogg file unchanged, streamed by the engine, never loaded into RAM; `tools/assets/port_streams.py`, D-159) | 3 (6 since M7: 4.0 MiB, of which 3.5 MiB is the streamed music) |
 | `game.pak` | language-neutral gameplay set | 171 (since step 6 its file is 41.79 MiB: the fonts add 1.34 MiB; before step 4 the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |

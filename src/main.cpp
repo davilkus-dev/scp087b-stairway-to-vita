@@ -411,11 +411,10 @@ int main() {
         audioEngine->SetMasterVolume(static_cast<float>(volumes.volMaster) / 100.0f);
         audioEngine->SetGroupVolume(audio::SoundGroup::Music, static_cast<float>(volumes.volMusic) / 100.0f);
         audioEngine->SetGroupVolume(audio::SoundGroup::Effects, static_cast<float>(volumes.volEffects) / 100.0f);
-        // M7 (D-159): the music of the main menu and the ending-2 credits, streamed from menu.pak (not read into RAM): the whole track
-        // and its first pass from 38 s (tools/assets/port_streams.py MENU_MUSIC_START_SECONDS); the app flow says when it plays. A
+        // M7 (D-159): the music of the main menu and the ending-2 credits, streamed from menu.pak (not read into RAM; the track starts
+        // where its music begins, assets/music/README.md); the app flow says when it plays, the engine loops it with a crossfade. A
         // failure is logged ("AUDIO: FAIL music stream ...") and the menus stay silent.
-        audioEngine->LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream",
-                                   "music/menu_endless_staircase_from38.ogg.stream", bootLog);
+        audioEngine->LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream", bootLog);
     }
 
     Simulation simulation{profile, true, platformLog};

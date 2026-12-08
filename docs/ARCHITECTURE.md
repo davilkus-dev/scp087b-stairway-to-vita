@@ -1232,8 +1232,8 @@ The music: `main.cpp` calls `Engine::LoadMenuMusic` once after the audio engine 
 `music/menu_endless_staircase.ogg.stream`; `Mixer::MusicLoad` gives SoLoud's WavStream a `SoLoud::File` over it with a 64 KiB
 read-ahead buffer, so the track is decoded straight from the card on the mixer thread, never held in RAM). Each tick `AppFlow`
 sets `SetMusic(MusicWanted())` (Menu in the main menu, not leaving for Play; Credits during the ending-2 credits; Off otherwise); the
-audio control thread's `MaintainMusic` starts the menu's first pass (a second stream: the track from 38 s, played once) and then the
-whole track from 0:00 looped (the credits start that one directly), fades in and out over 1 s and applies the Music group volume. Play waits in the menu (no input, at most
+audio control thread's `MaintainMusic` plays the track pass by pass on two voices (the entry opened twice), starts the next pass
+1.5 s before the end and crossfades (0.75 s in, 1.5 s out), fades in and out of silence over 1 s and applies the Music group volume. Play waits in the menu (no input, at most
 1.25 s) until `MenuMusicSilent()`, then shows the loading screen.
 
 ### Save data and the app flow (step 6.2, D-149)

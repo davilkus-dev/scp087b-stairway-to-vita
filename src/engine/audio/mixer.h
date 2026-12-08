@@ -66,7 +66,7 @@ struct MusicStats {
     std::uint64_t bytes = 0;      // bytes read
     std::uint32_t lastStartUs = 0; // the last MusicPlay (the voice's decoder opened, its first 64 KiB read), control thread
 };
-constexpr int kMusicSlots = 2; // M7 (D-159): the full track (looped) and its first pass from 38 s (played once)
+constexpr int kMusicSlots = 2; // M7 (D-159): the track opened twice: two passes can overlap at the loop point (a crossfade)
 constexpr std::uint32_t kMusicReadBytes = 64 * 1024; // about 4 s of a 121 kbit/s Vorbis file per read
 
 class Mixer {
@@ -130,6 +130,8 @@ class Mixer {
     bool MusicLoaded(int slot) const;
     Voice MusicPlay(int slot, float volume, bool startPaused);
     MusicStats MusicStatistics(int slot) const;
+    double MusicLength(int slot) const;  // seconds (WavStream::getLength: the stream's length in samples / rate)
+    double VoiceTime(Voice voice);       // seconds the voice has played (Soloud::getStreamTime); control thread
 
     const MixerShared &Shared() const;
 
