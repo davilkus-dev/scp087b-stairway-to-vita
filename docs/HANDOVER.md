@@ -71,8 +71,9 @@ Test `DAVG00091`.
 | M3 | rendering: 3.1 shaders, 3.2 GPU resources (D-134), 3.3 scene graph/camera (D-135; start view 1:1 with the PC, 59.9 fps at 4x MSAA), 3.4 stacked floors/culling/profile switch (D-136), 3.5 2D layer and effects (D-137), 3.6 floor signs/prompts/logo (D-138) | passed, done 2026-12-03 |
 | M4 | 4.1 collisions and picks (+ follow-up), 4.2 animation and GPU skinning + shared logo, 4.3 engine audio (D-139-D-141) | passed, done 2026-12-03 |
 | M5 | 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor events, 5.4 set pieces/endings/intro (D-142-D-145) | passed, done 2026-12-04; the whole solo game runs from the intro to both endings |
-| M6 | menus, settings, saves, debug menu, boot, language (6.1-6.6; D-148 to D-154) | passed, done 2026-12-07; a 6.6 follow-up PR (video speed, hint time, card stall) in review |
-| **M7** | polish and tuning; proposed steps 7.1-7.5 in plan §22 | **next**, awaiting the owner's approval of the steps |
+| M6 | menus, settings, saves, debug menu, boot, language (6.1-6.6; D-148 to D-154) | passed, done 2026-12-07 (follow-ups PR 65, 66) |
+| M7 | 7.1+7.2 clocks/MSAA measured (D-108, D-155 benchmark removed), 7.3 memory budget (D-157), 7.4 loader thread (D-156), 7.5 store art (D-158) | passed, done 2026-12-08; a main-menu background with a flicker (D-159) is in progress |
+| **M8** | release candidate: the owner's full playthroughs EN/RU in both profiles, credits and licences, version, final VPK (plan §22) | **next** |
 
 - Merged untested (PENDING_REVIEW): floor-0 walker fix (PR 34), sound-page fix (PR 39), CI and agent docs (D-147).
 - Not tested on the Vita: the Battery saver profile (press Start in the debug scene to switch; the Mode is saved in the save data since
