@@ -35,4 +35,4 @@ are tested on the console before they are merged (see AGENTS.md, "Maintainer dut
 | Owner answers of 2026-12-08 recorded (D-157 accepted; D-111, D-129, D-133, D-139, D-140, D-141, D-142 notes; settled inconsistencies removed) (docs only) | [PR 73](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/73) | Nothing on the console | 2026-12-08 |
 | M7 closed: stage lines in AGENTS/README/HANDOVER, plan §22 status (docs only) | [PR 74](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/74) | Nothing on the console | 2026-12-08 |
 | TODO: Containment Breach audio seek, alternatives listed, not decided (docs only) | [PR 76](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/76) | Nothing on the console | 2026-12-08 |
-| D-159 accepted (menu background, flicker, music) (docs only) | PR (this) | Nothing on the console | 2026-12-08 |
+| D-159 accepted (menu background, flicker, music) (docs only) | [PR 78](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/78) | Nothing on the console | 2026-12-08 |
