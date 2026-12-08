@@ -59,21 +59,34 @@ class TestPicture(unittest.TestCase):
 
 
 class TestMusic(unittest.TestCase):
-    def test_stream_entry(self):
-        spec = port_streams.PORT_STREAMS['music/menu_endless_staircase.ogg.stream']
-        self.assertEqual(plan.pack_type('music/menu_endless_staircase.ogg.stream'), 'raw')   # never a pcm/ogg sound entry: not in RAM
-        rate, channels, frames = port_streams.check(port_streams.ROOT / spec.source)
-        self.assertEqual((rate, channels), (44100, 2))
-        self.assertGreater(frames / rate, 200)
+    FULL = 'music/menu_endless_staircase.ogg.stream'
+    FIRST = 'music/menu_endless_staircase_from38.ogg.stream'
+
+    def test_stream_entries(self):
+        for key in (self.FULL, self.FIRST):
+            self.assertEqual(plan.pack_type(key), 'raw')   # never a pcm/ogg sound entry: never read into RAM
         items, _ = plan.build_plan()
-        self.assertIn(('menu', 'music/menu_endless_staircase.ogg.stream'), {(i.pack, i.path) for i in items})
+        where = {(i.pack, i.path) for i in items}
+        self.assertTrue({('menu', self.FULL), ('menu', self.FIRST)} <= where)
+
+    def test_first_pass_is_the_track_from_38_s(self):
+        self.assertEqual(port_streams.MENU_MUSIC_START_SECONDS, 38.0)
+        full, rate, channels, frames = port_streams.build(self.FULL)
+        cut, rate2, channels2, frames2 = port_streams.build(self.FIRST)
+        self.assertEqual((rate, channels, rate2, channels2), (44100, 2, 44100, 2))
+        self.assertEqual(frames2, frames - 38 * 44100)                           # exactly the source minus 38.0 s
+        self.assertEqual(port_streams.last_granule(cut), frames2)               # what stb_vorbis / SoLoud will play
+        self.assertEqual(cut, port_streams.build(self.FIRST)[0])                 # reproducible bytes
+        self.assertLess(len(cut), len(full))
 
     def test_wiring(self):
         main = (SRC / 'main.cpp').read_text()
-        self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream"', main)
+        self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream",', main)
+        self.assertIn('"music/menu_endless_staircase_from38.ogg.stream"', main)
         flow = (SRC / 'app/app_flow.cpp').read_text()
-        self.assertIn('SetMenuMusic(d.MenuMusicWanted())', flow)
-        self.assertIn('return state == AppState::MainMenu && playFadeTicks == 0 && !playRequested;', flow)
+        self.assertIn('SetMusic(d.MusicWanted())', flow)
+        self.assertIn('return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;', flow)
+        self.assertIn('DEVIATION(D-159)', flow)
         mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
         self.assertIn('music->loadFile(file.get())', mixer)          # streamed from the pack, not loadMem
         self.assertIn('class PackStreamFile final : public SoLoud::File', mixer)

@@ -189,6 +189,15 @@ struct AppFlow::Impl : public Services {
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
+            if (audioEngine != nullptr) { // M7 (D-159): what the streamed music cost so far (the control thread counts it)
+                for (int slot = 0; slot < 2; ++slot) {
+                    const audio::MusicStats m = audioEngine->MenuMusicStats(slot);
+                    Logf("APP: music stream %d: reads %u (%.1f KiB), errors %u, reopens %u, longest read %u us, last start %u us; "
+                         "first pass -> loop switches %u",
+                         slot, m.reads, static_cast<double>(m.bytes) / 1024.0, m.readErrors, m.reopens, m.maxReadUs, m.lastStartUs,
+                         audioEngine->MenuMusicSwitches());
+                }
+            }
             playPressedUs = platform::MonotonicMicros();
             loadingTicks = 0;
             loadingProgress = 0.0f;
@@ -378,7 +387,7 @@ struct AppFlow::Impl : public Services {
             playRequested = false;
             std::snprintf(playReason, sizeof playReason, "Play: section %s", game::SectionName(playSection));
             if (audioEngine != nullptr && !audioEngine->MenuMusicSilent()) {
-                playFadeTicks = kPlayFadeMaxTicks; // M7 (D-159): MenuMusicWanted() is false from now on
+                playFadeTicks = kPlayFadeMaxTicks; // M7 (D-159): MusicWanted() is Off from now on
                 Logf("APP: Play: the menu music fades out before the loading screen");
             } else {
                 Transition(AppState::Loading, playReason);
@@ -386,9 +395,17 @@ struct AppFlow::Impl : public Services {
         }
     }
 
-    // M7 (D-159): the main menu's music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not
-    // while Play is fading it out; never in the loading screen, the intro, the run, the pause menu, death or the credits.
-    bool MenuMusicWanted() const { return state == AppState::MainMenu && playFadeTicks == 0 && !playRequested; }
+    // M7 (D-159): the music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not while Play is
+    // fading it out; and during the ending-2 credits. Never in the loading screen, the intro, the run, the pause menu or death.
+    // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
+    // from 0:00 (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
+    // same voice over: Credits -> Menu does not restart it.
+    audio::MusicMode MusicWanted() const {
+        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested) {
+            return audio::MusicMode::Menu;
+        }
+        return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;
+    }
 
     void TickLoading() {
         if (++loadingTicks <= kLoadingShowTicks) {
@@ -757,7 +774,7 @@ void AppFlow::Tick(const debug::TestInput &rawInput) {
     ++d.ticks;
     d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
     if (d.audioEngine != nullptr) {
-        d.audioEngine->SetMenuMusic(d.MenuMusicWanted()); // M7 (D-159); the engine fades it in and out by itself
+        d.audioEngine->SetMusic(d.MusicWanted()); // M7 (D-159); the engine fades it in and out by itself
     }
     debug::TestInput input = rawInput; // M6 step 6.3: debug mode may take a button out of it (Select + Start is not the pause)
     if (d.TickDebug(input)) {

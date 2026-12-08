@@ -399,8 +399,9 @@ struct Mixer::Impl {
     StreamStats lastStreamStats;
     // M7 (D-159): the streamed music. Declared after `soloud`: destroyed before it (the WavStream stops its voices first), and the
     // file after the WavStream that reads it.
-    std::unique_ptr<PackStreamFile> musicFile;
-    std::unique_ptr<SoLoud::WavStream> music;
+    std::unique_ptr<PackStreamFile> musicFile[kMusicSlots];
+    std::unique_ptr<SoLoud::WavStream> music[kMusicSlots];
+    std::atomic<std::uint32_t> musicStartUs[kMusicSlots] = {{0}, {0}};
 };
 
 Mixer::Mixer() : impl_(new Impl) {}
@@ -460,8 +461,10 @@ void Mixer::Shutdown() {
     // left to race with it.
     d.soloud.deinit();
     d.sources.clear();
-    d.music.reset();
-    d.musicFile.reset();
+    for (int i = 0; i < kMusicSlots; ++i) {
+        d.music[i].reset();
+        d.musicFile[i].reset();
+    }
     d.keepAlive.reset();
     d.ready = false;
 }
@@ -686,10 +689,10 @@ const MixerShared &Mixer::Shared() const {
     return impl_->shared;
 }
 
-bool Mixer::MusicLoad(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log) {
+bool Mixer::MusicLoad(int slot, const char *packPath, std::uint32_t packId, const char *entryName, bool loop, platform::Log &log) {
     Impl &d = *impl_;
-    if (!d.ready || d.music) {
-        return d.music != nullptr;
+    if (!d.ready || slot < 0 || slot >= kMusicSlots || d.music[slot]) {
+        return d.ready && slot >= 0 && slot < kMusicSlots && d.music[slot] != nullptr;
     }
     std::unique_ptr<PackStreamFile> file(new PackStreamFile);
     const char *error = nullptr;
@@ -699,47 +702,59 @@ bool Mixer::MusicLoad(const char *packPath, std::uint32_t packId, const char *en
         return false;
     }
     std::unique_ptr<SoLoud::WavStream> music(new SoLoud::WavStream);
+    const std::uint64_t start = platform::MonotonicMicros();
     const SoLoud::result result = music->loadFile(file.get());
+    const std::uint64_t took = platform::MonotonicMicros() - start;
     if (result != 0) {
         log.Write("AUDIO: FAIL music stream %s: SoLoud could not open the Ogg (%d %s)\n", entryName, static_cast<int>(result),
                   d.soloud.getErrorString(result));
         log.Flush();
         return false;
     }
-    music->setLooping(true);
+    music->setLooping(loop);
     music->setInaudibleBehavior(true, false);
-    log.Write("AUDIO: music stream %s: %u bytes, %.0f Hz, %u channels, read-ahead %u KiB, streamed from %s (not in RAM)\n", entryName,
-              file->length(), static_cast<double>(music->mBaseSamplerate), static_cast<unsigned>(music->mChannels),
-              kMusicReadBytes / 1024, packPath);
+    log.Write("AUDIO: music stream %d %s: %u bytes, %.0f Hz, %u channels, %.1f s, %s, read-ahead %u KiB, streamed from %s (not in RAM); "
+              "opened in %u us\n",
+              slot, entryName, file->length(), static_cast<double>(music->mBaseSamplerate), static_cast<unsigned>(music->mChannels),
+              static_cast<double>(music->getLength()), loop ? "looped" : "played once", kMusicReadBytes / 1024, packPath,
+              static_cast<unsigned>(took));
     log.Flush();
-    d.musicFile = std::move(file);
-    d.music = std::move(music);
+    d.musicFile[slot] = std::move(file);
+    d.music[slot] = std::move(music);
     return true;
 }
 
-bool Mixer::MusicLoaded() const {
-    return impl_->music != nullptr;
+bool Mixer::MusicLoaded(int slot) const {
+    return slot >= 0 && slot < kMusicSlots && impl_->music[slot] != nullptr;
 }
 
-Voice Mixer::MusicPlay(float volume, bool startPaused) {
+Voice Mixer::MusicPlay(int slot, float volume, bool startPaused) {
     Impl &d = *impl_;
-    if (!d.ready || !d.music) {
+    if (!d.ready || !MusicLoaded(slot)) {
         return 0;
     }
-    const SoLoud::handle voice = d.soloud.play(*d.music, 1.0f, 0.0f, true);
+    // play() creates the voice's instance (stb_vorbis opens the stream: the headers and the first 64 KiB are read here, on the
+    // control thread) before it takes SoLoud's lock; the mixer thread only decodes after the voice is unpaused.
+    const std::uint64_t start = platform::MonotonicMicros();
+    const SoLoud::handle voice = d.soloud.play(*d.music[slot], 1.0f, 0.0f, true);
+    d.musicStartUs[slot].store(static_cast<std::uint32_t>(platform::MonotonicMicros() - start), std::memory_order_relaxed);
     if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
         return 0;
     }
     d.soloud.setVolume(voice, volume);
-    d.soloud.setLooping(voice, true);
     if (!startPaused) {
         d.soloud.setPause(voice, false);
     }
     return voice;
 }
 
-MusicStats Mixer::MusicStatistics() const {
-    return impl_->musicFile ? impl_->musicFile->Stats() : MusicStats{};
+MusicStats Mixer::MusicStatistics(int slot) const {
+    if (!MusicLoaded(slot)) {
+        return MusicStats{};
+    }
+    MusicStats s = impl_->musicFile[slot]->Stats();
+    s.lastStartUs = impl_->musicStartUs[slot].load(std::memory_order_relaxed);
+    return s;
 }
 
 } // namespace audio

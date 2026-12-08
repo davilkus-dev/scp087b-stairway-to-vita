@@ -221,11 +221,12 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                         'uses': sorted(u.where for u in report['mesh_uses'][it.original]
                                        if u.mode == mode)})
                 continue
-            if it.path in port_streams.PORT_STREAMS:   # M7 (D-159): the file unchanged; meta0/meta1 = sample rate / channels
-                rate, channels, frames = port_streams.check(it.source)
-                packed.append((it.path, pack.TYPE_RAW, data, len(data), rate, channels))
+            if it.path in port_streams.PORT_STREAMS:   # M7 (D-159): an Ogg file to stream; meta0/meta1 = sample rate / channels
+                stream, rate, channels, frames = port_streams.build(it.path)
+                packed.append((it.path, pack.TYPE_RAW, stream, len(data), rate, channels))
                 meta[it.path] = (it, digest, {'kind': 'stream', 'sample_rate': rate, 'channels': channels, 'frames': frames,
                                               'duration': round(frames / rate, 6),
+                                              'start_seconds': port_streams.PORT_STREAMS[it.path].start or 0.0,
                                               'uses': [port_streams.PORT_STREAMS[it.path].what]})
                 continue
             typ = pack.TYPE_RAW

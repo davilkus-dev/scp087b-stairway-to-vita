@@ -1390,23 +1390,42 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
    SoLoud file, rule 8) gives SoLoud's WavStream a `SoLoud::File` over the entry (`PackStreamFile`: its own `assets::Pack` handle,
    `ReadPart`, a 64 KiB read-ahead buffer made once at boot): stb_vorbis's small reads come from the buffer, a miss reads the next
    64 KiB (about 4 s of music) on SoLoud's mixer thread. A failed read reopens the pack once (a handle across the system's sleep),
-   then ends the voice. RAM: 64 KiB + the decoder instead of 4.1 MB. menu.pak: 6 entries, 4.47 MiB on the card; the boot reads
+   then ends the voice. RAM: 64 KiB + the decoder instead of 4.1 MB. menu.pak: 6 entries, 4.47 MiB on the card (7 entries, 7.94 MiB with the first-pass stream of item 9); the boot reads
    only its TOC and the music's first 64 KiB (the Vorbis headers, `MusicLoad`). **Risk to watch on the Vita:** a 64 KiB `sceIoRead`
    on the mixer thread every 4 s (estimated 5-10 ms against a 23 ms buffer): the `AUDIO:` page's late mixer gaps and the music
    stats (`MenuMusicStats`: reads, errors, reopens, longest read) show it; if it crackles, the reads move to the control thread
    (double buffer). **The game's music** (20.7 MiB of Ogg in RAM, D-141) could move to the same streaming later and save that RAM;
    not done here (one change at a time; the game's sounds keep their tested path).
-8. **Behaviour.** The app flow sets `Engine::SetMenuMusic(state == MainMenu, not leaving)` every tick; the audio control thread
-   follows it: on = the track starts from its beginning, LOOPED (WavStream rewinds the file), fading in over 1 s; off = fades out
-   over 1 s and stops. The fade is the control thread's own (4 ms steps of real time, paused with the system), the volume = fade x
-   the Music group's gain (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every screen of it
-   (and the debug menu opened there); **Play** keeps the menu on screen, taking no input, until the music is silent (at most
-   1.25 s), then the loading screen; never in the loading screen, intro, run, pause, death or credits; it starts again (from the
-   top) when the app returns to the main menu. The system's pause pauses it like every voice.
-9. **To check on the Vita (owner):** the background in the main menu and its screens, not in the pause menu; the flicker subtle and
-   never dark; the text readable; boot to the menu not noticeably longer; the music starts with the menu (fade in), loops without
-   a gap or click at the 270 s seam, fades out on Play before the loading screen, comes back in the menu after a run, follows the
-   Music and Master volumes; no crackle (send `boot.log` and `platform.log`).
+8. **Behaviour.** The app flow sets `Engine::SetMusic(mode)` every tick: **Menu** in the main menu (not while Play is leaving),
+   **Credits** during the ending-2 credits, **Off** otherwise. The audio control thread follows it: from silence it starts a voice
+   and fades it in over 1 s; Off fades out over 1 s and stops; Menu <-> Credits while playing changes nothing (no restart, no gap).
+   The fade is the control thread's own (4 ms steps of real time, paused with the system); volume = fade x the Music group's gain
+   (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every screen of it (and the debug menu
+   opened there); **Play** keeps the menu on screen, taking no input, until the music is silent (at most 1.25 s), then the loading
+   screen; never in the loading screen, intro, run, pause or death; it starts again when the app returns to the main menu. The
+   system's pause pauses it like every voice. *Owner's Vita check of PR 75 (2026-12-08): everything works, boot.log clean.*
+9. **The menu starts where the music begins: 38.0 s** (`MENU_MUSIC_START_SECONDS`, `tools/assets/port_streams.py`; measured on the
+   file, EBU R128: the first ~38 s are a quiet hum, short-term about -25 LUFS from 0 to 38 s; it rises at 38.5 s, -19.6 LUFS
+   momentary, -20 at 40 s, -16 at 46 s, about -13 LUFS from 56 s on). The menu's FIRST pass plays 38.0 s -> end (with the usual
+   1 s fade-in), every later pass loops from **0:00**. **Not a seek:** SoLoud 111's WavStream has no seek of its own (the generic
+   one would decode the first 38 s while holding the mixer's lock), and it ends or loops a stream only when it has played the
+   stream's length (the last page's granule position): a shortened view of the file would make its `getAudio` spin forever. So the
+   pipeline makes a SECOND stream, `music/menu_endless_staircase_from38.ogg.stream`: ffmpeg copies the Vorbis packets from 38.0 s
+   (`-c:a copy`, no re-encoding, the same audio bits; granule positions rebased so the decoder trims to the exact sample;
+   `-fflags +bitexact`, reproducible), and the build checks its length is the source's minus 38.0 s to the sample (10,257,660 =
+   11,933,460 - 1,675,800). The engine plays it once (slot 1, not looped); when it ends, the whole track (slot 0, looped) starts at
+   once at the reached level. The switch is between the first pass's last note (the track's own 1 s fade-out to silence) and the
+   quiet hum at 0:00; the gap is at most the control thread's 4 ms poll plus one mixer buffer (23 ms), estimated, in silence. Cost:
+   3.5 MiB more on the card (menu.pak 7 entries, 7.94 MiB), nothing more in RAM (64 KiB per stream), nothing at boot but the two
+   files' Vorbis headers. No seek happens at run time; `MusicPlay`'s time (the decoder opening, on the control thread, before the
+   voice is mixed) is measured and logged with the reads (`APP: music stream ...` lines when Play is pressed).
+10. **Ending-2 credits** (`DEVIATION(D-159)`, presentation only): the original's credits (game.bb:4294-4357) have no music of their
+    own; the port plays the whole track from **0:00** (fade-in 1 s), looping, until the credits end; the main menu then takes the
+    same voice over without a restart or gap. The credits' own sounds and logic are untouched.
+11. **To check on the Vita (owner):** the menu music starts with the loud part (38 s) and fades in; at the end of that first pass
+    it starts again from the quiet beginning (0:00) with no click; it loops from 0:00 after that; fades out on Play before the
+    loading screen; the ending-2 credits play the track from 0:00 and the menu continues it after them without a restart; Music and
+    Master volumes work; no crackle; the background and flicker as before (send `boot.log`, `platform.log`).
 
 ## Open — owner decides
 

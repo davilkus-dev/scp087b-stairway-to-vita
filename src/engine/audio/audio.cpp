@@ -435,29 +435,45 @@ void Engine::Play(const Command &c) {
 }
 
 // The Music or Effects volume of the player's settings (0..1), the same for every sound of the group.
-bool Engine::LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log) {
-    return mixer_.MusicLoad(packPath, packId, entryName, log);
+bool Engine::LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *fullEntry, const char *firstPassEntry,
+                           platform::Log &log) {
+    const bool full = mixer_.MusicLoad(kMusicFull, packPath, packId, fullEntry, /*loop*/ true, log);
+    const bool first = full && mixer_.MusicLoad(kMusicFirstPass, packPath, packId, firstPassEntry, /*loop*/ false, log);
+    return full && first;
 }
 
-// M7 (D-159): the control thread's side of the menu music. Runs every loop (4 ms). The fade is ours, in steps of the loop's real
-// elapsed time (not SoLoud's fader), so the Music volume can change during it; it does not advance while the system has the app
-// paused. The voice starts from the beginning of the track each time the menu wants it after it had stopped.
+// M7 (D-159): the control thread's side of the music. Runs every loop (4 ms). The fade is ours, in steps of the loop's real elapsed
+// time (not SoLoud's fader), so the Music volume can change during it; it does not advance while the system has the app paused.
+// The menu's first pass is a second stream (the track from 38 s, played once): when it ends, the whole track starts from 0:00 at
+// the level reached (the first pass ends in the track's own 1 s fade to silence, so the switch is between two quiet moments).
 void Engine::MaintainMusic() {
-    if (!mixer_.MusicLoaded()) {
+    if (!mixer_.MusicLoaded(kMusicFull)) {
         return;
     }
     const std::uint64_t now = platform::MonotonicMicros();
     const std::uint64_t elapsed = musicLastUs_ == 0 ? 0 : now - musicLastUs_;
     musicLastUs_ = now;
-    const bool want = musicWanted_.load(std::memory_order_acquire);
-    if (musicVoice_ != 0 && !mixer_.IsPlaying(musicVoice_)) { // ended by itself (a read error ends the stream)
+    const MusicMode mode = static_cast<MusicMode>(musicMode_.load(std::memory_order_acquire));
+    const bool want = mode != MusicMode::Off;
+    if (musicVoice_ != 0 && !mixer_.IsPlaying(musicVoice_)) { // the first pass is over (or a read error ended the stream)
+        const bool firstPassOver = musicSlot_ == kMusicFirstPass;
         musicVoice_ = 0;
-        musicLevel_ = 0.0f;
+        musicSlot_ = -1;
+        if (firstPassOver && want) {
+            musicVoice_ = mixer_.MusicPlay(kMusicFull, musicLevel_ * GroupGain(SoundGroup::Music), paused_);
+            musicSlot_ = musicVoice_ != 0 ? kMusicFull : -1;
+            musicApplied_ = musicLevel_ * GroupGain(SoundGroup::Music);
+            musicSwitches_.fetch_add(1, std::memory_order_relaxed);
+        } else {
+            musicLevel_ = 0.0f;
+        }
     }
     if (want && musicVoice_ == 0) {
+        const int slot = mode == MusicMode::Menu && mixer_.MusicLoaded(kMusicFirstPass) ? kMusicFirstPass : kMusicFull;
         musicLevel_ = 0.0f;
         musicApplied_ = 0.0f;
-        musicVoice_ = mixer_.MusicPlay(0.0f, paused_);
+        musicVoice_ = mixer_.MusicPlay(slot, 0.0f, paused_);
+        musicSlot_ = musicVoice_ != 0 ? slot : -1;
         musicSilent_.store(musicVoice_ == 0, std::memory_order_release);
         if (musicVoice_ == 0) {
             playFailed_.fetch_add(1, std::memory_order_relaxed);
@@ -468,6 +484,7 @@ void Engine::MaintainMusic() {
         musicSilent_.store(true, std::memory_order_release);
         return;
     }
+    musicSilent_.store(false, std::memory_order_release);
     if (!paused_) {
         const float step = static_cast<float>(elapsed) / static_cast<float>(kMusicFadeUs);
         musicLevel_ = want ? std::min(1.0f, musicLevel_ + step) : std::max(0.0f, musicLevel_ - step);
@@ -475,6 +492,7 @@ void Engine::MaintainMusic() {
     if (!want && musicLevel_ <= 0.0f) {
         mixer_.Stop(musicVoice_);
         musicVoice_ = 0;
+        musicSlot_ = -1;
         musicSilent_.store(true, std::memory_order_release);
         return;
     }

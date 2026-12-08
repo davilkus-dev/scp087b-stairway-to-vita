@@ -48,8 +48,8 @@ def input_files(game_dir, overlay_dir):
         found.append((f'font/{source.name}', source))
     for spec in port_images.PORT_IMAGES.values():   # M6 step 6.6: the sources of the pictures made for the port
         found.append((f'port/{Path(spec.source).name}', port_images.ROOT / spec.source))
-    for spec in port_streams.PORT_STREAMS.values():   # M7 (D-159): the streamed menu music
-        found.append((f'port/{Path(spec.source).name}', port_streams.ROOT / spec.source))
+    for source in sorted({spec.source for spec in port_streams.PORT_STREAMS.values()}):   # M7 (D-159): the streamed menu music
+        found.append((f'port/{Path(source).name}', port_streams.ROOT / source))
     return sorted(found, key=lambda lp: lp[0])
 
 

@@ -34,6 +34,13 @@
 
 namespace audio {
 
+// M7 (D-159): what the streamed music should be doing (Engine::SetMusic).
+enum class MusicMode : std::uint8_t {
+    Off,     // fade out (1 s) and stop
+    Menu,    // the main menu: a fresh start plays the first pass (from 38 s) once, then the whole track looped from 0:00
+    Credits, // the ending-2 credits: a fresh start plays the whole track from 0:00, looped
+};
+
 constexpr unsigned kMaxActiveVoices =
     32; // plan 12.2: raised from SoLoud's 16; the game's voices at one time are measured by the page
 
@@ -146,16 +153,21 @@ class Engine {
         groupVolume_[static_cast<unsigned>(group)].store(volume, std::memory_order_release);
     }
 
-    // --- M7 (D-159): the main menu's music, STREAMED (mixer.h MusicLoad: an Ogg read from the pack while it plays, never in RAM).
-    // LoadMenuMusic: main thread, once, after Start (the menu pack is on the card from the boot on: no wait for the game set).
-    // SetMenuMusic: any thread; the control thread follows it: on = the track starts from its beginning, looped, fading in over
-    // kMusicFadeUs; off = it fades out over kMusicFadeUs and stops. Its volume is the Music group's (and the Master's, SoLoud's global
-    // volume); the system's pause pauses it like every voice. MenuMusicSilent: true once the voice has faded out and stopped.
-    bool LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log);
-    void SetMenuMusic(bool on) { musicWanted_.store(on, std::memory_order_release); }
+    // --- M7 (D-159): the music of the main menu and of the ending-2 credits, STREAMED (mixer.h MusicLoad: an Ogg read from the pack
+    // while it plays, never in RAM). LoadMenuMusic: main thread, once, after Start: `fullEntry` is the whole track (looped),
+    // `firstPassEntry` the same track from 38 s (played once, the menu's first pass). SetMusic: any thread; the control thread
+    // follows it: from silence, Menu starts the first pass and then the whole track from 0:00 (looped), Credits the whole track from
+    // 0:00; both fade in over kMusicFadeUs. A change between Menu and Credits while it plays changes nothing (no restart, no gap).
+    // Off fades out over kMusicFadeUs and stops. Volume: the Music group's (and the Master, SoLoud's global volume); the system's
+    // pause pauses it like every voice. MenuMusicSilent: true once the voice has faded out and stopped (or never started).
+    bool LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *fullEntry, const char *firstPassEntry,
+                       platform::Log &log);
+    void SetMusic(MusicMode mode) { musicMode_.store(static_cast<std::uint8_t>(mode), std::memory_order_release); }
     bool MenuMusicSilent() const { return musicSilent_.load(std::memory_order_acquire); }
-    MusicStats MenuMusicStats() const { return mixer_.MusicStatistics(); }
+    MusicStats MenuMusicStats(int slot) const { return mixer_.MusicStatistics(slot); }
+    std::uint32_t MenuMusicSwitches() const { return musicSwitches_.load(std::memory_order_relaxed); } // first pass -> loop
     static constexpr std::uint64_t kMusicFadeUs = 1000000; // 1 s fade in and out (owner, 2026-12-08)
+    static constexpr int kMusicFull = 0, kMusicFirstPass = 1; // the mixer's music slots
 
     EngineStats Stats() const;
     const SoundBank &Bank() const { return bank_; }
@@ -198,9 +210,12 @@ class Engine {
     std::atomic<bool> systemPaused_{false}, gamePaused_{false};
     std::atomic<float> masterVolume_{1.0f};
     std::atomic<float> groupVolume_[kSoundGroupCount] = {{1.0f}, {1.0f}}; // M6 step 6.5
-    // M7 (D-159): the menu music (control thread state below `musicWanted_`)
-    std::atomic<bool> musicWanted_{false}, musicSilent_{true};
+    // M7 (D-159): the streamed music (the control thread owns everything below `musicSwitches_`)
+    std::atomic<std::uint8_t> musicMode_{0};
+    std::atomic<bool> musicSilent_{true};
+    std::atomic<std::uint32_t> musicSwitches_{0};
     Voice musicVoice_ = 0;
+    int musicSlot_ = -1;        // the slot the voice plays
     float musicLevel_ = 0.0f;   // the fade, 0..1
     float musicApplied_ = -1.0f;
     std::uint64_t musicLastUs_ = 0;
