@@ -100,6 +100,11 @@ struct AppFlow::Impl : public Services {
     bool systemRussian =
         false; // the system language, read once in Init: what the language setting "Auto" means (plan 16)
     bool playRequested = false;
+    // M7 (D-159): Play fades the menu music out (1 s) BEFORE the loading screen: the menu stays on screen, taking no input, until the
+    // engine reports the music silent or kPlayFadeMaxTicks have passed.
+    static constexpr int kPlayFadeMaxTicks = 75; // 1.25 s: the 1 s fade plus the control thread's 4 ms steps and a margin
+    int playFadeTicks = 0;
+    char playReason[64] = {};
     game::Section playSection = game::Section::Upper;
     int loadingTicks = 0;
     float loadingProgress = 0.0f;
@@ -184,6 +189,15 @@ struct AppFlow::Impl : public Services {
         if (to == AppState::MainMenu) {
             OpenMainMenu();
         } else if (to == AppState::Loading) {
+            if (audioEngine != nullptr) { // M7 (D-159): what the streamed music cost so far (the control thread counts it)
+                for (int slot = 0; slot < 2; ++slot) {
+                    const audio::MusicStats m = audioEngine->MenuMusicStats(slot);
+                    Logf("APP: music stream %d: reads %u (%.1f KiB), errors %u, reopens %u, longest read %u us, last start %u us; "
+                         "crossfaded loops %u",
+                         slot, m.reads, static_cast<double>(m.bytes) / 1024.0, m.readErrors, m.reopens, m.maxReadUs, m.lastStartUs,
+                         audioEngine->MenuMusicLoops());
+                }
+            }
             playPressedUs = platform::MonotonicMicros();
             loadingTicks = 0;
             loadingProgress = 0.0f;
@@ -356,6 +370,13 @@ struct AppFlow::Impl : public Services {
 
     // --- one tick of each state
     void TickMenu(const debug::TestInput &in) {
+        if (playFadeTicks > 0) { // Play was chosen: the music fades out, then the loading screen
+            if (--playFadeTicks == 0 || audioEngine == nullptr || audioEngine->MenuMusicSilent()) {
+                playFadeTicks = 0;
+                Transition(AppState::Loading, playReason);
+            }
+            return;
+        }
         ui::Context ctx = MakeContext();
         stack.Tick(ctx, BuildInput(in));
         if (stack.Empty() && !playRequested) { // a screen popped the root: never leave the player on an empty menu
@@ -364,10 +385,26 @@ struct AppFlow::Impl : public Services {
         }
         if (playRequested) {
             playRequested = false;
-            char reason[64];
-            std::snprintf(reason, sizeof reason, "Play: section %s", game::SectionName(playSection));
-            Transition(AppState::Loading, reason);
+            std::snprintf(playReason, sizeof playReason, "Play: section %s", game::SectionName(playSection));
+            if (audioEngine != nullptr && !audioEngine->MenuMusicSilent()) {
+                playFadeTicks = kPlayFadeMaxTicks; // M7 (D-159): MusicWanted() is Off from now on
+                Logf("APP: Play: the menu music fades out before the loading screen");
+            } else {
+                Transition(AppState::Loading, playReason);
+            }
         }
+    }
+
+    // M7 (D-159): the music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not while Play is
+    // fading it out; and during the ending-2 credits. Never in the loading screen, the intro, the run, the pause menu or death.
+    // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
+    // from its start (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
+    // same voice over: Credits -> Menu does not restart it.
+    audio::MusicMode MusicWanted() const {
+        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested) {
+            return audio::MusicMode::Menu;
+        }
+        return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;
     }
 
     void TickLoading() {
@@ -556,6 +593,12 @@ struct AppFlow::Impl : public Services {
         if (shown == nullptr) {
             return;
         }
+        if (shown->state == AppState::MainMenu) {
+            // M7 (D-159): the main menu and every screen opened from it (section selector, settings, credits, manual; the debug menu
+            // when it is opened there) stand on the hallway picture; never the pause menu or the debug menu over the run (the world
+            // is behind those).
+            draw.DrawMenuBackground(platform::MonotonicMicros());
+        }
         if (shown->debugMenu || shown->hints || shown->state == AppState::MainMenu ||
             shown->state == AppState::Pause) { // Pause: over the run's own frame; hints: over the run
             uiRenderer.Draw(shown->ui);
@@ -677,7 +720,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
         d.strings[i].SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle
                                                                                  : core::kSymbolCross);
     }
-    if (!d.draw.Init(d.strings[0], d.strings[1], log)) {
+    if (!d.draw.Init(d.strings[0], d.strings[1], log) || !d.draw.InitMenuBackground(resources, log)) {
         return false;
     }
     d.systemRussian = platform::SystemLanguageIsRussian();
@@ -730,6 +773,9 @@ void AppFlow::Tick(const debug::TestInput &rawInput) {
     Impl &d = *impl_;
     ++d.ticks;
     d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
+    if (d.audioEngine != nullptr) {
+        d.audioEngine->SetMusic(d.MusicWanted()); // M7 (D-159); the engine fades it in and out by itself
+    }
     debug::TestInput input = rawInput; // M6 step 6.3: debug mode may take a button out of it (Select + Start is not the pause)
     if (d.TickDebug(input)) {
         return; // the debug menu is open: the run waits, the menu is the only thing that ticks (the pause menu does not open)

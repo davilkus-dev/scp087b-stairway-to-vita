@@ -10,6 +10,11 @@ offline here, with Pillow only (no SVG library, no runtime image decoder, hard r
   * stored like every full-screen 2D image: an opaque DXT1 entry ``<path>.img`` without mips (``textures.build_entry``).
 
 The result ships in the menu pack (plan 14: the menu set is what the menus and the boot need before the game's own resources).
+
+M7 (D-159): the main menu's background, a render of the game's own hallway (tools/art_sources/menu/, made with the owner's WebGL port
+like the LiveArea screenshots, D-158), is the second picture made for the port. Its source is a PNG: read with Pillow (as the texture
+converter reads JPG / PNG), area-averaged to the stored size with the converter's own shrink and stored the same way (opaque DXT1
+``.img``, no mips).
 """
 import math
 import re
@@ -30,6 +35,10 @@ PORT_IMAGES = {
         source='tools/art_sources/scp_foundation_emblem.svg',
         size=(128, 128),
         what='port: credits card emblem, the owner-supplied SCP Foundation emblem SVG drawn white (M6 step 6.6, D-154)'),
+    'gfx/menu_background.png': PortImage(
+        source='tools/art_sources/menu/menu_background.png',
+        size=(960, 544),
+        what='port: main menu background, a 1920x1088 render of the game\'s hallway area-averaged to the screen (M7, D-159)'),
 }
 
 SUPERSAMPLE = 8
@@ -153,9 +162,23 @@ def render_svg(source, size):
     return rgba.tobytes(), size[0], size[1]
 
 
+def _source_size(source):
+    if Path(source).suffix.lower() == '.svg':
+        root = ET.parse(source).getroot()   # the SVG's own width / height attributes (the emblem: 512 x 512)
+        return int(float(root.get('width'))), int(float(root.get('height')))
+    with Image.open(source) as im:
+        return im.size
+
+
 def derive(source, spec):
     """(rgba, width, height) of the picture made from the file ``source`` as ``spec`` says."""
-    return render_svg(source, spec.size)
+    if Path(source).suffix.lower() == '.svg':
+        return render_svg(source, spec.size)
+    with Image.open(source) as im:
+        rgba = im.convert('RGBA')
+    w, h = rgba.size
+    dw, dh = spec.size
+    return resize.resample_area(rgba.tobytes(), w, h, dw, dh), dw, dh
 
 
 def convert(source, base):
@@ -163,7 +186,7 @@ def convert(source, base):
     from . import textures, dxt, uses  # textures imports this module lazily: no cycle at import time
     spec = PORT_IMAGES[base]
     rgba, dw, dh = derive(source, spec)
-    src_size = (512, 512)   # the SVG's own width / height
+    src_size = _source_size(source)   # the SVG's width / height (512 x 512), or the PNG's own size
     data = textures.build_entry(dxt.FORMAT_DXT1, textures.IMAGE_FLAG, src_size, [(rgba, dw, dh)])
     return {'data': data, 'width': dw, 'height': dh, 'format': dxt.FORMAT_DXT1, 'mips': 1,
             'flags': textures.IMAGE_FLAG, 'source_width': src_size[0], 'source_height': src_size[1],

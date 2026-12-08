@@ -1,6 +1,6 @@
 // Renders the scenes of scenes.json with the owner's WebGL port running at localhost:5173 (see README.md). D-158.
 // Usage: node render_scenes.js <out dir> <scenes.json> [palettes.json]
-// Each scene: {name, seed?, query?, steps: [JS run in the page with s = window.__scp, or a wait in ms]}.
+// Each scene: {name, seed?, query?, scale?, steps: [JS run in the page with s = window.__scp, or a wait in ms]}.
 // palettes.json (made by palettes.py) holds the mental.b3d bone palettes of the Blitz-exact pose evaluator of this repository
 // (tests/skin_pose.py) for the frames the scenes use; the page's own rig is replaced by them at run time (the web port's rig gives
 // different poses), so a scene's step only sets e.frame and switches the game's animation off.
@@ -10,7 +10,7 @@ const {chromium}=require('playwright');const fs=require('fs');
  const palettes=process.argv[4]?JSON.parse(fs.readFileSync(process.argv[4])):null;
  const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
  for(const sc of scenes){
-  const p=await b.newPage({viewport:{width:960,height:544}});
+  const p=await b.newPage({viewport:{width:960,height:544},deviceScaleFactor:sc.scale??1});  // scale 2: a 1920x1088 render
   // The web port draws the scene into a 16-bit depth renderbuffer with a 0.001 near plane: wall-mounted signs z-fight at a metre.
   // For these renders only, the depth buffer is made 24-bit (WebGL 2); nothing else is changed.
   await p.addInitScript(()=>{const P=WebGL2RenderingContext.prototype,own=P.renderbufferStorage;

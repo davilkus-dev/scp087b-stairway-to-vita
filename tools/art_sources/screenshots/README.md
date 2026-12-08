@@ -26,3 +26,7 @@ with the pre-installed Playwright.
 
 Derived files: `python3 tools/make_screenshots.py` (LiveArea `screenshot_0..4.png`, 280x158), `python3 tools/make_icon.py`
 (`icon0.png`). Nothing in this folder is packaged.
+
+The main menu background (D-159) uses the same script: `tools/art_sources/menu/scenes.json` (one scene with `"scale": 2`, a
+1920x1088 render) -> `tools/art_sources/menu/menu_background.png`, converted into menu.pak by the asset pipeline
+(`tools/assets/port_images.py`).
