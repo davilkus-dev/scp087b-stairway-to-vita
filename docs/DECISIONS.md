@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-159, Proposed; none Open)
+## Index (all Accepted; none Proposed or Open)
 
 | ID | Decision |
 |---|---|
@@ -78,7 +78,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 | [D-157](#d-157-the-memory-budget-the-mem-log-the-spill-check-and-the-right-sized-vitagl-pools-m7-step-73) | The memory budget: the MEM: log, the spill check and the right-sized vitaGL pools (M7 step 7.3) |
 | [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) |
-| [D-159](#d-159-the-main-menu-background-and-music-a-render-of-the-hallway-a-flashlight-flicker-and-a-streamed-track-m7) | The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7) — **Proposed** |
+| [D-159](#d-159-the-main-menu-background-and-music-a-render-of-the-hallway-a-flashlight-flicker-and-a-streamed-track-m7) | The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7) |
 
 ## Accepted
 
@@ -1350,10 +1350,8 @@ free where the player would not notice). Nothing here touches the game's code or
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
 
-## Proposed
-
 ### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
-**Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
+**Accepted by the owner on 2026-12-08** after the Vita checks of PR 75 (background, flicker, the cut track looping with the engine crossfade in the menu and the ending-2 credits). **Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
 music in 7.5" lifted for this; the music file supplied by the owner, re-encoded by the maintainer: `assets/music/README.md`). Applies D-148, D-150, D-151, D-154 (menu set at boot), D-158
 (the render recipe), D-101 (no new shader), D-126 (presentation, not logic), plan 14. Built (`./build.sh`), host-tested; NOT run on a Vita.
 1. **The picture.** A straight floor-13 hallway going into darkness, camera centred (yaw along the corridor, pitch 0: the horizon in the
@@ -1430,6 +1428,10 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
     blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
     the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
     (send `boot.log`, `platform.log`).
+
+## Proposed
+
+None at the moment (2026-12-08).
 
 ## Open — owner decides
 
