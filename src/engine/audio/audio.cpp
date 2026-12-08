@@ -1,5 +1,8 @@
 #include "engine/audio/audio.h"
 
+#include "platform/runtime.h"
+
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -246,6 +249,7 @@ void Engine::WorkerMain() {
     while (!stop_.load(std::memory_order_acquire)) {
         MaintainPin();
         MaintainPause();
+        MaintainMusic();
         if (queue_.HasPublished()) {
             Drain();
         }
@@ -260,6 +264,12 @@ void Engine::WorkerMain() {
         if (channels_[slot].active) {
             mixer_.Stop(channels_[slot].voice);
             channels_[slot].active = false;
+        }
+    }
+    for (MusicVoice &m : music_) {
+        if (m.voice != 0) {
+            mixer_.Stop(m.voice);
+            m = MusicVoice{};
         }
     }
 }
@@ -287,6 +297,11 @@ void Engine::MaintainPause() {
         for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
             if (channels_[slot].active) {
                 mixer_.SetPause(channels_[slot].voice, want);
+            }
+        }
+        for (const MusicVoice &m : music_) {
+            if (m.voice != 0) {
+                mixer_.SetPause(m.voice, want);
             }
         }
         paused_ = want;
@@ -424,6 +439,97 @@ void Engine::Play(const Command &c) {
 }
 
 // The Music or Effects volume of the player's settings (0..1), the same for every sound of the group.
+bool Engine::LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log) {
+    // The same entry twice, each played once per pass (not looped by SoLoud): MaintainMusic does the loop, with a crossfade.
+    const bool ok = mixer_.MusicLoad(0, packPath, packId, entryName, /*loop*/ false, log) &&
+                    mixer_.MusicLoad(1, packPath, packId, entryName, /*loop*/ false, log);
+    musicLengthS_ = mixer_.MusicLength(0);
+    return ok;
+}
+
+// M7 (D-159): the control thread's side of the music. Runs every loop (4 ms). The fades are ours, in steps of the loop's real
+// elapsed time (not SoLoud's fader), so the Music volume can change during them; they do not advance while the system has the app
+// paused (the voices' stream time does not either).
+void Engine::MaintainMusic() {
+    if (!mixer_.MusicLoaded(0) || !mixer_.MusicLoaded(1)) {
+        return;
+    }
+    const std::uint64_t now = platform::MonotonicMicros();
+    const std::uint64_t elapsed = musicLastUs_ == 0 || paused_ ? 0 : now - musicLastUs_;
+    musicLastUs_ = now;
+    const bool want = static_cast<MusicMode>(musicMode_.load(std::memory_order_acquire)) != MusicMode::Off;
+    for (int i = 0; i < kMusicSlots; ++i) { // a pass that has played to its end
+        if (music_[i].voice != 0 && !mixer_.IsPlaying(music_[i].voice)) {
+            music_[i] = MusicVoice{};
+            if (musicActive_ == i) {
+                musicActive_ = -1;
+            }
+        }
+    }
+    auto start = [&](int slot) {
+        MusicVoice &m = music_[slot];
+        m = MusicVoice{};
+        m.voice = mixer_.MusicPlay(slot, 0.0f, paused_);
+        m.applied = 0.0f;
+        if (m.voice == 0) {
+            playFailed_.fetch_add(1, std::memory_order_relaxed);
+            return false;
+        }
+        musicActive_ = slot;
+        return true;
+    };
+    if (want) {
+        if (musicActive_ < 0) { // from silence (or the pass ended without a successor): a new pass, faded in
+            const int slot = music_[0].voice == 0 ? 0 : 1;
+            if (music_[slot].voice == 0) {
+                start(slot);
+            }
+        } else if (musicLengthS_ > 0.0) { // near the end of the pass: the next one starts on the other voice
+            const int other = 1 - musicActive_;
+            const double left = musicLengthS_ - mixer_.VoiceTime(music_[musicActive_].voice);
+            if (music_[other].voice == 0 && left * 1.0e6 <= static_cast<double>(kLoopOverlapUs)) {
+                const int ending = musicActive_;
+                if (start(other)) {
+                    music_[ending].outgoing = true;
+                    musicLoops_.fetch_add(1, std::memory_order_relaxed);
+                }
+            }
+        }
+    }
+    bool any = false;
+    for (int i = 0; i < kMusicSlots; ++i) {
+        MusicVoice &m = music_[i];
+        if (m.voice == 0) {
+            continue;
+        }
+        float step;
+        if (!want) {
+            step = -static_cast<float>(elapsed) / static_cast<float>(kMusicFadeUs);
+        } else if (m.outgoing) {
+            step = -static_cast<float>(elapsed) / static_cast<float>(kLoopOverlapUs);
+        } else {
+            const bool looped = music_[1 - i].outgoing; // a loop's new pass fades in faster than a start from silence
+            step = static_cast<float>(elapsed) / static_cast<float>(looped ? kLoopFadeInUs : kMusicFadeUs);
+        }
+        m.level = std::min(1.0f, std::max(0.0f, m.level + step));
+        if (m.level <= 0.0f && (m.outgoing || !want)) {
+            mixer_.Stop(m.voice);
+            if (musicActive_ == i) {
+                musicActive_ = -1;
+            }
+            m = MusicVoice{};
+            continue;
+        }
+        any = true;
+        const float volume = m.level * GroupGain(SoundGroup::Music);
+        if (std::fabs(volume - m.applied) > kGainEpsilon) {
+            mixer_.SetGains(m.voice, volume, 1.0f, 1.0f);
+            m.applied = volume;
+        }
+    }
+    musicSilent_.store(!any, std::memory_order_release);
+}
+
 float Engine::GroupGain(SoundGroup group) const {
     const float gain = groupVolume_[static_cast<unsigned>(group)].load(std::memory_order_acquire);
     return gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);

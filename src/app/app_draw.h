@@ -10,6 +10,7 @@
 // draws before it exists and presents by itself); the picture, the font and the texts are the ones the run's overlay
 // already uses.
 
+#include "app/menu_flicker.h"
 #include "core/string_table.h"
 #include "engine/render/resource_set.h"
 #include "platform/log.h"
@@ -27,7 +28,17 @@ class AppDraw {
     // Render thread, inside the overlay hook (the display is black already: the empty scene).
     void DrawLoading(float fraction, bool russian) const;
 
+    // M7 (D-159): the main menu's background, gfx/menu_background.png.img of the MENU set (menu.pak, loaded at boot), a render of
+    // the game's hallway. Main thread, after the menu set is loaded: finds it in `menu` (which outlives this object). False if it is
+    // missing (a broken package: the menu set always has it).
+    bool InitMenuBackground(const render::ResourceSet &menu, platform::Log &log);
+    // Render thread, inside the overlay hook, BEFORE the menu's DrawList: the picture over the whole screen, multiplied by the
+    // flashlight flicker's brightness at `nowMicros` (menu_flicker.h). Not const: the flicker advances.
+    void DrawMenuBackground(std::uint64_t nowMicros);
+
   private:
+    const render::Texture *menuBackground_ = nullptr; // owned by the menu set
+    MenuFlicker flicker_;
     render::Texture logo_; // gfx/scp.jpg.img, 640 x 480, the one shared logo (D-140)
     render::Font hud_;     // gfx/courier.ttf.f18
     const core::StringTable *strings_[2] = {nullptr, nullptr};

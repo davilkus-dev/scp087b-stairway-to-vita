@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import fonts, mesh, paths, port_images, sounds, uses
+from . import fonts, mesh, paths, port_images, port_streams, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -119,6 +119,9 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
     # belong to the menu set; `original` is the source file (a path in this repository).
     for key, spec in sorted(port_images.PORT_IMAGES.items()):
         items.append(Item('menu', key, port_images.ROOT / spec.source, spec.source, False))
+    # M7 (D-159): streamed sounds of the port (the main menu's music): raw entries of the menu set, read by the engine while they play.
+    for key, spec in sorted(port_streams.PORT_STREAMS.items()):
+        items.append(Item('menu', key, port_streams.ROOT / spec.source, spec.source, False))
     # Overlay files whose English counterpart is not shipped are not shipped either.
     overlay_unused = sorted(r for r, _ in overlay_files.values())
     items.sort(key=lambda it: (paths.PACK_ORDER[it.pack], it.path))

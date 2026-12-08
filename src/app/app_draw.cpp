@@ -1,6 +1,7 @@
 #include "app/app_draw.h"
 
 #include "engine/render/draw2d.h"
+#include "engine/render/painter.h"
 
 namespace app {
 namespace {
@@ -14,6 +15,10 @@ constexpr int kBarGrey = 160;
 constexpr const char *kLogoName = "gfx/scp.jpg.img";
 constexpr const char *kFontName = "gfx/courier.ttf.f18";
 constexpr const char *kLabelKey = "loading.creating";
+constexpr const char *kMenuBackgroundName = "gfx/menu_background.png.img";
+// The picture at full brightness is the game's own light (Brightness 80, fog 1-2.8): dark enough for the white menu text, so it is
+// not darkened further; the flicker only ever takes light away (MenuFlicker::kMinimum).
+constexpr float kMenuBackgroundLevel = 1.0f;
 
 } // namespace
 
@@ -38,6 +43,29 @@ bool AppDraw::Init(const core::StringTable &english, const core::StringTable &ru
         return false;
     }
     return true;
+}
+
+bool AppDraw::InitMenuBackground(const render::ResourceSet &menu, platform::Log &log) {
+    menuBackground_ = menu.FindTexture(kMenuBackgroundName);
+    if (menuBackground_ == nullptr || !menuBackground_->Valid()) {
+        menuBackground_ = nullptr;
+        log.Write("APP: FAIL the menu set has no %s\n", kMenuBackgroundName);
+        log.Flush();
+        return false;
+    }
+    log.Write("APP: menu background %s %ux%u (D-159)\n", kMenuBackgroundName, static_cast<unsigned>(menuBackground_->width),
+              static_cast<unsigned>(menuBackground_->height));
+    return true;
+}
+
+void AppDraw::DrawMenuBackground(std::uint64_t nowMicros) {
+    if (menuBackground_ == nullptr) {
+        return;
+    }
+    const float b = kMenuBackgroundLevel * flicker_.Sample(nowMicros);
+    painter::Begin2d();
+    painter::DrawImage(*menuBackground_, 0.0f, 0.0f, static_cast<float>(painter::kScreenWidth),
+                       static_cast<float>(painter::kScreenHeight), painter::Color{b, b, b, 1.0f});
 }
 
 void AppDraw::DrawLoading(float fraction, bool russian) const {

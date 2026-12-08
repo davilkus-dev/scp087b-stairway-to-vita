@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-158, Proposed; none Open)
+## Index (all Accepted except D-159, Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -77,7 +77,8 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-155](#d-155-temporary-clock-and-msaa-benchmark-m7-steps-71-72-used-once-removed) | Temporary clock and MSAA benchmark (M7 steps 7.1 + 7.2; used once, removed) |
 | [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 | [D-157](#d-157-the-memory-budget-the-mem-log-the-spill-check-and-the-right-sized-vitagl-pools-m7-step-73) | The memory budget: the MEM: log, the spill check and the right-sized vitaGL pools (M7 step 7.3) |
-| [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) — **Proposed** |
+| [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) |
+| [D-159](#d-159-the-main-menu-background-and-music-a-render-of-the-hallway-a-flashlight-flicker-and-a-streamed-track-m7) | The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7) — **Proposed** |
 
 ## Accepted
 
@@ -1302,11 +1303,9 @@ To measure again, the code is in PR 68's branch history (commits 0e02c4f and 473
 5. **Not changed:** clocks (D-108), the MSAA choices, gameplay, assets, the vitaGL build flags and source (the circular pool stays 32 MiB; making it smaller needs a vitaGL build option or an internal symbol and a measured per-frame peak, which `HAVE_DEBUG_INTERFACE` would give: a later step if the owner wants the RAM), `vglUseExtraMem`, step 7.5. The 62-floor render-test scene is no longer built at the first Play since 7.1 (D-153 item 11): `docs/TODO.md` updated.
 6. **To measure on the Vita (owner):** the `MEM:` lines of one session (boot, menu, first Play, 30 s lines, both endings through the debug menu, the return to the menu, a language switch and Play, the debug scenes on and off), `MEM: SUMMARY (quit)`, no `SPILL:` line other than `SPILL: the check is on`, `BOOT: vglInit took`, `GAMESET: vitaGL's physically contiguous pool provided`, `SCENE: target check`. Pass: no `SPILL:` failure, the CDRAM pool's lowest free above 8 MiB, the RAM pool's above 6 MiB, the game plays as before, `vglInit` faster than 2.3 s. If the owner also builds `./build.sh --debug` (slower, no optimisation) the same run must not stop with `SPILL: FATAL`.
 
-## Proposed
-
 ### D-158 Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5)
-**Proposed by the M7 step 7.5 worker (2026-12-08); owner's request of 2026-12-08.** Applies D-112, D-105, D-148..D-154, D-126 (assets
-free where the player would not notice). Nothing here touches the game's code or logic. Not run on a Vita yet.
+**Accepted by the owner on 2026-12-08 after the Vita checks (PR 71, PR 72); proposed by the M7 step 7.5 worker** (owner's request of 2026-12-08). Applies D-112, D-105, D-148..D-154, D-126 (assets
+free where the player would not notice). Nothing here touches the game's code or logic.
 1. **Screenshots: renders of this game, not captures of the Vita build; five, chosen with the owner (2026-12-08).** Made with the
    owner's WebGL port of the game (`DavilkusGames/scp087-web`, a local clone outside this repository, its own `window.__scp` debug
    object, headless Chromium; no file of the web port changed, nothing pushed). `tools/art_sources/screenshots/render_scenes.js` +
@@ -1350,6 +1349,87 @@ free where the player would not notice). Nothing here touches the game's code or
    area-averaged to 280x158 (the gate size of the previous file and of the pretty_livearea sample), 8-bit palette, 27 KB, made by
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
+
+## Proposed
+
+### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
+**Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
+music in 7.5" lifted for this; the music file supplied by the owner, re-encoded by the maintainer: `assets/music/README.md`). Applies D-148, D-150, D-151, D-154 (menu set at boot), D-158
+(the render recipe), D-101 (no new shader), D-126 (presentation, not logic), plan 14. Built (`./build.sh`), host-tested; NOT run on a Vita.
+1. **The picture.** A straight floor-13 hallway going into darkness, camera centred (yaw along the corridor, pitch 0: the horizon in the
+   middle), no monsters, the game's own textures, fog (1-2.8) and light (Brightness 80, the default), rendered with the owner's WebGL
+   port at 1920x1088 (the D-158 recipe, `render_scenes.js` with `scale` 2; `tools/art_sources/menu/scenes.json` +
+   `menu_background.png`). No pose or depth correction was needed (nothing in shot is skinned or wall-mounted).
+2. **The entry.** `gfx/menu_background.png.img` in **menu.pak**: a port image (`tools/assets/port_images.py`, beside the credits
+   card's emblem), PNG source read with Pillow, area-averaged to 960x544 with the converter's own shrink, opaque DXT1, no mips,
+   **261,120 bytes** of data (+ header). menu.pak: 4 entries, about 0.32 MiB -> **5 entries, 0.57 MiB** (`./build.sh` output:
+   dxt1=2, font=2, pcm=1). Estimated extra boot read: about 22 ms at D-134's 11.8 MB/s, plus one GPU upload (estimate; the
+   owner's `boot.log` has the `RESOURCES:` / `LOADER:` lines of the menu set to compare). The emblem's entry is unchanged byte for byte
+   (its source size is still the SVG's 512x512 width/height).
+3. **Where it shows.** `AppFlow::DrawLayer` (render thread) draws it over the whole screen first whenever the app is in `MainMenu`:
+   the main menu and every screen opened from it (section selector, settings, credits, manual, the debug menu when opened there),
+   then the menu's DrawList on top. Never in Loading, Run, Pause (the world is behind the pause menu) or the debug menu over a run.
+   The screens' own translucent panels (settings, controls: black alpha 170) stay and keep their text readable. Found in the menu
+   set by `AppDraw::InitMenuBackground`; a package without it stops at boot with one `APP: FAIL` line (D-015: no fallback).
+4. **The flicker** (`src/app/menu_flicker.{h,cpp}`, plain C++): steady most of the time; every 1.2-5 s a quick dip (65 %: 50-110 ms
+   at 78-90 %), a double dip (25 %) or a longer dim (10 %: 350-900 ms at 72-82 %, faded in 80 ms / out 150 ms, +-3 % jitter). Never
+   below 70 %. Time-based on the render thread (`platform::MonotonicMicros` per drawn frame), the same at 60 and 30 fps; a gap over 1 s
+   (pause) restarts the schedule. xorshift32, no allocation. Applied as the 2D program's tint on the picture only (`painter::DrawImage`,
+   no new shader); the text is drawn afterwards with its own colours and never flickers. `tests/test_menu_background.py` builds it for
+   the host: 10 minutes at 60 and at 30 fps, never below 0.70, steady > 85 % of the time, 100-750 events.
+5. **Not darkened further:** the render at the game's default light is already dark around the centre where the menu text sits;
+   `kMenuBackgroundLevel` (app_draw.cpp) is the one knob if the owner wants it darker.
+6. **The music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)", CC BY-SA 3.0** (owner), `assets/music/
+   menu_endless_staircase.ogg` (Ogg Vorbis 44.1 kHz stereo, about 121 kbit/s; since item 9: 232.6 s, 3.6 MB). Credited in THIRD_PARTY_NOTICES,
+   the in-game Credits screen (EN/RU, `ui.credits.p.music.menu`) and the e-manual's Licences page.
+7. **Streamed, not in RAM (owner: "turn on streaming").** The game's own Ogg sounds are compressed in RAM (`WavStream::loadMem`,
+   D-141 item 2); the menu track is the first STREAMED source. The pipeline stores the file unchanged as a **raw** entry of menu.pak,
+   `music/menu_endless_staircase.ogg.stream` (`tools/assets/port_streams.py`: checked to be Vorbis at 44.1 kHz, 1-2 channels; meta0/1
+   = rate/channels): raw on purpose, because the sound loader reads every `pcm` / `ogg` entry of the packs into RAM at the first Play
+   (`kSoundTypes`), and the menu set's boot load reads graphics only, so neither touches it. The engine (`Mixer::MusicLoad`, the one
+   SoLoud file, rule 8) gives SoLoud's WavStream a `SoLoud::File` over the entry (`PackStreamFile`: its own `assets::Pack` handle,
+   `ReadPart`, a 64 KiB read-ahead buffer made once at boot): stb_vorbis's small reads come from the buffer, a miss reads the next
+   64 KiB (about 4 s of music) on SoLoud's mixer thread. A failed read reopens the pack once (a handle across the system's sleep),
+   then ends the voice. RAM: 64 KiB per open stream + the decoder instead of the whole file. menu.pak: 6 entries, 4.47 MiB on the card at first (since item 9: 6 entries, 4.0 MiB); the boot reads
+   only its TOC and the music's first 64 KiB (the Vorbis headers, `MusicLoad`). **Risk to watch on the Vita:** a 64 KiB `sceIoRead`
+   on the mixer thread every 4 s (estimated 5-10 ms against a 23 ms buffer): the `AUDIO:` page's late mixer gaps and the music
+   stats (`MenuMusicStats`: reads, errors, reopens, longest read) show it; if it crackles, the reads move to the control thread
+   (double buffer). **The game's music** (20.7 MiB of Ogg in RAM, D-141) could move to the same streaming later and save that RAM;
+   not done here (one change at a time; the game's sounds keep their tested path).
+8. **Behaviour.** The app flow sets `Engine::SetMusic(mode)` every tick: **Menu** in the main menu (not while Play is leaving),
+   **Credits** during the ending-2 credits, **Off** otherwise. The audio control thread follows it: from silence it starts a pass
+   from the track's start and fades it in over 1 s; Off fades every voice out over 1 s and stops; Menu <-> Credits while playing
+   changes nothing (no restart, no gap). The fades are the control thread's own (4 ms steps of real time, paused with the system);
+   volume = fade x the Music group's gain (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every
+   screen of it (and the debug menu opened there); **Play** keeps the menu on screen, taking no input, until the music is silent
+   (at most 1.25 s), then the loading screen; never in the loading screen, intro, run, pause or death; it starts again from the
+   track's start when the app returns to the main menu. The system's pause pauses it like every voice. *Owner's Vita check of
+   PR 75 (2026-12-08): everything worked, boot.log clean.*
+9. **ONE track, cut where the music begins (owner, 2026-12-08).** The maintainer's 270.6 s file began with ~38 s of quiet hum
+   (measured, EBU R128: short-term about -25 LUFS from 0 to 38 s; it rises at 38.5 s, -19.6 LUFS momentary, -20 at 40 s, -16 at
+   46 s, about -13 LUFS from 56 s on). `assets/music/menu_endless_staircase.ogg` IS now the cut: the Vorbis packets from 38.0 s
+   copied by ffmpeg (`-c:a copy`, no re-encoding, the same audio bits; granule positions rebased so the decoder trims to the exact
+   sample; `-fflags +bitexact`), 232.6 s, 10,257,660 samples; command and source in `assets/music/README.md`. Not a run-time seek:
+   SoLoud 111's WavStream has no Ogg seek (its generic seek decodes everything before the point under the mixer's lock). The
+   pipeline packs it unchanged (one raw stream entry) after checking its last granule position (what stb_vorbis and so SoLoud
+   play) against what it decodes to (it must not ask for samples the file does not hold: SoLoud 111 ends a streamed Ogg only after
+   that many). menu.pak: 6 entries, 4.0 MiB. Every pass, in the menu and in the credits, starts at the track's own start.
+10. **The loop, smoothed by a crossfade in the engine** (no second file, no re-encoding, no seek). The file ends in a 1 s fade to
+    silence and starts loud, so a plain loop would jump. The track is opened TWICE (two mixer slots on the same entry, each with
+    its own file handle and 64 KiB read-ahead: 128 KiB of RAM), each pass is played ONCE (not looped by SoLoud): when the playing
+    pass has **1.5 s** left (`kLoopOverlapUs`; `Soloud::getStreamTime` against `WavStream::getLength`), the next pass starts on the
+    other voice from the track's start and fades in over **0.75 s** (`kLoopFadeInUs`), while the ending pass fades out over those
+    1.5 s (under its own 1 s fade-out) and stops. Starting a voice opens its decoder on the control thread before it is mixed
+    (`MusicPlay`, its time logged). For 1.5 s two streams decode at once (estimated: twice the decoding of one stream, and one more
+    64 KiB read at the start of the new pass). The number of crossfaded loops is logged (`APP: music stream ...` when Play is
+    pressed).
+11. **Ending-2 credits** (`DEVIATION(D-159)`, presentation only): the original's credits (game.bb:4294-4357) have no music of their
+    own; the port plays the same track from its start (fade-in 1 s), looping as above, until the credits end; the main menu then
+    takes the same voices over without a restart or gap. The credits' own sounds and logic are untouched.
+12. **To check on the Vita (owner):** the menu music starts with the music (no long hum) and fades in; at each loop point the end
+    blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
+    the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
+    (send `boot.log`, `platform.log`).
 
 ## Open — owner decides
 

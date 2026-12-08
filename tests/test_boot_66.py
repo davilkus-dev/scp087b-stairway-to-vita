@@ -70,7 +70,7 @@ class TestEmblem(unittest.TestCase):
 
 class TestPlan(unittest.TestCase):
     def test_the_emblem_is_a_menu_pack_item(self):
-        self.assertEqual(list(port_images.PORT_IMAGES), ['gfx/scp_emblem.png'])
+        self.assertEqual(list(port_images.PORT_IMAGES), ['gfx/scp_emblem.png', 'gfx/menu_background.png'])
         spec = port_images.PORT_IMAGES['gfx/scp_emblem.png']
         self.assertEqual(spec.source, 'tools/art_sources/scp_foundation_emblem.svg')
         self.assertTrue((port_images.ROOT / spec.source).is_file())

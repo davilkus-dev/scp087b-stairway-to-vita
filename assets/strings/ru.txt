@@ -108,6 +108,7 @@ ui.credits.h.port = Этот порт
 ui.credits.p.port1 = Порт на PS Vita: Davilkus Games
 ui.credits.p.port2 = Неофициальный некоммерческий фанатский проект.
 ui.credits.h.music = Музыка
+ui.credits.p.music.menu = Главное меню: Glenn Leroi, «SCP-087-B song (Endless Staircase) (extended version)» (youtube.com/@GlennLeroi). Лицензия Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
 ui.credits.p.music = Kevin MacLeod (incompetech.com): «Gathering Darkness» и «Ice Demon», а также их обработки. Лицензия Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
 ui.credits.h.licences = Лицензии
 ui.credits.p.lic.port = Этот порт: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games. Исходный код: github.com/davilkus-dev/scp087b-stairway-to-vita

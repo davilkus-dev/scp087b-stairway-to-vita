@@ -1,0 +1,10 @@
+[
+ {
+  "name": "menu_background",
+  "scale": 2,
+  "steps": [
+   "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=80;s.atmosphere.ambient=80;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[7.6,-25.28,-0.5];window.YP=[90,0];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
+   3500
+  ]
+ }
+]
