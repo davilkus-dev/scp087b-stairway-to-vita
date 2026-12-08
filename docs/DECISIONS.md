@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-157, Proposed; none Open)
+## Index (all Accepted except D-157 and D-158, Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -77,6 +77,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-155](#d-155-temporary-clock-and-msaa-benchmark-m7-steps-71-72-used-once-removed) | Temporary clock and MSAA benchmark (M7 steps 7.1 + 7.2; used once, removed) |
 | [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 | [D-157](#d-157-the-memory-budget-the-mem-log-the-spill-check-and-the-right-sized-vitagl-pools-m7-step-73) | The memory budget: the MEM: log, the spill check and the right-sized vitaGL pools (M7 step 7.3, **Proposed**) |
+| [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) — **Proposed** |
 
 ## Accepted
 
@@ -203,7 +204,7 @@ first vitaGL build.
     frame5: "PS Vita port: Davilkus Games"; frame6: "Based on SCP-087 from the SCP Wiki · CC
     BY-SA 3.0 / Unofficial fan project", tap opens the SCP-087 article;
   - frame7: `screenshot_0..2.png` at gate size (280×158), centred to align with the gate, cycling
-    every 5 s (`multi="o"`, `autoflip="5"`); placeholders until real captures. Vita3K reads
+    every 5 s (`multi="o"`, `autoflip="5"`); five renders of the game since M7 step 7.5 (D-158). Vita3K reads
     `autoflip` as seconds; confirm on the console.
   Lines hand-broken for 480×68. Text `margin-left="24"`, logo indented 24 px too (`LEFT_MARGIN` in
   `tools/make_art.py`): one shared left edge, off the frame edge.
@@ -1298,6 +1299,45 @@ To measure again, the code is in PR 68's branch history (commits 0e02c4f and 473
 4. **The 4x scene target: 32,772 KiB measured against 14,280 KiB estimated, explained.** The estimate was right: colour texture 960 x 544 x 4 B = 2,040 KiB; vitaGL's depth buffer for a framebuffer object is `DF32M` = 4 B per sample (`gxm.c` `init_depth_stencil_buffer`, made at the first scene drawn on the framebuffer; the stencil plane only if the framebuffer wants one, ours does not), 960 x 544 x 4 samples x 4 B = 8,160 KiB; the blur history (1x) 2,040 + 2,040 KiB; the sizes are multiples of the 32 x 32 tile, so there is no padding: 2,040 + 8,160 + 4,080 = **14,280 KiB**. The **measuring window was wrong**: `SceneRenderer::BeginTargetCheck("start")` took its "before" snapshot when the renderer is initialised at boot and `FinishTargetCheck` logged the difference after the first SCENE frame, which is after the first Play; the whole game set (textures, meshes, about 18 MiB) was loaded in between and counted. Also, the one line after the first frame (vram 60,788 -> 52,115 KiB free = 8,673 KiB) is the depth buffer plus about 0.5 MiB of other use in that frame (inferred), consistent with 8,160 KiB. **Fix (measurement only; the allocation is not wasteful: nothing to change):** the check now cuts the window in three and logs each against its estimate: creation (colour texture), the first scene frame (the depth buffer, plus the blur history's depth), and what other loads made in between (not the target). The 4x MSAA cost therefore stands at the estimated 8,160 KiB depth + the unchanged 2,040 KiB colour; the 1x depth is 2,040 KiB, so Battery saver's target is 6,120 KiB smaller (estimated).
 5. **Not changed:** clocks (D-108), the MSAA choices, gameplay, assets, the vitaGL build flags and source (the circular pool stays 32 MiB; making it smaller needs a vitaGL build option or an internal symbol and a measured per-frame peak, which `HAVE_DEBUG_INTERFACE` would give: a later step if the owner wants the RAM), `vglUseExtraMem`, step 7.5. The 62-floor render-test scene is no longer built at the first Play since 7.1 (D-153 item 11): `docs/TODO.md` updated.
 6. **To measure on the Vita (owner):** the `MEM:` lines of one session (boot, menu, first Play, 30 s lines, both endings through the debug menu, the return to the menu, a language switch and Play, the debug scenes on and off), `MEM: SUMMARY (quit)`, no `SPILL:` line other than `SPILL: the check is on`, `BOOT: vglInit took`, `GAMESET: vitaGL's physically contiguous pool provided`, `SCENE: target check`. Pass: no `SPILL:` failure, the CDRAM pool's lowest free above 8 MiB, the RAM pool's above 6 MiB, the game plays as before, `vglInit` faster than 2.3 s. If the owner also builds `./build.sh --debug` (slower, no optimisation) the same run must not stop with `SPILL: FATAL`.
+
+### D-158 Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5)
+**Proposed by the M7 step 7.5 worker (2026-12-08); owner's request of 2026-12-08.** Applies D-112, D-105, D-148..D-154, D-126 (assets
+free where the player would not notice). Nothing here touches the game's code or logic. Not run on a Vita yet.
+1. **Screenshots: renders of this game, not captures of the Vita build; five, chosen with the owner (2026-12-08).** Made with the
+   owner's WebGL port of the game (`DavilkusGames/scp087-web`, a local clone outside this repository, its own `window.__scp` debug
+   object, headless Chromium; no file of the web port changed, nothing pushed). `tools/art_sources/screenshots/render_scenes.js` +
+   `scenes.json` hold every camera, monster and light value; `README.md` there says how to rerun them. Upper-sector run, seed 42,
+   fog 1 to 2.8 (the game's after the start), ambient 110 (the Brightness setting raised from the default so a 280x158 thumbnail
+   still shows something; inside the game's own range). Two render-only corrections of the web port, applied at run time:
+   (a) **monster poses**: the web port's rig gives different poses from the original (owner: "poses are broken"); the bone
+   palettes come from this repository's Blitz-exact evaluator (`tests/skin_pose.py`, the rules D-140 verified on the console),
+   mapped onto the web port's GLB (all 16,236 corners map to the b3d triangles, its 20 joints one-to-one to b3d bones; a test vertex
+   matches to the last digit) by `tools/art_sources/screenshots/palettes.py`; the game's animation is switched off and each monster's
+   frame set; (b) **depth**: the web port's 16-bit depth buffer with a 0.001 near plane makes the floor signs z-fight; the renders
+   use a 24-bit one. Shots (`shot_<n>_*.png`, 960x544, kept for later store use):
+   0 `entrance` the SCP door of the start room, empty; 1 `descent` floor 13, looking down the stairs at the corridor's end, a
+   **mental** far below in the dark looking up (idle frame 250); 2 `floor13` the floor-13 sign on the brick wall, empty;
+   3 `scp173` **SCP-173** point-blank reaching for the camera, low camera looking up (close-range frame 40); 4 `wanderer` the
+   **cloth wanderer** mid-distance in profile, mid-stride (walk frame 10). `tools/make_screenshots.py` crops each to a 280:158 window
+   around its subject, area-averages it to 280x158 (the gate size, D-112) and stores an 8-bit palette PNG. `template.xml` frame7
+   cycles five liveitems (was three); `CMakeLists.txt` lists `screenshot_3.png` and `screenshot_4.png` in the packaged `sce_sys` files.
+2. **LiveArea black boxes.** The two logo rows (frames 1-2) were opaque 480x68 pictures on the background's flat colour; when the
+   page bounces, the frames scale apart from the background and the opaque boxes show. The logos are now transparent outside the
+   letters: an 8-bit palette PNG whose `tRNS` chunk gives each palette entry its own alpha (anti-aliased edges kept), the way the
+   `pretty_livearea` sample's logos carry transparency. The text rows (frames 4-6) have no background element in `template.xml`
+   (only text with the system's shadow), so nothing there to change; `content-rev` 5 -> 6. `bg.png`, `startup.png` and the layout
+   are unchanged. `tools/make_art.py` now regenerates only the logo rows by default (`python3 tools/make_art.py [part ...]`).
+   **To confirm on the Vita:** no black box at the bounce; if the text rows still show one, that is the system's own text frame.
+3. **Icon.** `tools/make_icon.py`: the brick hallway render (`tools/art_sources/screenshots/icon_hallway.png`), centre-cropped
+   square, area-averaged to 128x128, darkened to 0.8, with the owner's SCP Foundation emblem SVG drawn white 78 px wide in the
+   middle (owner: smaller, so it fits the round bubble) by `tools/assets/port_images.render_svg` (the boot card's renderer); 8-bit palette PNG, 12 KB (`--check` verifies size,
+   mode and file size). Approved by the owner (2026-12-08). Emblem licence: CC BY-SA 3.0, recorded in THIRD_PARTY_NOTICES (second use of the emblem).
+4. **Manual** (`tools/manual/*.txt`, 12 pages EN and RU): controls (D-105, the system's enter button, the intro skip: hold 1 s or
+   press three times, menu navigation and optional touch), a main-menu page (the section selector and its "???" sections, Settings,
+   Credits, Manual, Multiplayer not available), a settings page (every row), a pause-and-saves page (pause menu, what the saved data
+   keeps; the debug combination of D-153 as a short note), and the licences split over two pages (the Liberation Mono font added).
+5. **Update history:** the single `app_ver="00.01"` entry (EN and RU) now describes this build instead of the first black-screen build;
+   `APP_VER` stays 00.01 (no version change without the maintainer). The next released version gets its own entry.
 
 ## Open — owner decides
 

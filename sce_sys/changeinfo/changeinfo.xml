@@ -2,10 +2,11 @@
 <changeinfo>
   <changes app_ver="00.01">
     <![CDATA[
-    <li>First development build: starts to a black screen.</li>
-    <li>LiveArea with credits in English and Russian.</li>
-    <li>Manual with health information, controls, credits and licences.</li>
-    <li>Update history.</li>
+    <li>The whole game: the endless stairwell, every event and monster, both areas and both endings, as in SCP-087-B Extended Edition v4.1.</li>
+    <li>Main menu with a section selector (sections open as you reach them), settings, pause menu, credits and the intro skip.</li>
+    <li>Settings: brightness, display gamma, Performance or Battery saver mode, look sensitivity and inversion, volumes, language (English or Russian).</li>
+    <li>Settings, unlocked sections and endings seen are kept in the system's saved data.</li>
+    <li>New home-screen icon, LiveArea screenshots from the game, LiveArea without black boxes, and an updated manual.</li>
     ]]>
   </changes>
 </changeinfo>

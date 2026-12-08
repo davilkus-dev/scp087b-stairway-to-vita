@@ -39,7 +39,7 @@ the taiHEN stub library and SceShaccCgExt).
 | **Liberation Mono** (Regular and Bold) | The HUD and launcher text style, baked into bitmap atlases, and the e-manual pages. | Digitized data (c) 2010 Google Corporation with Reserved Font Arimo, Tinos and Cousine. (c) 2012 Red Hat, Inc. with Reserved Font Name Liberation. SIL Open Font License 1.1. | [tools/font_sources/liberation_mono/COPYRIGHT-and-OFL.txt](tools/font_sources/liberation_mono/COPYRIGHT-and-OFL.txt) |
 
 The name "Liberation" is a Reserved Font Name. Do not ship a modified font under that name.
-`tools/make_art.py` draws the LiveArea placeholder art with the DejaVu fonts installed on the build
+`tools/make_art.py` draws the LiveArea logo rows with the DejaVu fonts installed on the build
 host. Only the resulting images are in this repository.
 
 ## Reference material (`reference/`, not part of the game)
@@ -94,6 +94,11 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   see [licenses/CC-BY-SA-3.0.md](licenses/CC-BY-SA-3.0.md). The credits card also names "SCP Foundation, CC BY-SA 3.0".
   The system boot image `sce_sys/pic0.png` is the original's `GFX/scplogo.png`, scaled. The Davilkus Games
   intro video `assets/video/davilkus_intro.mp4` is the owner's own work, re-encoded (`tools/video/encode_intro.sh`).
+- **Home-screen icon and LiveArea screenshots (M7 step 7.5, D-158).** `sce_sys/icon0.png` puts the same white **SCP Foundation
+  emblem** (CC BY-SA 3.0, as above) on a darkened render of the game's brick hallway; a second use of the emblem, under the same
+  licence and credit. The icon's hallway and the three LiveArea screenshots (`sce_sys/livearea/contents/screenshot_0..4.png`, full
+  renders in `tools/art_sources/screenshots/`) are renders of this game's own original assets (textures and models of
+  SCP-087-B Extended Edition, CC BY-SA 3.0 as above) made with the project owner's own WebGL port of the game; no third-party art.
 
 ## Trademarks
 
