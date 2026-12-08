@@ -146,8 +146,8 @@ All identity values live in `cmake/Game.cmake`:
 
 The LiveArea screen (`sce_sys/livearea/contents/template.xml`, `a5` style) shows the logo,
 credits, a link to the SCP-087 article with the licence line, and cycling screenshots under the
-Start gate, in English or Russian depending on the console language. All pictures are 8-bit palette PNG: bg 840×500 and startup
-280×158 (placeholder art of `tools/make_art.py`), logo_en/ru_1..2 480×68 (transparent outside the letters, `tools/make_art.py`),
+Start gate, in English or Russian depending on the console language. All pictures are 8-bit palette PNG: bg 840×500 (placeholder art of `tools/make_art.py`), startup
+280×158 (the original's `scplogo.png`, `tools/make_boot_image.py`), logo_en/ru_1..2 480×68 (transparent outside the letters, `tools/make_art.py`),
 screenshot_0..4 280×158 (renders of the game, `tools/make_screenshots.py`), icon0 128×128 (hallway render + white SCP emblem,
 `tools/make_icon.py`); D-158. `sce_sys/pic0.png` (the system boot image, 960×544) is not a placeholder: it is the original's `scplogo.png` made by `tools/make_boot_image.py` (D-154).
 The app also ships an e-manual (`sce_sys/manual/`, English + Russian, from

@@ -138,19 +138,14 @@ def icon():
     return im
 
 
-def startup():
-    im = stairwell((280, 158))
-    title_block(im, 266, 92, 44, 'EXTENDED EDITION', anchor_x='r')
-    return im
-
-
-ALL = ('pic0', 'bg', 'startup', 'logos', 'screenshots')
+ALL = ('pic0', 'bg', 'logos', 'screenshots')
 
 
 if __name__ == '__main__':
     # python3 tools/make_art.py [part ...]: regenerate only the named parts (default: logos, the only part still made
     # here; the others are kept for reference). pic0.png is made by make_boot_image.py, icon0.png by make_icon.py, the
-    # screenshots come from the game (tools/art_sources/screenshots/, D-158); bg.png and startup.png are kept as shipped.
+    # screenshots come from the game (tools/art_sources/screenshots/, D-158); startup.png (the Start gate) is the original's logo,
+    # made by make_boot_image.py (D-158 follow-up); bg.png is kept as shipped.
     import sys
     parts = sys.argv[1:] or ['logos']
     unknown = sorted(set(parts) - set(ALL))
@@ -160,8 +155,6 @@ if __name__ == '__main__':
         save(pic0(), 'sce_sys/pic0.png')
     if 'bg' in parts:
         save(livearea_background(), 'sce_sys/livearea/contents/bg.png')
-    if 'startup' in parts:
-        save(startup(), 'sce_sys/livearea/contents/startup.png')
     if 'logos' in parts:
         for lang, subtitle in (('en', 'EXTENDED EDITION'), ('ru', 'РАСШИРЕННОЕ ИЗДАНИЕ')):
             top, bottom = logo_parts(subtitle)
