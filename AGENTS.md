@@ -6,7 +6,8 @@ PS Vita only; the owner's tests on the console are the acceptance test. Stack ([
 SoLoud, direct Vita APIs, offline-converted assets (DXT textures, own mesh format, baked bitmap fonts, original Ogg).
 **Stage:** M1-M6 done and passed on the Vita (boot, tick, input, pause/resume, clocks, Blitz primitives; asset pipeline;
 rendering; collisions, animation, GPU skinning, audio; the whole solo game; menus, settings, saves, debug menu, boot
-sequence, language switch). **Next: M7** (polish and tuning; plan §22, proposed steps await the owner's approval).
+sequence, language switch); M7 done (clocks and MSAA measured, memory budget, loading on its own core, store art). **Next: M8**
+(release candidate: the owner's full playthroughs, credits and licences; plan §22).
 
 This file is the single source of agent rules. `CLAUDE.md` only imports it; `docs/HANDOVER.md` holds the state and the
 maintainer's how-to, not rules.
