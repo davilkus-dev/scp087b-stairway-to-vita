@@ -142,6 +142,12 @@ settings table, §19 `deadZone` field).
   loops at `game.bb:775, 795` become states of the intro sequence.
 - No mixer CPU figure: SoLoud reports none; the page shows the mixer's callback count, longest gap and late callbacks instead.
 
+## CPU ticks under heavy load (M7 step 7.1 finding, owner fixes later, 2026-12-08)
+Measured with the temporary benchmark (D-108, D-155): with several enemies and the frame rate unlocked the 60 Hz simulation managed only
+25-55 ticks/s (18-39 ms per tick; ARM 444 about 23 % faster than 333). Normal play at 444 shows no late ticks. Find whether it is the logic
+load (the known slow `EntityVisible` of far enemies, post-port item 5) or the unlocked render competing, and check Battery saver (ARM 333)
+keeps 60 ticks/s in real play. Also: single 38-46 ms frames in about half the benchmark runs (a periodic hitch, cause unknown).
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and

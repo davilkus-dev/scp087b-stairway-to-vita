@@ -995,7 +995,9 @@ the Vita before it is merged. Steps of the same wave run in parallel; a wave sta
 
 Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.
 
-### M7 and M8 worker steps (proposed by the maintainer 2026-12-07; not approved yet)
+### M7 and M8 worker steps (proposed by the maintainer 2026-12-07)
+
+**Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 and 7.5 not started (owner: do not touch 7.5).
 
 The owner approves or changes these before any worker starts. All game-package steps are critical (Vita test before merge).
 
