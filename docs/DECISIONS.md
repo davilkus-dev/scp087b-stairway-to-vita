@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-156, Proposed; none Open)
+## Index (all Accepted; none Proposed or Open)
 
 | ID | Decision |
 |---|---|
@@ -75,7 +75,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-152](#d-152-settings-the-pause-menu-and-the-intro-skip-m6-step-65) | Settings, the pause menu and the intro skip (M6 step 6.5) |
 | [D-154](#d-154-the-boot-sequence-the-intro-video-the-boot-image-and-the-language-switch-m6-step-66) | The boot sequence, the intro video, the boot image and the language switch (M6 step 6.6) |
 | [D-155](#d-155-temporary-clock-and-msaa-benchmark-m7-steps-71-72-used-once-removed) | Temporary clock and MSAA benchmark (M7 steps 7.1 + 7.2; used once, removed) |
-| [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) — **Proposed** |
+| [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 
 ## Accepted
 
@@ -1270,12 +1270,8 @@ writing `bench.csv` / `bench.log`. The owner ran the short matrix once on the Vi
 The benchmark was **never merged into `main`**: only PR 68's commit A (debug scenes built on demand, D-153 item 11) was taken over; PR 68 is closed.
 To measure again, the code is in PR 68's branch history (commits 0e02c4f and 473e572).
 
-## Proposed
-
-None at the moment (2026-12-07).
-
 ### D-156 The loader thread: reading on its own core (M7 step 7.4)
-**Proposed by the M7 step 7.4 worker, from the owner's request of 2026-12-07 ("put file reading on a separate core, separate from the frames"). Built, not run on a Vita: every number below that is not marked "measured" is an estimate; the owner's `boot.log` decides.** Measured before (owner's `boot.log` of the first Play, 2026-12-07, with the M6 read pump): textures `read_ms=2541` (5.5 MB/s), meshes `read_ms=1071` (1.4 MB/s), fonts 259 ms, graphics 4,613 ms, sounds `read=3998` / `total=5175` ms, game set resident after 5,345 ms, frame gaps of 104-204 ms while loading. Reads ran far below the 11.8 MB/s of D-134 because they shared one thread with decoding, uploads and frames, and the two packs were read at once. Applies D-015, D-116, D-134, D-141, D-154; hard rules 6 and 8 hold.
+**Accepted by the owner on 2026-12-08** after the Vita pass (PR 67, measured on the owner's Vita Slim: textures read at 13.9 MB/s, sounds 10.2 MB/s, the loader thread 8.9 MB/s over 48.6 MiB, 345 loading frames with 2 gaps over 20 ms (the longest 126 ms: one `mental.b3d` upload), Play to the intro 6,421 ms on the first Play and 71 ms on the next). Proposed by the M7 step 7.4 worker, from the owner's request of 2026-12-07 ("put file reading on a separate core, separate from the frames"). Built, not run on a Vita: every number below that is not marked "measured" is an estimate; the owner's `boot.log` decides.** Measured before (owner's `boot.log` of the first Play, 2026-12-07, with the M6 read pump): textures `read_ms=2541` (5.5 MB/s), meshes `read_ms=1071` (1.4 MB/s), fonts 259 ms, graphics 4,613 ms, sounds `read=3998` / `total=5175` ms, game set resident after 5,345 ms, frame gaps of 104-204 ms while loading. Reads ran far below the 11.8 MB/s of D-134 because they shared one thread with decoding, uploads and frames, and the two packs were read at once. Applies D-015, D-116, D-134, D-141, D-154; hard rules 6 and 8 hold.
 1. **One loader thread, one pass.** `assets::PackLoader` (`engine/assets/pack_loader.*`) is ONE thread that does every file read of a loading phase (the menu set at boot, the game set at Play): the entries of the packs in the order of the data in each file (`AppendJobs` sorts by `dataOffset`; the packs one after the other: menu.pak's sounds, game.pak, the language pack), each in requests of at most 1 MiB (`FileReader::kRequestBytes`, D-134) through the new `Pack::ReadPart`, so a pack is one sequential pass with no seek. One stream, not two: the SD card's bandwidth is the limit (11.8 MB/s measured, D-134), and two readers on two files only made it seek. It never draws, never touches vitaGL, never waits for a frame. **The read pump is gone** (`platform::SetReadPump`, the 256 KiB requests of M6 step 6.6, D-154 item 10(c)): nothing calls back into a frame loop from inside a read any more (one implementation, D-015; no switch between the two).
 2. **Core 1, and why.** D-116's table gives core 1 to the 60 Hz simulation, core 2 to the audio mixer and "jobs". The loader goes on **core 1**: while the game set loads the simulation thread only polls a flag (the Loading state, `AppFlow::TickLoading`; no gameplay tick runs), and at boot it only reads the pad, so core 1 is the idle core; core 2 carries SoLoud's mixer thread and the audio control thread, which must keep their real-time margin (the intro video's sound plays through that mixer during the boot's menu-set load, and the menu music and button sounds after it), and core 0 is vitaGL's. The video's audio feeder (a 4 ms poll, D-154 item 2) shares core 1 at boot; it only moves PCM. This is a deliberate reading of D-116's "audio and jobs core 2": the load-time job worker of plan 4 is on core 1 instead.
 3. **Two kinds of entry.** *Staged* (textures, meshes, fonts): the stored bytes are read into a **staging ring** and handed to the render thread. *Direct* (sounds): the loader allocates the entry's final storage, reads into it, and calls `audio::Engine::AddSound` (`SoundBank::Add`: the checks, `Describe`, the mixer source) **on the loader thread**, so the sounds' set-up is off core 0 and off core 2. `SoundBank::Load` (which read the packs itself on a core-2 worker) is replaced by `Begin` / `Add` / `End`; `Add` never logs (`platform::Log` is not thread safe); a sound that fails stops the sounds, not the game, as before (the game plays without them; `End` logs the one `AUDIO: FAIL` line).
@@ -1288,6 +1284,10 @@ None at the moment (2026-12-07).
 10. **Estimates, NOT measured.** The English game set is **17,137,285 bytes of graphics (89 entries) and 33,921,291 bytes of sounds (112 entries)** = 48.7 MiB (counted from the built packs by the host harness of item 11). At D-134's 11.8 MB/s that is **about 4.3 s of reading, the floor of the whole load**, whatever the threads do; the first Play's 5.3 s of M6 was therefore already within a second of it (9.6 MB/s aggregate). With the reads on their own thread and uploads in the gaps, the load should come close to the floor: reads **about 4.3-4.6 s**, the graphics objects finished a few frames after the last texture; then `InitGame` and the map generation (about 1 s, unchanged), so **the first gameplay frame is about 5.5-6 s, which does not reach plan 14's 5 s on I/O alone**; the lever is fewer bytes (store assets, step 7.5: for example the 34 MB of sounds), not threads. The menu set (menu.pak 335,872 bytes) reads in well under 0.1 s: **menu under 3 s after the splashes should hold with room**. Loading frames: the render thread works about 6 ms per frame, so **60 Hz with gaps under 20 ms** is expected except while one entry's upload exceeds the slice (the mesh collision trees: the largest has 2,813 triangles); the log names the longest.
 11. **Checks that ran** (host, nothing on a Vita): the loader and its ring were compiled for the host with stand-ins for the thread and file calls (a throwaway harness, not in the repository, D-110) and run on the real built packs under ThreadSanitizer with rings of 4 MiB and 2.9 MiB, a slow and a fast consumer, and a pause toggling every 3 ms: all 89 staged entries and 112 sounds arrived in order with their CRC-32 equal to the table's, the ring wrapped many times, no data race reported. `tests/test_loader_74.py` keeps the rules above from being lost (text checks). The Vita build is clean.
 12. **Not changed:** game logic, the save format, the pack format, the sound bank's ids and order within the arrival order (the ids follow the file order of each pack now; names, `Find` and `ReloadPack` do not depend on it), D-154's boot order.
+
+## Proposed
+
+None at the moment (2026-12-08).
 
 ## Open — owner decides
 
