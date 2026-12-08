@@ -1,6 +1,7 @@
 #include "texture.h"
 
 #include "engine/render/gpu_sizes.h"
+#include "engine/render/spill_check.h"
 
 namespace render {
 namespace {
@@ -59,6 +60,7 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
                                static_cast<GLsizei>(l.size), data + l.offset);
     }
 
+    spill_check::CheckBoundTexture("texture upload"); // M7 step 7.3 (D-157): the data must be in CDRAM (plan 11)
     out.id = id;
     out.width = info.width;
     out.height = info.height;

@@ -10,6 +10,7 @@
 #include "debug/debug_combo.h"
 #include "engine/assets/string_file.h"
 #include "engine/audio/audio.h"
+#include "engine/render/memory_monitor.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
 #include "engine/ui/ui_renderer.h"
@@ -176,6 +177,9 @@ struct AppFlow::Impl : public Services {
             Logf("APP: the first run: the control hints are shown for 12.5 s");
         } else if (to == AppState::MainMenu) {
             hintTicks = -1; // left before they were over: not counted as shown
+        }
+        if (to == AppState::MainMenu && from != AppState::Boot) { // M7 step 7.3 (D-157): the render thread writes the MEM: line
+            render::memory_monitor::Request("returned to the main menu");
         }
         if (to == AppState::MainMenu) {
             OpenMainMenu();
