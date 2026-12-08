@@ -153,6 +153,28 @@ Measured with the temporary benchmark (D-108, D-155): with several enemies and t
 load (the known slow `EntityVisible` of far enemies, post-port item 5) or the unlocked render competing, and check Battery saver (ARM 333)
 keeps 60 ticks/s in real play. Also: single 38-46 ms frames in about half the benchmark runs (a periodic hitch, cause unknown).
 
+## SCP – Containment Breach: audio that starts or jumps to a given second (owner, 2026-12-08; NOT decided)
+
+The later Containment Breach port plays some sounds and music from a given position and changes the position while they play.
+Our SoLoud build (the VitaSDK package, `SOLOUD_VERSION 111`) cannot seek a streamed Ogg cheaply: `WavStream` has no Ogg seek, the
+generic seek decodes from the start under the mixer lock (found in the menu-music work, D-159), and it loops only at the end.
+**The audio engine may have to change for Containment Breach; nothing is decided.** Alternatives that can work on the Vita, from the
+least to the most change (each needs its own decision and a console test; hard rule 6 / D-015 still allow only one audio library):
+1. **Keep SoLoud, newer upstream.** Build our own SoLoud from a pinned newer upstream commit (as we do with vitaGL) and check whether its
+   `WavStream` seeks Ogg through `stb_vorbis_seek` (to verify in the source; not confirmed). Smallest change if it does.
+2. **Keep SoLoud, our own seekable source.** A small custom `SoLoud::AudioSource` that decodes Ogg with `stb_vorbis` (already inside
+   SoLoud) using `stb_vorbis_seek_frame` / `stb_vorbis_seek`, or with libvorbisfile (`ov_pcm_seek`, VitaSDK package `libvorbis`:
+   would need to be added to STACK.md), reading from the pack. Same engine, same 3D and mixing; only the streamed source is ours.
+3. **Seekable formats for those sounds only.** Store the sounds that need positioning as PCM (`Wav`, exact seek, costs RAM) or split them
+   at the cue points offline, if Containment Breach only jumps to a few known positions.
+4. **Replace SoLoud with miniaudio** (single-file C library, Ogg via stb_vorbis, `ma_sound_seek_to_pcm_frame`, its own mixer, 3D,
+   streaming). It has no Vita backend: we would write a small one on `sceAudioOut` (the same thing SoLoud's homebrew backend does).
+5. **Our own mixer** on `sceAudioOut` + a Vorbis decoder with seek (stb_vorbis or libvorbisfile): full control, the most work
+   (3D panning and attenuation as D-141, voices, streaming, threading of our own).
+Not usable: OpenAL Soft (hard rule 6), FMOD (the original's engine; its Vita build is licensed developers only, not homebrew),
+the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only with re-encoded assets, and still no mixer).
+Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and
