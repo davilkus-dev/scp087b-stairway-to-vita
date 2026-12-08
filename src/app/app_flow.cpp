@@ -556,6 +556,12 @@ struct AppFlow::Impl : public Services {
         if (shown == nullptr) {
             return;
         }
+        if (shown->state == AppState::MainMenu) {
+            // M7 (D-159): the main menu and every screen opened from it (section selector, settings, credits, manual; the debug menu
+            // when it is opened there) stand on the hallway picture; never the pause menu or the debug menu over the run (the world
+            // is behind those).
+            draw.DrawMenuBackground(platform::MonotonicMicros());
+        }
         if (shown->debugMenu || shown->hints || shown->state == AppState::MainMenu ||
             shown->state == AppState::Pause) { // Pause: over the run's own frame; hints: over the run
             uiRenderer.Draw(shown->ui);
@@ -677,7 +683,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
         d.strings[i].SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle
                                                                                  : core::kSymbolCross);
     }
-    if (!d.draw.Init(d.strings[0], d.strings[1], log)) {
+    if (!d.draw.Init(d.strings[0], d.strings[1], log) || !d.draw.InitMenuBackground(resources, log)) {
         return false;
     }
     d.systemRussian = platform::SystemLanguageIsRussian();

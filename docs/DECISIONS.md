@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-158, Proposed; none Open)
+## Index (all Accepted except D-158 and D-159, Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -78,6 +78,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 | [D-157](#d-157-the-memory-budget-the-mem-log-the-spill-check-and-the-right-sized-vitagl-pools-m7-step-73) | The memory budget: the MEM: log, the spill check and the right-sized vitaGL pools (M7 step 7.3) |
 | [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) — **Proposed** |
+| [D-159](#d-159-the-main-menu-background-a-render-of-the-hallway-with-a-flashlight-flicker-m7) | The main menu background: a render of the hallway with a flashlight flicker (M7) — **Proposed** |
 
 ## Accepted
 
@@ -1350,6 +1351,36 @@ free where the player would not notice). Nothing here touches the game's code or
    area-averaged to 280x158 (the gate size of the previous file and of the pretty_livearea sample), 8-bit palette, 27 KB, made by
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
+
+### D-159 The main menu background: a render of the hallway with a flashlight flicker (M7)
+**Proposed by the M7 menu-background worker (2026-12-08), from the owner's request of 2026-12-08** (the earlier "no menu background in
+7.5" lifted for this; menu music still out, the owner is looking for it). Applies D-148, D-150, D-151, D-154 (menu set at boot), D-158
+(the render recipe), D-101 (no new shader), D-126 (presentation, not logic), plan 14. Built (`./build.sh`), host-tested; NOT run on a Vita.
+1. **The picture.** A straight floor-13 hallway going into darkness, camera centred (yaw along the corridor, pitch 0: the horizon in the
+   middle), no monsters, the game's own textures, fog (1-2.8) and light (Brightness 80, the default), rendered with the owner's WebGL
+   port at 1920x1088 (the D-158 recipe, `render_scenes.js` with `scale` 2; `tools/art_sources/menu/scenes.json` +
+   `menu_background.png`). No pose or depth correction was needed (nothing in shot is skinned or wall-mounted).
+2. **The entry.** `gfx/menu_background.png.img` in **menu.pak**: a port image (`tools/assets/port_images.py`, beside the credits
+   card's emblem), PNG source read with Pillow, area-averaged to 960x544 with the converter's own shrink, opaque DXT1, no mips,
+   **261,120 bytes** of data (+ header). menu.pak: 4 entries, about 0.32 MiB -> **5 entries, 0.57 MiB** (`./build.sh` output:
+   dxt1=2, font=2, pcm=1). Estimated extra boot read: about 22 ms at D-134's 11.8 MB/s, plus one GPU upload (estimate; the
+   owner's `boot.log` has the `RESOURCES:` / `LOADER:` lines of the menu set to compare). The emblem's entry is unchanged byte for byte
+   (its source size is still the SVG's 512x512 width/height).
+3. **Where it shows.** `AppFlow::DrawLayer` (render thread) draws it over the whole screen first whenever the app is in `MainMenu`:
+   the main menu and every screen opened from it (section selector, settings, credits, manual, the debug menu when opened there),
+   then the menu's DrawList on top. Never in Loading, Run, Pause (the world is behind the pause menu) or the debug menu over a run.
+   The screens' own translucent panels (settings, controls: black alpha 170) stay and keep their text readable. Found in the menu
+   set by `AppDraw::InitMenuBackground`; a package without it stops at boot with one `APP: FAIL` line (D-015: no fallback).
+4. **The flicker** (`src/app/menu_flicker.{h,cpp}`, plain C++): steady most of the time; every 1.2-5 s a quick dip (65 %: 50-110 ms
+   at 78-90 %), a double dip (25 %) or a longer dim (10 %: 350-900 ms at 72-82 %, faded in 80 ms / out 150 ms, +-3 % jitter). Never
+   below 70 %. Time-based on the render thread (`platform::MonotonicMicros` per drawn frame), the same at 60 and 30 fps; a gap over 1 s
+   (pause) restarts the schedule. xorshift32, no allocation. Applied as the 2D program's tint on the picture only (`painter::DrawImage`,
+   no new shader); the text is drawn afterwards with its own colours and never flickers. `tests/test_menu_background.py` builds it for
+   the host: 10 minutes at 60 and at 30 fps, never below 0.70, steady > 85 % of the time, 100-750 events.
+5. **Not darkened further:** the render at the game's default light is already dark around the centre where the menu text sits;
+   `kMenuBackgroundLevel` (app_draw.cpp) is the one knob if the owner wants it darker.
+6. **To check on the Vita (owner):** the background in the main menu and its screens, not in the pause menu; the flicker subtle and
+   never dark; the text readable; boot to the menu not noticeably longer (`boot.log`).
 
 ## Open — owner decides
 

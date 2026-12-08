@@ -88,7 +88,7 @@ overlay file is shipped only if its English counterpart ships. See D-122 for the
 
 | Pack | Content | Entries (step 3) |
 |---|---|---:|
-| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-150) | 3 |
+| `menu.pak` | `sfx/button.ogg.2d`; since M6 step 6.1 also the menu font `gfx/menu.ttf.f30` and `gfx/menu.ttf.f24` (D-150); since M6 step 6.6 the credits card's emblem `gfx/scp_emblem.png.img` (D-154); since M7 the main menu background `gfx/menu_background.png.img` (960x544 DXT1, D-159) | 3 (5 since M7: 0.57 MiB) |
 | `game.pak` | language-neutral gameplay set | 171 (since step 6 its file is 41.79 MiB: the fonts add 1.34 MiB; before step 4 the raw models were 4.7 MiB more) |
 | `en.pak` | English version of every path the Russian overlay replaces | 30 |
 | `ru.pak` | the Russian overlay version of the same 28 paths | 30 |

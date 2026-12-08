@@ -62,6 +62,7 @@ set(GAME_SOURCES
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
+  src/app/menu_flicker.cpp
   # M6 step 6.6 (D-154): the boot sequence, its checks and the game set (loaded at the first Play, language switch)
   src/app/boot_checks.cpp
   src/app/boot_sequence.cpp

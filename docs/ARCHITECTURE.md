@@ -1221,6 +1221,13 @@ display gamma does not touch it (D-137 item 4). Nothing allocates per frame: the
 available from `core::Save().Progress()` or `Settings().unlockAllSections`; a row calls `Services::RequestPlay`), `credits_screen.cpp` (id `credits`: a custom `ui::Screen` over a title-and-prompts `Page` with no items, drawing wrapped text lines
 itself and scrolling by line with the repeated D-pad / stick steps and a finger drag) and `manual_screen.cpp` (id `manual`: text only, no system call; none is documented). The files own nothing but their screens: no state in the app flow.
 
+### The main menu background (M7, D-159 Proposed)
+
+`AppDraw::InitMenuBackground` finds `gfx/menu_background.png.img` in the menu set (menu.pak, loaded at boot); `AppFlow::DrawLayer`
+draws it over the whole screen, under the menu's DrawList, whenever the app is in `MainMenu` (so behind every screen of the main
+menu's stack, never behind the pause menu). Its brightness is `MenuFlicker::Sample(MonotonicMicros())` (`src/app/menu_flicker.h`,
+plain C++, time-based, never below 0.70), applied as the 2D program's tint; the text is drawn afterwards and does not flicker.
+
 ### Save data and the app flow (step 6.2, D-149)
 
 The app keeps no settings of its own: the language of the menus is `core::Save().Settings().language` (`Auto` follows the system language, `platform::SystemLanguageIsRussian`),
