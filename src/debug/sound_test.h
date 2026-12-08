@@ -58,6 +58,12 @@ class SoundTest {
     // failure.
     bool Init(audio::Engine *engine, scene::Scene &scene, scene::EntityId camera, platform::Log &log);
 
+    // M7 step 7.1 (the debug scenes are freed when debug mode goes off). StopAll: simulation thread, stops every channel the page started
+    // (the commands go out with the caller's next end of tick). Shutdown: render thread, after StopAll: forgets the listener's
+    // bookkeeping and every handle; the page can be Init-ed again.
+    void StopAll();
+    void Shutdown();
+
     // Simulation thread: opens or closes the page (the debug menu's Test views entry).
     void SetOpen(bool open, LogQueue &queue);
     bool Open() const { return open_; }
