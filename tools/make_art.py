@@ -66,7 +66,13 @@ def stairwell(size, lamp=(0.12, 0.05)):
 
 
 def save(im, rel):
-    im.convert('RGB').quantize(colors=128, method=Image.Quantize.MEDIANCUT).save(ROOT / rel, optimize=True)
+    if im.mode == 'RGBA':
+        # Transparent art (the logo rows): 8-bit palette whose tRNS chunk carries one alpha per entry, so the
+        # anti-aliased letters keep soft edges and everything around them is fully transparent (D-158).
+        pal = im.quantize(colors=128, method=Image.Quantize.FASTOCTREE)
+    else:
+        pal = im.convert('RGB').quantize(colors=128, method=Image.Quantize.MEDIANCUT)
+    pal.save(ROOT / rel, optimize=True)
     print(f'wrote {rel} {im.size[0]}x{im.size[1]}')
 
 
@@ -103,13 +109,14 @@ def logo_parts(subtitle):
     """Two 480x68 images for LiveArea frames 1 and 2: title on top, subtitle below.
 
     Split between the lines on purpose: if the console leaves a gap between frames, no letter
-    is cut. Both parts sit on the background's flat colour and are indented by LEFT_MARGIN,
-    aligned with the text rows below."""
+    is cut. Both parts are transparent outside the letters (D-158: an opaque frame image showed as a black box
+    when the LiveArea page bounces and scales the frames) and are indented by LEFT_MARGIN, aligned with the
+    text rows below."""
     w, h = 480, 68
     usable = w - LEFT_MARGIN - 8
-    top = Image.new('RGB', (w, h), INK)
+    top = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(top).text((LEFT_MARGIN - 3, 64), 'SCP-087-B', font=fit('SCP-087-B', usable, 78), fill=TITLE, anchor='ls')
-    bottom = Image.new('RGB', (w, h), INK)
+    bottom = Image.new('RGBA', (w, h), (0, 0, 0, 0))
     ImageDraw.Draw(bottom).text((LEFT_MARGIN, 34), subtitle, font=fit(subtitle, usable, 28), fill=ACCENT, anchor='ls')
     return top, bottom
 
@@ -137,13 +144,29 @@ def startup():
     return im
 
 
+ALL = ('pic0', 'bg', 'startup', 'logos', 'screenshots')
+
+
 if __name__ == '__main__':
-    save(icon(), 'sce_sys/icon0.png')
-    save(livearea_background(), 'sce_sys/livearea/contents/bg.png')
-    save(startup(), 'sce_sys/livearea/contents/startup.png')
-    for lang, subtitle in (('en', 'EXTENDED EDITION'), ('ru', 'РАСШИРЕННОЕ ИЗДАНИЕ')):
-        top, bottom = logo_parts(subtitle)
-        save(top, f'sce_sys/livearea/contents/logo_{lang}_1.png')
-        save(bottom, f'sce_sys/livearea/contents/logo_{lang}_2.png')
-    for n in range(3):
-        save(screenshot_placeholder(n), f'sce_sys/livearea/contents/screenshot_{n}.png')
+    # python3 tools/make_art.py [part ...]: regenerate only the named parts (default: logos, the only part still made
+    # here; the others are kept for reference). pic0.png is made by make_boot_image.py, icon0.png by make_icon.py, the
+    # screenshots come from the game (tools/art_sources/screenshots/, D-158); bg.png and startup.png are kept as shipped.
+    import sys
+    parts = sys.argv[1:] or ['logos']
+    unknown = sorted(set(parts) - set(ALL))
+    if unknown:
+        raise SystemExit(f'unknown part(s) {unknown}; choose from {ALL}')
+    if 'pic0' in parts:
+        save(pic0(), 'sce_sys/pic0.png')
+    if 'bg' in parts:
+        save(livearea_background(), 'sce_sys/livearea/contents/bg.png')
+    if 'startup' in parts:
+        save(startup(), 'sce_sys/livearea/contents/startup.png')
+    if 'logos' in parts:
+        for lang, subtitle in (('en', 'EXTENDED EDITION'), ('ru', 'РАСШИРЕННОЕ ИЗДАНИЕ')):
+            top, bottom = logo_parts(subtitle)
+            save(top, f'sce_sys/livearea/contents/logo_{lang}_1.png')
+            save(bottom, f'sce_sys/livearea/contents/logo_{lang}_2.png')
+    if 'screenshots' in parts:
+        for n in range(3):
+            save(screenshot_placeholder(n), f'sce_sys/livearea/contents/screenshot_{n}.png')

@@ -15,7 +15,7 @@ floor is the card: the English game set is 48.7 MiB (17.1 MB graphics, 33.9 MB s
 gameplay frame under 5 s" needs fewer bytes (store assets, step 7.5), not more threads. Left to do: the owner's measurement; record load
 times in D-108; the language switch still reads on the render thread (D-156 item 9).
 
-## LiveArea text frames are opaque (cosmetic, reported 2026-12-02)
+## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), waiting for the Vita test
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
 When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
 blocks visibly stick out of the game card. Check `sce_sys/livearea/contents/template.xml` (text frame
@@ -154,7 +154,7 @@ keeps 60 ticks/s in real play. Also: single 38-46 ms frames in about half the be
   `changeinfo_08.xml`.
 - The manual's controls page (`tools/manual/en.txt`, `ru.txt`) follows the D-105 proposal;
   update it and run `python3 tools/make_manual.py` when controls change.
-- Replace `screenshot_0..2.png` placeholders with real captures (280×158) once gameplay exists.
+- LiveArea screenshots (five): done in M7 step 7.5 (D-158; `tools/make_screenshots.py` from `tools/art_sources/screenshots/`).
 - Cleanups left by M6 step 6.5 (D-152): `GameInput::sensitivityDown/Up` (filled by `main.cpp`, read by nothing; `tests/test_stick.py`
   still prints them) and the strings `prompt.resume`, `prompt.sensitivity`, `pause.sensitivity` (no longer drawn; `tests/test_draw2d.py` pins
   them) can go in one small pull request.

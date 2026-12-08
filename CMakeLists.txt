@@ -447,6 +447,8 @@ vita_create_vpk(game.vpk ${VITA_TITLEID} eboot.bin
     sce_sys/livearea/contents/screenshot_0.png sce_sys/livearea/contents/screenshot_0.png
     sce_sys/livearea/contents/screenshot_1.png sce_sys/livearea/contents/screenshot_1.png
     sce_sys/livearea/contents/screenshot_2.png sce_sys/livearea/contents/screenshot_2.png
+    sce_sys/livearea/contents/screenshot_3.png sce_sys/livearea/contents/screenshot_3.png
+    sce_sys/livearea/contents/screenshot_4.png sce_sys/livearea/contents/screenshot_4.png
     ${SCE_SYS_EXTRA}
     sce_sys/livearea/contents/template.xml sce_sys/livearea/contents/template.xml
     "${CMAKE_CURRENT_BINARY_DIR}/dg_owner.txt" dg_owner.txt

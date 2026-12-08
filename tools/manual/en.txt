@@ -15,13 +15,43 @@ Take breaks
 Play in moderation and take a break of 10 to 15 minutes every hour. Stop and rest if you feel tired, dizzy or unwell.
 
 # Controls
-- Left stick: move
+- Left stick or D-pad: move
 - Right stick: look around
 - L button (hold): run (on PS TV also L3)
-- R button or Cross (hold): use / press buttons
-- START: pause
+- R button or Cross (hold): press buttons in the world
+- START: pause menu
+- Cross (or Circle, as the system sets it): confirm, skip screens
 
-Controls may change before release.
+Skip the intro: hold the confirm button for 1 second or press it three times.
+
+In menus: D-pad or left stick to choose, confirm button to select, the other button to go back. The touchscreen works in menus too, but is never needed.
+
+# Main menu
+Play
+Choose where to start. The Upper sector of the first area is always open. The Lower sector opens when you reach the transition, the Second area when you finish the first area. Sections you have not reached yet are shown as "???".
+
+Settings, Credits, Manual
+Change the settings, read the credits and licences, or see where this manual is. Multiplayer is not available in this version.
+
+# Settings
+- Brightness: the light in the stairwell, as in the original game.
+- Display gamma: the brightness curve of the picture.
+- Mode: Performance (60 fps) or Battery saver (30 fps, uses less power).
+- Look sensitivity, Invert look Y.
+- Master, Music and Effects volume.
+- Skip intro: Play starts without the intro.
+- Unlock all sections.
+- Language: Automatic (the system's language), English or Russian; change it from the main menu.
+
+# Pause and saves
+Pause menu
+Press START during the game: Resume, Settings, Controls, Quit to main menu. Quitting loses the game in progress.
+
+Saving
+Your settings, the sections you have unlocked and the endings you have seen are saved automatically in the system's saved data. A run itself is not saved: each game starts from the beginning of a section.
+
+Debug menu
+For testing: hold L + D-pad Down + Triangle + Square. Select + START turns it off.
 
 # How to play
 You are a D-class subject sent into SCP-087-B: an unlit stairwell that descends far deeper than it should.
@@ -47,12 +77,14 @@ scp-wiki.wikidot.com/scp-087
 
 # Licences
 - This port: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
-- Music by Kevin MacLeod (incompetech.com): "Gathering Darkness" and "Ice Demon", and edits of them. Licensed under Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
+- Music: Kevin MacLeod (incompetech.com), "Gathering Darkness" and "Ice Demon" and edits of them, Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
 - SCP Foundation content: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+# Engine licences
 - Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.
 - SoLoud audio engine, (c) 2013-2015 Jari Komppa, zlib/libpng licence; includes stb_vorbis (public domain).
+- Liberation Mono font: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
 - vitaGL and vitaShaRK by Rinnegatamante: GNU LGPL 3.0. Source code: github.com/Rinnegatamante/vitaGL and github.com/Rinnegatamante/vitaShaRK.
-- Built with VitaSDK (vitasdk.org); its runtime libraries are distributed under their own licences.
+- Built with VitaSDK (vitasdk.org); its libraries keep their own licences.
 
 # Legal
 This is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by the SCP Wiki or Sony Interactive Entertainment.
