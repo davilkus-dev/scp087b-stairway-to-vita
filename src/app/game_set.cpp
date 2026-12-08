@@ -4,6 +4,7 @@
 #include "engine/audio/sound_bank.h"
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
+#include "engine/render/memory_monitor.h"
 #include "platform/file_reader.h"
 #include "platform/memory_info.h"
 #include "platform/runtime.h"
@@ -127,8 +128,12 @@ bool GameSet::Load(bool russian) {
         // vitaGL's physically contiguous pool (empty since boot_renderer::Init, so that the intro video's decoder could use that memory) is
         // provided HERE, behind the loading screen, where its cost is hidden (the first Vita test: 423 ms for 26 MiB, about 16 ms per MiB,
         // was a stall in the credits card when it was done at the end of the video).
+        // M7 step 7.3 (D-157): a few MiB, not all 26. Nothing may live in this pool (it is the last landing place of vitaGL's fallback
+        // chain, the spill check reports any use); 26 MiB cost 423 ms to map and clear.
+        constexpr std::size_t kPhycontPoolBytes = 4u * 1024 * 1024;
         const platform::FreeMemory free = platform::QueryFreeMemory();
-        const std::size_t bytes = free.valid ? static_cast<std::size_t>(free.phycont & ~static_cast<std::uint32_t>(1024 * 1024 - 1)) : 0;
+        const std::size_t available = free.valid ? static_cast<std::size_t>(free.phycont & ~static_cast<std::uint32_t>(1024 * 1024 - 1)) : 0;
+        const std::size_t bytes = available < kPhycontPoolBytes ? available : kPhycontPoolBytes;
         const std::uint64_t t0 = platform::MonotonicMicros();
         boot_renderer::ProvidePhycontMemory(bytes);
         phycontProvided_ = true;
@@ -178,6 +183,7 @@ bool GameSet::Load(bool russian) {
               (platform::MonotonicMicros() - startUs) / 1000, frames_, maxGapUs_ / 1000, static_cast<unsigned>(free.user >> 20),
               static_cast<unsigned>(free.cdram >> 20), static_cast<unsigned>(free.phycont >> 20));
     log.Flush();
+    render::memory_monitor::Point(russian ? "after the game set loads (ru)" : "after the game set loads (en)"); // M7 step 7.3 (D-157)
     return true;
 }
 
@@ -209,6 +215,7 @@ bool GameSet::SwitchLanguage(bool russian) {
     log.Write("GAMESET: switch to %s %s in %" PRIu64 " ms\n", russian ? "ru" : "en",
               ok ? "done" : "FAILED (the game plays with what is loaded)", (platform::MonotonicMicros() - startUs) / 1000);
     log.Flush();
+    render::memory_monitor::Point(russian ? "after the language switch (to ru)" : "after the language switch (to en)"); // M7 step 7.3 (D-157)
     return ok;
 }
 

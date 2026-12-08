@@ -11,6 +11,7 @@
 #include "engine/render/boot_renderer.h"
 #include "engine/render/boot_screens.h"
 #include "engine/render/loading_screen.h"
+#include "engine/render/memory_monitor.h"
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/shader_registry.h"
@@ -361,6 +362,7 @@ int main() {
         FatalBootFailure(app::BootFailure::Shaders, error, bootLog);
     }
     bootLog.Write("BOOT: vitaGL ready at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
+    render::memory_monitor::Init(bootLog); // M7 step 7.3 (D-157): the MEM: lines, the low-water marks and the spill check (plan 11, 23)
     if (!shader_registry::Load(bootLog)) {
         FatalBootFailure(app::BootFailure::Shaders, "boot.log, line SHADERS", bootLog);
     }
@@ -514,6 +516,7 @@ int main() {
                       static_cast<unsigned>(free.phycont >> 20));
         bootLog.Flush();
     }
+    render::memory_monitor::Point("after boot: splashes done, menu set loaded, the main menu is next");
     simulation.enterButton = enter.button;
     simulation.scene = &test;
     simulation.flow = &flow;
@@ -535,11 +538,13 @@ int main() {
                 bootLog.Write("BOOT: first frame of the app flow (the main menu) submitted at %" PRIu64 " ms after the process was created\n",
                               platform::ProcessMicros() / 1000);
                 bootLog.Flush();
+                render::memory_monitor::Point("main menu: first frame");
                 firstFrame = false;
             }
             break;
         }
         case Activity::Quit:
+            render::memory_monitor::Summary("quit");
             sceKernelWaitThreadEnd(thread, nullptr, nullptr);
             sceKernelDeleteThread(thread);
             core::Save().Commit(); // M6 step 6.2: whatever changed since the last commit moment is written now

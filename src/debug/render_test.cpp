@@ -10,6 +10,7 @@
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/gpu_memory.h"
+#include "engine/render/memory_monitor.h"
 #include "engine/render/painter.h"
 #include "engine/render/render_profile.h"
 #include "engine/scene/brush.h"
@@ -312,6 +313,11 @@ struct RenderTest::Impl : public Tools {
     std::uint64_t windowStartUs = 0, lastFrameUs = 0;
     Accumulator second, run;
     bool runActive = false;
+    // M7 step 7.3 (D-157): what the memory log watches in the HUD the render thread shows (MEM: points at a new Play's first gameplay
+    // frame and at the two endings)
+    bool memRunModeSeen = false, memNewPlay = false;
+    int memSequence = 0;
+    void ServiceMemoryLog();
     std::uint32_t runId = 0;
     std::uint64_t runStartUs = 0;
     int runProfile = 0, runSpeed = 1;
@@ -814,8 +820,56 @@ void RenderTest::Impl::RunPendingJob(int job) {
         break;
     }
     log->Flush();
+    // M7 step 7.3 (D-157): the debug scenes' memory, when they are built and when they are freed
+    switch (job) {
+    case kJobScene:
+        render::memory_monitor::Point("debug scenes: the test world built");
+        break;
+    case kJobWalk:
+        render::memory_monitor::Point("debug scenes: the walk scene built");
+        break;
+    case kJobAnim:
+        render::memory_monitor::Point("debug scenes: the animation view built");
+        break;
+    case kJobSound:
+        render::memory_monitor::Point("debug scenes: the sound page built");
+        break;
+    case kJobPage:
+        render::memory_monitor::Point("debug scenes: the 2D page built");
+        break;
+    case kJobFree:
+        render::memory_monitor::Point("debug mode off: the debug scenes freed");
+        break;
+    default:
+        break;
+    }
     jobOk.store(ok, std::memory_order_release);
     jobDone.store(true, std::memory_order_release);
+}
+
+// Render thread, once per frame after the frame is drawn (M7 step 7.3, D-157): the memory log's points that depend on what is shown.
+// A new Play begins when the run mode rises; its first frame with the world showing (not the loading screen, the intro or a menu) is "the first
+// gameplay frame". The run's sequence goes 0 -> 1 at the first ending's white-out (ENDING), 0 -> 2 at the second ending's credits (ENDING_2).
+void RenderTest::Impl::ServiceMemoryLog() {
+    const bool runMode = shownHud.runMode;
+    if (runMode && !memRunModeSeen) {
+        memNewPlay = true;
+    }
+    memRunModeSeen = runMode;
+    const int sequence = runMode ? shownHud.run.sequence : 0;
+    if (runMode && !layerTakes && sequence == 0 && memNewPlay) {
+        memNewPlay = false;
+        render::memory_monitor::Point("first gameplay frame");
+    }
+    if (sequence != memSequence) {
+        if (sequence == 1) {
+            render::memory_monitor::Point("ENDING (the first ending's white-out)");
+        } else if (sequence == 2) {
+            render::memory_monitor::Point("ENDING_2 (the credits)");
+        }
+        memSequence = sequence;
+    }
+    render::memory_monitor::Service(runMode && !layerTakes && sequence == 0);
 }
 
 // Simulation thread: debug mode is being turned off. The test scene has been left (the run is the mode). An empty snapshot and the
@@ -2279,6 +2333,7 @@ void RenderTest::Frame() {
         d.renderer.DrawFrame(d.exchange.Front(), hooks);
     }
 
+    d.ServiceMemoryLog();
     const std::uint64_t now = platform::MonotonicMicros();
     const render::FrameStats &st = d.renderer.Stats();
     if (st.reconfiguring || d.renderer.Reconfiguring()) {

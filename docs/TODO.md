@@ -15,6 +15,11 @@ floor is the card: the English game set is 48.7 MiB (17.1 MB graphics, 33.9 MB s
 gameplay frame under 5 s" needs fewer bytes (store assets, step 7.5), not more threads. Left to do: the owner's measurement; record load
 times in D-108; the language switch still reads on the render thread (D-156 item 9).
 
+## SCP sign artifacts in the entrance section (owner, 2026-12-08)
+The owner saw rendering artifacts on the SCP sign in the entrance section (upper sector start). Not fixed yet; to be investigated
+later: likely z-fighting with the wall or the sign/label texture. The step 7.5 renders of the WebGL port needed a 24-bit depth
+buffer for the same kind of sign (D-158 item 1(b)).
+
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), waiting for the Vita test
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
 When the page opens, the Vita's bounce animation scales the elements slightly and the opaque text
@@ -26,7 +31,7 @@ The boot order, the checks, the splashes (the intro video and the credits card),
 and the first-launch language are done; see D-154 and `docs/ARCHITECTURE.md` "The boot sequence". What is left:
 - **Measure on the Vita and record in D-108 / D-154:** time to the first game frame, time to the main menu (cold and warm start), the
   longest gap between frames while loading (goal: under about 100 ms), peak memory while booting. The `BOOT:` lines of `boot.log` have them.
-- **Drop the test floors from `RenderTest::InitGame`** (the 62-floor render-test scene is still built at the first Play although the run builds its own; plan 14's "first gameplay frame under 5 s" may need it). Not done in 6.6.
+- **Drop the test floors from `RenderTest::InitGame`** (the 62-floor render-test scene is still built at the first Play although the run builds its own; plan 14's "first gameplay frame under 5 s" may need it). Not done in 6.6. **Done in M7 7.1 (D-153 item 11): the debug scenes are built only when the debug menu opens them; their memory is logged (`MEM:`, D-157).**
 - **Brightness setup on first launch** (below, post-port): not part of the boot yet.
 - The system's own first-launch language dialog is not used: the language comes from the system setting (D-149 Auto).
 
