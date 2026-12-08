@@ -31,6 +31,7 @@ constexpr Block kBlocks[] = {
     {Kind::Paragraph, "ui.credits.p.port2"},
     {Kind::Heading, "ui.credits.h.music"},
     {Kind::Paragraph, "ui.credits.p.music"},
+    {Kind::Paragraph, "ui.credits.p.music.menu"}, // M7 (D-159): the main menu's music
     {Kind::Heading, "ui.credits.h.licences"},
     {Kind::Paragraph, "ui.credits.p.lic.port"},
     {Kind::Paragraph, "ui.credits.p.lic.scp"},

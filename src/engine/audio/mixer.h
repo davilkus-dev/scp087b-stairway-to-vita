@@ -57,6 +57,16 @@ struct StreamStats {
     std::uint32_t queuedFrames = 0;  // waiting in the ring now
 };
 
+// M7 (D-159): the streamed music (the main menu's track): what its reads cost, counted on the mixer thread.
+struct MusicStats {
+    std::uint32_t reads = 0;      // refills of the read-ahead buffer (one sceIoRead each, kMusicReadBytes or the file's tail)
+    std::uint32_t readErrors = 0; // refills that failed even after reopening the pack (the voice then ends)
+    std::uint32_t reopens = 0;    // the pack was opened again after a failed read (e.g. after the system's sleep)
+    std::uint32_t maxReadUs = 0;  // the longest refill, on the mixer thread
+    std::uint64_t bytes = 0;      // bytes read
+};
+constexpr std::uint32_t kMusicReadBytes = 64 * 1024; // about 4 s of a 121 kbit/s Vorbis file per read
+
 class Mixer {
   public:
     Mixer();
@@ -106,6 +116,17 @@ class Mixer {
     void StreamPause(bool paused);
     void StreamStop();
     StreamStats StreamStatistics() const;
+
+    // --- M7 (D-159): ONE streamed music source, the main menu's track. Not a sound of the bank (sound_bank.h reads every sound into
+    // RAM): an Ogg Vorbis file stored unchanged as a raw entry of a pack, decoded by SoLoud's WavStream straight from the pack file
+    // through a 64 KiB read-ahead buffer (a SoLoud::File over assets::Pack::ReadPart, its own file handle). The reads happen on
+    // SoLoud's mixer thread, inside the voice's decoding: about one 64 KiB read every 4 s. MusicLoad: main thread, once (parses the
+    // Vorbis headers). MusicPlay: audio control thread; the voice loops (WavStream rewinds the file); one voice at a time (the caller
+    // stops the previous one first: the file is shared).
+    bool MusicLoad(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log);
+    bool MusicLoaded() const;
+    Voice MusicPlay(float volume, bool startPaused);
+    MusicStats MusicStatistics() const;
 
     const MixerShared &Shared() const;
 

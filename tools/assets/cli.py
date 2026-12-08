@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, port_images, textures
+from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, port_images, port_streams, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -220,6 +220,13 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                         **({'skin': s['skin']} if 'skin' in s else {}),
                         'uses': sorted(u.where for u in report['mesh_uses'][it.original]
                                        if u.mode == mode)})
+                continue
+            if it.path in port_streams.PORT_STREAMS:   # M7 (D-159): the file unchanged; meta0/meta1 = sample rate / channels
+                rate, channels, frames = port_streams.check(it.source)
+                packed.append((it.path, pack.TYPE_RAW, data, len(data), rate, channels))
+                meta[it.path] = (it, digest, {'kind': 'stream', 'sample_rate': rate, 'channels': channels, 'frames': frames,
+                                              'duration': round(frames / rate, 6),
+                                              'uses': [port_streams.PORT_STREAMS[it.path].what]})
                 continue
             typ = pack.TYPE_RAW
             packed.append((it.path, typ, data, len(data)))

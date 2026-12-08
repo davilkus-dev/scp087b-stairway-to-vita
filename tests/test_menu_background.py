@@ -1,4 +1,4 @@
-"""M7 (D-159): the main menu's background picture and its flashlight flicker.
+"""M7 (D-159): the main menu's background picture, its flashlight flicker and the streamed menu music.
 
 The picture: a port image of the menu set (tools/assets/port_images.py), converted from the render in tools/art_sources/menu/ to an
 opaque 960x544 DXT1 2D image. The flicker: src/app/menu_flicker.cpp built for the host and sampled for 10 minutes at 60 and at 30
@@ -15,7 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 sys.path.insert(0, str(ROOT / 'tools'))
 
-from assets import dxt, plan, port_images, textures  # noqa: E402
+from assets import dxt, plan, port_images, port_streams, textures  # noqa: E402
 
 CXX = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
 
@@ -56,6 +56,29 @@ class TestPicture(unittest.TestCase):
         self.assertIn('shown->state == AppState::MainMenu', flow[i - 600:i])
         self.assertLess(i, flow.index('uiRenderer.Draw(shown->ui)'))   # under the menu text
         self.assertIn('InitMenuBackground(resources', flow)           # the menu set, loaded at boot
+
+
+class TestMusic(unittest.TestCase):
+    def test_stream_entry(self):
+        spec = port_streams.PORT_STREAMS['music/menu_endless_staircase.ogg.stream']
+        self.assertEqual(plan.pack_type('music/menu_endless_staircase.ogg.stream'), 'raw')   # never a pcm/ogg sound entry: not in RAM
+        rate, channels, frames = port_streams.check(port_streams.ROOT / spec.source)
+        self.assertEqual((rate, channels), (44100, 2))
+        self.assertGreater(frames / rate, 200)
+        items, _ = plan.build_plan()
+        self.assertIn(('menu', 'music/menu_endless_staircase.ogg.stream'), {(i.pack, i.path) for i in items})
+
+    def test_wiring(self):
+        main = (SRC / 'main.cpp').read_text()
+        self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream"', main)
+        flow = (SRC / 'app/app_flow.cpp').read_text()
+        self.assertIn('SetMenuMusic(d.MenuMusicWanted())', flow)
+        self.assertIn('return state == AppState::MainMenu && playFadeTicks == 0 && !playRequested;', flow)
+        mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
+        self.assertIn('music->loadFile(file.get())', mixer)          # streamed from the pack, not loadMem
+        self.assertIn('class PackStreamFile final : public SoLoud::File', mixer)
+        loader = (SRC / 'engine/assets/pack_loader.h').read_text()
+        self.assertIn('kSoundTypes = TypeBit(2) | TypeBit(3)', loader)   # raw (0) is never read into the sound bank
 
 
 @unittest.skipIf(CXX is None, 'no host C++ compiler')

@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-158 and D-159, Proposed; none Open)
+## Index (all Accepted except D-159, Proposed; none Open)
 
 | ID | Decision |
 |---|---|
@@ -77,8 +77,8 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-155](#d-155-temporary-clock-and-msaa-benchmark-m7-steps-71-72-used-once-removed) | Temporary clock and MSAA benchmark (M7 steps 7.1 + 7.2; used once, removed) |
 | [D-156](#d-156-the-loader-thread-reading-on-its-own-core-m7-step-74) | The loader thread: all file reading on its own core (M7 step 7.4) |
 | [D-157](#d-157-the-memory-budget-the-mem-log-the-spill-check-and-the-right-sized-vitagl-pools-m7-step-73) | The memory budget: the MEM: log, the spill check and the right-sized vitaGL pools (M7 step 7.3) |
-| [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) — **Proposed** |
-| [D-159](#d-159-the-main-menu-background-a-render-of-the-hallway-with-a-flashlight-flicker-m7) | The main menu background: a render of the hallway with a flashlight flicker (M7) — **Proposed** |
+| [D-158](#d-158-store-facing-art-icon-livearea-screenshots-and-logos-manual-update-history-m7-step-75) | Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5) |
+| [D-159](#d-159-the-main-menu-background-and-music-a-render-of-the-hallway-a-flashlight-flicker-and-a-streamed-track-m7) | The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7) — **Proposed** |
 
 ## Accepted
 
@@ -1303,11 +1303,9 @@ To measure again, the code is in PR 68's branch history (commits 0e02c4f and 473
 5. **Not changed:** clocks (D-108), the MSAA choices, gameplay, assets, the vitaGL build flags and source (the circular pool stays 32 MiB; making it smaller needs a vitaGL build option or an internal symbol and a measured per-frame peak, which `HAVE_DEBUG_INTERFACE` would give: a later step if the owner wants the RAM), `vglUseExtraMem`, step 7.5. The 62-floor render-test scene is no longer built at the first Play since 7.1 (D-153 item 11): `docs/TODO.md` updated.
 6. **To measure on the Vita (owner):** the `MEM:` lines of one session (boot, menu, first Play, 30 s lines, both endings through the debug menu, the return to the menu, a language switch and Play, the debug scenes on and off), `MEM: SUMMARY (quit)`, no `SPILL:` line other than `SPILL: the check is on`, `BOOT: vglInit took`, `GAMESET: vitaGL's physically contiguous pool provided`, `SCENE: target check`. Pass: no `SPILL:` failure, the CDRAM pool's lowest free above 8 MiB, the RAM pool's above 6 MiB, the game plays as before, `vglInit` faster than 2.3 s. If the owner also builds `./build.sh --debug` (slower, no optimisation) the same run must not stop with `SPILL: FATAL`.
 
-## Proposed
-
 ### D-158 Store-facing art: icon, LiveArea screenshots and logos, manual, update history (M7 step 7.5)
-**Proposed by the M7 step 7.5 worker (2026-12-08); owner's request of 2026-12-08.** Applies D-112, D-105, D-148..D-154, D-126 (assets
-free where the player would not notice). Nothing here touches the game's code or logic. Not run on a Vita yet.
+**Accepted by the owner on 2026-12-08 after the Vita checks (PR 71, PR 72); proposed by the M7 step 7.5 worker** (owner's request of 2026-12-08). Applies D-112, D-105, D-148..D-154, D-126 (assets
+free where the player would not notice). Nothing here touches the game's code or logic.
 1. **Screenshots: renders of this game, not captures of the Vita build; five, chosen with the owner (2026-12-08).** Made with the
    owner's WebGL port of the game (`DavilkusGames/scp087-web`, a local clone outside this repository, its own `window.__scp` debug
    object, headless Chromium; no file of the web port changed, nothing pushed). `tools/art_sources/screenshots/render_scenes.js` +
@@ -1352,9 +1350,11 @@ free where the player would not notice). Nothing here touches the game's code or
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
 
-### D-159 The main menu background: a render of the hallway with a flashlight flicker (M7)
-**Proposed by the M7 menu-background worker (2026-12-08), from the owner's request of 2026-12-08** (the earlier "no menu background in
-7.5" lifted for this; menu music still out, the owner is looking for it). Applies D-148, D-150, D-151, D-154 (menu set at boot), D-158
+## Proposed
+
+### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
+**Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
+music in 7.5" lifted for this; the music file supplied by the owner, re-encoded by the maintainer: `assets/music/README.md`). Applies D-148, D-150, D-151, D-154 (menu set at boot), D-158
 (the render recipe), D-101 (no new shader), D-126 (presentation, not logic), plan 14. Built (`./build.sh`), host-tested; NOT run on a Vita.
 1. **The picture.** A straight floor-13 hallway going into darkness, camera centred (yaw along the corridor, pitch 0: the horizon in the
    middle), no monsters, the game's own textures, fog (1-2.8) and light (Brightness 80, the default), rendered with the owner's WebGL
@@ -1379,8 +1379,34 @@ free where the player would not notice). Nothing here touches the game's code or
    the host: 10 minutes at 60 and at 30 fps, never below 0.70, steady > 85 % of the time, 100-750 events.
 5. **Not darkened further:** the render at the game's default light is already dark around the centre where the menu text sits;
    `kMenuBackgroundLevel` (app_draw.cpp) is the one knob if the owner wants it darker.
-6. **To check on the Vita (owner):** the background in the main menu and its screens, not in the pause menu; the flicker subtle and
-   never dark; the text readable; boot to the menu not noticeably longer (`boot.log`).
+6. **The music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)", CC BY-SA 3.0** (owner), `assets/music/
+   menu_endless_staircase.ogg` (Ogg Vorbis 44.1 kHz stereo, about 121 kbit/s, 270.6 s, 4.1 MB). Credited in THIRD_PARTY_NOTICES,
+   the in-game Credits screen (EN/RU, `ui.credits.p.music.menu`) and the e-manual's Licences page.
+7. **Streamed, not in RAM (owner: "turn on streaming").** The game's own Ogg sounds are compressed in RAM (`WavStream::loadMem`,
+   D-141 item 2); the menu track is the first STREAMED source. The pipeline stores the file unchanged as a **raw** entry of menu.pak,
+   `music/menu_endless_staircase.ogg.stream` (`tools/assets/port_streams.py`: checked to be Vorbis at 44.1 kHz, 1-2 channels; meta0/1
+   = rate/channels): raw on purpose, because the sound loader reads every `pcm` / `ogg` entry of the packs into RAM at the first Play
+   (`kSoundTypes`), and the menu set's boot load reads graphics only, so neither touches it. The engine (`Mixer::MusicLoad`, the one
+   SoLoud file, rule 8) gives SoLoud's WavStream a `SoLoud::File` over the entry (`PackStreamFile`: its own `assets::Pack` handle,
+   `ReadPart`, a 64 KiB read-ahead buffer made once at boot): stb_vorbis's small reads come from the buffer, a miss reads the next
+   64 KiB (about 4 s of music) on SoLoud's mixer thread. A failed read reopens the pack once (a handle across the system's sleep),
+   then ends the voice. RAM: 64 KiB + the decoder instead of 4.1 MB. menu.pak: 6 entries, 4.47 MiB on the card; the boot reads
+   only its TOC and the music's first 64 KiB (the Vorbis headers, `MusicLoad`). **Risk to watch on the Vita:** a 64 KiB `sceIoRead`
+   on the mixer thread every 4 s (estimated 5-10 ms against a 23 ms buffer): the `AUDIO:` page's late mixer gaps and the music
+   stats (`MenuMusicStats`: reads, errors, reopens, longest read) show it; if it crackles, the reads move to the control thread
+   (double buffer). **The game's music** (20.7 MiB of Ogg in RAM, D-141) could move to the same streaming later and save that RAM;
+   not done here (one change at a time; the game's sounds keep their tested path).
+8. **Behaviour.** The app flow sets `Engine::SetMenuMusic(state == MainMenu, not leaving)` every tick; the audio control thread
+   follows it: on = the track starts from its beginning, LOOPED (WavStream rewinds the file), fading in over 1 s; off = fades out
+   over 1 s and stops. The fade is the control thread's own (4 ms steps of real time, paused with the system), the volume = fade x
+   the Music group's gain (Settings), times the Master (SoLoud's global volume). It plays in the main menu and every screen of it
+   (and the debug menu opened there); **Play** keeps the menu on screen, taking no input, until the music is silent (at most
+   1.25 s), then the loading screen; never in the loading screen, intro, run, pause, death or credits; it starts again (from the
+   top) when the app returns to the main menu. The system's pause pauses it like every voice.
+9. **To check on the Vita (owner):** the background in the main menu and its screens, not in the pause menu; the flicker subtle and
+   never dark; the text readable; boot to the menu not noticeably longer; the music starts with the menu (fade in), loops without
+   a gap or click at the 270 s seam, fades out on Play before the loading screen, comes back in the menu after a run, follows the
+   Music and Master volumes; no crackle (send `boot.log` and `platform.log`).
 
 ## Open — owner decides
 

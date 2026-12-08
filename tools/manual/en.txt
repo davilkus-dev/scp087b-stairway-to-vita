@@ -78,6 +78,7 @@ scp-wiki.wikidot.com/scp-087
 # Licences
 - This port: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
 - Music: Kevin MacLeod (incompetech.com), "Gathering Darkness" and "Ice Demon" and edits of them, Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
+- Main menu music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)" (youtube.com/@GlennLeroi), CC BY-SA 3.0.
 - SCP Foundation content: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
 # Engine licences
 - Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.

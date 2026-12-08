@@ -1,5 +1,8 @@
 #include "engine/audio/audio.h"
 
+#include "platform/runtime.h"
+
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 
@@ -246,6 +249,7 @@ void Engine::WorkerMain() {
     while (!stop_.load(std::memory_order_acquire)) {
         MaintainPin();
         MaintainPause();
+        MaintainMusic();
         if (queue_.HasPublished()) {
             Drain();
         }
@@ -261,6 +265,10 @@ void Engine::WorkerMain() {
             mixer_.Stop(channels_[slot].voice);
             channels_[slot].active = false;
         }
+    }
+    if (musicVoice_ != 0) {
+        mixer_.Stop(musicVoice_);
+        musicVoice_ = 0;
     }
 }
 
@@ -288,6 +296,9 @@ void Engine::MaintainPause() {
             if (channels_[slot].active) {
                 mixer_.SetPause(channels_[slot].voice, want);
             }
+        }
+        if (musicVoice_ != 0) {
+            mixer_.SetPause(musicVoice_, want);
         }
         paused_ = want;
         pausedFlag_.store(want, std::memory_order_relaxed);
@@ -424,6 +435,56 @@ void Engine::Play(const Command &c) {
 }
 
 // The Music or Effects volume of the player's settings (0..1), the same for every sound of the group.
+bool Engine::LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log) {
+    return mixer_.MusicLoad(packPath, packId, entryName, log);
+}
+
+// M7 (D-159): the control thread's side of the menu music. Runs every loop (4 ms). The fade is ours, in steps of the loop's real
+// elapsed time (not SoLoud's fader), so the Music volume can change during it; it does not advance while the system has the app
+// paused. The voice starts from the beginning of the track each time the menu wants it after it had stopped.
+void Engine::MaintainMusic() {
+    if (!mixer_.MusicLoaded()) {
+        return;
+    }
+    const std::uint64_t now = platform::MonotonicMicros();
+    const std::uint64_t elapsed = musicLastUs_ == 0 ? 0 : now - musicLastUs_;
+    musicLastUs_ = now;
+    const bool want = musicWanted_.load(std::memory_order_acquire);
+    if (musicVoice_ != 0 && !mixer_.IsPlaying(musicVoice_)) { // ended by itself (a read error ends the stream)
+        musicVoice_ = 0;
+        musicLevel_ = 0.0f;
+    }
+    if (want && musicVoice_ == 0) {
+        musicLevel_ = 0.0f;
+        musicApplied_ = 0.0f;
+        musicVoice_ = mixer_.MusicPlay(0.0f, paused_);
+        musicSilent_.store(musicVoice_ == 0, std::memory_order_release);
+        if (musicVoice_ == 0) {
+            playFailed_.fetch_add(1, std::memory_order_relaxed);
+            return;
+        }
+    }
+    if (musicVoice_ == 0) {
+        musicSilent_.store(true, std::memory_order_release);
+        return;
+    }
+    if (!paused_) {
+        const float step = static_cast<float>(elapsed) / static_cast<float>(kMusicFadeUs);
+        musicLevel_ = want ? std::min(1.0f, musicLevel_ + step) : std::max(0.0f, musicLevel_ - step);
+    }
+    if (!want && musicLevel_ <= 0.0f) {
+        mixer_.Stop(musicVoice_);
+        musicVoice_ = 0;
+        musicSilent_.store(true, std::memory_order_release);
+        return;
+    }
+    const float volume = musicLevel_ * GroupGain(SoundGroup::Music);
+    if (std::fabs(volume - musicApplied_) > kGainEpsilon) {
+        mixer_.SetGains(musicVoice_, volume, 1.0f, 1.0f);
+        musicApplied_ = volume;
+    }
+}
+
 float Engine::GroupGain(SoundGroup group) const {
     const float gain = groupVolume_[static_cast<unsigned>(group)].load(std::memory_order_acquire);
     return gain < 0.0f ? 0.0f : (gain > 1.0f ? 1.0f : gain);

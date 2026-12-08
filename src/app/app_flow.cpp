@@ -100,6 +100,11 @@ struct AppFlow::Impl : public Services {
     bool systemRussian =
         false; // the system language, read once in Init: what the language setting "Auto" means (plan 16)
     bool playRequested = false;
+    // M7 (D-159): Play fades the menu music out (1 s) BEFORE the loading screen: the menu stays on screen, taking no input, until the
+    // engine reports the music silent or kPlayFadeMaxTicks have passed.
+    static constexpr int kPlayFadeMaxTicks = 75; // 1.25 s: the 1 s fade plus the control thread's 4 ms steps and a margin
+    int playFadeTicks = 0;
+    char playReason[64] = {};
     game::Section playSection = game::Section::Upper;
     int loadingTicks = 0;
     float loadingProgress = 0.0f;
@@ -356,6 +361,13 @@ struct AppFlow::Impl : public Services {
 
     // --- one tick of each state
     void TickMenu(const debug::TestInput &in) {
+        if (playFadeTicks > 0) { // Play was chosen: the music fades out, then the loading screen
+            if (--playFadeTicks == 0 || audioEngine == nullptr || audioEngine->MenuMusicSilent()) {
+                playFadeTicks = 0;
+                Transition(AppState::Loading, playReason);
+            }
+            return;
+        }
         ui::Context ctx = MakeContext();
         stack.Tick(ctx, BuildInput(in));
         if (stack.Empty() && !playRequested) { // a screen popped the root: never leave the player on an empty menu
@@ -364,11 +376,19 @@ struct AppFlow::Impl : public Services {
         }
         if (playRequested) {
             playRequested = false;
-            char reason[64];
-            std::snprintf(reason, sizeof reason, "Play: section %s", game::SectionName(playSection));
-            Transition(AppState::Loading, reason);
+            std::snprintf(playReason, sizeof playReason, "Play: section %s", game::SectionName(playSection));
+            if (audioEngine != nullptr && !audioEngine->MenuMusicSilent()) {
+                playFadeTicks = kPlayFadeMaxTicks; // M7 (D-159): MenuMusicWanted() is false from now on
+                Logf("APP: Play: the menu music fades out before the loading screen");
+            } else {
+                Transition(AppState::Loading, playReason);
+            }
         }
     }
+
+    // M7 (D-159): the main menu's music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not
+    // while Play is fading it out; never in the loading screen, the intro, the run, the pause menu, death or the credits.
+    bool MenuMusicWanted() const { return state == AppState::MainMenu && playFadeTicks == 0 && !playRequested; }
 
     void TickLoading() {
         if (++loadingTicks <= kLoadingShowTicks) {
@@ -736,6 +756,9 @@ void AppFlow::Tick(const debug::TestInput &rawInput) {
     Impl &d = *impl_;
     ++d.ticks;
     d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
+    if (d.audioEngine != nullptr) {
+        d.audioEngine->SetMenuMusic(d.MenuMusicWanted()); // M7 (D-159); the engine fades it in and out by itself
+    }
     debug::TestInput input = rawInput; // M6 step 6.3: debug mode may take a button out of it (Select + Start is not the pause)
     if (d.TickDebug(input)) {
         return; // the debug menu is open: the run waits, the menu is the only thing that ticks (the pause menu does not open)

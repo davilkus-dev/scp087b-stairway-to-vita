@@ -19,11 +19,13 @@
 
 #include "engine/audio/mixer.h"
 
+#include "engine/assets/pack.h"
 #include "platform/runtime.h"
 #include "platform/thread.h"
 
 #include <soloud.h>
 #include <soloud_audiosource.h>
+#include <soloud_file.h>
 #include <soloud_wavstream.h>
 
 #include <algorithm>
@@ -132,6 +134,114 @@ class MonoStreamInstance final : public SoLoud::WavStreamInstance {
 class MonoWavStream final : public SoLoud::WavStream {
   public:
     SoLoud::AudioSourceInstance *createInstance() override { return new MonoStreamInstance(this); }
+};
+
+// --- M7 (D-159): the streamed music's file: one raw pack entry read through a read-ahead buffer ---------------------------
+// SoLoud's WavStream (loadFile) decodes Vorbis from a SoLoud::File: stb_vorbis asks it for a few bytes at a time, so every call is
+// served from `buffer_`, and only a miss reads the next kMusicReadBytes of the entry from the pack (assets::Pack::ReadPart, its own
+// file handle, never shared with the loader thread). The calls come from the main thread (MusicLoad parses the headers) and, while the
+// voice plays, from the mixer thread only (one voice at a time). A failed read reopens the pack once (a handle can go bad across the
+// system's sleep) and tries again; if that fails too the file reads as ended and the voice stops.
+class PackStreamFile final : public SoLoud::File {
+  public:
+    bool Open(const char *packPath, std::uint32_t packId, const char *entryName, const char *&error) {
+        packPath_ = packPath;
+        packId_ = packId;
+        entryName_ = entryName;
+        if (!OpenPack(error)) {
+            return false;
+        }
+        bufferStart_ = 0;
+        bufferLength_ = 0;
+        position_ = 0;
+        return true;
+    }
+    int eof() override { return position_ >= size_ ? 1 : 0; }
+    unsigned int read(unsigned char *destination, unsigned int bytes) override {
+        unsigned int done = 0;
+        while (done < bytes && position_ < size_) {
+            if (position_ < bufferStart_ || position_ >= bufferStart_ + bufferLength_) {
+                if (!Fill(position_)) {
+                    break;
+                }
+            }
+            const std::uint32_t offset = position_ - bufferStart_;
+            const std::uint32_t take = std::min<std::uint32_t>(bytes - done, bufferLength_ - offset);
+            std::memcpy(destination + done, buffer_ + offset, take);
+            done += take;
+            position_ += take;
+        }
+        return done;
+    }
+    unsigned int length() override { return size_; }
+    void seek(int offset) override {
+        position_ = offset < 0 ? 0u : std::min<std::uint32_t>(static_cast<std::uint32_t>(offset), size_);
+    }
+    unsigned int pos() override { return position_; }
+    MusicStats Stats() const {
+        MusicStats s;
+        s.reads = reads_.load(std::memory_order_relaxed);
+        s.readErrors = readErrors_.load(std::memory_order_relaxed);
+        s.reopens = reopens_.load(std::memory_order_relaxed);
+        s.maxReadUs = maxReadUs_.load(std::memory_order_relaxed);
+        s.bytes = bytes_.load(std::memory_order_relaxed);
+        return s;
+    }
+
+  private:
+    bool OpenPack(const char *&error) {
+        const assets::Status opened = pack_.Open(packPath_, packId_);
+        if (opened != assets::Status::Ok) {
+            error = assets::StatusText(opened);
+            return false;
+        }
+        index_ = pack_.Find(entryName_);
+        const assets::Entry *e = index_ == assets::Pack::kNotFound ? nullptr : pack_.At(index_);
+        if (e == nullptr || e->type != 0) { // a raw entry (tools/assets/port_streams.py)
+            error = e == nullptr ? "the entry is not in the pack" : "the entry is not a raw (stream) entry";
+            pack_.Close();
+            return false;
+        }
+        size_ = e->dataSize;
+        return true;
+    }
+    bool Fill(std::uint32_t at) {
+        const std::uint32_t want = std::min<std::uint32_t>(kMusicReadBytes, size_ - at);
+        const std::uint64_t start = platform::MonotonicMicros();
+        bool ok = pack_.ReadPart(index_, at, buffer_, want) == assets::Status::Ok;
+        if (!ok) {
+            const char *error = nullptr;
+            reopens_.fetch_add(1, std::memory_order_relaxed);
+            ok = OpenPack(error) && pack_.ReadPart(index_, at, buffer_, want) == assets::Status::Ok;
+        }
+        const std::uint32_t us = static_cast<std::uint32_t>(platform::MonotonicMicros() - start);
+        if (us > maxReadUs_.load(std::memory_order_relaxed)) {
+            maxReadUs_.store(us, std::memory_order_relaxed);
+        }
+        if (!ok) {
+            readErrors_.fetch_add(1, std::memory_order_relaxed);
+            bufferLength_ = 0;
+            position_ = size_; // ends the stream: the voice stops instead of playing garbage
+            return false;
+        }
+        reads_.fetch_add(1, std::memory_order_relaxed);
+        bytes_.fetch_add(want, std::memory_order_relaxed);
+        bufferStart_ = at;
+        bufferLength_ = want;
+        return true;
+    }
+
+    assets::Pack pack_;
+    const char *packPath_ = nullptr;
+    const char *entryName_ = nullptr;
+    std::uint32_t packId_ = 0;
+    std::uint32_t index_ = assets::Pack::kNotFound;
+    std::uint32_t size_ = 0;
+    std::uint32_t position_ = 0;
+    std::uint32_t bufferStart_ = 0, bufferLength_ = 0;
+    unsigned char buffer_[kMusicReadBytes];
+    std::atomic<std::uint32_t> reads_{0}, readErrors_{0}, reopens_{0}, maxReadUs_{0};
+    std::atomic<std::uint64_t> bytes_{0};
 };
 
 // --- the keep-alive voice: silence that never ends, and the evidence about the mixer thread
@@ -287,6 +397,10 @@ struct Mixer::Impl {
     std::unique_ptr<StreamSource> stream;
     SoLoud::handle streamVoice = 0;
     StreamStats lastStreamStats;
+    // M7 (D-159): the streamed music. Declared after `soloud`: destroyed before it (the WavStream stops its voices first), and the
+    // file after the WavStream that reads it.
+    std::unique_ptr<PackStreamFile> musicFile;
+    std::unique_ptr<SoLoud::WavStream> music;
 };
 
 Mixer::Mixer() : impl_(new Impl) {}
@@ -346,6 +460,8 @@ void Mixer::Shutdown() {
     // left to race with it.
     d.soloud.deinit();
     d.sources.clear();
+    d.music.reset();
+    d.musicFile.reset();
     d.keepAlive.reset();
     d.ready = false;
 }
@@ -568,6 +684,62 @@ StreamStats Mixer::StreamStatistics() const {
 
 const MixerShared &Mixer::Shared() const {
     return impl_->shared;
+}
+
+bool Mixer::MusicLoad(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log) {
+    Impl &d = *impl_;
+    if (!d.ready || d.music) {
+        return d.music != nullptr;
+    }
+    std::unique_ptr<PackStreamFile> file(new PackStreamFile);
+    const char *error = nullptr;
+    if (!file->Open(packPath, packId, entryName, error)) {
+        log.Write("AUDIO: FAIL music stream %s in %s: %s\n", entryName, packPath, error != nullptr ? error : "?");
+        log.Flush();
+        return false;
+    }
+    std::unique_ptr<SoLoud::WavStream> music(new SoLoud::WavStream);
+    const SoLoud::result result = music->loadFile(file.get());
+    if (result != 0) {
+        log.Write("AUDIO: FAIL music stream %s: SoLoud could not open the Ogg (%d %s)\n", entryName, static_cast<int>(result),
+                  d.soloud.getErrorString(result));
+        log.Flush();
+        return false;
+    }
+    music->setLooping(true);
+    music->setInaudibleBehavior(true, false);
+    log.Write("AUDIO: music stream %s: %u bytes, %.0f Hz, %u channels, read-ahead %u KiB, streamed from %s (not in RAM)\n", entryName,
+              file->length(), static_cast<double>(music->mBaseSamplerate), static_cast<unsigned>(music->mChannels),
+              kMusicReadBytes / 1024, packPath);
+    log.Flush();
+    d.musicFile = std::move(file);
+    d.music = std::move(music);
+    return true;
+}
+
+bool Mixer::MusicLoaded() const {
+    return impl_->music != nullptr;
+}
+
+Voice Mixer::MusicPlay(float volume, bool startPaused) {
+    Impl &d = *impl_;
+    if (!d.ready || !d.music) {
+        return 0;
+    }
+    const SoLoud::handle voice = d.soloud.play(*d.music, 1.0f, 0.0f, true);
+    if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
+        return 0;
+    }
+    d.soloud.setVolume(voice, volume);
+    d.soloud.setLooping(voice, true);
+    if (!startPaused) {
+        d.soloud.setPause(voice, false);
+    }
+    return voice;
+}
+
+MusicStats Mixer::MusicStatistics() const {
+    return impl_->musicFile ? impl_->musicFile->Stats() : MusicStats{};
 }
 
 } // namespace audio

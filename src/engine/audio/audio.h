@@ -146,6 +146,17 @@ class Engine {
         groupVolume_[static_cast<unsigned>(group)].store(volume, std::memory_order_release);
     }
 
+    // --- M7 (D-159): the main menu's music, STREAMED (mixer.h MusicLoad: an Ogg read from the pack while it plays, never in RAM).
+    // LoadMenuMusic: main thread, once, after Start (the menu pack is on the card from the boot on: no wait for the game set).
+    // SetMenuMusic: any thread; the control thread follows it: on = the track starts from its beginning, looped, fading in over
+    // kMusicFadeUs; off = it fades out over kMusicFadeUs and stops. Its volume is the Music group's (and the Master's, SoLoud's global
+    // volume); the system's pause pauses it like every voice. MenuMusicSilent: true once the voice has faded out and stopped.
+    bool LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log);
+    void SetMenuMusic(bool on) { musicWanted_.store(on, std::memory_order_release); }
+    bool MenuMusicSilent() const { return musicSilent_.load(std::memory_order_acquire); }
+    MusicStats MenuMusicStats() const { return mixer_.MusicStatistics(); }
+    static constexpr std::uint64_t kMusicFadeUs = 1000000; // 1 s fade in and out (owner, 2026-12-08)
+
     EngineStats Stats() const;
     const SoundBank &Bank() const { return bank_; }
 
@@ -174,6 +185,7 @@ class Engine {
     void Reap();
     void MaintainPause();
     void MaintainPin();
+    void MaintainMusic();
 
     Mixer mixer_;
     SoundBank bank_;
@@ -186,6 +198,12 @@ class Engine {
     std::atomic<bool> systemPaused_{false}, gamePaused_{false};
     std::atomic<float> masterVolume_{1.0f};
     std::atomic<float> groupVolume_[kSoundGroupCount] = {{1.0f}, {1.0f}}; // M6 step 6.5
+    // M7 (D-159): the menu music (control thread state below `musicWanted_`)
+    std::atomic<bool> musicWanted_{false}, musicSilent_{true};
+    Voice musicVoice_ = 0;
+    float musicLevel_ = 0.0f;   // the fade, 0..1
+    float musicApplied_ = -1.0f;
+    std::uint64_t musicLastUs_ = 0;
 
     // simulation-thread counters
     std::uint32_t refused_ = 0, staleCalls_ = 0, plays_ = 0;

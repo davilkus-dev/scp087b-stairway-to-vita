@@ -411,6 +411,9 @@ int main() {
         audioEngine->SetMasterVolume(static_cast<float>(volumes.volMaster) / 100.0f);
         audioEngine->SetGroupVolume(audio::SoundGroup::Music, static_cast<float>(volumes.volMusic) / 100.0f);
         audioEngine->SetGroupVolume(audio::SoundGroup::Effects, static_cast<float>(volumes.volEffects) / 100.0f);
+        // M7 (D-159): the main menu's music, streamed from menu.pak (not read into RAM); the app flow turns it on in the main menu. A
+        // failure is logged ("AUDIO: FAIL music stream ...") and the menus stay silent.
+        audioEngine->LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream", bootLog);
     }
 
     Simulation simulation{profile, true, platformLog};
