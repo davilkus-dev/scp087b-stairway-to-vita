@@ -6,10 +6,10 @@ Chosen and approved by the owner (2026-12-08).
 
 | File | Scene |
 |---|---|
-| `shot_0_entrance.png` | The SCP door of the start room, empty |
-| `shot_1_descent.png` | Floor 13, looking down the stairs at the corridor's end; a mental far below in the dark (idle frame 250) |
-| `shot_2_floor13.png` | The floor-13 sign on the brick wall, empty |
-| `shot_3_scp173.png` | SCP-173 point-blank reaching for the camera, low camera looking up (close-range frame 40) |
+| `shot_0_scp173.png` | SCP-173 point-blank reaching for the camera, low camera looking up (close-range frame 40); shown first (owner) |
+| `shot_1_entrance.png` | The SCP door of the start room, empty |
+| `shot_2_descent.png` | Floor 13, looking down the stairs at the corridor's end; a mental far below in the dark (idle frame 250) |
+| `shot_3_floor13.png` | The floor-13 sign on the brick wall, empty |
 | `shot_4_wanderer.png` | The cloth wanderer (`clothwander` skin) mid-distance in profile, mid-stride (walk frame 10) |
 | `icon_hallway.png` | Floor 13 corridor, empty: the background of `sce_sys/icon0.png` |
 

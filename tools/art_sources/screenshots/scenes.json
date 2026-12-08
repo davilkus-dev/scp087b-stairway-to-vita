@@ -1,13 +1,22 @@
 [
  {
-  "name": "shot_0_entrance",
+  "name": "shot_0_scp173",
+  "steps": [
+   "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=110;s.atmosphere.ambient=110;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[2.1,-25.380000000000003,-0.6];window.YP=[85,-10];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
+   3000,
+   "s.enemies.doAnimation=false;const e=s.enemies.create(-7,1.45,-25.5,-0.45,'173');e.speed=0;e.frame=40;",
+   3500
+  ]
+ },
+ {
+  "name": "shot_1_entrance",
   "steps": [
    "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=110;s.atmosphere.ambient=110;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[-1.4,-1.28,-0.5];window.YP=[90,-3];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
    3500
   ]
  },
  {
-  "name": "shot_1_descent",
+  "name": "shot_2_descent",
   "steps": [
    "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=110;s.atmosphere.ambient=110;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[7.5,-25.28,-0.9];window.YP=[180,40];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
    3000,
@@ -16,18 +25,9 @@
   ]
  },
  {
-  "name": "shot_2_floor13",
+  "name": "shot_3_floor13",
   "steps": [
    "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=110;s.atmosphere.ambient=110;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[0.9,-25.28,-0.6];window.YP=[95,-4];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
-   3500
-  ]
- },
- {
-  "name": "shot_3_scp173",
-  "steps": [
-   "s.atmosphere.introTimer=0;s.atmosphere.matchTimer=10000;s.atmosphere.brightness=110;s.atmosphere.ambient=110;s.atmosphere.fogNear=1;s.atmosphere.fogFar=2.8;s.world.actions.fill(0);s.world.timers.fill(0);window.PIN=[2.1,-25.380000000000003,-0.6];window.YP=[85,-10];const pin=()=>{s.player.position=[...window.PIN];s.player.contacts=[];s.player.dropSpeed=0;s.player.yaw=window.YP[0];s.player.pitch=window.YP[1];};pin();s.player.resetLook();setInterval(pin,5);",
-   3000,
-   "s.enemies.doAnimation=false;const e=s.enemies.create(-7,1.45,-25.5,-0.45,'173');e.speed=0;e.frame=40;",
    3500
   ]
  },

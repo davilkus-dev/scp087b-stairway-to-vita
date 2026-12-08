@@ -1325,8 +1325,8 @@ free where the player would not notice). Nothing here touches the game's code or
    page bounces, the frames scale apart from the background and the opaque boxes show. The logos are now transparent outside the
    letters: an 8-bit palette PNG whose `tRNS` chunk gives each palette entry its own alpha (anti-aliased edges kept), the way the
    `pretty_livearea` sample's logos carry transparency. The text rows (frames 4-6) have no background element in `template.xml`
-   (only text with the system's shadow), so nothing there to change; `content-rev` 5 -> 6. `bg.png`, `startup.png` and the layout
-   are unchanged. `tools/make_art.py` now regenerates only the logo rows by default (`python3 tools/make_art.py [part ...]`).
+   (only text with the system's shadow), so nothing there to change; `content-rev` 5 -> 6. `bg.png` and the layout are unchanged
+   (`startup.png` changed later, item 6; `content-rev` 7 then). `tools/make_art.py` now regenerates only the logo rows by default (`python3 tools/make_art.py [part ...]`).
    **To confirm on the Vita:** no black box at the bounce; if the text rows still show one, that is the system's own text frame.
 3. **Icon.** `tools/make_icon.py`: the brick hallway render (`tools/art_sources/screenshots/icon_hallway.png`), centre-cropped
    square, area-averaged to 128x128, darkened to 0.8, with the owner's SCP Foundation emblem SVG drawn white 78 px wide in the
@@ -1338,6 +1338,14 @@ free where the player would not notice). Nothing here touches the game's code or
    keeps; the debug combination of D-153 as a short note), and the licences split over two pages (the Liberation Mono font added).
 5. **Update history:** the single `app_ver="00.01"` entry (EN and RU) now describes this build instead of the first black-screen build;
    `APP_VER` stays 00.01 (no version change without the maintainer). The next released version gets its own entry.
+6. **Follow-up after the owner's Vita pass of PR 71 (2026-12-08).** (a) **Screenshot order:** the red monster (SCP-173) is shown
+   first; the others keep their order behind it: 0 `scp173`, 1 `entrance`, 2 `descent`, 3 `floor13`, 4 `wanderer` (sources renamed
+   `shot_<n>_*`, `scenes.json` and `make_screenshots.py`'s crops re-indexed; pictures unchanged). The maintainer's relay named
+   "screenshot_4, the cloth wanderer" as the red monster; the cloth wanderer is white, SCP-173 is the red one, so the owner's
+   description was followed. (b) **Start gate picture** `startup.png`: the original's `GFX/scplogo.png` (the boot image's picture),
+   area-averaged to 280x158 (the gate size of the previous file and of the pretty_livearea sample), 8-bit palette, 27 KB, made by
+   `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
+   draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
 
 ## Open — owner decides
 

@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCES = ROOT / 'tools/art_sources/screenshots'
 TARGET = ROOT / 'sce_sys/livearea/contents'
 SIZE = (280, 158)
-CROPS = {0: (160, 40, 640), 1: (160, 20, 640), 2: (260, 70, 640), 3: (0, 1, 960), 4: (60, 120, 640)}   # left, top, width (280:158)
+CROPS = {0: (0, 1, 960), 1: (160, 40, 640), 2: (160, 20, 640), 3: (260, 70, 640), 4: (60, 120, 640)}   # left, top, width (280:158)
 
 
 def build(path, n):
