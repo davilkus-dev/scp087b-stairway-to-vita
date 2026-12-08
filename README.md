@@ -4,7 +4,7 @@ Native PS Vita (VitaSDK, C++17) port of **SCP-087-B Extended Edition v4.1**, a B
 game about descending an endless stairwell. The goal is the original game, faithfully: same
 generation, events, sounds and endings, adapted to the Vita's screen and controls.
 
-**Current stage:** M1-M6 are done and passed on the owner's Vita: the whole solo game runs with its menus, settings, saves, hidden debug menu, boot sequence (boot image, the Davilkus Games video, the credits card) and the English/Russian switch. Next: M7, polish and tuning (see [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) §22).
+**Current stage:** M1-M7 are done and passed on the owner's Vita: the whole solo game with its menus, settings, saves, hidden debug menu, boot sequence and English/Russian switch, tuned (clocks and MSAA measured, memory budget, loading on its own core) and with its store art (icon, LiveArea, screenshots, manual). Next: M8, the release candidate (see [docs/IMPLEMENTATION_PLAN.md](docs/IMPLEMENTATION_PLAN.md) §22).
 are held together (**L + D-pad Down + Triangle + Square**), which turns debug mode on and opens the menu; **Select + Start** held together turns it off again
 (the buttons are one constant each in `src/debug/debug_combo.h`; the state is never saved, a new launch starts hidden). The menu holds the overlays (HUD lines, frame and tick stats,
 pick and audio counters, input values, CDRAM / RAM), noclip, floor jumps, restart / seed / section, the enemy spawner, event and set-piece forcing, the endings, the intro, and the
