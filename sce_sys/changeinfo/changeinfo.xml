@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changeinfo>
-  <changes app_ver="00.01">
+  <changes app_ver="01.00">
     <![CDATA[
     <li>The whole game: the endless stairwell, every event and monster, both areas and both endings, as in SCP-087-B Extended Edition v4.1.</li>
     <li>Main menu with a section selector (sections open as you reach them), settings, pause menu, credits and the intro skip.</li>
