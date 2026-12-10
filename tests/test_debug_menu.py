@@ -207,8 +207,8 @@ class TestTheChordsAreGone(unittest.TestCase):
                     continue    # the header names the combination "Select + Start" (the "off" hold) once
                 self.assertNotIn(stale, text, f'{rel} still mentions the chord "{stale}"')
 
-    def test_the_readme_and_the_header_name_the_menu_not_the_chords(self):
-        readme = (ROOT / 'README.md').read_text(encoding='utf-8')
+    def test_the_dev_guide_and_the_header_name_the_menu_not_the_chords(self):
+        readme = (ROOT / 'docs' / 'DEVELOPMENT.md').read_text(encoding='utf-8')
         self.assertIn('debug menu', readme.lower())
         for stale in ('R + Select opens the sign view', 'L + Triangle the animation view'):
             self.assertNotIn(stale, readme)
