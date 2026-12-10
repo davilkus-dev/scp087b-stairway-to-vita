@@ -60,7 +60,7 @@ asks first: deploys, `Game.cmake` edits, `git reset --hard`, `git clean`). The r
 mean the rules were followed.
 
 ## Read first
-1. `README.md` (commands, map). 2. `docs/STACK.md`; `docs/DECISIONS.md` (start at its index). 3. Gameplay work:
+1. `docs/DEVELOPMENT.md` (commands, map; `README.md` is the players' page). 2. `docs/STACK.md`; `docs/DECISIONS.md` (start at its index). 3. Gameplay work:
 `docs/SOURCE_MAP.md` (where), `docs/PORTING_GUIDE.md` (how). 4. `reference/README.md` (trust of each snapshot).
 5. Maintainer: `docs/HANDOVER.md`.
 
