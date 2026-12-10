@@ -8,7 +8,7 @@
 # uppercase A-Z/0-9; by convention 4 letters + 5 digits.
 set(VITA_TITLEID "DAVG00087")
 # NN.NN. Bump for releases; it changes param.sfo, so the next deploy stages a VPK install.
-set(VITA_VERSION "00.01")
+set(VITA_VERSION "01.00")
 set(GAME_OWNER "5c88b861-bcb6-4d44-bb2e-aa50f95851a0")
 
 # Titles (param.sfo). TITLE is the full name (LiveArea, system info, max 127 bytes UTF-8);
