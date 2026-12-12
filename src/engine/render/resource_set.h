@@ -124,6 +124,12 @@ class ResourceSet {
     bool SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser);
     Language CurrentLanguage() const { return language_; }
 
+    // Post-port batch 2 (D-172): turns anisotropic filtering on for every 3D texture of the set that has a mip chain, except the textures
+    // named in `except` (the floor signs' shared texture: the owner asked for world and model textures only). Render thread, once,
+    // after LoadGame, before the first frame that draws them. Logs one `RESOURCES:` line per refused texture and one summary line; a
+    // refused texture stays as it was (no fallback). On or off only: the hardware chooses the ratio (platform/gxm_texture.h).
+    void EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount);
+
     // `name` is the pack entry path, e.g. "gfx/map0.x.m". nullptr if there is none.
     const Texture *FindTexture(const char *name) const;
     const Mesh *FindMesh(const char *name) const;

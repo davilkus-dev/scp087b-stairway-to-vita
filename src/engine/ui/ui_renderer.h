@@ -5,6 +5,8 @@
 // overlay hook of SceneRenderer::DrawFrame, after post_final, so the display gamma does not touch the menus (D-137 item
 // 4).
 //
+// D-170: a menu picture (DrawCommand::Image) is drawn through the post_final program with the gamma its command carries.
+//
 // The menu font is gfx/menu.ttf.f30 (Large) and gfx/menu.ttf.f24 (Small) of menu.pak (tools/assets/fonts.py
 // MENU_SIZES). The toolkit's layout on the simulation thread measures text with the same fonts' CPU tables (FontSet).
 
@@ -29,6 +31,7 @@ class Renderer {
   private:
     const render::Font *large_ = nullptr;
     const render::Font *small_ = nullptr;
+    const render::Texture *images_[static_cast<int>(ImageId::Count)] = {}; // D-170: the menu pictures, owned by the menu set
     FontSet fonts_;
 };
 

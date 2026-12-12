@@ -74,6 +74,10 @@ struct Snapshot {
     bool blurCreated = false;
     std::uint32_t blurUpdates = 0;
     float blurPower = 1.0f; // an entity's alpha starts at 1 (EntityAlpha not yet called)
+    // D-171 (the pause screen's blur, post-port): sample the history the way Blitz3D's D3D7 sprite does, bilinear and
+    // half a texel up and to the left of the pixel centre, so that a feedback of a still picture blurs and drifts a
+    // little on every pass. False (the default): exact 1:1 sampling, a still picture is a fixed point.
+    bool blurHalfTexel = false;
     DrawItem items[kMaxItems];
     CameraItem cameras[kMaxCameras];
     draw2d::CanvasText canvasTexts[kMaxCanvasTexts];

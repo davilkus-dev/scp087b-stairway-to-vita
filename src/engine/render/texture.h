@@ -30,6 +30,8 @@ struct Texture {
     std::uint32_t diskBytes = 0; // stored entry bytes
     std::uint32_t gpuBytes = 0;  // estimated payload (gpu_sizes.h)
 
+    bool anisotropic = false; // D-172: EnableTextureAnisotropy succeeded
+
     bool Valid() const { return id != 0; }
     bool Is2dImage() const { return (flags & assets::kTexFlagImage2d) != 0; }
 };
@@ -39,6 +41,14 @@ struct Texture {
 bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Texture &out,
                    const char *&error);
 void DestroyTexture(Texture &texture);
+
+// Anisotropic filtering of one 3D texture that has a mip chain (post-port batch 2, D-172). vitaGL ignores GL_TEXTURE_MAX_ANISOTROPY_EXT
+// (it accepts only 1), so the texture's GXM descriptor is set through platform/gxm_texture.h: min filter ANISO_LINEAR and the
+// anisotropic mode bit, validated with sceGxmTextureValidate; a texture that is refused stays exactly as it was. On or off only:
+// the hardware chooses the ratio. NotApplicable: a 2D image or a single level. Render thread (binds the texture on unit 0);
+// `validateCode` is sceGxmTextureValidate's result when Rejected.
+enum class AnisotropyStatus { Enabled, NotApplicable, Rejected };
+AnisotropyStatus EnableTextureAnisotropy(Texture &texture, int &validateCode);
 
 // Binds to texture unit 0 (GL_TEXTURE0).
 void BindTexture(const Texture &texture);

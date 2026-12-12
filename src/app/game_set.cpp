@@ -160,6 +160,12 @@ bool GameSet::Load(bool russian) {
         log.Flush();
         return false;
     }
+    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering for the world and model textures, in both D-108 profiles (see the entry for
+    // the reasoning); NOT for the floor signs' shared texture (the owner's rule), whose sampling is its own (D-138).
+    {
+        static const char *const kNoAnisotropy[] = {"gfx/sign.jpg.t9"};
+        deps_.resources->EnableAnisotropy(log, kNoAnisotropy, 1);
+    }
     if (deps_.audio != nullptr) {
         const assets::LoaderStats &read = deps_.resources->LoaderStats();
         const bool bankOk = deps_.audio->EndSoundLoad(log, read.readMicros[2] + read.readMicros[3]);
