@@ -114,6 +114,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 | [docs/DECISIONS.md](DECISIONS.md) | What is decided, proposed, and still open |
 | [docs/ASSETS.md](ASSETS.md) | Original media inventory, quirks, pipeline requirements |
 | [docs/DEPLOYMENT.md](DEPLOYMENT.md) | USB deployment, safety, recovery |
+| [docs/OPEN_ITEMS.md](OPEN_ITEMS.md) | The owner's one-page overview of everything still open (keep it in step with TODO.md) |
 | [docs/TODO.md](TODO.md) | Agreed future work: brightness setup, boot timings to measure, post-port improvements |
 | [docs/IMPLEMENTATION_PLAN.md](IMPLEMENTATION_PLAN.md) | Full port plan: threading, rendering, shaders, culling, formats, menus, localisation, save data |
 | [reference/README.md](../reference/README.md) | What each reference snapshot is and how much to trust it |
