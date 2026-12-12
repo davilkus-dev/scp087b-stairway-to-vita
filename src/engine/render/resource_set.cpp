@@ -548,6 +548,37 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
     return drainedBefore && loader.Drained() ? LoadStatus::Done : LoadStatus::Working;
 }
 
+void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount) {
+    unsigned enabled = 0, rejected = 0, left = 0, notApplicable = 0;
+    for (NamedTexture &texture : textures_) {
+        bool excluded = false;
+        for (unsigned i = 0; i < exceptCount; ++i) {
+            excluded = excluded || texture.name == except[i];
+        }
+        if (excluded && !texture.value.Is2dImage() && texture.value.mipCount > 1) {
+            ++left;
+            continue;
+        }
+        int code = 0;
+        switch (EnableTextureAnisotropy(texture.value, code)) {
+        case AnisotropyStatus::Enabled:
+            ++enabled;
+            break;
+        case AnisotropyStatus::Rejected:
+            ++rejected;
+            log.Write("RESOURCES: anisotropy refused for %s: sceGxmTextureValidate returned 0x%08x; the texture is unchanged\n",
+                      texture.name.c_str(), static_cast<unsigned>(code));
+            break;
+        case AnisotropyStatus::NotApplicable:
+            ++notApplicable;
+            break;
+        }
+    }
+    log.Write("RESOURCES: anisotropic filtering (D-172; min filter ANISO_LINEAR + control word 0 bit 14, on or off, no degree): %u textures "
+              "enabled, %u refused, %u left alone by name, %u not applicable (2D images and single-level textures)\n",
+              enabled, rejected, left, notApplicable);
+}
+
 void ResourceSet::SampleFreeMemory() {
     const std::uint64_t now = platform::MonotonicMicros();
     if (now < load_.nextMemoryUs) {

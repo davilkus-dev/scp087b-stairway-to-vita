@@ -39,11 +39,11 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 
 **C. Improvements over the original (owner's ideas)**
 1. Saving between floors (save icon, two files, deleted on death; section "Post-port improvements" item 2).
-2. First-launch gamma calibration screen (section "Brightness setup on first launch").
+2. First-launch gamma calibration screen (section "Brightness setup on first launch"). **Built 2026-12-12 (D-170, post-port batch 2); done once the owner's Vita test passes.**
 3. Distance cut-off for the line-of-sight checks (item 5 there).
-4. No blur build-up while paused (item 4 there).
+4. No blur build-up while paused (item 4 there). **Built 2026-12-12 (D-171, batch 2) as the owner refined it: visible build-up like the PC, capped, almost instant recovery; done once the owner's Vita test passes.**
 5. Mipmaps for the floor signs (item 3 there).
-6. Anisotropic filtering (plan §21).
+6. Anisotropic filtering (plan §21). **Built 2026-12-12 (D-172, batch 2): GXM has an on/off anisotropic mode that VitaSDK does not name (min filter 2 + control word 0 bit 14, validated); on for the 3D textures with mips in both profiles, not the signs; done once the owner's Vita test passes** (the first report said "not possible": corrected, see D-172 item 1).
 7. "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
 8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
@@ -113,7 +113,10 @@ matters. Plan: a production-style display-gamma calibration screen on the first 
 a gamma slider with three example images of the Smiler (the face with red teeth; which original texture or
 render to use is to be decided), "adjust until the left image is barely visible" in the active language.
 Reachable again from the Settings menu, stored with the settings (D-148); it sets the display gamma of
-`post_final` (D-137), never the original Brightness (AmbientLight, gameplay). Not implemented yet.
+`post_final` (D-137), never the original Brightness (AmbientLight, gameplay). **Built 2026-12-12 (D-170, post-port batch 2):** the screen is
+`app/screens/calibration_screen.cpp`, opened once over the main menu when `calibrationDone` is 0 (so existing players see it once, too: no save change) and from Settings >
+"Calibrate display gamma"; three pictures of the Smiler (the original's `glimpse1.png` over black, one menu-pack image drawn three times and darkened to 6 / 12 / 24 %).
+Waiting for the owner's Vita test; the three levels are the numbers to tune.
 
 ## Launch error C1-2755-9 after reinstall (2026-12-02, dev only so far)
 The M3 step 3.3 build failed right after the start splash with "An error has occurred (C1-2755-9)", before
@@ -161,6 +164,10 @@ decision entry and the owner's test. Listed also in plan §21.
    `UpdateBlur(0.7+(BlurTimer/1000.0))` while `BlurTimer` counts down from 250 (1295-1297) and ends with `UpdateBlur(0.4)` at 0 (1299-1300).
    Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
    tested by the owner after the port, with its own decision entry. Plan §21.
+   **Refined by the owner and built 2026-12-12 (D-171, batch 2):** the owner saw that the PC build-up is visible while paused and the Vita's is not (an exactly sampled
+   feedback of a still picture is a fixed point; Blitz3D samples the history half a texel off with bilinear filtering, so every pass blurs and shifts it). Now: the pause
+   reproduces that sampling for a capped 100 passes (2 s), then holds the picture; after the resume the power ramps back to the normal 0.4 in 9 ticks (0.15 s) instead of
+   the 250-tick tail; `BlurTimer`, the tick order and the RNG are untouched. Waiting for the owner's Vita test.
 5. **Distance cut-off for the line-of-sight checks (owner, 2026-12-04).** Found while testing step 5.3: an enemy that ends up far
    from the player (the debug force put BLUR's eyekiller outside the building, where it fell forever) makes every tick's
    `EntityVisible(enemy\collider, camera)` (`game.bb:1975, 1981, 1985`) test an ever longer, unobstructed line against every floor
