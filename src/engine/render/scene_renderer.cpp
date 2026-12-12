@@ -906,8 +906,7 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
 //   glyph  out = c * G + (1 - c) * F, G = f * (lit * (0, 0, 16/255)) + (1 - f) * fog    sign_text
 //        = f * lit * (c * (0, 0, 16/255) + (1 - c) * sign) + (1 - f) * fog
 // which is the original's baked texel (the text in RGB (0, 0, 16) over the sign picture) lit and fogged, for black and
-// for white fog. The atlas is sampled at level 0 with linear filtering, as the original's canvas texture (no MIPMAP
-// flag).
+// for white fog. The atlas is sampled trilinear over its bleed-free levels (D-162; the original's canvas has no mips).
 void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &brush) {
     const draw2d::CanvasText &text = snap->canvasTexts[item.canvasText];
     const Font *font = text.font;
@@ -938,7 +937,9 @@ void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &
     glUniform2f(prog.uniform[kSFogParams], fogP[0], fogP[1]);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, font->texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); // level 0 only, bilinear both ways
+    // DEVIATION(D-162): trilinear over the atlas chain (the original's canvas has no mips and shimmers at a distance).
+    // The chain ends at the last bleed-free level (render/font.cpp), so no level that mixes glyphs is ever sampled.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     const int previousZ = zmode;
     SetZMode(kZCmpOnly);
@@ -953,7 +954,7 @@ void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &
     glDisableVertexAttribArray(2);
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertexCount));
     // The atlas keeps the sampler the 2D text wants (font.cpp): level chain for the minified 1-bit Pretext, NEAREST
-    // magnified.
+    // magnified (the same minification filter as above).
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                     font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);

@@ -1,4 +1,5 @@
 #include "game/run.h"
+#include "game/run_start.h"
 
 #include "core/blitz_math.h"
 #include "core/save_data.h"
@@ -44,11 +45,8 @@
 namespace game {
 namespace {
 
-// game.bb:488-491 and 805-806: the player's pivot.
+// game.bb:488-491: the player's pivot (the start place and facing: run_start.h).
 constexpr float kPivotStartX = -2.5f, kPivotStartY = -1.3f, kPivotStartZ = -0.5f; // 489 (before the run starts)
-constexpr float kStartX = -2.5f, kStartZ = -0.5f;                                 // 805 (y is ColliderDefaultY)
-constexpr float kLowerX = 7.7f, kLowerY = -98.5f, kLowerZ = -13.0f;               // 811
-constexpr float kSecondX = 0.5f, kSecondY = -280.5f, kSecondZ = -0.5f;            // 817
 
 } // namespace
 
@@ -453,23 +451,9 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     // them with Run::BeginIntro right after this call (M5 step 5.4); without it the run starts as with skipintro on,
     // and without the done screen (the main menu of M6 owns that flow). Neither draws a random number, so the order of
     // the RNG (the match timer below) is the original's either way.
-    // 805-823: the start position
-    scene->EntityType(state.collider, hit_map);
-    scene->PositionEntity(state.collider, kStartX, state.ColliderDefaultY, kStartZ);
-    scene->TurnEntity(state.collider, 0.0f, -90.0f, 0.0f);
-    scene->EntityType(state.collider, hit_player);
-    if (IsLowerSector(section)) {
-        scene->PositionEntity(state.collider, kLowerX, kLowerY, kLowerZ); // no ResetEntity: as the original
-        state.GameStarted = true;
-        state.DeepMusicON = true;
-    }
-    if (IsSecondArea(section)) {
-        scene->PositionEntity(state.collider, kSecondX, kSecondY, kSecondZ);
-        scene->MoveEntity(state.collider, 0.0f, 0.1f, 0.0f);
-        scene->RotateEntity(state.collider, 0.0f, -90.0f, 0.0f);
-        state.GameStarted = true;
-        state.DeepMusicON = true;
-    }
+    // 805-823: the start position and the facing (run_start.h; D-160 item 1: every run starts as the first one does)
+    PlaceColliderAtRunStart(*scene, state.collider, section, state.ColliderDefaultY, state.GameStarted,
+                            state.DeepMusicON);
     state.PlayerFloor = PlayerFloorAtY(scene->EntityY(state.collider)); // 827
     state.collider_oldy = scene->EntityY(state.collider);
     // 847

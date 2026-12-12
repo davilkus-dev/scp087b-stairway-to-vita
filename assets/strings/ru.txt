@@ -139,3 +139,6 @@ ui.hints.sym.interact = {r} {cross}
 ui.hints.act.interact = Действие
 ui.hints.sym.pause = {start}
 ui.hints.act.pause = Пауза
+# Post-port (D-161): the two lines under "Created by JackFastGame" in the second ending's credits (game.bb:4336); HUD font.
+credits.end2.based = Основано на SCP-087-B, автор Regalis
+credits.end2.port = Порт для PS Vita: Davilkus Games

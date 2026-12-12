@@ -10,7 +10,7 @@ Everything left for after the faithful port, in one place. Each item gets its ow
 done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md`.
 
 **A. Bugs and issues found during the port (not fixed yet)**
-1. **The player's facing at the entrance is wrong after the first run (owner, 2026-12-08).** At every spawn in the entrance (upper
+1. **DONE in `claude/postport-fixes-1` (D-160 item 1; owner's Vita test pending).** **The player's facing at the entrance is wrong after the first run (owner, 2026-12-08).** At every spawn in the entrance (upper
    sector start) the player must face the corridor, exactly away from the door, as intended (`game.bb:805-806`, 1853: the collider's
    start yaw, the camera follows it). Today that holds only for the first run after launching the game; every later run (Play again
    from the menu, or a restart) starts with a random-looking facing (e.g. to the right). Likely a state the port does not reset
@@ -20,8 +20,8 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 3. **The 60 Hz logic falls behind under heavy load** (benchmark 25-55 ticks/s, 18-39 ms per tick); check that Battery saver (ARM 333)
    keeps 60 ticks/s in real play (section "CPU ticks under heavy load").
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs; cause unknown.
-5. **Slow `EntityVisible` for far-away enemies** (51-57 ms ticks in step 5.3); fixed by C3.
-6. **The debug menu's ending-2 refusal text** names the old "Select + Square" chord (debug only).
+5. **DONE with C3 (D-163; owner's Vita test pending).** **Slow `EntityVisible` for far-away enemies** (51-57 ms ticks in step 5.3); fixed by C3.
+6. **DONE (D-160 item 2).** **The debug menu's ending-2 refusal text** named the old "Select + Square" chord (debug only); it now names the debug menu's RUN page.
 7. **First boot frame at about 2.0 s** (target under 1 s; `vglInit` 1.5 s; the system shows the same picture meanwhile).
 8. **First Play to gameplay about 6.4 s** (plan 14 goal 5 s): stream the game's music (item D1), shorten the sound set-up (1.1 s).
 9. **One 126 ms hitch on the loading screen** while `gfx/npc/mental.b3d` uploads.
@@ -40,11 +40,11 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 **C. Improvements over the original (owner's ideas)**
 1. Saving between floors (save icon, two files, deleted on death; section "Post-port improvements" item 2).
 2. First-launch gamma calibration screen (section "Brightness setup on first launch").
-3. Distance cut-off for the line-of-sight checks (item 5 there).
+3. **DONE (D-163; Vita test pending).** Distance cut-off for the line-of-sight checks (item 5 there).
 4. No blur build-up while paused (item 4 there).
-5. Mipmaps for the floor signs (item 3 there).
+5. **DONE (D-162; Vita test pending).** Mipmaps for the floor signs (item 3 there).
 6. Anisotropic filtering (plan §21).
-7. "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
+7. **DONE (D-161; Vita test pending).** "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
 8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
 
@@ -150,7 +150,7 @@ decision entry and the owner's test. Listed also in plan §21.
    (RNG state, timers, enemies, events), where Continue appears in the menu, and how this fits D-126 (the map
    regenerates only on a new game; the RNG sequence after loading must match).
 
-3. **Mipmaps for the floor signs (owner, 2026-12-03).** The original's sign canvas has no mips, so signs shimmer at a
+3. **Mipmaps for the floor signs (owner, 2026-12-03). DONE in `claude/postport-fixes-1`, D-162.** The original's sign canvas has no mips, so signs shimmer at a
    distance, and the port keeps that (D-138 items 2-3). After the port: sample the sign texture and the glyph atlas
    trilinear (both already carry mips; the atlas is bleed-free to level 3). Plan §21.
 
@@ -161,7 +161,7 @@ decision entry and the owner's test. Listed also in plan §21.
    `UpdateBlur(0.7+(BlurTimer/1000.0))` while `BlurTimer` counts down from 250 (1295-1297) and ends with `UpdateBlur(0.4)` at 0 (1299-1300).
    Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
    tested by the owner after the port, with its own decision entry. Plan §21.
-5. **Distance cut-off for the line-of-sight checks (owner, 2026-12-04).** Found while testing step 5.3: an enemy that ends up far
+5. **Distance cut-off for the line-of-sight checks (owner, 2026-12-04). DONE in `claude/postport-fixes-1`, D-163 (the distance computed from the rooms).** Found while testing step 5.3: an enemy that ends up far
    from the player (the debug force put BLUR's eyekiller outside the building, where it fell forever) makes every tick's
    `EntityVisible(enemy\collider, camera)` (`game.bb:1975, 1981, 1985`) test an ever longer, unobstructed line against every floor
    (all 168, hidden ones included, D-139 item 6): 51-57 ms per tick instead of 16.7. Improvement: before the geometry test, if the
@@ -169,7 +169,7 @@ decision entry and the owner's test. Listed also in plan §21.
    opposite end point), skip the geometry checks and answer "not visible". This changes a logic result where the original could
    see further (long open sight lines, e.g. the big rooms or the endings), so it is a post-port change with its own decision
    entry, the exact distance measured from the rooms, and the owner's test. Plan §21.
-6. **Credits of the second ending: add Davilkus Games and Regalis (owner, 2026-12-04).** The original's credits
+6. **Credits of the second ending: add Davilkus Games and Regalis (owner, 2026-12-04). DONE in `claude/postport-fixes-1`, D-161.** The original's credits
    (`ACT_ENDING_2`, `game.bb:4294-4357`, ported in M5 step 5.4) show the logo and the text "Created by JackFastGame". Add
    "Davilkus Games" (this Extended Edition and the port) and "Regalis" (the creator of the original SCP-087-B) to them, in the
    same style, timing and font, EN and RU. Presentation only (D-126); the wording, order and placement to be shown to the owner

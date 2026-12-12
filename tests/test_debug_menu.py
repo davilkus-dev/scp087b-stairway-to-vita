@@ -272,6 +272,18 @@ class TestTheMenu(unittest.TestCase):
         for what, call in needs.items():
             self.assertIn(call, screens, f'no screen of the debug menu offers: {what}')
 
+    def test_the_refusal_texts_name_the_real_menu_entries(self):
+        # Post-port fix A6 (D-160 item 2): the texts of the forced events' refusals named the old "Select + Square" chord.
+        run_page = (SRC / 'app' / 'screens' / 'debug_run_screen.cpp').read_text(encoding='utf-8')
+        self.assertIn('page_.SetTitle("RUN")', run_page)
+        self.assertIn('"Start section"', run_page)
+        self.assertIn('"Restart the run now"', run_page)
+        files = [SRC / 'game' / 'debug_events.cpp', SRC / 'game' / 'events' / 'event_debug.cpp']
+        for path in files:
+            text = re.sub(r'"\s*\n\s*"', '', path.read_text(encoding='utf-8'))  # join the split string literals
+            self.assertNotIn('Select + Square', text, path.name)
+            self.assertIn('debug menu, RUN page: Start section, then Restart the run now', text, path.name)
+
     def test_the_developer_texts_are_ascii_and_use_no_string_key(self):
         for path in SCREENS:
             text = path.read_text(encoding='utf-8')
