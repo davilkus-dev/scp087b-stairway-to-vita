@@ -68,6 +68,7 @@ set(GAME_SOURCES
   src/app/boot_sequence.cpp
   src/app/game_set.cpp
   src/app/screen_registry.cpp
+  src/app/screens/calibration_screen.cpp
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
   # M6 step 6.3 (D-153): the debug menu, one file per group of pages
@@ -200,6 +201,7 @@ set(GAME_SOURCES
   src/platform/clock_profile.cpp
   src/platform/data_folder.cpp
   src/platform/file_reader.cpp
+  src/platform/gxm_texture.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
   src/platform/message_dialog.cpp

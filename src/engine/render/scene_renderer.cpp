@@ -275,6 +275,7 @@ struct SceneRenderer::Impl {
     GLuint historyFramebuffer = 0;
     float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
     std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
+    bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's half-texel sampling)
     platform::Log *log = nullptr;
     int swapInterval = 1;
 
@@ -418,6 +419,7 @@ bool SceneRenderer::Impl::CreateHistory() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    historyLinear = false;
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glGenFramebuffers(1, &historyFramebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, historyFramebuffer);
@@ -1266,11 +1268,26 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
             SetBlend(scene::kBlendAlpha);
             SetCull(true);
             UseProgram(blur.handle);
-            glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2], kSceneUvMap[3]);
+            // D-171: the pause screen samples the history as Blitz3D's D3D7 sprite does: bilinear, half a texel up and
+            // to the left of the pixel centre (the viewport maps screen pixel i to texel coordinate i, the edge between
+            // two texels; Blitz3D adds no half-pixel correction, gxscene.cpp setViewport / setPerspProj). Each pass then
+            // averages two texels in x and in y and moves the picture half a pixel down and to the right, which makes
+            // a still picture blur and drift while the feedback runs. Everywhere else the sampling is exact (NEAREST,
+            // no offset), as proven on the Vita; the texture's v axis runs bottom-up (kSceneUvMap), so "up" is +v.
+            const bool halfTexel = snap.blurHalfTexel;
+            const float du = halfTexel ? -0.5f / static_cast<float>(kWidth) : 0.0f;
+            const float dv = halfTexel ? 0.5f / static_cast<float>(kHeight) : 0.0f;
+            glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2] + du, kSceneUvMap[3] + dv);
             glUniform1i(blur.uniform[kBTex0], 0);
             glUniform1f(blur.uniform[kBPower], power);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, historyTexture);
+            if (halfTexel != historyLinear) {
+                const GLint filter = halfTexel ? GL_LINEAR : GL_NEAREST;
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+                historyLinear = halfTexel;
+            }
             glBindBuffer(GL_ARRAY_BUFFER, quadBuffer);
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
             glEnableVertexAttribArray(0);
