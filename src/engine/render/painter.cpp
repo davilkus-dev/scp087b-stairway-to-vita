@@ -31,6 +31,10 @@ UNIFORM_IS(Id::UiText, kUiTextEdge, "textEdge");
 enum FadeUniform { kFadeScreen = 0, kFadeColor = 1 };
 UNIFORM_IS(Id::FxFade, kFadeScreen, "screen");
 UNIFORM_IS(Id::FxFade, kFadeColor, "fadeColor");
+enum PostUniform { kPostUvMap = 0, kPostTex0 = 1, kPostInvGamma = 2 };
+UNIFORM_IS(Id::PostFinal, kPostUvMap, "uvMap");
+UNIFORM_IS(Id::PostFinal, kPostTex0, "tex0");
+UNIFORM_IS(Id::PostFinal, kPostInvGamma, "invGamma");
 #undef UNIFORM_IS
 
 // Blitz 0xFF is 128 / 255 in the alpha test of the Pretext font (ui_text.frag header).
@@ -95,6 +99,40 @@ void DrawImage(const render::Texture &texture, float x, float y, float width, fl
     const Vertex2d quad[4] = {
         {x, y, 0.0f, 0.0f}, {x + w, y, 1.0f, 0.0f}, {x, y + h, 0.0f, 1.0f}, {x + w, y + h, 1.0f, 1.0f}};
     DrawQuad(quad);
+}
+
+// D-170: an image drawn through the post_final program (rgb ^ invGamma) into a rectangle of the 2D layer. The 2D layer is
+// drawn after post_final, so the display gamma does not reach it; this is how a picture that exists to show the gamma
+// (the first-launch calibration screen) gets it. post_final works in clip space with a uvMap, so the rectangle is given
+// in clip coordinates and the uvMap maps it onto the whole image (the pack stores the top row first: v = 0 is the top).
+void DrawImageGamma(const render::Texture &texture, float x, float y, float width, float height, float inverseGamma) {
+    if (!texture.Valid() || Program(Id::PostFinal) == 0) {
+        return;
+    }
+    const float w = width != 0.0f ? width : static_cast<float>(texture.width);
+    const float h = height != 0.0f ? height : static_cast<float>(texture.height);
+    const float cx0 = x * (2.0f / kScreenWidth) - 1.0f;
+    const float cx1 = (x + w) * (2.0f / kScreenWidth) - 1.0f;
+    const float cy0 = 1.0f - y * (2.0f / kScreenHeight); // the top edge (clip y points up)
+    const float cy1 = 1.0f - (y + h) * (2.0f / kScreenHeight);
+    // fullscreen.vert: uv = (position * 0.5 + 0.5) * uvMap.xy + uvMap.zw. Wanted: u = (px - cx0) / (cx1 - cx0) and
+    // v = (cy0 - py) / (cy0 - cy1).
+    const float sx = 2.0f / (cx1 - cx0);
+    const float ox = -(cx0 + 1.0f) / (cx1 - cx0);
+    const float sy = -2.0f / (cy0 - cy1);
+    const float oy = (cy0 + 1.0f) / (cy0 - cy1);
+    glUseProgram(Program(Id::PostFinal));
+    glUniform4f(Uniform(Id::PostFinal, kPostUvMap), sx, sy, ox, oy);
+    glUniform1i(Uniform(Id::PostFinal, kPostTex0), 0);
+    glUniform1f(Uniform(Id::PostFinal, kPostInvGamma), inverseGamma);
+    BindUnit(texture.id, 0);
+    const float quad[8] = {cx0, cy0, cx1, cy0, cx0, cy1, cx1, cy1};
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), quad);
+    glEnableVertexAttribArray(0);
+    glDisableVertexAttribArray(1);
+    glDisableVertexAttribArray(2);
+    glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
 }
 
 void Clear(const Color &color) {

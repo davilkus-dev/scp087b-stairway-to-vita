@@ -96,6 +96,7 @@ struct Fake {
     float EntityRoll(int e) { return rollv[e]; }
     float AnimTime(int e) { return animv[e]; }
     bool EntityVisible(int a, int b) { return Oracle(a, b, 1) != 0; }
+    bool EnemyVisible(int a, int b) { return EntityVisible(a, b); } // D-163: the real host adds a distance limit first
     bool EntityInView(int e, int c) { return Oracle(e, c, 2) != 0; }
     bool EntityCollided(int e, int t) { return Oracle(e, t, 3) != 0; }
     bool LinePick(float x, float y, float z, float dx, float dy, float dz) {

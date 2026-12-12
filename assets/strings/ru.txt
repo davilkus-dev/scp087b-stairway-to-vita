@@ -46,6 +46,12 @@ ui.settings.brightness = Яркость
 ui.settings.brightness.hint = В игре видно при смене света или в новой игре.
 ui.settings.gamma = Гамма экрана
 ui.settings.gamma.hint = Кривая яркости картинки. 1.00 — без изменений.
+ui.settings.calibrate = Калибровка гаммы экрана
+ui.settings.calibrate.hint = Три тестовые картинки помогут настроить гамму.
+# Post-port batch 2 (D-170): экран калибровки гаммы (первый запуск и из настроек).
+ui.calibration.title = Гамма экрана
+ui.calibration.text = Настройте ползунок так, чтобы левое изображение было едва заметно.
+ui.calibration.continue = Продолжить
 ui.settings.mode = Режим
 ui.settings.mode.performance = Производительность
 ui.settings.mode.battery = Экономия заряда
@@ -139,3 +145,6 @@ ui.hints.sym.interact = {r} {cross}
 ui.hints.act.interact = Действие
 ui.hints.sym.pause = {start}
 ui.hints.act.pause = Пауза
+# Post-port (D-161): the two lines under "Created by JackFastGame" in the second ending's credits (game.bb:4336); HUD font.
+credits.end2.based = Основано на SCP-087-B, автор Regalis
+credits.end2.port = Порт для PS Vita: Davilkus Games

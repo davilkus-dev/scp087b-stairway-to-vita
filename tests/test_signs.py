@@ -314,7 +314,26 @@ class TestDepthBiasAndTextureFlags(unittest.TestCase):
 
     def test_sign_texture_flags_in_the_game_layer(self):
         text = (ROOT / 'src/game/floor_sign.h').read_text()
-        self.assertIn('constexpr std::uint16_t kSignTextureFlags = 1;', text)
+        self.assertIn('constexpr std::uint16_t kSignTextureFlags = 1 | 8;', text)
+
+    @unittest.skipUnless(HAVE_REF, 'the reference snapshot is not here')
+    def test_atlas_chain_is_capped_at_the_bleed_free_level(self):
+        # D-162: the Pretext atlas has a chain deeper than its bleed-free depth; the upload stops at level 3 and the
+        # sign draw samples it trilinear, so no level that mixes neighbouring glyphs is reachable.
+        chars = ''.join(chr(c) for c in range(32, 123))
+        data = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', chars)['data']
+        mips, bleed = data[2], data[3]
+        self.assertEqual(bleed, fonts.BLEED_FREE_LEVELS)
+        self.assertEqual(bleed, 3)
+        self.assertGreater(mips - 1, bleed, 'the chain must be deeper than the bleed-free depth for the cap to matter')
+        font_cpp = (ROOT / 'src/engine/render/font.cpp').read_text()
+        self.assertIn('view.bleedFreeMips < view.mipCount - 1u', font_cpp)
+        self.assertNotRegex(font_cpp, r'glGenerateMipmap\(')
+        self.assertIn('static_cast<GLint>(lastLevel), GL_ALPHA', font_cpp)
+        renderer = (ROOT / 'src/engine/render/scene_renderer.cpp').read_text()
+        draw = renderer[renderer.index('void SceneRenderer::Impl::DrawCanvasText'):]
+        draw = draw[:draw.index('glDrawArrays')]
+        self.assertIn('GL_TEXTURE_MIN_FILTER, font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR', draw)
 
     def test_original_canvas_has_no_mipmaps(self):
         # CreateTexture(512, 512) in game.bb:2098 passes no flags (default 0 -> no MIPMAP bit 8)

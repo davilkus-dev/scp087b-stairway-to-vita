@@ -1,4 +1,5 @@
 #include "game/run.h"
+#include "game/run_start.h"
 
 #include "core/blitz_math.h"
 #include "core/save_data.h"
@@ -26,6 +27,7 @@
 #include "game/intro_host.h"
 #include "game/intro_loop.h"
 #include "game/intro_skip.h"
+#include "game/pause_blur.h"
 #include "game/player_loop.h"
 #include "game/resources.h"
 #include "game/scene_host.h"
@@ -44,11 +46,8 @@
 namespace game {
 namespace {
 
-// game.bb:488-491 and 805-806: the player's pivot.
+// game.bb:488-491: the player's pivot (the start place and facing: run_start.h).
 constexpr float kPivotStartX = -2.5f, kPivotStartY = -1.3f, kPivotStartZ = -0.5f; // 489 (before the run starts)
-constexpr float kStartX = -2.5f, kStartZ = -0.5f;                                 // 805 (y is ColliderDefaultY)
-constexpr float kLowerX = 7.7f, kLowerY = -98.5f, kLowerZ = -13.0f;               // 811
-constexpr float kSecondX = 0.5f, kSecondY = -280.5f, kSecondZ = -0.5f;            // 817
 
 } // namespace
 
@@ -88,6 +87,9 @@ struct Run::Impl {
     // `KeyDown(57)` (game.bb:957-960); it replaces the enter-button rule of D-142 item 9.
     bool pauseQuitFromMenu = false;
     bool pauseTitleShown = true; // the app hides "PAUSED" while its Settings / Controls pages are on top of it
+    // D-171 (post-port, presentation only): the pause screen's blur build-up with a cap and the fast recovery after the
+    // resume; the game's own BlurTimer is untouched (game/pause_blur.h).
+    PauseBlur pauseBlur;
     bool quitRequested = false;
     bool suspended = false;
     bool cantPauseShown = false;
@@ -406,6 +408,8 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     seedForced = forced;
     ticks = 0;
     pauseAccum = 0;
+    pauseBlur.Reset();
+    scene->SetBlurHalfTexel(false);
     deathAccum = 0;
     deathQuitArmed = false;
     slowTicksLogged = 0;
@@ -453,23 +457,9 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     // them with Run::BeginIntro right after this call (M5 step 5.4); without it the run starts as with skipintro on,
     // and without the done screen (the main menu of M6 owns that flow). Neither draws a random number, so the order of
     // the RNG (the match timer below) is the original's either way.
-    // 805-823: the start position
-    scene->EntityType(state.collider, hit_map);
-    scene->PositionEntity(state.collider, kStartX, state.ColliderDefaultY, kStartZ);
-    scene->TurnEntity(state.collider, 0.0f, -90.0f, 0.0f);
-    scene->EntityType(state.collider, hit_player);
-    if (IsLowerSector(section)) {
-        scene->PositionEntity(state.collider, kLowerX, kLowerY, kLowerZ); // no ResetEntity: as the original
-        state.GameStarted = true;
-        state.DeepMusicON = true;
-    }
-    if (IsSecondArea(section)) {
-        scene->PositionEntity(state.collider, kSecondX, kSecondY, kSecondZ);
-        scene->MoveEntity(state.collider, 0.0f, 0.1f, 0.0f);
-        scene->RotateEntity(state.collider, 0.0f, -90.0f, 0.0f);
-        state.GameStarted = true;
-        state.DeepMusicON = true;
-    }
+    // 805-823: the start position and the facing (run_start.h; D-160 item 1: every run starts as the first one does)
+    PlaceColliderAtRunStart(*scene, state.collider, section, state.ColliderDefaultY, state.GameStarted,
+                            state.DeepMusicON);
     state.PlayerFloor = PlayerFloorAtY(scene->EntityY(state.collider)); // 827
     state.collider_oldy = scene->EntityY(state.collider);
     // 847
@@ -495,8 +485,20 @@ void Run::Impl::PauseStep(const GameInput &in) {
     // 889-891: Cls, RenderWorld, UpdateBlur(0.97), BlurTimer = 250. (The texts of 892-918 are drawn by the render
     // thread from the HUD: game/run_overlay.cpp.) The blur is applied before the snapshot so that the renderer copies
     // this frame into the history, as the original's UpdateBlur does after its RenderWorld.
-    scene->UpdateBlur(0.97f);
-    s.BlurTimer = 250.0f;
+    // DEVIATION(D-171, owner request 2026-12-12): presentation only, `BlurTimer = 250` stays (the enemies read it,
+    // 1975). (a) The renderer samples the history as Blitz3D's D3D7 sprite does (half a texel off, bilinear), which is
+    // what makes the picture visibly blur while paused on the PC and in a still, exactly sampled feedback does not;
+    // (b) the build-up stops after `PauseBlur::kBuildUpPasses` passes: later passes leave the history alone (no
+    // UpdateBlur) and the renderer keeps drawing the held picture with the last power (0.97).
+    scene->SetBlurHalfTexel(true);
+    if (pauseBlur.BuildUpPass()) {
+        scene->UpdateBlur(PauseBlur::kPausePower);
+        if (pauseBlur.Passes() == PauseBlur::kBuildUpPasses) {
+            log.Write("GAME: pause blur: the build-up is held after %d passes (%.1f s); the picture stays as it is until the resume",
+                      PauseBlur::kBuildUpPasses, static_cast<double>(PauseBlur::kBuildUpPasses) / 50.0);
+        }
+    }
+    s.BlurTimer = PauseBlur::kPauseBlurTimer;
     PublishFrame();
     // 920-933
     if (s.PauseTimer > 200) {
@@ -529,6 +531,14 @@ void Run::Impl::PauseStep(const GameInput &in) {
         s.IsPaused = false;
         quitRequested = true;
         audio.SetGamePaused(false);
+    }
+    // D-171: the loop ends (a resume, or the quit): exact sampling again, and the 250-tick tail of the blur that
+    // `BlurTimer = 250` leaves is recovered in `PauseBlur::kRecoveryTicks` ticks instead (AfterKill).
+    if (!s.IsPaused) {
+        log.Write("GAME: pause blur: the pause ended after %d build-up passes; the blur recovers in %d ticks (BlurTimer stays %.0f)",
+                  pauseBlur.Passes(), PauseBlur::kRecoveryTicks, static_cast<double>(s.BlurTimer));
+        scene->SetBlurHalfTexel(false);
+        pauseBlur.EndPause();
     }
 }
 
@@ -896,7 +906,23 @@ void Run::Impl::AfterKill(const GameInput &in) {
     // 1285-1302 comes right after RenderWorld; the snapshot is taken after it so that it carries this tick's UpdateBlur
     // (the renderer draws the frame, then copies it into the blur history).
     LoopHost host{*this};
-    BlurByState(s, host);
+    {
+        // DEVIATION(D-171, owner request 2026-12-12): presentation only. In the 250 ticks after a resume the original
+        // passes 0.7 + BlurTimer/1000 (0.95 falling to 0.7) and the camera smears heavily for about 4 s. While the tail
+        // is still the pause's own (nothing but this block's countdown has changed BlurTimer), the power handed to the
+        // renderer is the short ramp of `PauseBlur::RampPower` instead; BlurTimer itself is counted exactly as the
+        // original counts it, and any other source of blur (an event, the death) gets the original's power.
+        struct TailHost {
+            LoopHost &base;
+            float tailPower;
+            bool tail;
+            void UpdateBlur(float power) { base.UpdateBlur(tail ? tailPower : power); }
+        };
+        const bool tail = pauseBlur.TailThisTick(s.BlurTimer, s.KillTimer);
+        TailHost tailHost{host, tail ? pauseBlur.TailPower() : 0.0f, tail};
+        BlurByState(s, tailHost);
+        pauseBlur.BlockDone(tail, s.BlurTimer);
+    }
     if (renderedThisTick) {
         PublishFrame();
     }

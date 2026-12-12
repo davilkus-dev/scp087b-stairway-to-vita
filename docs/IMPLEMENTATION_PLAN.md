@@ -664,7 +664,7 @@ sections** option in Settings for players who already finished the PC version. (
 | Group | Setting | Values | Original |
 |---|---|---|---|
 | Display | Brightness (game lighting) | 10–150 | `brightness`, launcher + pause |
-| Display | Display gamma | 0.8–1.6, step 0.05; slider in Settings from 6.5 (D-148), calibration screen post-port | new |
+| Display | Display gamma | 0.8–1.6, step 0.05; slider in Settings from 6.5 (D-148), first-launch calibration screen built 2026-12-12 (D-170) | new |
 | Display | Mode | Performance 60 fps / Battery saver 30 fps (§3) | `framelimit` 60/30 |
 | Controls | Look sensitivity | Original range (pause `-`/`=` steps) | `sensitivity` |
 | Controls | Invert look Y | on/off | `invert mouse y` |
@@ -885,7 +885,7 @@ decision and the owner's test, after the port. Details: [TODO.md](TODO.md) post-
 **Blur must not build up during the pause (owner, 2026-12-03).** In the original the pause loop (`game.bb:887-934`) calls `UpdateBlur(0.97)`
 on every pass (891) and sets `BlurTimer = 250` (892), so the longer the pause lasts the stronger the blur, and on resume it is very heavy and
 fades back over time (1285-1302). The port copies that. A post-port improvement: hold or reset the blur power on pause and resume. Presentation
-only; to be decided and tested by the owner. Details: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later) item 4.
+only; to be decided and tested by the owner. Details: [TODO.md](TODO.md#post-port-improvements-over-the-original-owner-2026-12-03-decide-later) item 4. **Built 2026-12-12 (batch 2, [D-171](DECISIONS.md)):** a capped build-up that is visible while paused (as on the PC) and a recovery in 0.15 s; waiting for the owner's Vita test.
 
 **Mipmaps for the floor signs (owner, 2026-12-03).** The original's sign canvas is `CreateTexture` with no mip
 chain (`game.bb:2098`, D-138 item 2), so signs shimmer at a distance; the port copies that. A post-port
@@ -897,6 +897,9 @@ anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors
 grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
 original: enable anisotropic filtering for 3D textures if vitaGL/the GPU support it, measure the cost
 (D-108), and let the owner compare. Presentation only (D-126), never part of the faithful port.
+**Built 2026-12-12 (batch 2, [D-172](DECISIONS.md)):** vitaGL ignores the anisotropy parameter (accepts only 1), but the GXM texture has an on/off anisotropic mode
+(min filter ANISO_LINEAR = 2 and control word 0 bit 14, named in Sony's header, not in VitaSDK's); it is set through `platform::EnableTextureAnisotropy`, validated, for the
+3D textures with mips (not the signs) in both profiles. On or off only, inferred to be 2x (Apple's driver reports a maximum of 2x on the same SGX543 family). Waiting for the owner's Vita test.
 
 **Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
 protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported

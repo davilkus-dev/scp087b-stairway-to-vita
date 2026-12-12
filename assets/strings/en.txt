@@ -60,6 +60,12 @@ ui.settings.brightness = Brightness
 ui.settings.brightness.hint = In a run it shows at the next light change or next run.
 ui.settings.gamma = Display gamma
 ui.settings.gamma.hint = Brightness curve of the picture. 1.00 leaves it as it is.
+ui.settings.calibrate = Calibrate display gamma
+ui.settings.calibrate.hint = Three test pictures help you set the gamma.
+# Post-port batch 2 (D-170): the display-gamma calibration screen (first launch, and from Settings).
+ui.calibration.title = Display gamma
+ui.calibration.text = Adjust the slider until the left image is barely visible.
+ui.calibration.continue = Continue
 ui.settings.mode = Mode
 ui.settings.mode.performance = Performance
 ui.settings.mode.battery = Battery saver
@@ -154,3 +160,6 @@ ui.hints.sym.interact = {r} {cross}
 ui.hints.act.interact = Interact
 ui.hints.sym.pause = {start}
 ui.hints.act.pause = Pause
+# Post-port (D-161): the two lines under "Created by JackFastGame" in the second ending's credits (game.bb:4336); HUD font.
+credits.end2.based = Based on SCP-087-B by Regalis
+credits.end2.port = PS Vita port by Davilkus Games

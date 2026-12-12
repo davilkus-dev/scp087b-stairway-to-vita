@@ -185,6 +185,9 @@ class Scene {
         blurPower_ = power;
         ++blurUpdates_;
     }
+    // D-171: how the renderer samples the blur history (Snapshot::blurHalfTexel). Presentation only; the run turns it
+    // on for the pause screen and off again at the resume. Simulation thread.
+    void SetBlurHalfTexel(bool on) { blurHalfTexel_ = on; }
 
     // Copies the visible models and cameras into `out` in the order of World::enumVisible (world.cpp:12-26,
     // entity.cpp:119-125), skipping models with alpha <= 0 (model.cpp:81). The render transform is the world
@@ -269,6 +272,7 @@ class Scene {
     bool blurCreated_ = false;
     std::uint32_t blurUpdates_ = 0;
     float blurPower_ = 1.0f;
+    bool blurHalfTexel_ = false;
 };
 
 } // namespace scene

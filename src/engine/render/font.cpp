@@ -20,7 +20,7 @@ bool CreateFont(const assets::Entry &entry, const std::uint8_t *data, std::size_
         error = "glGenTextures failed";
         return false;
     }
-    glActiveTexture(GL_TEXTURE0); // uploads and glGenerateMipmap act on the texture bound to the active unit
+    glActiveTexture(GL_TEXTURE0); // uploads act on the texture bound to the active unit
     glBindTexture(GL_TEXTURE_2D, id);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -29,7 +29,18 @@ bool CreateFont(const assets::Entry &entry, const std::uint8_t *data, std::size_
     glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA, view.atlasWidth, view.atlasHeight, 0, GL_ALPHA, GL_UNSIGNED_BYTE,
                  data + view.atlasOffset);
     if (view.mipCount > 1) {
-        glGenerateMipmap(GL_TEXTURE_2D);
+        // D-162: the chain stops at the last bleed-free level of the atlas (Pretext: level 3, tools/assets/fonts.py
+        // BLEED_FREE_LEVELS), because deeper levels mix the neighbouring glyphs and the floor signs now sample the chain
+        // trilinear. vitaGL has no TEXTURE_MAX_LEVEL; its glTexImage2D of a level above 0 on an uncompressed texture
+        // ignores the data and builds the chain by downscaling up to that level (textures.c: gpu_alloc_mipmaps(level)),
+        // so the texture ends with mip_count = lastLevel + 1 and the sampler cannot reach a deeper level. The memory is
+        // the full chain's, as with glGenerateMipmap (gpuBytes below is unchanged).
+        const unsigned lastLevel = view.bleedFreeMips != 0 && view.bleedFreeMips < view.mipCount - 1u
+                                       ? view.bleedFreeMips
+                                       : view.mipCount - 1u;
+        glTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(lastLevel), GL_ALPHA,
+                     static_cast<GLsizei>(view.atlasWidth >> lastLevel), static_cast<GLsizei>(view.atlasHeight >> lastLevel),
+                     0, GL_ALPHA, GL_UNSIGNED_BYTE, nullptr);
     }
 
     Font font;

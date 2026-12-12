@@ -275,6 +275,7 @@ struct SceneRenderer::Impl {
     GLuint historyFramebuffer = 0;
     float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
     std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
+    bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's half-texel sampling)
     platform::Log *log = nullptr;
     int swapInterval = 1;
 
@@ -418,6 +419,7 @@ bool SceneRenderer::Impl::CreateHistory() {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+    historyLinear = false;
     glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, kWidth, kHeight, 0, GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
     glGenFramebuffers(1, &historyFramebuffer);
     glBindFramebuffer(GL_FRAMEBUFFER, historyFramebuffer);
@@ -906,8 +908,7 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
 //   glyph  out = c * G + (1 - c) * F, G = f * (lit * (0, 0, 16/255)) + (1 - f) * fog    sign_text
 //        = f * lit * (c * (0, 0, 16/255) + (1 - c) * sign) + (1 - f) * fog
 // which is the original's baked texel (the text in RGB (0, 0, 16) over the sign picture) lit and fogged, for black and
-// for white fog. The atlas is sampled at level 0 with linear filtering, as the original's canvas texture (no MIPMAP
-// flag).
+// for white fog. The atlas is sampled trilinear over its bleed-free levels (D-162; the original's canvas has no mips).
 void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &brush) {
     const draw2d::CanvasText &text = snap->canvasTexts[item.canvasText];
     const Font *font = text.font;
@@ -938,7 +939,9 @@ void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &
     glUniform2f(prog.uniform[kSFogParams], fogP[0], fogP[1]);
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, font->texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR); // level 0 only, bilinear both ways
+    // DEVIATION(D-162): trilinear over the atlas chain (the original's canvas has no mips and shimmers at a distance).
+    // The chain ends at the last bleed-free level (render/font.cpp), so no level that mixes glyphs is ever sampled.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
     const int previousZ = zmode;
     SetZMode(kZCmpOnly);
@@ -953,7 +956,7 @@ void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &
     glDisableVertexAttribArray(2);
     glDrawArrays(GL_TRIANGLES, 0, static_cast<GLsizei>(vertexCount));
     // The atlas keeps the sampler the 2D text wants (font.cpp): level chain for the minified 1-bit Pretext, NEAREST
-    // magnified.
+    // magnified (the same minification filter as above).
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER,
                     font->view.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_NEAREST);
@@ -1265,11 +1268,26 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
             SetBlend(scene::kBlendAlpha);
             SetCull(true);
             UseProgram(blur.handle);
-            glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2], kSceneUvMap[3]);
+            // D-171: the pause screen samples the history as Blitz3D's D3D7 sprite does: bilinear, half a texel up and
+            // to the left of the pixel centre (the viewport maps screen pixel i to texel coordinate i, the edge between
+            // two texels; Blitz3D adds no half-pixel correction, gxscene.cpp setViewport / setPerspProj). Each pass then
+            // averages two texels in x and in y and moves the picture half a pixel down and to the right, which makes
+            // a still picture blur and drift while the feedback runs. Everywhere else the sampling is exact (NEAREST,
+            // no offset), as proven on the Vita; the texture's v axis runs bottom-up (kSceneUvMap), so "up" is +v.
+            const bool halfTexel = snap.blurHalfTexel;
+            const float du = halfTexel ? -0.5f / static_cast<float>(kWidth) : 0.0f;
+            const float dv = halfTexel ? 0.5f / static_cast<float>(kHeight) : 0.0f;
+            glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2] + du, kSceneUvMap[3] + dv);
             glUniform1i(blur.uniform[kBTex0], 0);
             glUniform1f(blur.uniform[kBPower], power);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, historyTexture);
+            if (halfTexel != historyLinear) {
+                const GLint filter = halfTexel ? GL_LINEAR : GL_NEAREST;
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+                glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
+                historyLinear = halfTexel;
+            }
             glBindBuffer(GL_ARRAY_BUFFER, quadBuffer);
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);
             glEnableVertexAttribArray(0);
