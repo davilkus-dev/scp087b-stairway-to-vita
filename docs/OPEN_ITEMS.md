@@ -1,24 +1,27 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-12.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-14. Done items are marked ✅ and struck through.
 
 ## Where we are
 
 - **Released:** version 1.0.0 on GitHub Releases (tag `v1.0.0`, VPK from the CI build of `main` commit `03d086a`).
+- **Since 1.0.0 (merged to `main`, PR #82, tested on the Vita 2026-12-14):** entrance facing, ending-2 credits, sign
+  mipmaps, line-of-sight limit, debug text, gamma calibration screen, pause blur, texture sharpness bias (D-160..D-173).
+  Not released yet (no new version number).
 - **M8 (release candidate)** is formally still open: your full playthroughs in English and Russian on both modes, plus the
   licensing items in section E.
 
-## A. Bugs found during the port (still open)
+## A. Bugs found during the port
 
-1. **Wrong facing at the entrance after the first run.** Only the first run after launch faces down the corridor, away from
-   the door. Later runs (Play again, restart) can face sideways.
+1. ✅ ~~**Wrong facing at the entrance after the first run.** Only the first run after launch faces down the corridor, away from
+   the door. Later runs (Play again, restart) can face sideways.~~ Fixed for every section (D-160).
 2. **Artifacts on the SCP sign** in the entrance section.
 3. **The 60 Hz game logic falls behind under heavy load** (25-55 ticks per second in the benchmark). Still to check in real
    play, mainly in Battery saver mode.
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs. Cause unknown.
-5. **Slow line-of-sight checks for far-away enemies** (51-57 ms ticks). Improvement C3 fixes it.
-6. **Stale debug text:** the debug menu's ending-2 message names the old "Select + Square" combination. Debug only.
+5. ✅ ~~**Slow line-of-sight checks for far-away enemies** (51-57 ms ticks).~~ Fixed by C3 (D-163).
+6. ✅ ~~**Stale debug text:** the debug menu's ending-2 message names the old "Select + Square" combination.~~ Fixed (D-160).
 7. **First boot frame takes about 2.0 s** (target under 1 s). The system's boot picture covers it.
 8. **From Play to gameplay takes about 6.4 s** (goal 5 s).
 9. **One 126 ms hitch on the loading screen** while one monster model loads.
@@ -53,12 +56,13 @@ No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not por
 ## C. Improvements over the original (your ideas)
 
 1. Saving between floors: a save icon, deleted when you die.
-2. A gamma calibration screen on first launch.
-3. A distance limit for line-of-sight checks (fixes A5).
-4. Stop the blur building up while paused.
-5. Smoother floor signs (they shimmer at a distance).
-6. Anisotropic filtering.
-7. Add "Davilkus Games" and "Regalis" to the second ending's credits.
+2. ✅ ~~A gamma calibration screen on first launch.~~ Done (D-170).
+3. ✅ ~~A distance limit for line-of-sight checks (fixes A5).~~ Done: 40 units (D-163).
+4. ✅ ~~Stop the blur building up while paused.~~ Done: visible build-up, capped at 2 s, fast recovery (D-171).
+5. ✅ ~~Smoother floor signs (they shimmer at a distance).~~ Done: trilinear mipmaps (D-162).
+6. ✅ ~~Anisotropic filtering.~~ Not possible through GXM on retail firmware (D-172); replaced by a -0.5 texture sharpness bias
+   (D-173). Shader-based anisotropic filtering is proposed for later, maybe a quality mode (D-174).
+7. ✅ ~~Add "Davilkus Games" and "Regalis" to the second ending's credits.~~ Done (D-161).
 8. Speed-ups that keep the results identical, in the final optimisation pass.
 9. Later: subtitles, a statistics screen, multiplayer.
 
@@ -69,6 +73,8 @@ No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not por
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.
+5. Research Vita hardware anisotropic filtering (outside this project): any way to enable the SGX543's 2x anisotropy on retail
+   firmware. Everything already tried is in D-172.
 
 ## E. Housekeeping
 
