@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, cache, fonts, manifest as mf, mesh, pack, paths, plan, port_images, port_streams, textures
+from . import audio, cache, fonts, manifest as mf, mesh, music_streams, pack, paths, plan, port_images, port_streams, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -47,7 +47,7 @@ def _sound_job(item, report):
     if not found:
         raise ValueError(f'{item.original}: shipped sound, but game.bb never loads it with '
                          'LoadSound or Load3DSound')
-    return str(item.source), item.path, sorted({u.mode for u in found})
+    return str(item.source), item.path, sorted({u.mode for u in found}), item.pack
 
 
 def _convert_sounds(items, report, jobs):
@@ -177,9 +177,13 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                 continue
             if (name, it.path) in sounds:
                 for e in sounds[(name, it.path)]:
-                    typ = pack.TYPE_PCM if e['type'] == 'pcm' else pack.TYPE_OGG
-                    packed.append((e['path'], typ, e['data'], len(data), e['frames'],
-                                   e['sample_rate']))
+                    typ = {'pcm': pack.TYPE_PCM, 'ogg': pack.TYPE_OGG,
+                           'ogg_stream': pack.TYPE_OGG_STREAM}[e['type']]
+                    if typ == pack.TYPE_OGG_STREAM:   # D-176: meta0 / meta1 = sample rate / channels, as the menu stream's
+                        packed.append((e['path'], typ, e['data'], len(data), e['sample_rate'], e['channels']))
+                    else:
+                        packed.append((e['path'], typ, e['data'], len(data), e['frames'],
+                                       e['sample_rate']))
                     wheres = sorted(u.where for u in report['sound_uses'][it.original]
                                     if u.mode == e['use'])
                     meta[e['path']] = (it, digest, {
@@ -273,7 +277,7 @@ def summary(manifest, out_dir):
     for e in manifest['entries']:
         r = rows.setdefault(e['pack'], {})
         ext = (e['format'] if e['type'] == 'texture' else
-               e['type'] if e['type'] in ('pcm', 'ogg', 'mesh', 'font') else e['path'].rsplit('.', 1)[-1])
+               e['type'] if e['type'] in ('pcm', 'ogg', 'ogg_stream', 'mesh', 'font') else e['path'].rsplit('.', 1)[-1])
         c = r.setdefault(ext, [0, 0])
         c[0] += 1
         c[1] += e['size']
@@ -290,11 +294,11 @@ def summary(manifest, out_dir):
 def sound_table(manifest):
     """Text table of every sound entry of a manifest, plus the sizes per group and pack."""
     rows = [e for e in manifest['entries'] if e.get('kind') == 'sound']
-    lines = [f"{'pack':4} {'entry':46} {'use':3} {'sec':>7} {'ch':>2} {'rate':>6} {'kind':4} "
+    lines = [f"{'pack':4} {'entry':46} {'use':3} {'sec':>7} {'ch':>2} {'rate':>6} {'kind':10} "
              f"{'MiB':>6}  source"]
     for e in rows:
         lines.append(f"{e['pack']:4} {e['path']:46} {e['use']:3} {e['duration']:7.3f} "
-                     f"{e['channels']:2d} {e['sample_rate']:6d} {e['type']:4} "
+                     f"{e['channels']:2d} {e['sample_rate']:6d} {e['type']:10} "
                      f"{e['size'] / 2**20:6.3f}  {e['source_channels']}ch {e['source_rate']}")
     groups = {}
     for e in rows:

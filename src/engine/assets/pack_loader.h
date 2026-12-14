@@ -12,7 +12,8 @@
 //           waits, which is the back-pressure that keeps the peak RAM at the ring's size.
 //   Direct  sounds: the loader allocates the entry's final storage, reads into it and hands it to a handler that runs ON THE LOADER
 //           THREAD (the bank's per-entry set-up: header checks, the mixer source). Sound work therefore stays off core 0, and off core 2,
-//           whose real-time margin belongs to the audio mixer.
+//           whose real-time margin belongs to the audio mixer. A STREAMED sound (entry type 6, D-176) is the one exception to "reads into
+//           it": nothing is read and the handler gets an empty blob; the engine reads that entry itself, a block at a time, while it plays.
 //
 // The hand-off is one single-producer single-consumer queue: the loader fills a slot, then publishes it with a release store of the
 // published count; the render thread sees the count with an acquire load, so a slot is never seen half written. The ring space of a slot
@@ -47,19 +48,21 @@ struct LoadJob {
     JobKind kind = JobKind::Staged;
 };
 
-// Bit n of a type mask is entry type n (0 raw, 1 texture, 2 pcm, 3 ogg, 4 mesh, 5 font).
+// Bit n of a type mask is entry type n (0 raw, 1 texture, 2 pcm, 3 ogg, 4 mesh, 5 font, 6 ogg_stream).
 constexpr std::uint32_t TypeBit(std::uint8_t type) {
     return 1u << type;
 }
 constexpr std::uint32_t kGraphicsTypes = TypeBit(1) | TypeBit(4) | TypeBit(5);
-constexpr std::uint32_t kSoundTypes = TypeBit(2) | TypeBit(3);
+constexpr std::uint8_t kTypeOggStream = 6; // D-176: an Ogg the engine streams from the pack while it plays; the loader reads none of it
+constexpr std::uint32_t kSoundTypes = TypeBit(2) | TypeBit(3) | TypeBit(kTypeOggStream);
+constexpr unsigned kTypeSlots = 7; // the per-type counters below
 
 // Appends the entries of `pack` whose type is in `stagedTypes` (kind Staged) or `directTypes` (kind Direct), in the order of their data
 // in the file. The pack must be open.
 void AppendJobs(std::vector<LoadJob> &jobs, Pack &pack, std::uint32_t set, std::uint32_t stagedTypes, std::uint32_t directTypes);
 
 // The loader thread's hand-over of a Direct entry: `blob` holds the entry's stored bytes (job.pack->At(job.entry)->dataSize of them) and
-// is the handler's to keep or free. Returns nullptr, or a short text that says why the load must stop. Called on the loader thread.
+// is the handler's to keep or free (a streamed entry, kTypeOggStream: `blob` is empty, nothing was read). Returns nullptr, or a short text that says why the load must stop. Called on the loader thread.
 using DirectHandler = const char *(*)(void *user, const LoadJob &job, std::unique_ptr<std::uint8_t[]> blob);
 // The system has the app paused (checked before every request, on the loader thread).
 using PausedFn = bool (*)(void *user);
@@ -73,9 +76,9 @@ struct LoaderOptions {
 };
 
 struct LoaderStats {
-    std::uint32_t entries[6] = {};      // by entry type
-    std::uint64_t bytes[6] = {};        // stored bytes read
-    std::uint64_t readMicros[6] = {};   // time inside the read requests only (no waiting, no handler)
+    std::uint32_t entries[kTypeSlots] = {};    // by entry type (a streamed entry counts here and reads nothing)
+    std::uint64_t bytes[kTypeSlots] = {};      // stored bytes read
+    std::uint64_t readMicros[kTypeSlots] = {}; // time inside the read requests only (no waiting, no handler)
     std::uint64_t stagedBytes = 0;      // all Staged bytes read
     std::uint64_t directBytes = 0;      // all Direct bytes read
     std::uint64_t handlerMicros = 0;    // time in the Direct handler (the sounds' set-up)

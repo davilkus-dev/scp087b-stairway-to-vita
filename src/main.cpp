@@ -549,6 +549,12 @@ int main() {
         }
         case Activity::Quit:
             render::memory_monitor::Summary("quit");
+            if (audioStarted) { // D-176
+                char line[400];
+                audioEngine->DescribeGameStreams(line, sizeof line, "quit");
+                bootLog.Write("%s\n", line);
+                bootLog.Flush();
+            }
             sceKernelWaitThreadEnd(thread, nullptr, nullptr);
             sceKernelDeleteThread(thread);
             core::Save().Commit(); // M6 step 6.2: whatever changed since the last commit moment is written now

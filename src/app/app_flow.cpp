@@ -10,6 +10,7 @@
 #include "debug/debug_combo.h"
 #include "engine/assets/string_file.h"
 #include "engine/audio/audio.h"
+#include "engine/render/circular_pool.h"
 #include "engine/render/memory_monitor.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
@@ -173,6 +174,7 @@ struct AppFlow::Impl : public Services {
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
         const AppState from = state;
         state = to;
+        render::circular_pool::SetPhase(StateName(to)); // D-176: the circular pool's peak is kept per app state
         if (from == AppState::Loading && (to == AppState::Intro || to == AppState::Run)) { // M7 step 7.4: plan 14's goal is under 5 s
             Logf("APP: Play to the first frame of the %s: %u ms (goal: under 5000; includes the map generation)", StateName(to),
                  static_cast<unsigned>((platform::MonotonicMicros() - playPressedUs) / 1000));
@@ -185,6 +187,11 @@ struct AppFlow::Impl : public Services {
         }
         if (to == AppState::MainMenu && from != AppState::Boot) { // M7 step 7.3 (D-157): the render thread writes the MEM: line
             render::memory_monitor::Request("returned to the main menu");
+            if (audioEngine != nullptr) { // D-176: what the game's streamed music cost during the run that just ended
+                char line[400];
+                audioEngine->DescribeGameStreams(line, sizeof line, "run ended, back in the main menu");
+                Logf("%s", line);
+            }
         }
         if (to == AppState::MainMenu) {
             OpenMainMenu();

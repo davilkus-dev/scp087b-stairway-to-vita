@@ -114,9 +114,11 @@ Pack file (little-endian, uncompressed, version 1):
 | Data | Each entry starts at a multiple of 4096 and is padded with zeros to the next 4096 boundary; the file size is a multiple of 4096. `data start` is aligned too. |
 
 Entry types: 0 `raw`, 1 `texture` (JPG/PNG, see below), 2 `pcm` (short sound decoded offline,
-see "Audio"), 3 `ogg` (original Ogg Vorbis bytes), 4 `mesh` (model, see "Static meshes" and "Skinned mesh"), 5 `font` (baked bitmap font, see "Fonts").
+see "Audio"), 3 `ogg` (original Ogg Vorbis bytes), 4 `mesh` (model, see "Static meshes" and "Skinned mesh"), 5 `font` (baked bitmap font, see "Fonts"),
+6 `ogg_stream` (D-176: the same original Ogg bytes as an `ogg` entry, for the game's long music; the loader reads none of it and the engine streams
+it from the pack while it plays, see "Streamed music").
 Further values are assigned by the converters (never reused). `meta0`/`meta1` are 0 except for
-textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate),
+textures (width and height of level 0), sounds (`pcm` and `ogg`: frame count and sample rate; `ogg_stream`: sample rate and channel count, as the raw `.stream` entry of D-159),
 meshes (vertex count and triangle count, summed over all surfaces) and fonts (atlas width and
 height).
 `menu.pak` is loaded at boot; `game.pak` and the active language pack on Play (since M6 step 6.1 `ResourceSet::Load` opens `menu.pak` together with them, for the menu font; the sound loader has always read it). The loading
@@ -304,6 +306,15 @@ sounds.py` derives them, the way `uses.py` does for textures). Each use is one e
 English set (`menu` + `game` + `en`), 112 in the Russian set (`ru` replaces `en`), 134 over the
 four packs, of which 57 are `pcm` (decoded, 5.0 s or less) and 77 are `ogg` (the original bytes).
 `python3 tools/assets sounds` prints the table of every entry from `manifest.json`.
+
+#### Streamed music (D-176)
+
+Ten of the `ogg` sounds of `game.pak` are `ogg_stream` entries instead (type 6; 10.99 MiB, 6.4 minutes; the same bytes, the same `<path>.2d` names,
+so `LoadSound` finds them as before): `sfx/music/{the_beginning, deep_hell, ice_demon, elevator, gathering_darkness, escape, last_seconds_of_life, ending}.ogg.2d`,
+`sfx/events/ambient_cave.ogg.2d` (the cave's music channel) and `sfx/events/chase.ogg.2d`. `tools/assets/music_streams.py` lists them with the line of
+`game.bb` that uses each, and the build stops if a listed sound is 3D, in a language pack, not 44.1 kHz or shorter than 20 s. The English set is then 112 sounds:
+49 `pcm` (11.69 MiB), 53 `ogg` (9.67 MiB, in RAM) and 10 `ogg_stream` (10.99 MiB, on the card only). A 3D sound, a voice line, a radio line and
+every sound of a language pack stay in RAM (D-176 item 1 gives the reason for each group).
 
 #### How the original loads them (verified in the Blitz3D source)
 

@@ -42,15 +42,18 @@ PACK_NAMES = ('menu', 'game', 'en', 'ru')
 # converted JPG/PNG (header + DXT levels, see textures.py), PCM a short sound decoded offline
 # (header + int16 samples, see audio.py), MESH a model (surfaces, see mesh.py), FONT a baked
 # bitmap font (header, glyph table, A8 atlas with mips, see fonts.py). The
-# converters of later steps add their own types here (values are never reused).
+# converters of later steps add their own types here (values are never reused). OGG_STREAM (D-176) is an
+# OGG that the engine reads from the pack while it plays instead of keeping it in RAM: the same bytes, a
+# different promise to the loader.
 TYPE_RAW = 0
 TYPE_TEXTURE = 1
 TYPE_PCM = 2
 TYPE_OGG = 3
 TYPE_MESH = 4
 TYPE_FONT = 5
+TYPE_OGG_STREAM = 6
 TYPE_NAMES = {TYPE_RAW: 'raw', TYPE_TEXTURE: 'texture', TYPE_PCM: 'pcm', TYPE_OGG: 'ogg',
-              TYPE_MESH: 'mesh', TYPE_FONT: 'font'}
+              TYPE_MESH: 'mesh', TYPE_FONT: 'font', TYPE_OGG_STREAM: 'ogg_stream'}
 
 _HEADER = struct.Struct('<4sHHIIIIIII')   # 40 bytes, padded to HEADER_SIZE
 _ENTRY = struct.Struct('<IHBBIIIIII')

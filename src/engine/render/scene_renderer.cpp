@@ -2,6 +2,7 @@
 
 #include "core/mat4.h"
 #include "engine/draw2d/layout.h"
+#include "engine/render/circular_pool.h"
 #include "engine/render/font.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/mesh.h"
@@ -613,6 +614,7 @@ bool SceneRenderer::StepReconfigure() {
     glDisable(GL_SCISSOR_TEST);
     glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
     glClear(GL_COLOR_BUFFER_BIT);
+    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
     if (--d.settleLeft > 0) {
         return true;
@@ -1323,6 +1325,7 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glClearColor(0.65f, 0.0f, 0.0f, 1.0f);
         glClear(GL_COLOR_BUFFER_BIT);
+        render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
         vglSwapBuffers(GL_FALSE);
         return;
     }
@@ -1389,6 +1392,7 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     if (hooks.overlay != nullptr) {
         hooks.overlay(hooks.user);
     }
+    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
     if (d.memCheckPending) {
         d.FinishTargetCheck(samples_);
@@ -1413,6 +1417,7 @@ void SceneRenderer::DrawOverlayFrame(const FrameHooks &hooks) {
     if (hooks.overlay != nullptr && !d.failed) {
         hooks.overlay(hooks.user);
     }
+    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
 }
 
