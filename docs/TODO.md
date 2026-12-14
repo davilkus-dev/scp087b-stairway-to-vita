@@ -16,7 +16,7 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    from the menu, or a restart) starts with a random-looking facing (e.g. to the right). Likely a state the port does not reset
    between runs (the collider's / camera's rotation or the mouse-look averaging of `MouseLook`); check what the original's
    `RestartGame` resets and what a fresh launch sets, and make every new run start as the first one does.
-2. **SCP sign artifacts in the entrance section** (owner; section below).
+2. **Texture corruption ("SCP sign artifacts"; the walls and the ceiling too) and, later, z-fighting at a wall corner** (owner; section below; investigation in progress, D-175).
 3. **The 60 Hz logic falls behind under heavy load** (benchmark 25-55 ticks/s, 18-39 ms per tick); check that Battery saver (ARM 333)
    keeps 60 ticks/s in real play (section "CPU ticks under heavy load").
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs; cause unknown.
@@ -72,10 +72,42 @@ floor is the card: the English game set is 48.7 MiB (17.1 MB graphics, 33.9 MB s
 gameplay frame under 5 s" needs fewer bytes (store assets, step 7.5), not more threads. Left to do: the owner's measurement; record load
 times in D-108; the language switch still reads on the render thread (D-156 item 9).
 
-## SCP sign artifacts in the entrance section (owner, 2026-12-08)
-The owner saw rendering artifacts on the SCP sign in the entrance section (upper sector start). Not fixed yet; to be investigated
-later: likely z-fighting with the wall or the sign/label texture. The step 7.5 renders of the WebGL port needed a 24-bit depth
-buffer for the same kind of sign (D-158 item 1(b)).
+## Texture corruption: the "SCP sign artifacts" (owner, 2026-12-08; post-port bug A2; investigation in `claude/texture-corruption`, D-175)
+**Symptom (owner's Vita screenshots and phone videos).** Only up close, fading smoothly with distance (so only mip level 0 is damaged; trilinear
+blends to the intact level 1): (1) the sign texture `gfx/map/label.jpg.t9` (EN and RU): a black shape at the top left of the yellow header with a
+staircase of square blocks as its edge; (2) the brick wall `gfx/brickwall.jpg.t9`: a black rectangle at the same texture position on both
+corridor walls, a few blue / green pixels in its corner; (3) the ceiling (concrete): patches of brick pattern. The shape changes between builds
+and runs, and is sometimes absent. Independent of MSAA. First seen 2026-12-08, the day after the loader thread and the staging ring (M7 step 7.4,
+D-156) were accepted. Block-aligned rectangles and staircases are what a contiguous byte range overwritten in a block-swizzled DXT texture looks
+like. The z-fighting at a wall corner seen at the same time is a different bug (round 2 of this item, below).
+
+**Round 1 (this branch): findings.**
+- **The data we ship is clean (host check, 2026-12-14).** The asset packs were built (`python3 tools/assets build`, twice: all four packs
+  byte-identical, so the baker is deterministic), every texture entry's CRC matches its TOC record and its levels add up to its size; mips 0 and 1
+  of `brickwall`, `brickwall_a2`, `concretefloor(_a2)`, `concretewall(_a2)` and `label` (EN and RU) were decoded with Pillow's DXT reader and compared
+  with the original JPG per 4x4 block: the worst block's mean error is 13-21 (0-255 scale) for every one, no outlier, no black or foreign block
+  (the zero DXT blocks of `label` are the sign's black lettering). So the damage happens on the way to GPU memory, not in the baker.
+- **The staging ring is not the suspect.** vitaGL copies the entry's bytes into its own temporary memory synchronously (`gpu_alloc_mapped_temp` +
+  `vgl_fast_memcpy`, `gpu_utils.c:753-791`) before the GPU transfer; `TEXTURE_UPLOADS_SPEEDHACK`, which would hand the GPU the caller's pointer,
+  is not set (`cmake/VitaGL.cmake`). The ring's release rule (`pack_loader.cpp` `Reserve` / `Release`, the host ThreadSanitizer run of D-156 item 11)
+  and the language-texture switch (`resource_set.cpp` `SwitchLanguage`: reads on the render thread, makes the new texture before the old one goes)
+  hold up under review.
+- **The prime suspect is vitaGL's compressed upload, `gpu_utils.c` (pinned commit a226645).** For a power-of-two DXT level
+  `gpu_alloc_compressed_texture` copies with **`sceGxmTransferCopy` (an asynchronous GPU transfer, notification `NULL`, lines 756 / 774 / 789)**
+  and never waits for it: `sceGxmTransferFinish` is called in one place only (`framebuffers.c:175`, `glReadPixels`). The next level then needs a
+  bigger block: **line 710 `vgl_realloc(tex->data, tex_size)`** (a level above 0 whose chain is longer than the block); a moved block copies the
+  old bytes with the CPU **while level 0's transfer may still be running**, and the transfer then finishes writing into the old, freed block (or
+  into whatever was allocated there since). That gives exactly the picture: only level 0 (the level whose block is moved) is damaged, in the
+  block-swizzle order (rectangles / staircases of squares), with zeros or another texture's bytes, never the same twice, and only since
+  uploads were made back to back with the GPU busy (the loader thread and the slices of D-156; before, frames and sleeps sat between uploads).
+  Every 3D texture is a power of two, so all of them take this path (`CreateTexture` in `render/texture.cpp` uploads the levels in order).
+  A second, smaller observation: for a level under 4 pixels a side (2x2, 1x1) the transfer's `w / 4` or `h / 4` is 0.
+  **Not proven on the Vita:** the code shows the hazard, only the owner's run shows that it is the cause.
+- **A diagnostic is in the build** (`render/texture_audit.*`): it knows what every mip level of every 3D texture must look like in GPU memory and
+  reads it back after the game set loads, after 60 s of play and at the main menu; see D-175 for the `TEXAUDIT:` lines and the owner's test.
+
+**Round 2 (after the owner's run).** The z-fighting at a wall corner (per-frame flicker): handled after the corruption, with the report of the
+geometry scan (coplanar or overlapping faces); D-158 item 1(b) (the 24-bit depth buffer) is the earlier note on the same kind of sign.
 
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), passed on the Vita 2026-12-08
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.

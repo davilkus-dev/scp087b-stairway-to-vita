@@ -12,6 +12,7 @@
 #include "engine/render/boot_screens.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/memory_monitor.h"
+#include "engine/render/texture_audit.h"
 #include "engine/render/painter.h"
 #include "engine/render/resource_set.h"
 #include "engine/render/shader_registry.h"
@@ -363,6 +364,7 @@ int main() {
     }
     bootLog.Write("BOOT: vitaGL ready at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
     render::memory_monitor::Init(bootLog); // M7 step 7.3 (D-157): the MEM: lines, the low-water marks and the spill check (plan 11, 23)
+    render::texture_audit::Init(bootLog);  // post-port bug A2 (D-175): the TEXAUDIT: block (GPU memory against the pack)
     if (!shader_registry::Load(bootLog)) {
         FatalBootFailure(app::BootFailure::Shaders, "boot.log, line SHADERS", bootLog);
     }

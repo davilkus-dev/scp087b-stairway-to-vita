@@ -11,6 +11,7 @@
 #include "engine/assets/string_file.h"
 #include "engine/audio/audio.h"
 #include "engine/render/memory_monitor.h"
+#include "engine/render/texture_audit.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
 #include "engine/ui/ui_renderer.h"
@@ -185,6 +186,7 @@ struct AppFlow::Impl : public Services {
         }
         if (to == AppState::MainMenu && from != AppState::Boot) { // M7 step 7.3 (D-157): the render thread writes the MEM: line
             render::memory_monitor::Request("returned to the main menu");
+            render::texture_audit::Request("returned to the main menu"); // post-port bug A2 (D-175)
         }
         if (to == AppState::MainMenu) {
             OpenMainMenu();

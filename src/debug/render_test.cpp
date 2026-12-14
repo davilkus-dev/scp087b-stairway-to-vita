@@ -11,6 +11,7 @@
 #include "engine/render/font.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/memory_monitor.h"
+#include "engine/render/texture_audit.h"
 #include "engine/render/painter.h"
 #include "engine/render/render_profile.h"
 #include "engine/scene/brush.h"
@@ -870,6 +871,7 @@ void RenderTest::Impl::ServiceMemoryLog() {
         memSequence = sequence;
     }
     render::memory_monitor::Service(runMode && !layerTakes && sequence == 0);
+    render::texture_audit::Service(runMode && !layerTakes && sequence == 0); // post-port bug A2 (D-175): the check after 60 s of play, and the requested ones
 }
 
 // Simulation thread: debug mode is being turned off. The test scene has been left (the run is the mode). An empty snapshot and the

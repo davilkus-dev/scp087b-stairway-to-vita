@@ -8,6 +8,7 @@
 #include "engine/render/shader_registry.h"
 #include "engine/render/spill_check.h"
 #include "engine/render/texture.h"
+#include "engine/render/texture_audit.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
@@ -404,6 +405,7 @@ bool SceneRenderer::Impl::CreateTarget(int samples) {
     }
     glBindTexture(GL_TEXTURE_2D, sceneTexture);
     spill_check::CheckBoundTexture(samples > 1 ? "scene target colour (multisampled)" : "scene target colour"); // M7 step 7.3 (D-157)
+    texture_audit::NoteTarget("scene target colour", sceneTexture, static_cast<std::size_t>(kWidth) * kHeight * 4 * (samples > 1 ? samples : 1)); // post-port bug A2 (D-175): bytes estimated
     if (memCheckPending) {
         memAfterCreate = TakeMemorySnapshot();
     }
@@ -434,6 +436,7 @@ bool SceneRenderer::Impl::CreateHistory() {
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
         glBindTexture(GL_TEXTURE_2D, historyTexture);
         spill_check::CheckBoundTexture("blur history colour"); // M7 step 7.3 (D-157)
+        texture_audit::NoteTarget("blur history colour", historyTexture, static_cast<std::size_t>(kWidth) * kHeight * 4); // post-port bug A2 (D-175)
         glBindFramebuffer(GL_FRAMEBUFFER, historyFramebuffer);
     }
     glBindFramebuffer(GL_FRAMEBUFFER, 0);

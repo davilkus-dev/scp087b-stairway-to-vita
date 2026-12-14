@@ -2,6 +2,7 @@
 
 #include "engine/assets/pack.h"
 #include "engine/render/spill_check.h"
+#include "engine/render/texture_audit.h"
 #include "platform/runtime.h"
 
 #include <algorithm>
@@ -103,6 +104,7 @@ const Font *ResourceSet::FindFont(const char *name) const {
 }
 
 void ResourceSet::Unload() {
+    texture_audit::Reset(); // post-port bug A2 (D-175)
     for (NamedTexture &t : textures_) {
         DestroyTexture(t.value);
     }
@@ -288,6 +290,7 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
             return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
         }
+        texture_audit::Record(slot.name.c_str(), fresh.id, *e, buffer.data(), e->dataSize); // post-port bug A2 (D-175): replaces the record of the old picture
         const bool lodBiased = slot.value.lodBiased;
         DestroyTexture(slot.value);
         slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
@@ -495,6 +498,7 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
             value.language = job.set == languageId_; // M6 step 6.6: SwitchLanguage replaces these
             made = CreateTexture(entry, item.data, entry.dataSize, value.value, error);
             if (made) {
+                texture_audit::Record(path.c_str(), value.value.id, entry, item.data, entry.dataSize); // post-port bug A2 (D-175)
                 stats->gpuBytes += value.value.gpuBytes;
                 textures_.push_back(static_cast<NamedTexture &&>(value));
             }
@@ -518,6 +522,7 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
             value.name = path;
             made = CreateFont(entry, item.data, entry.dataSize, value.value, error);
             if (made) {
+                texture_audit::NoteTarget(path.c_str(), value.value.texture, value.value.gpuBytes); // post-port bug A2 (D-175): the glyph atlases (the signs' canvas text)
                 stats->gpuBytes += value.value.gpuBytes;
                 stats->cpuBytes += value.value.cpuBytes;
                 fonts_.push_back(static_cast<NamedFont &&>(value));
