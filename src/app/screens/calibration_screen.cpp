@@ -40,6 +40,7 @@ constexpr int kTilesY = 64;
 constexpr int kTextY = kTilesY + kTile + 10;                   // the instruction under the pictures
 constexpr int kTextWidth = 800;
 constexpr int kSliderY = 392; // the slider's row (one row: 38 px pitch, then the prompt row at 502)
+constexpr int kRowLeft = 272, kRowWidth = 416; // the row: its track (200 px) is centred on x = 480, see OnPush
 
 constexpr ui::Color kBlack{0, 0, 0, 255};
 
@@ -55,15 +56,18 @@ class CalibrationScreen : public ui::Screen {
         stack_ = &ctx.stack;
         firstTime_ = core::Save().Settings().calibrationDone == 0;
         ui::PageLayout &layout = page_.layout();
-        // The column of Settings (left 120, width 720): the row's label and its track and number need that room (the first
-        // build used a 500 px column and the label ran into the track, owner 2026-12-14). The one row sits under the text.
+        // The slider row has NO label (owner, 2026-12-14: the title at the top says what it is; this replaces the fix of the label
+        // that ran into the track): only the track and the number. The page draws the track at left + width - 20 - 76 - 12 - 200,
+        // so this row puts the 200 px track at x 380..580, centred on the 960 px screen, the number to its right.
+        layout.left = kRowLeft;
+        layout.width = kRowWidth;
         layout.titleY = 12;
         layout.listTop = kSliderY;
         layout.listBottom = kSliderY + layout.rowPitch + 4;
         page_.SetTitle("ui.calibration.title");
         // The same value and range as Settings > Display gamma (D-148 item 6, plan 15.3).
         page_.AddSlider(
-            "ui.settings.gamma", 0.80f, 1.60f, 0.05f, []() { return static_cast<float>(GammaX100()) / 100.0f; },
+            "", 0.80f, 1.60f, 0.05f, []() { return static_cast<float>(GammaX100()) / 100.0f; },
             [](float v) {
                 core::SaveSettings settings = core::Save().Settings();
                 settings.gammaX100 = static_cast<std::uint16_t>(std::lround(v * 100.0f));

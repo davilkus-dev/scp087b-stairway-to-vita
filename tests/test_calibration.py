@@ -201,9 +201,9 @@ def plan_pack(key):
 # --- 3b. the layout of the one row ----------------------------------------------------------------------------------
 
 class SliderRowLayout(unittest.TestCase):
-    """Owner, 2026-12-14: on the first build the slider's label and its track overlapped (a 500 px column). Measured with the
-    REAL baked menu font (the pipeline's own converter + the independent font reader), EN and RU, against the geometry
-    constants of src/engine/ui/page.cpp: the label must end well before the track starts."""
+    """Owner, 2026-12-14: the slider's label and its track overlapped on the first build, and the owner then asked for NO label at
+    all (the title says what it is): only the track and its number. Measured with the REAL baked small menu font and the geometry
+    constants of src/engine/ui/page.cpp: the track is centred on the screen and the number fits to its right inside the row."""
 
     @classmethod
     def setUpClass(cls):
@@ -212,42 +212,42 @@ class SliderRowLayout(unittest.TestCase):
         from assets import fonts
         data = test_fonts.LIBERATION.read_bytes()
         chars = ''.join(fonts.char_set(fonts.MENU_FONT, {}))
-        blob = fonts.convert(data, 30, fonts.MENU_FONT, chars)
-        cls.font30 = font_reader.read_entry(blob['data'], (blob['width'], blob['height']))
+        blob = fonts.convert(data, 24, fonts.MENU_FONT, chars)
+        cls.font24 = font_reader.read_entry(blob['data'], (blob['width'], blob['height']))
         page = read('src/engine/ui/page.cpp')
         cls.padding = int(re.search(r'constexpr int kRowPadding = (\d+);', page).group(1))
         cls.track = int(re.search(r'constexpr int kTrackWidth = (\d+)', page).group(1))
         cls.reserve = int(re.search(r'constexpr int kValueReserve = (\d+);', page).group(1))
-        header = read('src/engine/ui/page.h')
-        cls.left = int(re.search(r'int left = (\d+), width = (\d+);', header).group(1))
-        cls.width = int(re.search(r'int left = (\d+), width = (\d+);', header).group(2))
-
-    def test_the_screen_keeps_the_pages_default_column(self):
         screen = read('src/app/screens/calibration_screen.cpp')
-        self.assertNotIn('layout.left', screen)
-        self.assertNotIn('layout.width', screen)
-        self.assertEqual((self.left, self.width), (120, 720))
+        m = re.search(r'constexpr int kRowLeft = (\d+), kRowWidth = (\d+);', screen)
+        cls.left, cls.width = int(m.group(1)), int(m.group(2))
+        cls.slider_y = int(re.search(r'constexpr int kSliderY = (\d+);', screen).group(1))
 
-    def test_label_ends_before_the_track_in_both_languages(self):
-        en = read('assets/strings/en.txt')
-        ru = read('assets/strings/ru.txt')
-        for text in (en, ru):
-            label = re.search(r'(?m)^ui\.settings\.gamma = (.+)$', text).group(1).strip()
-            end = self.left + self.padding + self.font30.string_width(label)
-            track_x = self.left + self.width - self.padding - self.reserve - 12 - self.track
-            self.assertLess(end + 24, track_x, (label, end, track_x))      # at least 24 px of air
-        # and the old 500 px column really did collide (the owner's report)
-        label = re.search(r'(?m)^ui\.settings\.gamma = (.+)$', en).group(1).strip()
-        old_end = 230 + self.padding + self.font30.string_width(label)
-        old_track = 230 + 500 - self.padding - self.reserve - 12 - self.track
-        self.assertGreater(old_end, old_track)
+    def test_the_slider_has_no_label(self):
+        screen = read('src/app/screens/calibration_screen.cpp')
+        self.assertRegex(screen, r'page_\.AddSlider\(\s*"",')
+        self.assertNotIn('ui.settings.gamma', screen)          # the label key is not used here any more
+        self.assertIn('ui.settings.gamma', read('src/app/screens/settings_screen.cpp'))   # still the Settings row's
+        self.assertIn('ui.settings.gamma', read('assets/strings/en.txt'))                 # so the key stays in both tables
+        self.assertIn('ui.settings.gamma', read('assets/strings/ru.txt'))
+
+    def test_the_track_is_centred_on_the_screen(self):
+        track_x = self.left + self.width - self.padding - self.reserve - 12 - self.track
+        self.assertEqual(track_x + self.track // 2, 480)
+        self.assertEqual(self.left + self.width // 2, 480)        # and the row's own bar is centred too
+
+    def test_the_number_fits_right_of_the_track_inside_the_row(self):
+        track_end = self.left + self.width - self.padding - self.reserve - 12
+        right = self.left + self.width - self.padding             # where the page right-aligns the number
+        for value in ('0.80', '1.00', '1.60'):
+            start = right - self.font24.string_width(value)
+            self.assertGreater(start, track_end + 8, (value, start, track_end))    # clear of the track
+            self.assertGreater(start, self.left)
 
     def test_the_row_sits_between_the_text_and_the_prompt_row(self):
-        screen = read('src/app/screens/calibration_screen.cpp')
-        slider_y = int(re.search(r'constexpr int kSliderY = (\d+);', screen).group(1))
         text_y = 64 + 224 + 10                      # kTilesY + kTile + 10
-        self.assertGreaterEqual(slider_y, text_y + 2 * 28 + 8)   # two wrapped lines of the small font fit above it
-        self.assertLessEqual(slider_y + 38, 502 - 20)            # the row ends above the prompt row (y 502)
+        self.assertGreaterEqual(self.slider_y, text_y + 2 * 28 + 8)   # two wrapped lines of the small font fit above it
+        self.assertLessEqual(self.slider_y + 38, 502 - 20)            # the row ends above the prompt row (y 502)
 
 
 # --- 4. the wiring ---------------------------------------------------------------------------------------------------
@@ -273,7 +273,7 @@ class Wiring(unittest.TestCase):
     def test_the_slider_is_the_settings_gamma_row(self):
         screen = read('src/app/screens/calibration_screen.cpp')
         settings = read('src/app/screens/settings_screen.cpp')
-        row = re.search(r'"ui\.settings\.gamma",\s*([\d.f]+),\s*([\d.f]+),\s*([\d.f]+)', screen)
+        row = re.search(r'AddSlider\(\s*"",\s*([\d.f]+),\s*([\d.f]+),\s*([\d.f]+)', screen)
         ref = re.search(r'"ui\.settings\.gamma",\s*([\d.f]+),\s*([\d.f]+),\s*([\d.f]+)', settings)
         self.assertIsNotNone(row)
         self.assertEqual(row.groups(), ref.groups())              # 0.80f, 1.60f, 0.05f: the same range and step
