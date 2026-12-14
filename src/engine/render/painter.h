@@ -28,6 +28,10 @@ void Begin2d();
 // Image at (x, y); width and height 0 mean the texture's own size (a native-size copy).
 void DrawImage(const render::Texture &texture, float x, float y, float width = 0.0f, float height = 0.0f,
                const Color &tint = {1.0f, 1.0f, 1.0f, 1.0f});
+// D-170: the same, drawn through the post_final program, so the picture gets the display gamma rgb ^ inverseGamma
+// (1 / gamma; draw2d::InverseGamma). Fully opaque. The 2D layer is drawn after post_final and is not touched by the
+// display gamma otherwise (D-137 item 4); only a picture that exists to show the gamma is drawn this way.
+void DrawImageGamma(const render::Texture &texture, float x, float y, float width, float height, float inverseGamma);
 // Clears the bound target's colour buffer (Blitz Cls).
 void Clear(const Color &color);
 // A solid rectangle (fx_fade: colour x alpha, blended with the engine's SRC_ALPHA / ONE_MINUS_SRC_ALPHA). Fades,

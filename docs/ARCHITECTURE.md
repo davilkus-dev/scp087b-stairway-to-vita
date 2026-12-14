@@ -131,7 +131,7 @@ The set stays resident; a changed Language setting replaces the language picture
 - **Control hints.** `AppFlow` counts 750 ticks (12.5 s) in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
   panel (small menu font, symbol column + action column) in the `AppView` (`hints`), draws it with the menu renderer, then saves the flag.
 - **Debug menu** in the main menu opens only once the game set is loaded (its tools need `InitGame`).
-- **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white; the system
+- **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white, and (D-170) `gfx/calibration_smiler.png.img` from the original's `glimpse1.png` over black; the system
   boot image comes from `tools/make_boot_image.py`.
 
 ## The loader thread (M7 step 7.4, D-156 proposed)
@@ -213,6 +213,14 @@ loads in between).
   entry), uploads, sorts by name and checks that every mesh texture link names a loaded texture. `FindTexture /
   FindMesh / FindFont(name)` look up by pack path. Any failure stops loading with one `RESOURCES: FAIL <pack>
   <entry>: <reason>` line and frees everything (D-015, no placeholder). `Unload` deletes every GL object.
+- **Texture LOD bias (post-port batch 2, D-173; D-172: GXM has no anisotropic filtering on the retail firmware, vitaGL accepts only 1, so nothing of that is built).**
+  A small NEGATIVE bias picks a finer mip level at grazing angles. `render::EnableTextureLodBias` (`engine/render/texture.cpp`, renderer only, no GXM code) binds a
+  texture and calls vitaGL's `glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, steps)`: vitaGL stores `steps + 31` in its own texture state and writes it into the
+  descriptor's 6-bit `lod_bias` field now and at every later upload or filter change, so it sticks; the unit is the field's, **1/8 mip level per step** (Vita3K's reading,
+  `(lod_bias - 31) / 8`), the locked value `kReleaseLodBiasSteps` = -4 = -0.5 level (the owner's A/B). `ResourceSet::EnableLodBias` does it once for every 3D texture with a mip chain, except
+  eleven left alone by name (`fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse sprites; the floor signs' `sign.jpg.t9` is included, the signs' glyph atlas is a font
+  entry and is not touched), called by `GameSet::Load` right after `LoadGame`, one summary line in `boot.log`; a language texture that `SwitchLanguage` replaces (the map's
+  `label.jpg.t9`) gets the value in force again (`Texture::lodBiased`). Both D-108 profiles; nothing per frame.
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
   skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
   English set (`tests/test_loader_port.py` prints the exact numbers).
@@ -484,10 +492,17 @@ font and picture files are the packs'.
 per game tick while the effect is on. The renderer draws with the power of the previous copy; after the copy it takes
 the new power. Power >= 1 is clamped (fully opaque history); OB-006 `UpdateBlur(camera)` is therefore the original's
 frozen picture. The history is 960 x 544 RGBA8 without MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that
-vitaGL allocates at the first copy.
+vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
+offset), which makes a still picture a fixed point; while the game is paused `Snapshot::blurTexelOffset` (3/16 texel,
+`PauseBlur::kTexelOffset`; Blitz3D's D3D7 sprite is half a texel off, which smeared the Vita picture) makes the renderer
+sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the
+feedback blurs and drifts the picture. The pause loop caps it (`game/pause_blur.h`: 100 passes, then no more `UpdateBlur`)
+and the resume recovers in 9 ticks by replacing the POWER of the 250-tick tail (`BlurTimer` itself is untouched).
 
 **Display gamma.** `post_final` `invGamma` = `InverseGamma(gamma)`; default 1.0 identity; clamp 0.5..2.5; render thread
-only; not saved. The 2D layer is drawn after it and is not affected.
+only; the setting is saved by the Settings row. The 2D layer is drawn after it and is not affected, except a picture that is
+there to show the gamma: `painter::DrawImageGamma` draws an image through the `post_final` program (clip-space quad, `uvMap`
+onto the image), used by the calibration screen's Smiler (`DrawCommand::Image`, D-170).
 
 **Text and strings.** UTF-8 everywhere. Russian texts come from `assets/strings/{en,ru}.txt` (loose files, not packed);
 `{enter}` becomes U+E000 (Cross) or U+E001 (Circle), glyphs of the HUD font. The HUD font holds the Russian alphabet and
@@ -1067,7 +1082,7 @@ Management and in the system's backups). `ux0:data/DAVG00087/` keeps logs only; 
 | 40 | 4 | lookSensitivity (float32, 0.1..10) |
 | 44 | 1 | unused dead zone byte |
 | 45 / 46 / 47 | 1 each | volMaster, volMusic, volEffects (0..100) |
-| 48 / 49 / 50 | 1 each | unlockAllSections, controlHintsShown, calibrationDone |
+| 48 / 49 / 50 | 1 each | unlockAllSections, controlHintsShown, calibrationDone (set by the first-launch gamma calibration screen, D-170; 0 in every save written before it, so existing players see the screen once; no version change) |
 | 51..72 | 22 | reserved, zero |
 | 73 | 1,1,1,1 | progress: reachedLowerSector, reachedSecondArea, lastSection (0 upper, 1 lower, 2 second), introSeen |
 | 77 | 4 | endingsSeen (bit 0 ENDING, bit 1 ENDING_2) |

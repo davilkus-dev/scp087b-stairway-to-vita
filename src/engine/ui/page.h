@@ -114,6 +114,11 @@ class Page {
     // The prompt row at the bottom. The default is navigate, select and (if `withBack`) back.
     void SetPrompts(std::vector<Prompt> prompts) { prompts_ = std::move(prompts); }
     void UseDefaultPrompts(bool withBack);
+    // A page whose confirm button does one thing for the whole page, not for the focused item (the calibration screen: the
+    // enter button confirms the slider's value). While set, the enter button and a tap on a prompt whose action is Confirm
+    // call it instead of activating the focused item (D-170). The handler may pop the screen: the stack applies that after
+    // the tick.
+    void SetConfirmHandler(std::function<void()> handler) { onConfirm_ = std::move(handler); }
     PageLayout &layout() { return layout_; }
     const PageLayout &layout() const { return layout_; }
 
@@ -162,6 +167,7 @@ class Page {
     int HitArrow(int x, int y) const; // -1 up, +1 down, 0 none
     float Snap(const Item &item, float value) const;
 
+    std::function<void()> onConfirm_;
     std::string title_, subtitle_;
     std::deque<Item> items_; // a deque: Add* hands out references that stay valid
     std::vector<Prompt> prompts_;

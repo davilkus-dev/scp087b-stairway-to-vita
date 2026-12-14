@@ -163,10 +163,12 @@ int DebugForceEvent(GameContext &g, int k) {
         return -1;
     };
     if (p.secondArea && !inSecond) {
-        return refuse("is a second-area event: start the second section first (Select + Square)");
+        return refuse("is a second-area event: start the second section first (debug menu, RUN page: Start section, "
+                      "then Restart the run now)");
     }
     if (!p.secondArea && inSecond) {
-        return refuse("is a first-area event: it is not forced in the second section (Select + Square)");
+        return refuse("is a first-area event: it is not forced in the second section (debug menu, RUN page: Start "
+                      "section, then Restart the run now)");
     }
     // the floor: the event's own, or the first one below the player that CreateMap could give it
     int f = p.fixedFloor != 0 ? p.fixedFloor : NextLegalEventFloor(p.action, s.PlayerFloor + 1);

@@ -124,6 +124,12 @@ class ResourceSet {
     bool SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser);
     Language CurrentLanguage() const { return language_; }
 
+    // Post-port batch 2 (D-173): gives every 3D texture of the set that has a mip chain the small negative texture LOD bias
+    // (EnableTextureLodBias, kReleaseLodBiasSteps), except the textures named in `except` (entry names; nothing is changed for them). Render
+    // thread, once, after LoadGame, before the first frame that draws them. Writes ONE summary line to `log`. A language texture that
+    // SwitchLanguage replaces gets the bias again (the new GL texture starts at 0).
+    void EnableLodBias(platform::Log &log, const char *const *except, unsigned exceptCount);
+
     // `name` is the pack entry path, e.g. "gfx/map0.x.m". nullptr if there is none.
     const Texture *FindTexture(const char *name) const;
     const Mesh *FindMesh(const char *name) const;

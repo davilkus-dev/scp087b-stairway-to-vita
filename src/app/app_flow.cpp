@@ -400,8 +400,13 @@ struct AppFlow::Impl : public Services {
     // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
     // from its start (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
     // same voice over: Credits -> Menu does not restart it.
+    // Post-port batch 2 (D-170, owner 2026-12-14): the first-launch gamma calibration screen is silent; the menu music starts when it
+    // closes into the main menu. The Settings re-open path is not "first launch" (calibrationDone is 1 by then): the music goes on.
+    bool FirstLaunchCalibrationUp() const {
+        return core::Save().Settings().calibrationDone == 0 && std::strcmp(stack.TopId(), kCalibrationScreen) == 0;
+    }
     audio::MusicMode MusicWanted() const {
-        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested) {
+        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested && !FirstLaunchCalibrationUp()) {
             return audio::MusicMode::Menu;
         }
         return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;
@@ -764,6 +769,15 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
 
     // Boot -> the main menu. The run is built at the first Play (game_set.h), so there is nothing to wait for here.
     d.Transition(AppState::MainMenu, "boot finished: the main menu is the first screen");
+    // Post-port batch 2 (D-170, TODO C2): the display-gamma calibration screen opens ONCE, over the main menu, before the
+    // player can do anything else: `calibrationDone` is 0 on a first launch and in every save written before this screen
+    // existed (the byte was in the layout since version 1 and never set). Leaving it with Continue sets and commits the flag.
+    if (core::Save().Settings().calibrationDone == 0) {
+        ui::Context ctx = d.MakeContext();
+        d.stack.Push(kCalibrationScreen);
+        d.stack.ApplyPending(ctx);
+        log.Write("APP: calibrationDone is 0: the display gamma calibration screen opens over the main menu\n");
+    }
     d.PublishView();
     log.Flush();
     return true;

@@ -90,7 +90,8 @@ ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
     out.landingFloor = landing;
     const bool playerInSecond = playerFloor >= 139;
     if (ev.act != ACT_PROCEED && rule.secondArea != playerInSecond) {
-        out.why = rule.secondArea ? "is a second-area event: start that section first (Select + Square)"
+        out.why = rule.secondArea ? "is a second-area event: start that section first (debug menu, RUN page: Start "
+                                    "section, then Restart the run now)"
                                   : "is a first-area event: it is not forced in the second area";
         return out;
     }

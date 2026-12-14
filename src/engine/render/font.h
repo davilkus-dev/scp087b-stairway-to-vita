@@ -7,8 +7,8 @@
 //
 // Sampler: magnification NEAREST (text is drawn 1:1; the 1-bit Pretext font must stay hard), minification
 // LINEAR_MIPMAP_LINEAR when the entry stores a chain. vitaGL builds the chain of an A8 texture itself
-// (glGenerateMipmap) and ignores stored levels, so only level 0 is uploaded and the stored chain is
-// the reference for what vitaGL should produce (D-134 item 4).
+// and ignores stored levels, so only level 0 is uploaded and the stored chain is the reference for what vitaGL should
+// produce (D-134 item 4); the chain it builds stops at the atlas's last bleed-free level (D-162).
 
 #include "engine/assets/font_entry.h"
 

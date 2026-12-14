@@ -11,6 +11,7 @@
 // 720 px column at the menu font are the translators' to keep short (tools/check_strings.py checks the glyphs, not the
 // width).
 
+#include "app/app_state.h"
 #include "app/screen_registry.h"
 #include "core/save_data.h"
 
@@ -60,6 +61,9 @@ class SettingsScreen : public ui::Screen {
                 },
                 "%.2f")
             .hint = "ui.settings.gamma.hint";
+        // The first-launch calibration screen again (post-port batch 2, D-170): the same gamma, with three example pictures.
+        page_.AddButton("ui.settings.calibrate", [this]() { stack_->Push(app::kCalibrationScreen); }).hint =
+            "ui.settings.calibrate.hint";
         // Mode: the D-108 clock profiles (Performance 60 fps, Battery saver 30 fps and no MSAA), switched at once.
         page_
             .AddChoice(

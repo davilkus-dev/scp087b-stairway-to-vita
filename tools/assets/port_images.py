@@ -27,7 +27,8 @@ from PIL import Image, ImageDraw
 from . import resize
 
 ROOT = Path(__file__).resolve().parents[2]
-PortImage = namedtuple('PortImage', 'source size what')
+# ``on_black``: the source has an alpha channel that is the picture's shape (a sprite); the stored image is that sprite over opaque black.
+PortImage = namedtuple('PortImage', 'source size what on_black', defaults=(False,))
 
 # key (normalised pack path without the ".img" suffix) -> how it is made; ``source`` is relative to the repository root
 PORT_IMAGES = {
@@ -39,6 +40,15 @@ PORT_IMAGES = {
         source='tools/art_sources/menu/menu_background.png',
         size=(960, 544),
         what='port: main menu background, a 1920x1088 render of the game\'s hallway area-averaged to the screen (M7, D-159)'),
+    # Post-port batch 2 (D-170): the picture of the first-launch display-gamma calibration screen: the Smiler, the original's own
+    # glimpse1.png (the grinning face with white eyes and red teeth, 256 x 256 with alpha), over black, at FULL brightness. The three
+    # example images of the screen are this one picture drawn three times and darkened at draw time (a black cover over the gamma-
+    # corrected picture), so DXT1 never has to store the near-black levels the player must judge. Area-averaged to 224 x 224.
+    'gfx/calibration_smiler.png': PortImage(
+        source='reference/original/scp087b-ee-v4.1/GFX/npc/glimpse1.png',
+        size=(224, 224),
+        what='port: calibration screen picture, the original\'s glimpse1.png (the Smiler) over black (post-port batch 2, D-170)',
+        on_black=True),
 }
 
 SUPERSAMPLE = 8
@@ -176,6 +186,10 @@ def derive(source, spec):
         return render_svg(source, spec.size)
     with Image.open(source) as im:
         rgba = im.convert('RGBA')
+    if spec.on_black:   # a sprite: its alpha is its shape; over opaque black (the entry is opaque DXT1)
+        flat = Image.new('RGBA', rgba.size, (0, 0, 0, 255))
+        flat.alpha_composite(rgba)
+        rgba = flat
     w, h = rgba.size
     dw, dh = spec.size
     return resize.resample_area(rgba.tobytes(), w, h, dw, dh), dw, dh

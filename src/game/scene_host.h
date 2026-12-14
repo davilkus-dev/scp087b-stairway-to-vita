@@ -8,6 +8,7 @@
 // Header only, no GL and no Vita headers (the scene, the world and the audio hook-up are plain C++). Simulation thread.
 
 #include "game/game_context.h"
+#include "game/los_limit.h"
 
 namespace game {
 
@@ -27,6 +28,17 @@ class SceneHost {
     float EntityRoll(scene::EntityId e) { return g_.scene.EntityRoll(e); }
     float AnimTime(scene::EntityId e) { return g_.scene.AnimTime(e); }
     bool EntityVisible(scene::EntityId a, scene::EntityId b) { return g_.world.EntityVisible(a, b); }
+    // game.bb:1975, 1981, 1985 `EntityVisible(enemy\collider, camera)`: the same test with the distance limit before the
+    // geometry (DEVIATION(D-163), game/los_limit.h). EntityVisible draws no random number and changes nothing, so
+    // answering without calling it changes no state, no RNG order and no other call.
+    bool EnemyVisible(scene::EntityId enemy, scene::EntityId camera) {
+        if (BeyondEnemyLosLimit(g_.scene.EntityX(enemy, true), g_.scene.EntityY(enemy, true),
+                                g_.scene.EntityZ(enemy, true), g_.scene.EntityX(camera, true),
+                                g_.scene.EntityY(camera, true), g_.scene.EntityZ(camera, true))) {
+            return false;
+        }
+        return g_.world.EntityVisible(enemy, camera);
+    }
     bool EntityInView(scene::EntityId e, scene::EntityId camera) { return g_.world.EntityInView(e, camera); }
     bool EntityCollided(scene::EntityId e, int type) { return g_.world.EntityCollided(e, type) != scene::kNoEntity; }
     bool LinePick(float x, float y, float z, float dx, float dy, float dz) {

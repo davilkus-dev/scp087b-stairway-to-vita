@@ -30,6 +30,9 @@ enum class AppState : std::uint8_t { Boot, MainMenu, Loading, Intro, Run, Pause,
 // The id of the screen that the app opens, as the root of the screen stack, whenever it enters Pause (M6 step 6.5,
 // D-152) and the one the pause menu's "Controls" item opens.
 constexpr const char *kPauseMenuScreen = "pause_menu";
+// The display-gamma calibration screen (post-port batch 2, D-170): pushed over the main menu on the first launch and by the
+// Settings row "Calibrate display gamma".
+constexpr const char *kCalibrationScreen = "calibration";
 
 constexpr const char *StateName(AppState state) {
     switch (state) {

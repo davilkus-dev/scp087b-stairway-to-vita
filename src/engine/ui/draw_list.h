@@ -27,14 +27,22 @@ struct Color {
 // hints, values, paragraphs and the button-prompt row.
 enum class FontId : std::uint8_t { Large, Small };
 
+// The pictures a menu may ask for (D-170): each is an entry of the menu pack that the renderer resolves once.
+enum class ImageId : std::uint8_t { CalibrationSmiler, Count };
+
 struct DrawCommand {
-    enum Kind : std::uint8_t { Fill, Text };
+    enum Kind : std::uint8_t { Fill, Text, Image };
     Kind kind = Fill;
     FontId font = FontId::Large;
     Color color;
-    std::int16_t x = 0, y = 0; // Fill: top left; Text: the pen (the line's top left, Blitz Text)
-    std::int16_t w = 0, h = 0; // Fill: size
+    std::int16_t x = 0, y = 0; // Fill, Image: top left; Text: the pen (the line's top left, Blitz Text)
+    std::int16_t w = 0, h = 0; // Fill, Image: size
     std::uint16_t text = 0;    // Text: offset of the zero-terminated UTF-8 text in the character pool
+    // Image (D-170): which picture, and the display gamma in hundredths (100 = 1.00) it is drawn with. The menus are drawn
+    // after post_final, so the display gamma never reaches them (D-137 item 4); a picture that is there to show the
+    // gamma is drawn THROUGH the post_final program (rgb ^ (1 / gamma)), whatever the scene's own gamma is.
+    ImageId image = ImageId::CalibrationSmiler;
+    std::uint16_t gammaX100 = 100;
 };
 
 class DrawList {
@@ -59,6 +67,21 @@ class DrawList {
         c.y = static_cast<std::int16_t>(y);
         c.w = static_cast<std::int16_t>(w);
         c.h = static_cast<std::int16_t>(h);
+    }
+    // A menu picture at (x, y), `w` x `h` pixels, with the display gamma `gammaX100` / 100 applied to it (D-170).
+    void Image(ImageId image, int x, int y, int w, int h, int gammaX100) {
+        if (count_ >= kMaxCommands) {
+            overflowed_ = true;
+            return;
+        }
+        DrawCommand &c = commands_[count_++];
+        c.kind = DrawCommand::Image;
+        c.image = image;
+        c.x = static_cast<std::int16_t>(x);
+        c.y = static_cast<std::int16_t>(y);
+        c.w = static_cast<std::int16_t>(w);
+        c.h = static_cast<std::int16_t>(h);
+        c.gammaX100 = static_cast<std::uint16_t>(gammaX100);
     }
     // Copies `text` (UTF-8) into the pool. An empty text draws nothing and costs nothing.
     void Text(FontId font, int x, int y, const char *text, Color color) {

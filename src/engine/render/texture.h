@@ -29,6 +29,7 @@ struct Texture {
     assets::TextureFormat format = assets::TextureFormat::Dxt1;
     std::uint32_t diskBytes = 0; // stored entry bytes
     std::uint32_t gpuBytes = 0;  // estimated payload (gpu_sizes.h)
+    bool lodBiased = false;      // D-173: EnableTextureLodBias treated it (a replacement texture of the language switch gets the bias again)
 
     bool Valid() const { return id != 0; }
     bool Is2dImage() const { return (flags & assets::kTexFlagImage2d) != 0; }
@@ -42,5 +43,18 @@ void DestroyTexture(Texture &texture);
 
 // Binds to texture unit 0 (GL_TEXTURE0).
 void BindTexture(const Texture &texture);
+
+// A small NEGATIVE texture LOD bias on the 3D textures that have a mip chain (post-port batch 2, D-173; owner request 2026-12-14): GXM cannot
+// sample anisotropically (D-172), so floors and walls at grazing angles are sharpened by choosing a finer mip level. vitaGL's
+// `glTexParameteri(GL_TEXTURE_LOD_BIAS, n)` stores the integer n (plus 31) in the texture's own state AND in the descriptor's 6-bit lod_bias
+// field, and writes it again from that state on every upload and filter change, so the value sticks without any re-apply. The unit is the
+// FIELD's: one step is 1/8 of a mip level (Vita3K reads the field as (lod_bias - 31) / 8; the pinned vitaGL adds no scale).
+constexpr int kLodBiasStepsPerLevel = 8;
+// The value, locked by the owner's Vita A/B of 2026-12-14 (0, -0.25, -0.5, -0.75 compared at one spot: -0.5 looked best, -0.75 starts to shimmer):
+// -4 steps = -0.5 mip level, the only value (D-173).
+constexpr int kReleaseLodBiasSteps = -4;
+// NotApplicable: a 2D image or a single level; nothing changes. Binds the texture on unit 0 and records `lodBiased`. Render thread.
+enum class LodBiasStatus { Applied, NotApplicable };
+LodBiasStatus EnableTextureLodBias(Texture &texture);
 
 } // namespace render
