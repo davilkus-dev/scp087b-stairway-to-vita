@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-14. Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-14 (A2). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -16,7 +16,9 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 
 1. ✅ ~~**Wrong facing at the entrance after the first run.** Only the first run after launch faces down the corridor, away from
    the door. Later runs (Play again, restart) can face sideways.~~ Fixed for every section (D-160).
-2. **Artifacts on the SCP sign** in the entrance section.
+2. ✅ ~~**Artifacts on the SCP sign** in the entrance section (also black blocks on walls, bricks in the ceiling).~~ Fixed (D-175):
+   vitaGL's asynchronous texture copies were never waited for, so a moved texture block got overwritten; tested on the Vita
+   2026-12-14 (PR #86).
 3. **The 60 Hz game logic falls behind under heavy load** (25-55 ticks per second in the benchmark). Still to check in real
    play, mainly in Battery saver mode.
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs. Cause unknown.
@@ -24,10 +26,14 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 6. ✅ ~~**Stale debug text:** the debug menu's ending-2 message names the old "Select + Square" combination.~~ Fixed (D-160).
 7. **First boot frame takes about 2.0 s** (target under 1 s). The system's boot picture covers it.
 8. **From Play to gameplay takes about 6.4 s** (goal 5 s).
-9. **One 126 ms hitch on the loading screen** while one monster model loads.
+9. **One 126 ms hitch on the loading screen** while one monster model loads. Since the A2 fix (D-175) the loading
+   screen also stutters more (frame gaps about 50 ms while textures upload; total loading time unchanged).
 10. **144-156 ms frame gaps** when the boot video opens.
 11. **Changing the language, then pressing Play,** freezes for about 1 s.
 12. **Launch error C1-2755-9** after many reinstalls. Seen only on the developer setup so far.
+13. **Z-fighting and overlapping geometry** (later): fix every coplanar / overlapping place listed in
+    [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (Z1 critical: the `map3.x` alcove ceiling; Z2-Z6 major). The original has the same
+    overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
 
 ## B. Bugs of the original game
 
