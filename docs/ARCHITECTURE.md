@@ -213,17 +213,6 @@ loads in between).
   entry), uploads, sorts by name and checks that every mesh texture link names a loaded texture. `FindTexture /
   FindMesh / FindFont(name)` look up by pack path. Any failure stops loading with one `RESOURCES: FAIL <pack>
   <entry>: <reason>` line and frees everything (D-015, no placeholder). `Unload` deletes every GL object.
-- **Anisotropic filtering (post-port batch 2, D-172).** vitaGL ignores `GL_TEXTURE_MAX_ANISOTROPY_EXT` (accepts only 1). libSceGxm exports
-  `sceGxmTextureSetAnisoMode` (NID `0xE719CBD4`), which VitaSDK's `libSceGxm_stub.a` does not carry, so the project imports it by NID with a
-  project-local stub (`cmake/gxm_aniso_imports.yml` turned into `libSceGxm_stub.a` in the build directory by the pinned VitaSDK's `vita-libs-gen`,
-  `cmake/GxmAnisoImport.cmake`; the global VitaSDK is untouched; strong import: an unknown NID stops the app at start). The community PSP2SDK's guesses (min
-  filter 2 = ANISO_LINEAR, bit 14 = ENABLED) were refused by `sceGxmTextureValidate` on the Vita and are gone. `platform::EnableTextureAnisotropy`
-  (`src/platform/gxm_texture.*`, the only `<psp2/gxm.h>` for it) calls Sony's function on a COPY of the texture's GXM descriptor (modes `0x4000`, then `1`),
-  judges the copy with `sceGxmTextureValidate` (as made, min filter 1, min filter 2) and writes the first that validates; if none does, Sony's own result is
-  written unvalidated (TEST BUILD ONLY, the owner's look decides); `render::EnableTextureAnisotropy` hands it vitaGL's own GXM
-  texture (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy` does it once for every 3D texture with a mip chain, except eleven left alone by name (`fog.jpg`,
-  `white.jpg`, the ending lightmaps, the glimpse sprites; the floor signs' `sign.jpg.t9` is included since batch 1 gave it a mip chain, the signs' glyph atlas is a font entry and has none), called by `GameSet::Load` right after `LoadGame`. The
-  first candidate texture gets one `ANISO-DIAG:` logging block before it is touched (what Sony's function returns and which control-word bits it sets, D-172 item 6). Both D-108 profiles; on or off only, the degree is inferred to be 2x (the SGX543 family reports a maximum of 2x in Apple's driver); nothing per frame.
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
   skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
   English set (`tests/test_loader_port.py` prints the exact numbers).

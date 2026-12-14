@@ -897,8 +897,7 @@ anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors
 grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
 original: enable anisotropic filtering for 3D textures if vitaGL/the GPU support it, measure the cost
 (D-108), and let the owner compare. Presentation only (D-126), never part of the faithful port.
-**Built 2026-12-12 (batch 2, [D-172](DECISIONS.md)):** vitaGL ignores the anisotropy parameter (accepts only 1), but libSceGxm exports an on/off `sceGxmTextureSetAnisoMode` (NID 0xE719CBD4; the community PSP2SDK's names for the filter value and the bit were guesses that the hardware's validator refuses); the project imports it by NID with a local stub (`cmake/GxmAnisoImport.cmake`) and sets it through `platform::EnableTextureAnisotropy`, judged by `sceGxmTextureValidate`, for the
-19 stairwell, floor-sign and model textures with mips (not the glyph atlas, lightmaps, glimpse sprites, fog, white) in both profiles. On or off only, inferred to be 2x (Apple's driver reports a maximum of 2x on the same SGX543 family). Two Vita runs enabled nothing; the third build is a test build that applies Sony's own result unvalidated when nothing validates (D-172 item 6).
+**Not possible through the system API ([D-172](DECISIONS.md), 2026-12-14):** vitaGL accepts only an anisotropy of 1; the GXM validator rejects the min filter value 2 and bit 14 on every descriptor; the export `sceGxmTextureSetAnisoMode` (NID 0xE719CBD4) is not in the retail firmware 3.65 (the owner's crash dump). Nothing is built; one `boot.log` line says so. The SGX543's maximum would have been 2x anyway.
 
 **Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
 protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported
