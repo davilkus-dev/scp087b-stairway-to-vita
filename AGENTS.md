@@ -75,7 +75,12 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
 (cd reference/original && sha256sum -c --quiet SHA256SUMS)   # reference untouched
 unzip -l build/vita/game.vpk                 # package contents
 ```
-- **Done** = `./build.sh` succeeds with no new project warnings, tests pass, CI is green, touched docs updated.
+- **Done** = CI is green (GitHub Actions builds and runs every check), touched docs updated.
+- **No local full build before a push (owner, 2026-12-14).** Do not run `tools/ci/check.sh` or a full `./build.sh` to
+  validate a change: CI does it on every push, the maintainer checks CI before handing a test to the owner, and the owner
+  builds himself. Run only the few tests that cover what you changed (e.g. `python3 -m unittest tests.test_x`), plus
+  `tools/check_strings.py` after string changes; say which ones you ran. Build locally only when you need the output
+  (a size, a symbol, a log) or to debug a CI failure.
   Runtime behaviour is known only after the owner runs it on the Vita.
 - Authorized USB deploys: `deploy.sh --target <app>` or `deploy.cmd` (register new app targets in `build.sh`). Use
   Windows drive `E:` in instructions (`E:\data\DAVG00087\boot.log`).
@@ -133,7 +138,7 @@ unzip -l build/vita/game.vpk                 # package contents
   what you tried, what you need), then go on with what does not depend on it, or stop. Collect small questions, never
   resend one, no progress updates. Choices you can settle yourself go into the pull request's "choices the docs do not
   settle". Write progress and reports in your own chat (the owner reads it).
-- **Build before you open or update a pull request** (see Build, test, verify).
+- **Push without a local full build** (see Build, test, verify): run only the tests that cover your change; CI is the gate.
 - **Call back.** Every prompt and maintainer message names `Maintainer session: session_...`. When done (pull request
   opened or updated) or blocked, `send_message` that session once: pull request number, head commit, done or blocked,
   one line on what to look at. Then stop; do not wait in a loop.
