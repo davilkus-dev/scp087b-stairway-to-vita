@@ -173,6 +173,14 @@ render thread  RenderTest::Frame -> memory_monitor::Service(playing)
 `vglMemTotal`, `vglGetTexDataPointer`). Logs: `MEM:`, `SPILL:`, `SCENE: target check` (now three windows: creation, first scene frame, other
 loads in between).
 
+**The circular pool and its measurement (D-176).** The 32 MiB "circular pool" of the RAM pool is vitaGL's temporary-data pool (`vgl.c`,
+`vgl_reserve_data_pool`): client-array vertex and index data, uniform-array copies and the staging copies of texture uploads. It is cut into
+`gxm_display_buffer_count` equal parts, one per frame in flight; a part is reset when its frame is swapped. A full part does not wrap or corrupt:
+the rest of that frame's allocations are ordinary mapped blocks freed a few frames later. `render/circular_pool.*` reads the part's fill pointer
+(vitaGL's own exported variables) right before each of the 8 `vglSwapBuffers` calls (`render::circular_pool::FrameEnd()`), keeps the peak per app state
+(`SetPhase` from `AppFlow::Transition`) and writes `MEM: vitaGL circular pool peak X KiB of Y KiB (frame N)` every minute (`memory_monitor::Service`)
+and at quit (`Summary`); `boot_renderer` sets the size explicitly (`vglSetCircularPoolSize`, 32 MiB, unchanged).
+
 ## Asset packs (M2 step 7)
 
 - `build.sh` (game target) runs `tools/assets` through the CMake target `game_assets`; the packs
@@ -676,11 +684,19 @@ every tick, `EntityFreed(scene, e)` before `Scene::FreeEntity(e)`, `Engine::SetG
 
 Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
 result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
-`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=63 (20.66 MiB RAM) read=<ms> total=<ms>`, then
+`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.67 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
 `SOUNDTEST: ready, 112 sounds; circle sound=sfx/radio/radiomusic.ogg.3d music sound=sfx/music/ice_demon.ogg.2d; open with L + R + Square`.
 With the page open, one line per action and every second `SOUNDTEST: t=<n>s voices=<active>/<all> live=<n> queue_hw=<n> overflows=0
 pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drains=<n> paused=0` (about 43 mixer callbacks a second:
 44100 / 1024), and once `SOUNDTEST: mixer thread 0x<id> affinity mask 0x00040000 pinned_to_core2=1 (S-4)`. No `FAIL`.
+
+**Streamed game music (D-176).** Ten long 2D tracks of `game.pak` are `ogg_stream` entries (type 6): the loader thread hands the bank an empty blob
+(`PackLoader::Run`, nothing read) and `SoundBank::Add` makes the mixer source with `SoundData::stream`. `Mixer` keeps, per streamed source, one or
+more **lanes** (`StreamLane`: an `assets::Pack` handle and a 64 KiB read-ahead block (`PackStreamFile`, the D-159 file) and a `WavStream` over it, parsed and
+primed at the load). `Mixer::Play` takes an idle lane of the source (its last voice is no longer a valid SoLoud handle) or opens another one for an
+overlapping voice (the game does that: `ChaseSFX` on the chase channel and the music channel), up to 4 per source; everything above the mixer
+(channels, volume, `LoopSound`, `ChannelPlaying`, the end mark) is the same code as for a sound in RAM. The reads happen on SoLoud's mixer
+thread, one 64 KiB block every 4 s per playing voice. `AUDIO: game streams (...)` counts them.
 
 ## Animation and skinned drawing (M4 step 4.2, D-140 accepted)
 

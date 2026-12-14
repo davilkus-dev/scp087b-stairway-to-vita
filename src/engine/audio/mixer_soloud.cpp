@@ -142,12 +142,28 @@ class MonoWavStream final : public SoLoud::WavStream {
 // file handle, never shared with the loader thread). The calls come from the main thread (MusicLoad parses the headers) and, while the
 // voice plays, from the mixer thread only (one voice at a time). A failed read reopens the pack once (a handle can go bad across the
 // system's sleep) and tries again; if that fails too the file reads as ended and the voice stops.
+// D-176: the counters of every streamed GAME sound together (all their files add to these; the menu track keeps its own per-file ones).
+struct GameTotals {
+    std::atomic<std::uint32_t> sources{0}, lanes{0}, plays{0}, laneReuses{0}, laneOpens{0}, noLane{0};
+    std::atomic<std::uint32_t> reads{0}, readErrors{0}, reopens{0}, maxReadUs{0}, maxStartUs{0};
+    std::atomic<std::uint64_t> bytes{0}, ramBytes{0};
+};
+
+void RaiseTo(std::atomic<std::uint32_t> &highest, std::uint32_t value) {
+    if (value > highest.load(std::memory_order_relaxed)) {
+        highest.store(value, std::memory_order_relaxed);
+    }
+}
+
 class PackStreamFile final : public SoLoud::File {
   public:
-    bool Open(const char *packPath, std::uint32_t packId, const char *entryName, const char *&error) {
+    // `entryType`: 0 for the menu track (a raw entry, D-159), 6 for a streamed game sound (D-176). `totals`: the game sounds' shared counters, or null.
+    bool Open(const char *packPath, std::uint32_t packId, const char *entryName, std::uint8_t entryType, GameTotals *totals, const char *&error) {
         packPath_ = packPath;
         packId_ = packId;
         entryName_ = entryName;
+        entryType_ = entryType;
+        totals_ = totals;
         if (!OpenPack(error)) {
             return false;
         }
@@ -174,6 +190,14 @@ class PackStreamFile final : public SoLoud::File {
         return done;
     }
     unsigned int length() override { return size_; }
+    // D-176: reads the entry's first block into the read-ahead buffer now, so that the first voice's decoder opens (headers, first
+    // packets) from memory on the control thread instead of waiting for the card. True if the block is there afterwards.
+    bool Prime() {
+        position_ = 0;
+        return (bufferLength_ != 0 && bufferStart_ == 0) || Fill(0);
+    }
+    // RAM this file holds: the read-ahead block, the object, and the pack's table of contents (its strings are not counted).
+    std::uint64_t RamBytes() const { return sizeof(PackStreamFile) + static_cast<std::uint64_t>(pack_.EntryCount()) * sizeof(assets::Entry); }
     void seek(int offset) override {
         position_ = offset < 0 ? 0u : std::min<std::uint32_t>(static_cast<std::uint32_t>(offset), size_);
     }
@@ -197,8 +221,8 @@ class PackStreamFile final : public SoLoud::File {
         }
         index_ = pack_.Find(entryName_);
         const assets::Entry *e = index_ == assets::Pack::kNotFound ? nullptr : pack_.At(index_);
-        if (e == nullptr || e->type != 0) { // a raw entry (tools/assets/port_streams.py)
-            error = e == nullptr ? "the entry is not in the pack" : "the entry is not a raw (stream) entry";
+        if (e == nullptr || e->type != entryType_) { // a raw entry (tools/assets/port_streams.py) or an ogg_stream entry (music_streams.py)
+            error = e == nullptr ? "the entry is not in the pack" : "the entry is not of the stream type expected";
             pack_.Close();
             return false;
         }
@@ -212,26 +236,39 @@ class PackStreamFile final : public SoLoud::File {
         if (!ok) {
             const char *error = nullptr;
             reopens_.fetch_add(1, std::memory_order_relaxed);
+            if (totals_ != nullptr) {
+                totals_->reopens.fetch_add(1, std::memory_order_relaxed);
+            }
             ok = OpenPack(error) && pack_.ReadPart(index_, at, buffer_, want) == assets::Status::Ok;
         }
         const std::uint32_t us = static_cast<std::uint32_t>(platform::MonotonicMicros() - start);
-        if (us > maxReadUs_.load(std::memory_order_relaxed)) {
-            maxReadUs_.store(us, std::memory_order_relaxed);
+        RaiseTo(maxReadUs_, us);
+        if (totals_ != nullptr) {
+            RaiseTo(totals_->maxReadUs, us);
         }
         if (!ok) {
             readErrors_.fetch_add(1, std::memory_order_relaxed);
+            if (totals_ != nullptr) {
+                totals_->readErrors.fetch_add(1, std::memory_order_relaxed);
+            }
             bufferLength_ = 0;
             position_ = size_; // ends the stream: the voice stops instead of playing garbage
             return false;
         }
         reads_.fetch_add(1, std::memory_order_relaxed);
         bytes_.fetch_add(want, std::memory_order_relaxed);
+        if (totals_ != nullptr) {
+            totals_->reads.fetch_add(1, std::memory_order_relaxed);
+            totals_->bytes.fetch_add(want, std::memory_order_relaxed);
+        }
         bufferStart_ = at;
         bufferLength_ = want;
         return true;
     }
 
     assets::Pack pack_;
+    GameTotals *totals_ = nullptr;
+    std::uint8_t entryType_ = 0;
     const char *packPath_ = nullptr;
     const char *entryName_ = nullptr;
     std::uint32_t packId_ = 0;
@@ -242,6 +279,16 @@ class PackStreamFile final : public SoLoud::File {
     unsigned char buffer_[kMusicReadBytes];
     std::atomic<std::uint32_t> reads_{0}, readErrors_{0}, reopens_{0}, maxReadUs_{0};
     std::atomic<std::uint64_t> bytes_{0};
+};
+
+// D-176: one voice's worth of a streamed game sound: its own file (a pack handle and a read-ahead block) and its own WavStream over it.
+// A WavStream shares its one File between all its voices (SoLoud 111), and the game does play one music source on two voices at once
+// (`ChaseSFX` as the chase channel and the music channel; a `MusicChannel` handle that is overwritten while the old voice plays on), so a
+// source owns one lane per simultaneous voice: lanes are made when a play finds none idle and are kept (never freed during play).
+struct StreamLane {
+    PackStreamFile file;                 // declared first: destroyed after `wav`
+    std::unique_ptr<SoLoud::WavStream> wav;
+    Voice voice = 0;                     // the control thread's; a lane is idle when this voice is not (or no longer) valid
 };
 
 // --- the keep-alive voice: silence that never ends, and the evidence about the mixer thread
@@ -385,12 +432,20 @@ SoLoud::AudioSourceInstance *StreamSource::createInstance() {
 struct Mixer::Impl {
     SoLoud::Soloud soloud;
     MixerShared shared;
+    GameTotals gameTotals; // D-176: before `sources`, so that the lanes' files never outlive the counters they add to
     bool ready = false;
     std::unique_ptr<KeepAliveSource> keepAlive;
     struct Source {
-        std::unique_ptr<SoLoud::AudioSource> source;
+        std::unique_ptr<SoLoud::AudioSource> source; // null for a streamed source (its lanes hold the WavStreams)
         PcmSource *pcm = nullptr;            // set for a pcm source
-        SoLoud::WavStream *stream = nullptr; // set for an Ogg source
+        SoLoud::WavStream *stream = nullptr; // set for an Ogg source from memory
+        // D-176: a streamed source (SoundData::stream)
+        bool streamed = false;
+        bool loop = false; // LoopSound: every later lane voice loops (the playing ones through LoopVoice)
+        const char *packPath = nullptr;
+        std::uint32_t packId = 0;
+        const char *entryName = nullptr;
+        std::vector<std::unique_ptr<StreamLane>> lanes;
     };
     std::vector<Source> sources;
     // M6 step 6.6: the boot video's PCM stream (one at a time) and its voice
@@ -511,17 +566,55 @@ bool MakeSource(const SoundData &sound, SourceInfo &info, const char *&error, Pc
     return true;
 }
 
+// D-176: makes one lane of a streamed source and appends it to `lanes`: opens the entry on its own pack handle and parses the Ogg (the
+// headers and the length read the first and the last block of the entry). Null with `error` set on failure.
+StreamLane *OpenLane(GameTotals &totals, std::vector<std::unique_ptr<StreamLane>> &lanes, const char *packPath, std::uint32_t packId,
+                     const char *entryName, bool loop, const char *&error) {
+    std::unique_ptr<StreamLane> lane(new StreamLane);
+    if (!lane->file.Open(packPath, packId, entryName, 6, &totals, error)) {
+        return nullptr;
+    }
+    lane->wav.reset(new SoLoud::WavStream);
+    if (lane->wav->loadFile(&lane->file) != 0) {
+        error = "SoLoud could not open the Ogg";
+        return nullptr;
+    }
+    lane->wav->setLooping(loop);
+    lane->wav->setInaudibleBehavior(true, false); // a voice at volume 0 keeps playing (FMOD does: game.bb:713, 4057)
+    if (!lane->file.Prime()) {
+        error = "the first block of the entry could not be read";
+        return nullptr;
+    }
+    totals.lanes.fetch_add(1, std::memory_order_relaxed);
+    totals.ramBytes.fetch_add(lane->file.RamBytes(), std::memory_order_relaxed);
+    lanes.push_back(std::move(lane));
+    return lanes.back().get();
+}
+
 } // namespace
 
 int Mixer::CreateSource(const SoundData &sound, SourceInfo &info, const char *&error) {
     Impl &d = *impl_;
     error = nullptr;
-    if (!d.ready || d.sources.size() >= kMaxSources || sound.data == nullptr) {
+    if (!d.ready || d.sources.size() >= kMaxSources || (sound.data == nullptr && !sound.stream)) {
         error = "mixer not ready or full";
         return -1;
     }
     Impl::Source entry;
-    if (!MakeSource(sound, info, error, entry.pcm, entry.stream, entry.source)) {
+    if (sound.stream) {
+        entry.streamed = true;
+        entry.packPath = sound.packPath;
+        entry.packId = sound.packId;
+        entry.entryName = sound.entryName;
+        StreamLane *lane = OpenLane(d.gameTotals, entry.lanes, entry.packPath, entry.packId, entry.entryName, false, error);
+        if (lane == nullptr) {
+            return -1;
+        }
+        info.rate = static_cast<std::uint32_t>(lane->wav->mBaseSamplerate);
+        info.channels = static_cast<std::uint8_t>(lane->wav->mChannels);
+        info.frames = 0;
+        d.gameTotals.sources.fetch_add(1, std::memory_order_relaxed);
+    } else if (!MakeSource(sound, info, error, entry.pcm, entry.stream, entry.source)) {
         return -1;
     }
     d.sources.push_back(std::move(entry));
@@ -533,6 +626,10 @@ bool Mixer::ReplaceSource(int source, const SoundData &sound, bool loop, SourceI
     error = nullptr;
     if (!d.ready || source < 0 || static_cast<std::size_t>(source) >= d.sources.size()) {
         error = "no such source";
+        return false;
+    }
+    if (sound.stream || d.sources[static_cast<std::size_t>(source)].streamed) { // the language packs hold no streamed sound (the bank refuses it)
+        error = "a streamed sound cannot be replaced";
         return false;
     }
     Impl::Source entry;
@@ -556,12 +653,45 @@ Voice Mixer::Play(int source, float volume, float left, float right, bool startP
     if (!d.ready || source < 0 || static_cast<std::size_t>(source) >= d.sources.size()) {
         return 0;
     }
-    SoLoud::AudioSource &src = *d.sources[static_cast<std::size_t>(source)].source;
+    Impl::Source &entry = d.sources[static_cast<std::size_t>(source)];
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    StreamLane *lane = nullptr;
+    if (entry.streamed) {
+        // D-176: an idle lane of the source (its last voice has ended or was stopped: its handle is no longer valid, so SoLoud has already
+        // removed the voice's instance and nothing reads the lane's file), else a new lane for this overlapping voice.
+        for (const std::unique_ptr<StreamLane> &candidate : entry.lanes) {
+            if (candidate->voice == 0 || !d.soloud.isValidVoiceHandle(candidate->voice)) {
+                lane = candidate.get();
+                d.gameTotals.laneReuses.fetch_add(1, std::memory_order_relaxed);
+                break;
+            }
+        }
+        if (lane == nullptr) {
+            const char *error = nullptr;
+            if (entry.lanes.size() >= kMaxLanesPerSource) {
+                d.gameTotals.noLane.fetch_add(1, std::memory_order_relaxed); // the caller counts it as a play that failed, like "no free voice"
+                return 0;
+            }
+            lane = OpenLane(d.gameTotals, entry.lanes, entry.packPath, entry.packId, entry.entryName, entry.loop, error);
+            if (lane == nullptr) {
+                return 0;
+            }
+            d.gameTotals.laneOpens.fetch_add(1, std::memory_order_relaxed);
+        }
+        lane->wav->setLooping(entry.loop);
+        d.gameTotals.plays.fetch_add(1, std::memory_order_relaxed);
+    }
+    SoLoud::AudioSource &src = lane != nullptr ? static_cast<SoLoud::AudioSource &>(*lane->wav) : *entry.source;
     // Created paused, set up, then released: the first buffer is never mixed with the wrong gains (the same order as
     // gxaudio.cpp:202-205, which plays an emitted sound paused, sets its 3D attributes, then unpauses).
     // play() returns UNKNOWN_ERROR (7), not 0, when no voice is free (only possible when every voice is protected): a
     // handle that is not valid is a failure.
     const SoLoud::handle voice = d.soloud.play(src, 1.0f, 0.0f, true);
+    if (lane != nullptr) {
+        lane->voice = voice != 0 && d.soloud.isValidVoiceHandle(voice) ? voice : 0;
+        // the instance is made inside play(): the Ogg's headers and the first block are read here, on the control thread
+        RaiseTo(d.gameTotals.maxStartUs, static_cast<std::uint32_t>(platform::MonotonicMicros() - startUs));
+    }
     if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
         return 0;
     }
@@ -596,7 +726,12 @@ void Mixer::LoopSource(int source) {
         return;
     }
     Impl::Source &s = d.sources[static_cast<std::size_t>(source)];
-    if (s.pcm != nullptr) {
+    if (s.streamed) { // D-176: the loop mode belongs to the sound: every lane's later voices loop (the playing ones: LoopVoice)
+        s.loop = true;
+        for (const std::unique_ptr<StreamLane> &lane : s.lanes) {
+            lane->wav->setLooping(true);
+        }
+    } else if (s.pcm != nullptr) {
         s.pcm->setLoop();
     } else {
         s.source->setLooping(true);
@@ -608,7 +743,8 @@ void Mixer::LoopVoice(int source, Voice voice) {
     if (source < 0 || static_cast<std::size_t>(source) >= d.sources.size()) {
         return;
     }
-    if (d.sources[static_cast<std::size_t>(source)].stream != nullptr) {
+    const Impl::Source &s = d.sources[static_cast<std::size_t>(source)];
+    if (s.stream != nullptr || s.streamed) {
         d.soloud.setLooping(voice, true); // a pcm voice reads the source's flag
     }
 }
@@ -685,6 +821,25 @@ StreamStats Mixer::StreamStatistics() const {
     return d.stream != nullptr ? d.stream->stats() : d.lastStreamStats;
 }
 
+GameStreamStats Mixer::GameStreams() const {
+    const GameTotals &t = impl_->gameTotals;
+    GameStreamStats s;
+    s.sources = t.sources.load(std::memory_order_relaxed);
+    s.lanes = t.lanes.load(std::memory_order_relaxed);
+    s.plays = t.plays.load(std::memory_order_relaxed);
+    s.laneReuses = t.laneReuses.load(std::memory_order_relaxed);
+    s.laneOpens = t.laneOpens.load(std::memory_order_relaxed);
+    s.noLane = t.noLane.load(std::memory_order_relaxed);
+    s.reads = t.reads.load(std::memory_order_relaxed);
+    s.readErrors = t.readErrors.load(std::memory_order_relaxed);
+    s.reopens = t.reopens.load(std::memory_order_relaxed);
+    s.maxReadUs = t.maxReadUs.load(std::memory_order_relaxed);
+    s.maxStartUs = t.maxStartUs.load(std::memory_order_relaxed);
+    s.bytes = t.bytes.load(std::memory_order_relaxed);
+    s.ramBytes = t.ramBytes.load(std::memory_order_relaxed);
+    return s;
+}
+
 const MixerShared &Mixer::Shared() const {
     return impl_->shared;
 }
@@ -696,7 +851,7 @@ bool Mixer::MusicLoad(int slot, const char *packPath, std::uint32_t packId, cons
     }
     std::unique_ptr<PackStreamFile> file(new PackStreamFile);
     const char *error = nullptr;
-    if (!file->Open(packPath, packId, entryName, error)) {
+    if (!file->Open(packPath, packId, entryName, 0, nullptr, error)) {
         log.Write("AUDIO: FAIL music stream %s in %s: %s\n", entryName, packPath, error != nullptr ? error : "?");
         log.Flush();
         return false;

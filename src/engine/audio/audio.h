@@ -30,6 +30,7 @@
 #include "platform/thread.h"
 
 #include <atomic>
+#include <cstddef>
 #include <cstdint>
 
 namespace audio {
@@ -170,6 +171,11 @@ class Engine {
     static constexpr std::uint64_t kMusicFadeUs = 1000000;   // 1 s fade in from silence and out to silence (owner, 2026-12-08)
     static constexpr std::uint64_t kLoopOverlapUs = 1500000; // the next pass starts 1.5 s before the end of the current one
     static constexpr std::uint64_t kLoopFadeInUs = 750000;   // ... and fades in over 0.75 s, while the ending pass fades out
+
+    // D-176: the streamed GAME sounds' counters (sound_bank.h: the long music tracks read from the pack while they play), all together.
+    GameStreamStats GameStreams() const { return mixer_.GameStreams(); }
+    // One boot.log line about them: `AUDIO: game streams (<why>): ...`, written into `buffer` (no newline, always terminated). Any thread.
+    void DescribeGameStreams(char *buffer, std::size_t capacity, const char *why) const;
 
     EngineStats Stats() const;
     const SoundBank &Bank() const { return bank_; }

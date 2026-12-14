@@ -55,7 +55,7 @@ struct Entry {
     std::uint32_t meta0;      // converter fields: width, frame count, vertex count, ...
     std::uint32_t meta1;
     std::uint16_t pathLength;
-    std::uint8_t type; // 0 raw, 1 texture, 2 pcm, 3 ogg, 4 mesh, 5 font
+    std::uint8_t type; // 0 raw, 1 texture, 2 pcm, 3 ogg, 4 mesh, 5 font, 6 ogg_stream (D-176)
     std::uint8_t reserved;
 };
 static_assert(sizeof(Entry) == 32, "Entry is meant to be as small as a TOC record");

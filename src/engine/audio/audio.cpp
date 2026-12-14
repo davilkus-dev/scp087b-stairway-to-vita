@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <cstring>
 
 namespace audio {
@@ -211,6 +212,17 @@ void Engine::SetListenerOptions(float rolloff, float doppler, float distance) {
     if (!queue_.Push(c)) {
         ++refused_;
     }
+}
+
+void Engine::DescribeGameStreams(char *buffer, std::size_t capacity, const char *why) const {
+    const GameStreamStats g = mixer_.GameStreams();
+    std::snprintf(buffer, capacity,
+                  "AUDIO: game streams (%s): %u sources, %u lanes open (%u extra, made for overlapping voices), about %.0f KiB of RAM; "
+                  "%u plays (%u on an idle lane, %u refused: source at %u voices); %u block reads = %.1f MiB, %u errors, %u reopens, "
+                  "longest read %u us; longest Play on the control thread %u us",
+                  why, g.sources, g.lanes, g.laneOpens, static_cast<double>(g.ramBytes) / 1024.0, g.plays, g.laneReuses, g.noLane,
+                  static_cast<unsigned>(kMaxLanesPerSource), g.reads, static_cast<double>(g.bytes) / 1048576.0, g.readErrors, g.reopens,
+                  g.maxReadUs, g.maxStartUs);
 }
 
 EngineStats Engine::Stats() const {

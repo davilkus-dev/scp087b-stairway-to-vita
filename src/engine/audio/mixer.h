@@ -27,6 +27,12 @@ struct SoundData {
     std::uint32_t rate = 0;    // pcm only
     std::uint8_t channels = 0; // pcm only
     bool forceMono = false;    // Ogg only: a stereo file is mixed down to mono while it plays (D-128)
+    // D-176: an Ogg read from the pack while it plays, never kept in RAM. `data` is null then; the entry is named instead. The strings
+    // must outlive the mixer (the bank's entry name and a static path).
+    bool stream = false;
+    const char *packPath = nullptr;   // "app0:assets/game.pak"
+    std::uint32_t packId = 0;         // the pack header's id (docs/ASSETS.md)
+    const char *entryName = nullptr;  // the type-6 entry
 };
 
 struct SourceInfo {
@@ -57,6 +63,25 @@ struct StreamStats {
     std::uint32_t queuedFrames = 0;  // waiting in the ring now
 };
 
+// D-176: what every streamed GAME sound has cost since the bank was made (all the sources together; counted on the mixer thread and the
+// control thread, read from any thread).
+struct GameStreamStats {
+    std::uint32_t sources = 0;     // streamed sources made at the load
+    std::uint32_t lanes = 0;       // stream files open now: one per source, one more for each extra voice that ever overlapped
+    std::uint32_t plays = 0;       // voices started
+    std::uint32_t laneReuses = 0;  // plays that found a parsed, idle lane of their source (no parse)
+    std::uint32_t laneOpens = 0;   // plays that had to make a lane (open the pack, parse the Ogg): the first play of a source is not one
+    std::uint32_t noLane = 0;      // plays refused: the source already has kMaxLanesPerSource voices
+    std::uint32_t reads = 0;       // block refills, all lanes
+    std::uint32_t readErrors = 0;  // refills that failed even after reopening the pack (the voice then ends)
+    std::uint32_t reopens = 0;     // the pack was opened again after a failed read
+    std::uint32_t maxReadUs = 0;   // the longest refill
+    std::uint32_t maxStartUs = 0;  // the longest Play of a streamed source on the control thread (lane work included)
+    std::uint64_t bytes = 0;       // bytes read
+    std::uint64_t ramBytes = 0;    // RAM held by the lanes (read-ahead blocks and decoders' share counted as the blocks only)
+};
+constexpr unsigned kMaxLanesPerSource = 4; // voices of one streamed sound that can play at the same time
+
 // M7 (D-159): the streamed music (the main menu's track): what its reads cost, counted on the mixer thread.
 struct MusicStats {
     std::uint32_t reads = 0;      // refills of the read-ahead buffer (one sceIoRead each, kMusicReadBytes or the file's tail)
@@ -82,7 +107,9 @@ class Mixer {
     void Shutdown();
     bool Ready() const;
 
-    // Main thread, at load. Returns the source number (0..), or -1 with `error` set.
+    // Main thread, or the loader thread while the bank is built (before the control thread plays anything). Returns the source number (0..),
+    // or -1 with `error` set. A streamed sound (SoundData::stream, D-176) opens the entry once here: the Ogg headers are parsed and the
+    // lane that will serve the first voice is made; `info` gets the rate and channels the file says.
     int CreateSource(const SoundData &sound, SourceInfo &info, const char *&error);
     // M6 step 6.6 (D-154, the language switch): puts a new sound in the place of source `source`, so that every number the game
     // holds (SoundId, source) stays valid. Every voice of the old source stops. Only while nothing of it matters (the loading screen
@@ -132,6 +159,9 @@ class Mixer {
     MusicStats MusicStatistics(int slot) const;
     double MusicLength(int slot) const;  // seconds (WavStream::getLength: the stream's length in samples / rate)
     double VoiceTime(Voice voice);       // seconds the voice has played (Soloud::getStreamTime); control thread
+
+    // D-176: the streamed game sounds' counters (every source together).
+    GameStreamStats GameStreams() const;
 
     const MixerShared &Shared() const;
 

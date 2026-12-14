@@ -33,6 +33,8 @@ import tempfile
 from operator import mul
 from pathlib import Path
 
+from . import music_streams
+
 OUT_RATE = 44100
 SHORT_SECONDS = 5          # D-121: decoded length <= 5.0 s -> pcm
 MUSIC_SECONDS = 20         # report-only group: longer than this = "music" (plan 12.2: 17 tracks)
@@ -355,12 +357,16 @@ def group_of(decoded):
 def convert_file(job):
     """Worker: every distinct use of one sound file.
 
-    ``job`` = (source path, normalised base path, [use ...]) with uses ``'2d'`` / ``'3d'``.
-    Returns a list of dicts: path, type (``'pcm'`` or ``'ogg'``), data, use, group, frames,
+    ``job`` = (source path, normalised base path, [use ...][, pack name]) with uses ``'2d'`` / ``'3d'``.
+    Returns a list of dicts: path, type (``'pcm'``, ``'ogg'`` or, for the music of music_streams.py, ``'ogg_stream'``), data, use, group, frames,
     sample_rate, channels, source_rate, source_channels, source_frames, clipped.
     """
-    source, base, wanted = job
+    source, base, wanted = job[:3]
+    pack_name = job[3] if len(job) > 3 else None   # the pack the entry goes to (only music_streams.check needs it)
     decoded = decode(source)
+    streamed = music_streams.is_streamed(base)
+    if streamed:   # D-176: the bytes are the same Ogg, kept on the card; a sound that cannot be streamed stops the build
+        music_streams.check(base, pack_name, set(wanted), decoded)
     out = []
     for use in wanted:
         entry = {'path': f'{base}.{use}', 'use': use, 'group': group_of(decoded),
@@ -377,7 +383,7 @@ def convert_file(job):
         else:
             # DEVIATION(D-128): a 3D sound that stays Ogg is not mixed to mono here (Vorbis is
             # never re-encoded); the engine plays it as mono.
-            entry.update(type='ogg', data=Path(source).read_bytes(), frames=decoded.frames,
+            entry.update(type='ogg_stream' if streamed else 'ogg', data=Path(source).read_bytes(), frames=decoded.frames,
                          sample_rate=decoded.rate, channels=decoded.channels)
         out.append(entry)
     return out

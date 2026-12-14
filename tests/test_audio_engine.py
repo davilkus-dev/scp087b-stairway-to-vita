@@ -429,10 +429,10 @@ class TestRealPacks(unittest.TestCase):
         for name in ('menu', 'game', 'en'):
             _, entries = pack.read_pack(cls.out / f'{name}.pak')
             for e in entries:
-                if e['type'] in (2, 3):
+                if e['type'] in (2, 3, 6):     # 6: ogg_stream (D-176), in the bank like the others, but not read into RAM
                     cls.entries[e['path']] = (name, e)
         cls.by_path = {e['path']: e for e in cls.manifest['entries']
-                       if e['type'] in ('pcm', 'ogg') and e['pack'] in ('menu', 'game', 'en')}
+                       if e['type'] in ('pcm', 'ogg', 'ogg_stream') and e['pack'] in ('menu', 'game', 'en')}
 
     @classmethod
     def tearDownClass(cls):
@@ -446,7 +446,8 @@ class TestRealPacks(unittest.TestCase):
         self.assertLess(len(self.entries), port.MAX_SOUNDS)
         self.assertLess(max(len(p) for p in self.entries), 64)      # SoundInfo::name
         self.assertEqual(sum(1 for _, e in self.entries.values() if e['type'] == 2), 49)
-        self.assertEqual(sum(1 for _, e in self.entries.values() if e['type'] == 3), 63)
+        self.assertEqual(sum(1 for _, e in self.entries.values() if e['type'] == 3), 53)   # D-176: 63 before the music streamed
+        self.assertEqual(sum(1 for _, e in self.entries.values() if e['type'] == 6), 10)
 
     def test_every_pcm_entry_parses_and_a_3d_one_is_mono(self):
         n = 0
@@ -468,7 +469,11 @@ class TestRealPacks(unittest.TestCase):
                         if e['type'] == 3 and p.endswith('.3d') and self.by_path[p]['source_channels'] == 2)
         self.assertEqual(len(forced), 11)                           # 13 over both languages (D-128), 11 in English
         self.assertIn('sfx/radio/radiomusic.ogg.3d', forced)
-        self.assertEqual(sum(1 for p, (_, e) in self.entries.items() if e['type'] == 3 and p.endswith('.2d')), 39)
+        self.assertEqual(sum(1 for p, (_, e) in self.entries.items() if e['type'] == 3 and p.endswith('.2d')), 29)   # 39 - the 10 streamed
+        # a streamed sound is a 2D sound of game.pak only (SoundBank::Add refuses anything else)
+        streamed = {p: (n, e) for p, (n, e) in self.entries.items() if e['type'] == 6}
+        self.assertTrue(all(p.endswith('.2d') and n == 'game' for p, (n, _) in streamed.items()))
+        self.assertTrue(all((e['meta0'], e['meta1']) == (44100, 2) for _, e in streamed.values()))
 
     def test_the_names_the_game_asks_for_are_found(self):
         wanted = [('SFX\\Button.ogg', '.2d'), ('SFX\\Player\\Step1.ogg', '.3d'), ('SFX\\Radio\\radioMusic.ogg', '.3d'),
@@ -483,10 +488,16 @@ class TestRealPacks(unittest.TestCase):
     def test_memory_of_the_english_set(self):
         pcm = sum(len(e['data']) for _, e in self.entries.values() if e['type'] == 2)
         ogg = sum(len(e['data']) for _, e in self.entries.values() if e['type'] == 3)
+        stream = sum(len(e['data']) for _, e in self.entries.values() if e['type'] == 6)
         self.assertAlmostEqual(pcm / 1048576.0, 11.69, delta=0.02)   # docs/ASSETS.md
-        self.assertAlmostEqual(ogg / 1048576.0, 5.52 + 15.14, delta=0.05)
-        print(f'\nAUDIO RAM (English set): pcm {pcm / 1048576.0:.2f} MiB, Ogg {ogg / 1048576.0:.2f} MiB, '
-              f'total {(pcm + ogg) / 1048576.0:.2f} MiB; at 11.8 MB/s: {(pcm + ogg) / 11.8e6:.1f} s (estimated)')
+        self.assertAlmostEqual((ogg + stream) / 1048576.0, 5.52 + 15.14, delta=0.05)   # the same Ogg bytes as before D-176
+        self.assertAlmostEqual(stream / 1048576.0, 10.99, delta=0.02)                  # the ten tracks of music_streams.py
+        # the lanes that serve the streams: one 64 KiB block and a table of contents each (estimate; the log shows the real number)
+        lanes = 10 * (64 * 1024 + 4096 + 200 * 32) / 1048576.0
+        print(f'\nAUDIO RAM (English set): pcm {pcm / 1048576.0:.2f} MiB, Ogg in RAM {ogg / 1048576.0:.2f} MiB, '
+              f'total {(pcm + ogg) / 1048576.0:.2f} MiB (was {(pcm + ogg + stream) / 1048576.0:.2f}); streamed from the pack {stream / 1048576.0:.2f} MiB '
+              f'(lanes about {lanes:.2f} MiB of RAM, estimated); bytes the loader reads: {(pcm + ogg) / 11.8e6:.1f} s at 11.8 MB/s (estimated), '
+              f'was {(pcm + ogg + stream) / 11.8e6:.1f} s')
 
 
 if __name__ == '__main__':

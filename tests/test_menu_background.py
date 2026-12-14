@@ -90,7 +90,7 @@ class TestMusic(unittest.TestCase):
         self.assertIn('kLoopOverlapUs = 1500000', header)
         self.assertIn('kLoopFadeInUs = 750000', header)
         loader = (SRC / 'engine/assets/pack_loader.h').read_text()
-        self.assertIn('kSoundTypes = TypeBit(2) | TypeBit(3)', loader)   # raw (0) is never read into the sound bank
+        self.assertIn('kSoundTypes = TypeBit(2) | TypeBit(3) | TypeBit(kTypeOggStream)', loader)   # raw (0) is never read into the sound bank
 
 
 @unittest.skipIf(CXX is None, 'no host C++ compiler')
