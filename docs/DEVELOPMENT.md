@@ -87,6 +87,7 @@ To test in the Vita3K emulator, install `build/vita/game.vpk` there (see [docs/D
 ├── assets/                 Game resources packed as app0:/assets/...
 ├── sce_sys/                LiveArea: icon0, pic0 (boot image), bg, startup, EN/RU logos, template.xml (credits)
 ├── cmake/Game.cmake        Package identity: Title ID, version, owner UUID, EN/RU titles
+├── cmake/GxmAnisoImport.cmake  Import stub for sceGxmTextureSetAnisoMode by NID (cmake/gxm_aniso_imports.yml; D-172)
 ├── CMakeLists.txt          Target, sources (explicit list), VPK packaging
 ├── CMakePresets.json       vita / vita-release / vita-debug → build/<preset>/
 ├── build.sh, deploy.sh     Build and USB deployment (Windows launchers: build.cmd, deploy.cmd)

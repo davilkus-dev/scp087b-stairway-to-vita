@@ -5,7 +5,8 @@ Three kinds of check, all of them host-side (D-110):
      the pause loop (history blended over the frozen world at 0.97, then copied back, 8-bit rounding) against a sharp
      edge: with exact 1:1 sampling it never changes (a fixed point); with a sub-texel bilinear sampling the edge softens and
      moves for about 100 passes and then stops. A full half texel (Blitz3D's D3D7 sprite) smeared the whole Vita picture
-     (33 px, owner 2026-12-14), the 1/8 texel of PauseBlur::kTexelOffset gives about 8 px and 2 px. Numbers quoted in D-171.
+     (33 px, owner 2026-12-14); 1/8 was "much better" but too faint (8 px and 2 px); the 3/16 texel of PauseBlur::kTexelOffset gives about
+     12 px and 4 px. Numbers quoted in D-171.
   2. The POLICY, compiled for the host with the REAL `BlurByState` of src/game/player_loop.h behind the run's adaptor:
      the cap of the build-up passes, the ramp after a resume, the original's own `BlurTimer` counting untouched, and the
      original's power coming back as soon as anything else owns the blur (an event, the death blur).
@@ -55,7 +56,7 @@ def edge_width_and_shift(row, edge=200):
     return first(229.5) - first(25.5), first(127.5) - edge
 
 
-KTEXEL = 0.125   # PauseBlur::kTexelOffset
+KTEXEL = 0.1875  # PauseBlur::kTexelOffset (3/16)
 
 
 class FeedbackModel(unittest.TestCase):
@@ -63,7 +64,7 @@ class FeedbackModel(unittest.TestCase):
     def setUpClass(cls):
         cls.exact = feedback(300, 0.0)
         cls.half = feedback(300, 0.5)         # the first build: Blitz3D's half texel
-        cls.eighth = feedback(300, KTEXEL)    # the decided value
+        cls.decided = feedback(300, KTEXEL)   # the decided value
 
     def test_exact_sampling_of_a_still_picture_is_a_fixed_point(self):
         # why the port shows no build-up while paused: the picture blended with itself never changes
@@ -77,24 +78,36 @@ class FeedbackModel(unittest.TestCase):
         self.assertGreaterEqual(w, 30)
         self.assertGreaterEqual(s, 8)
 
-    def test_the_decided_offset_is_a_slight_softening_with_a_small_drift(self):
-        widths = {n: edge_width_and_shift(self.eighth[n]) for n in (1, 10, 25, 50, 100, 150, 300)}
-        # it still builds up visibly: 3 px at pass 10 ... 8 px at the cap
+    def test_the_decided_offset_is_a_noticeable_softening_with_a_small_drift(self):
+        widths = {n: edge_width_and_shift(self.decided[n]) for n in (1, 10, 25, 50, 100, 150, 300)}
+        # it builds up visibly: 1 px at pass 1, 3 px at pass 10 ... 12 px at the cap
         self.assertLessEqual(widths[1][0], 1)
-        self.assertGreaterEqual(widths[25][0], 4)
-        self.assertGreaterEqual(widths[PAUSE_CAP][0], 6)
-        # ... but it stays a few pixels: at most 9 px wide (10-90 %), at most 3 px moved: never a smear
-        self.assertLessEqual(widths[PAUSE_CAP][0], 9)
-        self.assertLessEqual(widths[PAUSE_CAP][1], 3)
-        self.assertGreaterEqual(widths[PAUSE_CAP][1], 1)
+        self.assertGreaterEqual(widths[25][0], 5)
+        self.assertGreaterEqual(widths[PAUSE_CAP][0], 10)
+        # ... but it stays a few pixels: at most 14 px wide (10-90 %), at most 5 px moved: never a smear (1/2 gave 33 px and 11 px)
+        self.assertLessEqual(widths[PAUSE_CAP][0], 14)
+        self.assertLessEqual(widths[PAUSE_CAP][1], 5)
+        self.assertGreaterEqual(widths[PAUSE_CAP][1], 3)
         # and a plateau, not an endless growth: nothing changes any more after the cap
         self.assertLessEqual(abs(widths[300][0] - widths[PAUSE_CAP][0]), 1)
 
-    def test_the_decided_offset_is_much_gentler_than_the_half_texel(self):
+    def test_the_decided_offset_is_a_bit_more_than_the_first_faint_one_and_far_below_the_smear(self):
+        # owner, 2026-12-14: 1/2 a smear; 1/8 "much better, a bit more noticeable, not much" -> 3/16
         w_half, s_half = edge_width_and_shift(self.half[PAUSE_CAP])
-        w, s = edge_width_and_shift(self.eighth[PAUSE_CAP])
-        self.assertLessEqual(4 * w, w_half + 1)
-        self.assertLessEqual(3 * s, s_half + 1)
+        w_eighth, s_eighth = edge_width_and_shift(feedback(PAUSE_CAP, 1 / 8)[PAUSE_CAP])
+        w, s = edge_width_and_shift(self.decided[PAUSE_CAP])
+        self.assertLessEqual(2 * w, w_half + 1)
+        self.assertLessEqual(2 * s, s_half + 1)
+        self.assertGreater(w, w_eighth)
+        self.assertLessEqual(w, w_eighth + 6)   # "not much": a few pixels more
+        self.assertLessEqual(s, s_eighth + 3)
+
+    def test_the_header_holds_the_decided_offset(self):
+        header = read('src/game/pause_blur.h')
+        m = re.search(r'kTexelOffset = ([0-9.]+)f;', header)
+        self.assertIsNotNone(m)
+        self.assertEqual(float(m.group(1)), KTEXEL)
+        self.assertEqual(KTEXEL, 3 / 16)
 
     def test_the_offsets_that_could_be_tuned_to(self):
         # D-171's table: 1/16 -> about 4 px / 1 px, 3/16 -> about 12 px / 4 px
@@ -105,8 +118,8 @@ class FeedbackModel(unittest.TestCase):
 
     def test_the_cap_is_where_the_model_has_almost_settled(self):
         self.assertEqual(PAUSE_CAP, 100)
-        w100 = edge_width_and_shift(self.eighth[PAUSE_CAP])[0]
-        w300 = edge_width_and_shift(self.eighth[300])[0]
+        w100 = edge_width_and_shift(self.decided[PAUSE_CAP])[0]
+        w300 = edge_width_and_shift(self.decided[300])[0]
         self.assertGreaterEqual(w100, int(0.9 * w300))
 
 

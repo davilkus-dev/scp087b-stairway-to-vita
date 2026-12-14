@@ -52,6 +52,7 @@ long-term target. SCP-087-B is the first game on it.
   `vitaGL stdc++ SceLibKernel_stub SceAppMgr_stub SceAppUtil_stub mathneon c
   SceCommonDialog_stub m SceGxm_stub SceDisplay_stub SceSysmodule_stub vitashark
   SceShaccCg_stub SceKernelDmacMgr_stub SceCtrl_stub toloader SceShaccCgExt taihen_stub`.
+- **One project-local import** (D-172): `sceGxmTextureSetAnisoMode` (NID `0xE719CBD4`) is a libSceGxm export that VitaSDK's `libSceGxm_stub.a` lacks. `cmake/gxm_aniso_imports.yml` + `cmake/GxmAnisoImport.cmake` build a one-function stub archive with the pinned VitaSDK's own `vita-libs-gen` (nothing installed into the global SDK, no package, no download) and `game.elf` links it as `gxm_aniso_import`.
 - **No `libshacccg.suprx` for players.** Because all shaders are precompiled, players do not need
   the runtime shader compiler. Only the developer needs it, to run `tools/shader_baker/`.
 

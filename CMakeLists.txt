@@ -48,6 +48,7 @@ endif()
 option(GAME_UNSAFE "Request extended (unsafe) homebrew permissions. Needs a concrete reason." OFF)
 
 include(cmake/VitaGL.cmake)
+include(cmake/GxmAnisoImport.cmake)
 
 # Use the same primitive object code in the game and the D-115 verification probe.
 add_library(blitz_primitives STATIC src/core/blitz_primitives.cpp)
@@ -258,13 +259,14 @@ target_link_options(game.elf PRIVATE -Wl,-q)
 # VitaSDK stubs, as the other Sce*_stub libraries.
 # M6 step 6.6: SceAvPlayer_stub (platform/video_player.cpp: the intro video through the system's player; SceSysmodule_stub and SceGxm_stub come
 # with vitaGL and are named here because video_player.cpp calls them itself).
+# gxm_aniso_import: the project-local stub for sceGxmTextureSetAnisoMode (cmake/GxmAnisoImport.cmake, D-172; platform/gxm_texture.cpp).
 # M4 step 4.3: soloud and SceAudio_stub, the VitaSDK package named in docs/STACK.md (nothing vendored); m for SoLoud's maths.
 # ORDER MATTERS (static link): libsoloud.a (soloud_thread.o) and libstdc++.a need pthread_* symbols, and the linker resolves a
 # symbol only from archives that come AFTER the one asking for it. So `pthread` comes after `soloud`, and
 # SceKernelThreadMgr_stub after `pthread` (VitaSDK's pthread uses it). The platform probe links `soloud pthread m` the same way.
 target_link_libraries(game.elf PRIVATE blitz_primitives project_vitagl
   ScePower_stub SceProcessmgr_stub SceIofilemgr_stub SceSysmem_stub SceAppUtil_stub SceTouch_stub
-  SceAvPlayer_stub SceSysmodule_stub SceGxm_stub
+  SceAvPlayer_stub SceSysmodule_stub SceGxm_stub gxm_aniso_import
   soloud SceAudio_stub pthread SceKernelThreadMgr_stub m)
 # SDK defaults for ARM ABI/CPU/FPU. Do not force clock frequencies or disable ASLR here.
 

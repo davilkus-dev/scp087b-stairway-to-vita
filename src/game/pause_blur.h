@@ -27,11 +27,12 @@ class PauseBlur {
   public:
     static constexpr int kBuildUpPasses = 100;       // 2.0 s of pause passes (50 per second); then the picture is held
     static constexpr int kRecoveryTicks = 9;         // 0.15 s at 60 ticks per second
-    // The sub-texel offset of the pause's history sampling, in texels (1/8): after the 100 passes of the cap a sharp edge is
-    // about 8 px wide (10-90 %) and has moved about 2 px down and to the right (tests/test_pause_blur.py, 1-D model with the
-    // GPU's 8-bit blend). The first build used 1/2 (33 px wide, 11 px moved): a smear. Between 1/16 (4 px, 1 px) and 3/16
-    // (12 px, 4 px) is the owner's to tune.
-    static constexpr float kTexelOffset = 0.125f;
+    // The sub-texel offset of the pause's history sampling, in texels (3/16): after the 100 passes of the cap a sharp edge is
+    // about 12 px wide (10-90 %) and has moved about 4 px down and to the right (tests/test_pause_blur.py, 1-D model with the
+    // GPU's 8-bit blend). History: 1/2 was a smear (33 px wide, 11 px moved; owner, 2026-12-14); 1/8 (8 px, 2 px) was "much
+    // better" but wanted "a bit more noticeable, not much" (owner, 2026-12-14), hence 3/16. Between 1/8 and 1/4 (16 px, 5 px) is
+    // the owner's to tune.
+    static constexpr float kTexelOffset = 0.1875f;
     static constexpr float kPausePower = 0.97f;      // game.bb:891
     static constexpr float kRestPower = 0.4f;        // game.bb:1300: the blur of normal play
     static constexpr float kPauseBlurTimer = 250.0f; // game.bb:892

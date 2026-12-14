@@ -14,6 +14,7 @@
 //    match (D-134 item 1).
 
 #include "engine/assets/texture_entry.h"
+#include "platform/gxm_texture.h"
 
 #include <cstdint>
 #include <vitaGL.h>
@@ -43,14 +44,15 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
 void DestroyTexture(Texture &texture);
 
 // Anisotropic filtering of one 3D texture that has a mip chain (post-port batch 2, D-172). vitaGL ignores GL_TEXTURE_MAX_ANISOTROPY_EXT
-// (it accepts only 1), so the texture's GXM descriptor is set through platform/gxm_texture.h: min filter ANISO_LINEAR and the
-// anisotropic mode bit, validated with sceGxmTextureValidate; a texture that is refused stays exactly as it was. On or off only:
-// the hardware chooses the ratio. NotApplicable: a 2D image or a single level. Render thread (binds the texture on unit 0);
-// `validateCode` is sceGxmTextureValidate's result when Rejected.
-enum class AnisotropyStatus { Enabled, NotApplicable, Rejected };
-AnisotropyStatus EnableTextureAnisotropy(Texture &texture, int &validateCode);
+// (it accepts only 1), so the texture's GXM descriptor is set through platform/gxm_texture.h: Sony's own sceGxmTextureSetAnisoMode on a
+// copy, judged by sceGxmTextureValidate; if nothing validates, Sony's descriptor is written unvalidated (TEST BUILD ONLY, D-172 item 6).
+// On or off only: the hardware chooses the ratio. NotApplicable: a 2D image or a single level; Rejected: Sony's function failed or changed
+// nothing and the texture is as it was. Render thread (binds the texture on unit 0).
+enum class AnisotropyStatus { Enabled, EnabledUnvalidated, NotApplicable, Rejected };
+using AnisotropyReport = platform::AnisotropyReport;
+AnisotropyStatus EnableTextureAnisotropy(Texture &texture, AnisotropyReport &report);
 // Logging only (D-172, 2026-12-14): the `ANISO-DIAG:` lines of platform::DescribeAnisotropyValidation for one texture (the first one
-// the GPU interface refused), written into `out`. Binds the texture on unit 0; changes nothing.
+// that gets the treatment, before it is touched), written into `out`. Binds the texture on unit 0; changes nothing.
 void DescribeTextureAnisotropy(const Texture &texture, char *out, unsigned capacity);
 
 // Binds to texture unit 0 (GL_TEXTURE0).

@@ -549,43 +549,55 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
 }
 
 void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount) {
-    unsigned enabled = 0, rejected = 0, left = 0, notApplicable = 0;
+    unsigned enabled = 0, unvalidated = 0, rejected = 0, left = 0, notApplicable = 0;
     bool diagnosed = false;
     for (NamedTexture &texture : textures_) {
+        const bool candidate = !texture.value.Is2dImage() && texture.value.mipCount > 1;
         bool excluded = false;
         for (unsigned i = 0; i < exceptCount; ++i) {
             excluded = excluded || texture.name == except[i];
         }
-        if (excluded && !texture.value.Is2dImage() && texture.value.mipCount > 1) {
+        if (excluded && candidate) {
             ++left;
             continue;
         }
-        int code = 0;
-        switch (EnableTextureAnisotropy(texture.value, code)) {
+        if (candidate && !diagnosed) { // D-172: one logging-only block for the FIRST texture, before anything is changed
+            diagnosed = true;
+            char block[3072];
+            DescribeTextureAnisotropy(texture.value, block, sizeof block);
+            log.Write("ANISO-DIAG: the first textured candidate is %s (%ux%u, %u mips, flags 0x%04x)\n%s", texture.name.c_str(),
+                      static_cast<unsigned>(texture.value.width), static_cast<unsigned>(texture.value.height),
+                      static_cast<unsigned>(texture.value.mipCount), static_cast<unsigned>(texture.value.flags), block);
+        }
+        AnisotropyReport report;
+        switch (EnableTextureAnisotropy(texture.value, report)) {
         case AnisotropyStatus::Enabled:
             ++enabled;
+            log.Write("RESOURCES: anisotropy on for %s: sceGxmTextureSetAnisoMode mode 0x%x, validated; word0 0x%08x -> 0x%08x (min filter field %u)\n",
+                      texture.name.c_str(), report.mode, report.word0Before, report.word0After, report.minFilterWritten);
+            break;
+        case AnisotropyStatus::EnabledUnvalidated:
+            ++unvalidated;
+            log.Write("RESOURCES: anisotropy on for %s WITHOUT validate (TEST BUILD ONLY, D-172): sceGxmTextureSetAnisoMode mode 0x%x, "
+                      "sceGxmTextureValidate said 0x%08x; word0 0x%08x -> 0x%08x (min filter field %u)\n",
+                      texture.name.c_str(), report.mode, static_cast<unsigned>(report.code), report.word0Before, report.word0After,
+                      report.minFilterWritten);
             break;
         case AnisotropyStatus::Rejected:
             ++rejected;
-            log.Write("RESOURCES: anisotropy refused for %s: sceGxmTextureValidate returned 0x%08x; the texture is unchanged\n",
-                      texture.name.c_str(), static_cast<unsigned>(code));
-            if (!diagnosed) { // D-172: one logging-only block for the FIRST refused texture
-                diagnosed = true;
-                char block[2048];
-                DescribeTextureAnisotropy(texture.value, block, sizeof block);
-                log.Write("ANISO-DIAG: the first refused texture is %s (%ux%u, %u mips, flags 0x%04x)\n%s", texture.name.c_str(),
-                          static_cast<unsigned>(texture.value.width), static_cast<unsigned>(texture.value.height),
-                          static_cast<unsigned>(texture.value.mipCount), static_cast<unsigned>(texture.value.flags), block);
-            }
+            log.Write("RESOURCES: anisotropy not set for %s: sceGxmTextureSetAnisoMode returned 0x%08x or changed nothing; the texture is "
+                      "unchanged\n",
+                      texture.name.c_str(), static_cast<unsigned>(report.code));
             break;
         case AnisotropyStatus::NotApplicable:
             ++notApplicable;
             break;
         }
     }
-    log.Write("RESOURCES: anisotropic filtering (D-172; min filter ANISO_LINEAR + control word 0 bit 14, on or off, no degree): %u textures "
-              "enabled, %u refused, %u left alone by name, %u not applicable (2D images and single-level textures)\n",
-              enabled, rejected, left, notApplicable);
+    log.Write("RESOURCES: anisotropic filtering (D-172; Sony's sceGxmTextureSetAnisoMode, on or off, no degree): %u textures enabled and "
+              "validated, %u enabled WITHOUT validate (test build only: nothing validated, Sony's own result applied as is), %u untouched "
+              "because Sony's function failed, %u left alone by name, %u not applicable (2D images and single-level textures)\n",
+              enabled, unvalidated, rejected, left, notApplicable);
 }
 
 void ResourceSet::SampleFreeMemory() {
