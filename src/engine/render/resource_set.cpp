@@ -3,6 +3,7 @@
 #include "engine/assets/pack.h"
 #include "engine/render/spill_check.h"
 #include "platform/runtime.h"
+#include "platform/gxm_texture.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -288,8 +289,12 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
             return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
         }
+        const bool anisotropic = slot.value.anisotropic;
         DestroyTexture(slot.value);
         slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
+        if (anisotropic) {  // D-172: vitaGL set the new descriptor's filters at the upload, the mode is applied again
+            EnableTextureAnisotropy(slot.value);
+        }
         doneBytes += e->dataSize;
         if (hook != nullptr) {
             hook(hookUser, static_cast<float>(doneBytes) / static_cast<float>(totalBytes != 0 ? totalBytes : 1));
@@ -546,6 +551,27 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
         }
     }
     return drainedBefore && loader.Drained() ? LoadStatus::Done : LoadStatus::Working;
+}
+
+void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount) {
+    unsigned applied = 0, left = 0, notApplicable = 0;
+    for (NamedTexture &texture : textures_) {
+        const bool candidate = !texture.value.Is2dImage() && texture.value.mipCount > 1;
+        bool excluded = false;
+        for (unsigned i = 0; i < exceptCount; ++i) {
+            excluded = excluded || texture.name == except[i];
+        }
+        if (excluded && candidate) {
+            ++left;
+        } else if (EnableTextureAnisotropy(texture.value) == AnisotropyStatus::Applied) {
+            ++applied;
+        } else {
+            ++notApplicable;
+        }
+    }
+    log.Write("RESOURCES: anisotropic filtering (D-172, galaxy-vita method): min filter %u on %u textures, %u left alone by name, %u not "
+              "applicable (2D images, single-level and non-trilinear textures)\n",
+              platform::kAnisotropicMinFilter, applied, left, notApplicable);
 }
 
 void ResourceSet::SampleFreeMemory() {

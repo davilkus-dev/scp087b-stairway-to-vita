@@ -2,6 +2,7 @@
 
 #include "engine/render/gpu_sizes.h"
 #include "engine/render/spill_check.h"
+#include "platform/gxm_texture.h"
 
 namespace render {
 namespace {
@@ -70,6 +71,24 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
     out.diskBytes = static_cast<std::uint32_t>(size);
     out.gpuBytes = DxtTextureGpuBytes(info.width, info.height, assets::BlockBytes(info.format), info.mipCount);
     return true;
+}
+
+AnisotropyStatus EnableTextureAnisotropy(Texture &texture) {
+    if (!texture.Valid() || texture.Is2dImage() || texture.mipCount < 2) {
+        return AnisotropyStatus::NotApplicable;
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture.id);
+    // vitaGL's own GXM texture of the bound texture: the one its draws use (the same struct is handed to sceGxmSetFragmentTexture)
+    if (platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D)) != platform::AnisotropyResult::Applied) {
+        return AnisotropyStatus::NotApplicable;
+    }
+    texture.anisotropic = true;
+    return AnisotropyStatus::Applied;
+}
+
+void ReapplyBoundTextureAnisotropy() {
+    platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D));
 }
 
 void DestroyTexture(Texture &texture) {

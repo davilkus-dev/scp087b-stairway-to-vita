@@ -896,6 +896,9 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     if (baseLevelOnly) {
         glActiveTexture(GL_TEXTURE0);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); // texture.cpp: the entry's own
+        if (tex0->gpu->anisotropic) {
+            ReapplyBoundTextureAnisotropy(); // D-172: vitaGL just wrote the min filter again
+        }
     }
     return true;
 }

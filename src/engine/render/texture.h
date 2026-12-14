@@ -29,6 +29,7 @@ struct Texture {
     assets::TextureFormat format = assets::TextureFormat::Dxt1;
     std::uint32_t diskBytes = 0; // stored entry bytes
     std::uint32_t gpuBytes = 0;  // estimated payload (gpu_sizes.h)
+    bool anisotropic = false;    // D-172: the anisotropic min filter is written into the descriptor (set by EnableTextureAnisotropy)
 
     bool Valid() const { return id != 0; }
     bool Is2dImage() const { return (flags & assets::kTexFlagImage2d) != 0; }
@@ -42,5 +43,15 @@ void DestroyTexture(Texture &texture);
 
 // Binds to texture unit 0 (GL_TEXTURE0).
 void BindTexture(const Texture &texture);
+
+// Anisotropic filtering of one 3D texture that has a mip chain, the galaxy-vita method (post-port batch 2, D-172): the min filter field
+// of vitaGL's own GXM descriptor of the texture gets platform::kAnisotropicMinFilter (platform/gxm_texture.h; no bit 14, no validate).
+// NotApplicable: a 2D image, a single level, or a texture that is not trilinear; nothing changes. Binds the texture on unit 0.
+// vitaGL rewrites the min filter whenever the same texture is uploaded or its filter is set again, so this is called after the upload
+// and again after such a rewrite (ResourceSet::SwitchLanguage; ReapplyBoundTextureAnisotropy below). Render thread.
+enum class AnisotropyStatus { Applied, NotApplicable };
+AnisotropyStatus EnableTextureAnisotropy(Texture &texture);
+// The same for the texture that is bound to unit 0 right now (no flag): used right after a glTexParameteri of its min filter.
+void ReapplyBoundTextureAnisotropy();
 
 } // namespace render

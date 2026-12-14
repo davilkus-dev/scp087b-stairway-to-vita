@@ -160,10 +160,28 @@ bool GameSet::Load(bool russian) {
         log.Flush();
         return false;
     }
-    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering is not available through the system API on the retail firmware (vitaGL accepts
-    // only 1, sceGxmTextureValidate rejects the min filter value 2 and bit 14 on every descriptor, and the SceGxm export for
-    // the mode is not in firmware 3.65), so no texture is touched. One line, so that the boot.log says it.
-    log.Write("RESOURCES: anisotropic filtering: not available (D-172)\n");
+    // Post-port batch 2 (D-172, TODO C6, the galaxy-vita method): the anisotropic min filter value in the GXM descriptor of the 3D textures that
+    // have a mip chain (the stairwell's geometry, the floor signs and the models), in both D-108 profiles. The floor signs' texture is INCLUDED
+    // (owner, 2026-12-14): batch 1 samples it with its mip chain (D-162). Left alone, by entry name: the vignette sprite and the flat white
+    // texture (nothing to sharpen), the five lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing
+    // billboards: never a grazing footprint). The glyph atlas of the signs (the Pretext font, a font entry, not a texture entry) is not
+    // touched either: its chain is bleed-free only to level 3 and a wider footprint could pull in the neighbouring glyphs.
+    {
+        static const char *const kNoAnisotropy[] = {
+            "gfx/fog.jpg.t9",
+            "gfx/white.jpg.t9",
+            "gfx/endingscene_lightmap0.jpg.t57",
+            "gfx/endingscene_lightmap1.jpg.t57",
+            "gfx/endingscene_lightmap2.jpg.t57",
+            "gfx/endingscene_lightmap3.jpg.t57",
+            "gfx/endingscene_lightmap4.jpg.t57",
+            "gfx/npc/glimpse1.png.t11",
+            "gfx/npc/glimpse2.png.t11",
+            "gfx/npc/glimpse3.png.t11",
+            "gfx/npc/glimpse4.png.t11",
+        };
+        deps_.resources->EnableAnisotropy(log, kNoAnisotropy, sizeof kNoAnisotropy / sizeof kNoAnisotropy[0]);
+    }
     if (deps_.audio != nullptr) {
         const assets::LoaderStats &read = deps_.resources->LoaderStats();
         const bool bankOk = deps_.audio->EndSoundLoad(log, read.readMicros[2] + read.readMicros[3]);

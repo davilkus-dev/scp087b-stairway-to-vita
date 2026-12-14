@@ -213,6 +213,17 @@ loads in between).
   entry), uploads, sorts by name and checks that every mesh texture link names a loaded texture. `FindTexture /
   FindMesh / FindFont(name)` look up by pack path. Any failure stops loading with one `RESOURCES: FAIL <pack>
   <entry>: <reason>` line and frees everything (D-015, no placeholder). `Unload` deletes every GL object.
+- **Anisotropic filtering (post-port batch 2, D-172, the galaxy-vita method).** vitaGL ignores `GL_TEXTURE_MAX_ANISOTROPY_EXT` (accepts only 1) and the
+  system API has no way in (`sceGxmTextureValidate` rejects min filter 2 and bit 14; the `sceGxmTextureSetAnisoMode` export is not in firmware 3.65).
+  What a console accepts (the Super Mario Galaxy Vita port, per the maintainer): the min filter value 3 in a TRILINEAR texture's descriptor.
+  `platform::ApplyAnisotropicMinFilter` (`src/platform/gxm_texture.*`, the only `<psp2/gxm.h>` for it) writes `kAnisotropicMinFilter` = 3 into the
+  min filter field (control word 0, bits 10-11) of vitaGL's own GXM descriptor of a texture with a mip chain, the mip filter on and min filter
+  LINEAR; `render::EnableTextureAnisotropy` binds the texture and hands it vitaGL's descriptor (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy`
+  does it once for every 3D texture with a mip chain, except eleven left alone by name (`fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse
+  sprites; the floor signs' `sign.jpg.t9` is included, the signs' glyph atlas is a font entry and is not touched), called by `GameSet::Load` right
+  after `LoadGame`, one summary line in `boot.log`. vitaGL rewrites the field when the same texture is uploaded or its filter is set again, so the
+  mode is applied again after `SwitchLanguage` replaced a language texture (`label.jpg.t9`) and after the base-level-only draw. Both D-108 profiles;
+  nothing per frame; the degree is at most 2x on the SGX543 family (Apple's driver).
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
   skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
   English set (`tests/test_loader_port.py` prints the exact numbers).

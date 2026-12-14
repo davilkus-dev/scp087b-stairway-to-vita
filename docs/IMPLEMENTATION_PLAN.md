@@ -897,7 +897,7 @@ anisotropic filtering (Blitz3D's D3D 7 stage defaults, `gxscene.cpp`), so floors
 grazing angles blur; the owner finds it very noticeable on the Vita. A post-port improvement over the
 original: enable anisotropic filtering for 3D textures if vitaGL/the GPU support it, measure the cost
 (D-108), and let the owner compare. Presentation only (D-126), never part of the faithful port.
-**Not possible through the system API ([D-172](DECISIONS.md), 2026-12-14):** vitaGL accepts only an anisotropy of 1; the GXM validator rejects the min filter value 2 and bit 14 on every descriptor; the export `sceGxmTextureSetAnisoMode` (NID 0xE719CBD4) is not in the retail firmware 3.65 (the owner's crash dump). Nothing is built; one `boot.log` line says so. The SGX543's maximum would have been 2x anyway.
+**Built ([D-172](DECISIONS.md), batch 2; the owner's decision of 2026-12-14):** vitaGL accepts only an anisotropy of 1, the GXM validator rejects the min filter value 2 and bit 14, and the export `sceGxmTextureSetAnisoMode` is not in firmware 3.65 (the owner's crash dump), so the method of the Super Mario Galaxy Vita port is used: the min filter value 3 is written into vitaGL's descriptor of the 19 trilinear stairwell, floor-sign and model textures with mips (not the glyph atlas, lightmaps, glimpse sprites, fog, white) in both profiles (`platform::kAnisotropicMinFilter`; 2 is the alternative). Never run on a Vita yet: the owner's look decides. The SGX543's maximum is 2x anyway (Apple's driver).
 
 **Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
 protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported
