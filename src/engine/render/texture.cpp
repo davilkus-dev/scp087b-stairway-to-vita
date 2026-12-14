@@ -2,6 +2,7 @@
 
 #include "engine/render/gpu_sizes.h"
 #include "engine/render/spill_check.h"
+#include "platform/gpu_transfer.h"
 
 namespace render {
 namespace {
@@ -31,6 +32,10 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
         return false;
     }
 
+    // DEVIATION(D-175): the levels under 4 pixels a side are not uploaded (see UploadedMipCount); they are only sampled when the whole texture covers a
+    // few pixels, and the sampler holds the 4x4 level for those.
+    const unsigned mipCount = UploadedMipCount(info.width, info.height, info.mipCount);
+
     GLuint id = 0;
     glGenTextures(1, &id);
     if (id == 0) {
@@ -47,28 +52,32 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     } else {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, info.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, info.ClampU() ? GL_CLAMP_TO_EDGE : GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, info.ClampV() ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     }
 
     const GLenum internalFormat = InternalFormat(info.format);
-    for (unsigned level = 0; level < info.mipCount; ++level) {
+    for (unsigned level = 0; level < mipCount; ++level) {
         const assets::TextureLevel &l = info.levels[level];
         glCompressedTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(level), internalFormat, l.width, l.height, 0,
                                static_cast<GLsizei>(l.size), data + l.offset);
+        // Post-port bug A2 (D-175): vitaGL writes a power-of-two DXT level with an asynchronous GPU transfer it never waits for, and the next level
+        // may move the texture's block (vgl_realloc, gpu_utils.c:710) while that transfer still runs: level 0 then ends up half written in the new
+        // block and the rest lands in memory that is free or already someone else's. Wait here, level by level.
+        platform::WaitForGpuTransfers();
     }
 
     spill_check::CheckBoundTexture("texture upload"); // M7 step 7.3 (D-157): the data must be in CDRAM (plan 11)
     out.id = id;
     out.width = info.width;
     out.height = info.height;
-    out.mipCount = info.mipCount;
+    out.mipCount = static_cast<std::uint8_t>(mipCount);
     out.flags = info.flags;
     out.format = info.format;
     out.diskBytes = static_cast<std::uint32_t>(size);
-    out.gpuBytes = DxtTextureGpuBytes(info.width, info.height, assets::BlockBytes(info.format), info.mipCount);
+    out.gpuBytes = DxtTextureGpuBytes(info.width, info.height, assets::BlockBytes(info.format), mipCount);
     return true;
 }
 

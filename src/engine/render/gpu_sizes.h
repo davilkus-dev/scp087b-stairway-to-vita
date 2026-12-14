@@ -29,6 +29,24 @@ constexpr std::uint32_t DxtLevelBytes(std::uint32_t width, std::uint32_t height,
     return ((width + 3) / 4) * ((height + 3) / 4) * blockBytes;
 }
 
+// Post-port bug A2 (D-175): how many of a texture's stored mip levels are uploaded. vitaGL writes a power-of-two DXT level with
+// sceGxmTransferCopy(w / 4, h / 4, ...) (third_party/vitaGL/source/utils/gpu_utils.c:756-791), which for a level with a side under 4 pixels (2x2,
+// 1x1, 2x4, 1x2: one 8-byte block) is a transfer of width or height 0: nothing is written and the level keeps whatever the memory held (measured
+// on the Vita, owner's A/B 2026-12-14: those levels were wrong in every one of the 30 textures with a chain). The chain therefore stops at the
+// last level whose smaller side is still 4 pixels; the sampler then holds the last level for anything smaller. Always at least level 0.
+constexpr unsigned UploadedMipCount(std::uint32_t width, std::uint32_t height, unsigned storedLevels) {
+    unsigned count = 1;
+    for (unsigned level = 1; level < storedLevels; ++level) {
+        const std::uint32_t w = width >> level;
+        const std::uint32_t h = height >> level;
+        if (w < 4 || h < 4) {
+            break;
+        }
+        ++count;
+    }
+    return count;
+}
+
 // GPU bytes of a DXT texture with `levels` stored levels, whose level 0 is width x height.
 constexpr std::uint32_t DxtTextureGpuBytes(std::uint32_t width, std::uint32_t height, std::uint32_t blockBytes,
                                            unsigned levels) {

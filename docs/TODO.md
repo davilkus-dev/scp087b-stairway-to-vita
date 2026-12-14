@@ -16,7 +16,7 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    from the menu, or a restart) starts with a random-looking facing (e.g. to the right). Likely a state the port does not reset
    between runs (the collider's / camera's rotation or the mouse-look averaging of `MouseLook`); check what the original's
    `RestartGame` resets and what a fresh launch sets, and make every new run start as the first one does.
-2. **SCP sign artifacts in the entrance section** (owner; section below).
+2. **DONE (D-175, owner's Vita A/B 2026-12-14).** **Texture corruption ("SCP sign artifacts"; the walls and the ceiling too).** Cause: vitaGL's asynchronous `sceGxmTransferCopy` is never waited for and the next mip level's `vgl_realloc` moves the block under it; fixed by a wait after every level, plus the chain stops at 4x4 (levels under 4 pixels were never written). Section below.
 3. **The 60 Hz logic falls behind under heavy load** (benchmark 25-55 ticks/s, 18-39 ms per tick); check that Battery saver (ARM 333)
    keeps 60 ticks/s in real play (section "CPU ticks under heavy load").
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs; cause unknown.
@@ -28,6 +28,12 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 10. **Frame gaps of 144-156 ms when the boot video opens.**
 11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
 12. **Launch error C1-2755-9** after many reinstalls (developer only so far; section below).
+13. **Fix all z-fighting and overlapping geometry (post-port, owner 2026-12-14; a later task, not started).** Classic per-frame z-fighting was seen at a wall
+   corner (a different bug from the texture corruption, item 2). See `docs/ZFIGHT_SCAN.md` (pull request 87; the host scan `tests/zfight_scan.py`): **Z1 critical**,
+   the alcove ceiling of `map3.x` (surface 0, triangles 70 and 71, y -2, 1 m2) lies exactly in the ceiling of the room one floor below, on every `map3` floor
+   (exactly coplanar, so no depth format fixes it; the original has it too); **Z2-Z6 major** (the `ACT_LOCK` door cube, the big-stairs door, rare patches of
+   the tall `_a2` rooms). Each fix is a deliberate improvement over the original (same geometry and depth precision there): a decision entry and
+   `// DEVIATION(D-xxx)` each (D-126). The report suggests a per-floor depth bias; ask the owner for the floor and room of the flicker first.
 
 **B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
 OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
@@ -72,10 +78,22 @@ floor is the card: the English game set is 48.7 MiB (17.1 MB graphics, 33.9 MB s
 gameplay frame under 5 s" needs fewer bytes (store assets, step 7.5), not more threads. Left to do: the owner's measurement; record load
 times in D-108; the language switch still reads on the render thread (D-156 item 9).
 
-## SCP sign artifacts in the entrance section (owner, 2026-12-08)
-The owner saw rendering artifacts on the SCP sign in the entrance section (upper sector start). Not fixed yet; to be investigated
-later: likely z-fighting with the wall or the sign/label texture. The step 7.5 renders of the WebGL port needed a 24-bit depth
-buffer for the same kind of sign (D-158 item 1(b)).
+## Texture corruption: the "SCP sign artifacts" (owner, 2026-12-08; post-port bug A2): DONE, D-175 accepted 2026-12-14
+**Symptom (owner's Vita screenshots and phone videos).** Only up close, fading smoothly with distance (only mip level 0 damaged; trilinear blends
+to the intact level 1): the sign texture `gfx/map/label.jpg.t9` (a black shape with a staircase of square blocks at the top left of the header), the
+brick wall `gfx/brickwall.jpg.t9` (a black rectangle at the same texture position on both corridor walls), the ceiling (patches of brick pattern).
+Different between builds and runs, independent of MSAA, first seen 2026-12-08, the day after the loader thread (M7 step 7.4, D-156) was accepted.
+**Cause (D-175).** vitaGL writes a power-of-two DXT level with an asynchronous `sceGxmTransferCopy` that it never waits for (`gpu_utils.c:756-789`; the
+only `sceGxmTransferFinish` in the library is `framebuffers.c:175`), and the next level moves the texture's block with `vgl_realloc` (`gpu_utils.c:710`)
+while level 0's transfer still runs: level 0 ends up half written and the transfer lands in freed or foreign memory. The baker (deterministic, packs
+checked on the host) and the staging ring were excluded.
+**Fix (D-175).** `platform::WaitForGpuTransfers()` after every uploaded level (`render/texture.cpp`), and the mip chain stops at the last level that is
+still 4 pixels on its smaller side (`UploadedMipCount`, `gpu_sizes.h`), because vitaGL's transfer for a smaller level has a width or height of 0 and
+writes nothing (61 wrong 2x2 / 1x1 / 2x4 / 1x2 levels found by the diagnostic). **Owner's Vita A/B (2026-12-14, measured):** without the wait, 71
+damaged levels in 30 textures, level 0 of the brick wall, the concrete, doors and others holding the previous texture's bytes; with it, none above 2x2
+and no artifact seen. Cost: texture `upload_ms` 954 against 168, loading-frame gaps about 50 ms, the loading total unchanged (about 5.7 s). The 4x4 clamp
+is host-proved only (`tests/test_texture_upload.py`). The diagnostic (a read-back audit of every mip level) is removed from the game; its numbers are in D-175.
+**Z-fighting at a wall corner** is a different bug: see "Fix all z-fighting and overlapping geometry" in the post-port list below.
 
 ## LiveArea text frames are opaque (cosmetic, reported 2026-12-02): fixed in M7 step 7.5 (D-158), passed on the Vita 2026-12-08
 On the LiveArea page the title and creator texts have a black background instead of a transparent one.
