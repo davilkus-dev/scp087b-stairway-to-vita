@@ -40,7 +40,7 @@ Read first: AGENTS.md, then <plan § / decisions / files for this step>.
 Context: <what exists, what the previous steps left, owner decisions that apply>.
 Tasks: <numbered, each with its acceptance check>.
 Not in this step: <scope limits>.
-Deliver: build (tools/ci/check.sh), draft pull request with what was built and tested, the Vita test (commands,
+Deliver: the tests that cover the change (no local full build; CI builds), draft pull request with what was built and tested, the Vita test (commands,
 pass criteria, log lines to look for), choices the docs do not settle; DECISIONS.md entry (Proposed) if needed;
 SOURCE_MAP.md port targets. Then call back the maintainer session.
 ```
@@ -130,6 +130,5 @@ back. The removed vitaGL samples and `gxmfun` are still in old commits.
   difference.
 
 ## First things in a new maintainer session
-1. Read as above. 2. Check that `~/vitasdk` exists (else `bash tools/ci/cloud_setup.sh`) and run `tools/ci/check.sh`
-(or `--no-build`). 3. Tell the owner you took over and ask what is next (likely an M6 wave, the Battery saver run, the
+1. Read as above. 2. Check that `main`'s latest CI run is green (no local full build needed). 3. Tell the owner you took over and ask what is next (likely an M6 wave, the Battery saver run, the
 PENDING_REVIEW batch, the licensing items).
