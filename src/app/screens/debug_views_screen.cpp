@@ -53,12 +53,6 @@ class DebugViewsScreen : public ui::Screen {
                     core::Save().Commit(); // written only if it changed, off the simulation thread
                 })
             .hint = "Clocks, vsync and MSAA change at once; saved as the Mode.";
-        // D-173 (owner request 2026-12-14): the texture LOD bias of the 3D textures that carry it (1/8 mip level per step). The same choice is
-        // cycled by Select + Square (debug/debug_combo.h) while the world is on screen. Debug only: not saved, a launch starts at the default.
-        page_.AddChoice(
-                "Texture LOD bias", {"0 (none)", "-0.25", "-0.5 (release)", "-0.75"},
-                [&tools]() { return tools.LodBiasMode(); }, [&tools](int i) { tools.SetLodBiasMode(i); })
-            .hint = "Debug only, not saved. Select + Square cycles it in the world.";
         page_.AddButton("Close the menu", [this]() { stack_->Clear(); });
         page_.AddButton("Back", [this]() { stack_->Pop(); });
         page_.UseDefaultPrompts(true);

@@ -37,14 +37,6 @@ struct DebugState {
 enum class TestView : std::uint8_t { Free, SignView, Walk, Animation, Page2D, SoundPage };
 constexpr int kTestViewCount = 6;
 
-// The debug texture LOD bias toggle (post-port batch 2, D-173 item 4, owner request 2026-12-14): the bias of the textures that carry it cycles
-// through these states, in steps of 1/8 mip level (render::kLodBiasStepsPerLevel); the release value is the third (render::kReleaseLodBiasSteps).
-// The toggle is not saved and every launch starts at the release value.
-constexpr int kLodBiasModeCount = 4;
-constexpr int kLodBiasModeSteps[kLodBiasModeCount] = {0, -2, -4, -6};
-constexpr const char *kLodBiasModeName[kLodBiasModeCount] = {"0", "-0.25", "-0.5", "-0.75"};
-constexpr int kLodBiasDefaultMode = 2;
-
 class Tools {
   public:
     virtual ~Tools() = default;
@@ -104,10 +96,6 @@ class Tools {
     virtual bool PicturesRussian() const = 0; // the language of the intro's and the credits' pictures
     virtual void SetPicturesRussian(bool russian) = 0;
     virtual void SkipSequence() = 0; // skip the intro, the white-out or the credits that runs
-
-    // --- texture LOD bias (D-173): the debug toggle of the treated textures' bias; the mode is an index into kLodBiasModeSteps / kLodBiasModeName
-    virtual int LodBiasMode() const = 0;
-    virtual void SetLodBiasMode(int mode) = 0; // sets it on every treated texture (render thread job), logs one line, shows a note
 };
 
 // What the app flow hands to the screens of the debug menu.

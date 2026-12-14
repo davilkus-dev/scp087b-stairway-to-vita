@@ -32,7 +32,6 @@ struct DebugHud {
     DebugOverlays overlays;
     bool testMode = false; // the render test scene is up (it has a line of its own at the bottom)
     bool noclip = false;
-    char note[48] = {}; // a short note for about two seconds (the LOD bias toggle, D-173); empty: none
     // the pad of the last tick
     std::uint32_t held = 0; // HeldMask: the ten buttons of TestInput plus L and R (debug_combo.h)
     std::uint8_t rawLX = 128, rawLY = 128, rawRX = 128, rawRY = 128;

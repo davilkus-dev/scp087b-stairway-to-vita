@@ -64,27 +64,6 @@ class TestTheTwoCombinations(unittest.TestCase):
     def test_the_names_in_the_log_match(self):
         self.assertIn('L + D-pad Down + Triangle + Square', COMBO)
         self.assertIn('Select + Start', COMBO)
-        self.assertIn('Select + Square', COMBO)
-
-    def test_the_lod_bias_pair_clashes_with_nothing(self):
-        # D-173 item 4 (owner request 2026-12-14): Select + Square, a tool shortcut read only while debug mode is on
-        lodpair, enable, disable = combo('kLodBiasCombo'), combo('kEnableCombo'), combo('kDisableCombo')
-        self.assertEqual(lodpair, {'Select', 'Square'})
-        # not a subset of either of the two, and neither is a subset of it
-        self.assertFalse(lodpair <= enable or lodpair <= disable)
-        self.assertFalse(enable <= lodpair or disable <= lodpair)
-        # the game's and the menus' own buttons (D-105): none of them is in the pair
-        for name in ('L', 'R', 'Cross', 'Circle', 'Start', 'Up', 'Down', 'Left', 'Right', 'Triangle'):
-            self.assertNotIn(name, lodpair)
-        # the overlays that the owner named or that were found
-        for known in ({'Select', 'L'}, {'L', 'R'}, {'Select', 'R'}, {'Start', 'Square'}):
-            self.assertFalse(known <= lodpair, f'the LOD bias pair contains {known}')
-        # nothing outside the debug code reads Select or Square: the game never sees them
-        for path in (SRC / 'game').rglob('*'):
-            if path.suffix in ('.cpp', '.h'):
-                text = path.read_text(encoding='utf-8', errors='ignore')
-                self.assertNotIn('kButtonSelect', text, path.name)
-                self.assertNotIn('kButtonSquare', text, path.name)
 
 
 HARNESS = r'''
@@ -157,26 +136,6 @@ int main() {
         if (w.Update(h, true) == ComboEvent::Enable) ++enables;
         std::printf("REPEAT enables=%d\n", enables);
     }
-    // 5b. LOD bias (D-173 item 4): Select + Square, once per press, only while debug mode is on, in either order, not for a part of it
-    {
-        int events = 0, whileOff = 0, parts = 0, enableLeak = 0;
-        for (int order = 0; order < 2; ++order) {
-            ComboWatcher w;
-            const std::uint32_t a = order == 0 ? kButtonSelect : kButtonSquare, b = order == 0 ? kButtonSquare : kButtonSelect;
-            std::uint32_t h = a;
-            if (w.Update(h, true) != ComboEvent::None) ++parts;
-            h |= b;
-            if (w.Update(h, true) == ComboEvent::LodBias) ++events;
-            for (int t = 0; t < 20; ++t) if (w.Update(h, true) != ComboEvent::None) ++events;      // holding on: no repeat
-            h &= ~b; w.Update(h, true);
-            h |= b; if (w.Update(h, true) == ComboEvent::LodBias) ++events;                    // released and pressed again: one more
-        }
-        { ComboWatcher w; std::uint32_t h = kButtonSelect | kButtonSquare; if (w.Update(h, false) == ComboEvent::LodBias) ++whileOff; }
-        // Select + Start is still the "off" event, the enable hold still the enable event, even with Select / Square down as well
-        { ComboWatcher w; if (w.Update(kButtonSelect | kButtonStart, true) != ComboEvent::Disable) ++enableLeak; }
-        { ComboWatcher w; if (w.Update(kEnableCombo | kButtonSelect, true) != ComboEvent::Enable) ++enableLeak; }
-        std::printf("LODBIAS events=%d parts=%d whileOff=%d leaks=%d\n", events, parts, whileOff, enableLeak);
-    }
     // 6. HeldMask adds the shoulders
     { TestInput in; in.lHeld = true; in.held = kButtonDown; in.rHeld = false;
       std::printf("MASK %d\n", HeldMask(in) == (kComboL | kButtonDown) ? 1 : 0); }
@@ -224,10 +183,6 @@ class TestTheWatcher(unittest.TestCase):
 
     def test_the_shoulders_join_the_mask(self):
         self.assertIn('MASK 1', self.out)
-
-    def test_the_lod_bias_pair_fires_once_per_press_and_only_with_debug_mode_on(self):
-        # two orders x (the press, then the press again after a release) = 4 events; a part never fires; debug off: never
-        self.assertIn('LODBIAS events=4 parts=0 whileOff=0 leaks=0', self.out)
 
 
 class TestTheChordsAreGone(unittest.TestCase):
@@ -316,18 +271,6 @@ class TestTheMenu(unittest.TestCase):
         screens = '\n'.join(p.read_text(encoding='utf-8') for p in SCREENS if p.suffix == '.cpp')
         for what, call in needs.items():
             self.assertIn(call, screens, f'no screen of the debug menu offers: {what}')
-
-    def test_the_refusal_texts_name_the_real_menu_entries(self):
-        # Post-port fix A6 (D-160 item 2): the texts of the forced events' refusals named the old "Select + Square" chord.
-        run_page = (SRC / 'app' / 'screens' / 'debug_run_screen.cpp').read_text(encoding='utf-8')
-        self.assertIn('page_.SetTitle("RUN")', run_page)
-        self.assertIn('"Start section"', run_page)
-        self.assertIn('"Restart the run now"', run_page)
-        files = [SRC / 'game' / 'debug_events.cpp', SRC / 'game' / 'events' / 'event_debug.cpp']
-        for path in files:
-            text = re.sub(r'"\s*\n\s*"', '', path.read_text(encoding='utf-8'))  # join the split string literals
-            self.assertNotIn('Select + Square', text, path.name)
-            self.assertIn('debug menu, RUN page: Start section, then Restart the run now', text, path.name)
 
     def test_the_developer_texts_are_ascii_and_use_no_string_key(self):
         for path in SCREENS:

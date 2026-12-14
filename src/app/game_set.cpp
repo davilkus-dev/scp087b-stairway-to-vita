@@ -162,7 +162,7 @@ bool GameSet::Load(bool russian) {
     }
     // Post-port batch 2 (D-173, TODO C6; D-172: GXM has no anisotropic filtering): a small negative texture LOD bias on the 3D textures that have
     // a mip chain (the stairwell's geometry, the floor signs and the models), in both D-108 profiles. The floor signs' texture is included
-    // (it has a mip chain since batch 1, D-162; the owner's look decides). Left alone, by entry name: the vignette sprite and the flat white
+    // (it has a mip chain since batch 1, D-162; the owner's A/B included it). Left alone, by entry name: the vignette sprite and the flat white
     // texture (nothing to sharpen), the five lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing
     // billboards: never a grazing footprint). The glyph atlas of the signs (the Pretext font, a font entry, not a texture entry) is not touched
     // either: its chain is bleed-free only to level 3 and a finer level could pull in the neighbouring glyphs.

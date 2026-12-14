@@ -291,8 +291,8 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         const bool lodBiased = slot.value.lodBiased;
         DestroyTexture(slot.value);
         slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
-        if (lodBiased) {    // D-173: the new GL texture starts at bias 0; the value in force is set again
-            EnableTextureLodBias(slot.value, lodBiasSteps_);
+        if (lodBiased) {    // D-173: the new GL texture starts at bias 0
+            EnableTextureLodBias(slot.value);
         }
         doneBytes += e->dataSize;
         if (hook != nullptr) {
@@ -562,7 +562,7 @@ void ResourceSet::EnableLodBias(platform::Log &log, const char *const *except, u
         }
         if (excluded && candidate) {
             ++left;
-        } else if (EnableTextureLodBias(texture.value, lodBiasSteps_) == LodBiasStatus::Applied) {
+        } else if (EnableTextureLodBias(texture.value) == LodBiasStatus::Applied) {
             ++applied;
         } else {
             ++notApplicable;
@@ -570,18 +570,8 @@ void ResourceSet::EnableLodBias(platform::Log &log, const char *const *except, u
     }
     log.Write("RESOURCES: texture LOD bias (D-173): %d/%d mip level (%.3f) on %u textures, %u left alone by name, %u not applicable (2D images "
               "and single-level textures)\n",
-              lodBiasSteps_, kLodBiasStepsPerLevel, static_cast<double>(lodBiasSteps_) / kLodBiasStepsPerLevel, applied, left, notApplicable);
-}
-
-unsigned ResourceSet::SetLodBias(int steps) {
-    unsigned changed = 0;
-    for (NamedTexture &texture : textures_) {
-        if (texture.value.lodBiased && EnableTextureLodBias(texture.value, steps) == LodBiasStatus::Applied) {
-            ++changed;
-        }
-    }
-    lodBiasSteps_ = steps;
-    return changed;
+              kReleaseLodBiasSteps, kLodBiasStepsPerLevel, static_cast<double>(kReleaseLodBiasSteps) / kLodBiasStepsPerLevel, applied, left,
+              notApplicable);
 }
 
 void ResourceSet::SampleFreeMemory() {

@@ -7,8 +7,8 @@ in step with the decision and keep the evidence honest:
   * vitaGL's GL_TEXTURE_LOD_BIAS is the one implementation: `glTexParameteri(..., GL_TEXTURE_LOD_BIAS, n)` stores n + 31 in the texture's
     own state and in the descriptor, and every later write of the descriptor uses that state, so the value sticks (read from the pinned
     sources); the unit is the field's, 1/8 mip level per step (Vita3K's reading of the field),
+  * the value is LOCKED at -4 steps = -0.5 level (the owner's Vita A/B of 2026-12-14): one constant, no toggle, nothing debug-only is left,
   * the textures: 3D, mip chain, not the 11 left alone by name, the sign texture in, the glyph atlas never touched; ONE summary line,
-  * the debug toggle: Select + Square, only in debug mode, 0 / -0.25 / -0.5 / -0.75, the release value is the constant,
   * only src/platform includes <psp2/...> (hard rule 8), vitaGL only in the renderer, one call at load, no per-frame work.
 """
 import re
@@ -71,7 +71,8 @@ class NothingOfTheAnisotropyExperimentsIsLeft(unittest.TestCase):
             text = re.sub(r'//[^\n]*', '', path.read_text(encoding='utf-8', errors='ignore'))      # the comments may name what failed
             for needle in ('SetAnisoMode', 'sceGxmTextureValidate', 'ANISO-DIAG', 'Anisotropy', 'Anisotropic', 'anisotropy', 'anisotropic',
                            'GL_TEXTURE_MAX_ANISOTROPY', 'vglGetGxmTexture', 'sceGxmTextureGetMipmapCount', 'ApplyAnisotropicMinFilter',
-                           'kAnisoCombo', 'kJobAniso'):
+                           'kAnisoCombo', 'kJobAniso', 'kLodBiasCombo', 'kJobLodBias', 'LodBiasMode', 'SetLodBias', 'kLodBiasMode',
+                           'lodBiasSteps_', 'ComboEvent::LodBias', 'LOD bias ->', 'LOD BIAS', 'noteUntilUs', 'DebugHud::note'):
                 self.assertNotIn(needle, text, f'{rel}: {needle}')
         # no <psp2/gxm.h> anywhere outside the platform layer and main (rule 8), and nothing in the renderer touches a GXM descriptor
         for path in (ROOT / 'src').rglob('*'):
@@ -85,14 +86,17 @@ class Wiring(unittest.TestCase):
     def test_one_implementation_through_vitagl(self):
         tex = read('src/engine/render/texture.cpp')
         body = tex[tex.index('LodBiasStatus EnableTextureLodBias'):tex.index('void DestroyTexture')]
+        self.assertIn('LodBiasStatus EnableTextureLodBias(Texture &texture) {', body)             # no value parameter: one value
         self.assertIn('texture.Is2dImage() || texture.mipCount < 2', body)
-        self.assertIn('glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, steps);', body)
+        self.assertIn('glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, kReleaseLodBiasSteps);', body)
         self.assertNotIn('glTexParameterf', re.sub(r'//[^\n]*', '', body))      # the float entry would only cast to an integer (the comment says so)
         self.assertIn('texture.lodBiased = true;', body)
         self.assertNotIn('<psp2/', tex)
         header = read('src/engine/render/texture.h')
         self.assertIn('constexpr int kLodBiasStepsPerLevel = 8;', header)
-        self.assertIn('constexpr int kReleaseLodBiasSteps = -4;', header)             # -0.5 mip level: one constant
+        self.assertIn('constexpr int kReleaseLodBiasSteps = -4;', header)             # -0.5 mip level: the locked, only value
+        self.assertEqual(header.count('constexpr int kReleaseLodBiasSteps'), 1)
+        self.assertEqual(-4 / 8, -0.5)
         self.assertIn('bool lodBiased = false;', header)
 
     def test_the_textures_and_the_one_summary_line(self):
@@ -102,8 +106,9 @@ class Wiring(unittest.TestCase):
         self.assertIn('excluded && candidate', body)
         self.assertIn('for (NamedTexture &texture : textures_)', body)
         self.assertNotIn('fonts_', body)                                              # the glyph atlas is a font entry: never touched
-        enable = body[:body.index('unsigned ResourceSet::SetLodBias')]
+        enable = body
         self.assertEqual(enable.count('log.Write('), 1)
+        self.assertNotIn('SetLodBias', rs)                                           # no runtime change: the value is the constant
         self.assertIn('RESOURCES: texture LOD bias (D-173): %d/%d mip level (%.3f) on %u textures, %u left alone by name, %u not applicable', enable)
         gs = read('src/app/game_set.cpp')
         self.assertIn('deps_.resources->EnableLodBias(log, kNoLodBias, sizeof kNoLodBias / sizeof kNoLodBias[0]);', gs)
@@ -117,7 +122,7 @@ class Wiring(unittest.TestCase):
         rs = read('src/engine/render/resource_set.cpp')
         sw = rs[rs.index('bool ResourceSet::SwitchLanguage'):rs.index('bool ResourceSet::LoadMenu')]
         self.assertIn('const bool lodBiased = slot.value.lodBiased;', sw)
-        self.assertLess(sw.index('slot.value = fresh;'), sw.index('EnableTextureLodBias(slot.value, lodBiasSteps_);'))
+        self.assertLess(sw.index('slot.value = fresh;'), sw.index('EnableTextureLodBias(slot.value);'))
         # no re-apply in the draw path: vitaGL keeps the bias itself
         self.assertNotIn('LodBias', read('src/engine/render/scene_renderer.cpp'))
 
@@ -145,83 +150,6 @@ class Wiring(unittest.TestCase):
         self.assertNotIn('LodBias', read('src/engine/render/render_profile.h'))        # no per-profile switch: both D-108 profiles use it
 
 
-class DebugToggle(unittest.TestCase):
-    """Owner request 2026-12-14 (via the maintainer): a DEBUG-ONLY toggle of the bias, none and three negative steps."""
-
-    def test_the_combination_and_its_event(self):
-        combo = read('src/debug/debug_combo.h')
-        self.assertIn('constexpr std::uint32_t kLodBiasCombo = kButtonSelect | kButtonSquare;', combo)
-        self.assertIn('constexpr const char *kLodBiasComboText = "Select + Square";', combo)
-        self.assertIn('enum class ComboEvent : std::uint8_t { None, Enable, Disable, LodBias };', combo)
-        self.assertIn('if (lodEdge && debugOn) {', combo)                              # read only while debug mode is on
-        flow = read('src/app/app_flow.cpp')
-        self.assertIn('if (event == debug::ComboEvent::LodBias && canOpen) {', flow)
-        self.assertIn('api.tools.SetLodBiasMode((api.tools.LodBiasMode() + 1) % debug::kLodBiasModeCount);', flow)
-        # the Square that completes the pair, and a Select press that waits for it, never reach the view that is up
-        self.assertIn('(lodPress && d.bit == debug::kButtonSquare)', flow)
-        self.assertIn('d.bit == debug::kButtonSelect ? (lodPress || disablePress)', flow)
-        self.assertIn('{debug::kButtonSelect, 0}};', flow)
-
-    def test_the_states_and_the_release_default(self):
-        state = read('src/debug/debug_state.h')
-        self.assertIn('constexpr int kLodBiasModeCount = 4;', state)
-        self.assertIn('constexpr int kLodBiasModeSteps[kLodBiasModeCount] = {0, -2, -4, -6};', state)
-        self.assertIn('constexpr const char *kLodBiasModeName[kLodBiasModeCount] = {"0", "-0.25", "-0.5", "-0.75"};', state)
-        self.assertIn('constexpr int kLodBiasDefaultMode = 2;', state)
-        # the names are the steps over 8, the default is the release constant (static_assert in the host) and is -0.5
-        steps = [0, -2, -4, -6]
-        self.assertEqual([f'{s / 8:g}' for s in steps], ['0', '-0.25', '-0.5', '-0.75'])
-        self.assertEqual(steps[2], -4)
-        host = read('src/debug/render_test.cpp')
-        self.assertIn('static_assert(kLodBiasModeSteps[kLodBiasDefaultMode] == render::kReleaseLodBiasSteps', host)
-        self.assertIn('virtual int LodBiasMode() const = 0;', state)
-        self.assertIn('virtual void SetLodBiasMode(int mode) = 0;', state)
-
-    def test_the_render_thread_sets_the_bias_and_one_line_and_a_note_say_so(self):
-        host = read('src/debug/render_test.cpp')
-        self.assertIn('kJobScene, kJobWalk, kJobAnim, kJobSound, kJobPage, kJobFree, kJobLodBias', host)
-        job = host[host.index('case kJobLodBias:'):]
-        job = job[:job.index('break;')]
-        self.assertIn('resources->SetLodBias(lodRequestSteps.load', job)               # render thread: RunPendingJob
-        body = host[host.index('void RenderTest::Impl::SetLodBiasMode(int mode) {'):host.index('void RenderTest::Impl::DisableDebug() {')]
-        self.assertIn('RunJob(kJobLodBias)', body)
-        self.assertIn('logQueue.Push("DEBUG: LOD bias -> %s (%u textures)", kLodBiasModeName[mode], count);', body)
-        self.assertIn('std::snprintf(noteText, sizeof noteText, "LOD BIAS %s", kLodBiasModeName[mode]);', body)
-        self.assertIn('noteUntilUs = platform::MonotonicMicros() + 2000000u;', body)                # about 2 s
-        fill = host[host.index('void RenderTest::Impl::FillDebugHud'):]
-        fill = fill[:fill.index('\n}\n')]
-        self.assertIn('platform::MonotonicMicros() < noteUntilUs', fill)
-        self.assertIn('std::memcpy(out.note, noteText, sizeof out.note);', fill)
-        overlay = read('src/debug/debug_overlay.cpp')
-        self.assertIn("if (hud.note[0] != '\\0') {", overlay)
-        self.assertIn('char note[48] = {};', read('src/debug/debug_overlay.h'))
-
-    def test_not_saved_and_debug_off_puts_it_back(self):
-        host = read('src/debug/render_test.cpp')
-        off = host[host.index('void RenderTest::Impl::DisableDebug() {'):]
-        off = off[:off.index('\n}\n')]
-        self.assertIn('SetLodBiasMode(kLodBiasDefaultMode);', off)
-        self.assertLess(off.index('dbg.enabled = false;'), off.index('SetLodBiasMode(kLodBiasDefaultMode);'))
-        for rel in ('src/core/save_data.h', 'src/core/save_data.cpp', 'src/app/screens/settings_screen.cpp'):
-            self.assertNotIn('LodBias', read(rel), rel)
-            self.assertNotIn('lodBias', read(rel), rel)
-        self.assertIn('int lodBiasSteps_ = kReleaseLodBiasSteps;', read('src/engine/render/resource_set.h'))
-
-    def test_the_menu_entry(self):
-        screen = read('src/app/screens/debug_views_screen.cpp')
-        self.assertIn('"Texture LOD bias", {"0 (none)", "-0.25", "-0.5 (release)", "-0.75"}', screen)
-        self.assertIn('[&tools]() { return tools.LodBiasMode(); }, [&tools](int i) { tools.SetLodBiasMode(i); }', screen)
-        self.assertIn('Select + Square cycles it in the world.', screen)
-
-    def test_only_the_treated_textures_are_changed_and_it_is_a_render_thread_job(self):
-        rs = read('src/engine/render/resource_set.cpp')
-        body = rs[rs.index('unsigned ResourceSet::SetLodBias'):rs.index('void ResourceSet::SampleFreeMemory')]
-        self.assertIn('if (texture.value.lodBiased && EnableTextureLodBias(texture.value, steps) == LodBiasStatus::Applied)', body)
-        self.assertIn('lodBiasSteps_ = steps;', body)
-        host = read('src/debug/render_test.cpp')
-        self.assertEqual(host.count('resources->SetLodBias('), 1)
-
-
 class Record(unittest.TestCase):
     def test_the_decisions(self):
         text = read('docs/DECISIONS.md')
@@ -232,11 +160,25 @@ class Record(unittest.TestCase):
                        'Library function entry not found', 'MIPMAP_POINT', 'GL_NEAREST', 'Vita3K', 'OpenSK', 'galaxy-vita', 'SGX543',
                        'Rejected'):
             self.assertIn(needle, d172, needle)
-        # D-173: accepted for the intent, the real step, the default, the toggle
+        # D-173: accepted, the real step, the locked value, the owner's A/B, the toggle removed
         d173 = text[text.index('### D-173 '):text.index('### D-174 ')]
-        for needle in ('Accepted (owner request, 2026-12-14)', '(lod_bias - 31) / 8', '1/8', 'kReleaseLodBiasSteps', '-0.5',
-                       'Select + Square', 'LOD BIAS', 'DEBUG: LOD bias -> ', 'Both D-108 profiles'):
+        self.assertIn('**Accepted**', d173)
+        for needle in ('(lod_bias - 31) / 8', '1/8', 'kReleaseLodBiasSteps', '-0.5', 'locked', 'shimmering', 'debug toggle removed',
+                       'Both D-108 profiles', '0 / -0.25 / -0.5 / -0.75'):
             self.assertIn(needle, d173, needle)
+        # the debug toggle is history only: no live binding in the other docs, and D-153 has no third pair
+        d153 = text[text.index('### D-153 '):text.index('### D-154 ')]
+        self.assertNotIn('third pair', d153)
+        for rel in ('docs/ARCHITECTURE.md', 'docs/IMPLEMENTATION_PLAN.md', 'docs/DEVELOPMENT.md', 'docs/STACK.md'):
+            self.assertNotIn('Select + Square', read(rel), rel)
+            self.assertNotIn('LOD BIAS', read(rel), rel)
+        todo = read('docs/TODO.md')
+        c6 = todo[todo.index('6. Anisotropic filtering (plan §21)'):todo.index('7. **DONE (D-161;')]
+        self.assertNotIn('Select + Square', c6)
+        self.assertIn('D-172', c6)
+        self.assertIn('D-173', c6)
+        self.assertIn('D-174', c6)
+        self.assertIn('locked', c6)
         # D-174: a proposal only
         d174 = text[text.index('### D-174 '):text.index('\n## Open')]
         self.assertIn('Proposed', d174)

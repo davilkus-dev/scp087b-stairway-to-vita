@@ -72,7 +72,7 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
     return true;
 }
 
-LodBiasStatus EnableTextureLodBias(Texture &texture, int steps) {
+LodBiasStatus EnableTextureLodBias(Texture &texture) {
     if (!texture.Valid() || texture.Is2dImage() || texture.mipCount < 2) {
         return LodBiasStatus::NotApplicable;
     }
@@ -80,7 +80,7 @@ LodBiasStatus EnableTextureLodBias(Texture &texture, int steps) {
     glBindTexture(GL_TEXTURE_2D, texture.id);
     // vitaGL: tex->lod_bias = steps + 31 (GL_MAX_TEXTURE_LOD_BIAS), written into the descriptor now and at every later upload / filter change.
     // glTexParameteri takes the integer as it is; glTexParameterf would only cast its float to an integer.
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, steps);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, kReleaseLodBiasSteps);
     texture.lodBiased = true;
     return LodBiasStatus::Applied;
 }

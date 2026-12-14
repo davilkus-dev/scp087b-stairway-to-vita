@@ -1,18 +1,12 @@
 #pragma once
 
-// THE BUTTON COMBINATIONS of the debug menu (M6 step 6.3, D-146 item 5, D-148 item 5, D-153; the owner's choice, 2026-12-05; the third
-// one is a post-port tool shortcut). They are the ONLY place that names them: changing a combination is a change to one constant below.
+// THE TWO BUTTON COMBINATIONS of the debug menu (M6 step 6.3, D-146 item 5, D-148 item 5, D-153; the owner's choice, 2026-12-05). They
+// are the ONLY place that names them: changing a combination is a change to one of the two constants below.
 //
 //   ENABLE   four buttons HELD together: L + D-pad Down + Triangle + Square. On the tick the fourth goes down, debug mode is
 //            on and the debug menu opens (with debug mode already on and the menu closed, the same hold opens it again).
 //   DISABLE  two buttons held together: Select + Start. Debug mode is off and everything it showed or changed is back to
 //            normal. Only read while debug mode is on: with it off nothing in the game reads Select, and Start is the pause.
-//   LOD BIAS two buttons held together: Select + Square (post-port batch 2, D-173, owner request 2026-12-14). Only read while debug
-//            mode is on: cycles the debug texture LOD bias of the treated textures 0 -> -0.25 -> -0.5 -> -0.75 -> 0 (the same choice
-//            is an entry of the menu's Test views page). Select is read nowhere else (nothing in the game, and in debug mode only
-//            as half of DISABLE), Square is used by neither the game nor the menus; neither is a combination of the system or of the
-//            overlays named above (PSVShell Select + L + Up / Down, L + R, Select + R, L + R + Start / Select, Start + Square).
-//            It shares Select with DISABLE and Square with ENABLE, but is a subset of neither and contains neither.
 //
 // Why these (D-153): the game's own controls (D-105) are L (sprint), R / Cross (interact), Start (pause), the sticks and the D-pad
 // (move); Triangle and Square are not used by the game or by the menus (which read the D-pad, the left stick, Cross / Circle and
@@ -41,47 +35,38 @@ constexpr std::uint32_t HeldMask(const TestInput &in) {
 // --- the two combinations: change them here, nowhere else
 constexpr std::uint32_t kEnableCombo = kComboL | kButtonDown | kButtonTriangle | kButtonSquare;
 constexpr std::uint32_t kDisableCombo = kButtonSelect | kButtonStart;
-constexpr std::uint32_t kLodBiasCombo = kButtonSelect | kButtonSquare;
 
 // Names for the log and the hints (the symbols of the menu font need the string table, which the developer menus do not use).
 constexpr const char *kEnableComboText = "L + D-pad Down + Triangle + Square";
 constexpr const char *kDisableComboText = "Select + Start";
-constexpr const char *kLodBiasComboText = "Select + Square";
 
-enum class ComboEvent : std::uint8_t { None, Enable, Disable, LodBias };
+enum class ComboEvent : std::uint8_t { None, Enable, Disable };
 
 // Edge detector: an event fires on the tick on which every button of a combination is down and they were not all down on the
 // tick before. Holding on does not repeat; letting one go and pressing it again does.
 class ComboWatcher {
   public:
-    // One tick. `debugOn`: the disable and the LOD bias combinations are only read while debug mode is on. Disable wins if edges
-    // meet, then Enable, then LodBias.
+    // One tick. `debugOn`: the disable combination is only read while debug mode is on. Disable wins if both edges meet.
     ComboEvent Update(std::uint32_t held, bool debugOn) {
         const bool enableNow = (held & kEnableCombo) == kEnableCombo;
         const bool disableNow = (held & kDisableCombo) == kDisableCombo;
-        const bool lodNow = (held & kLodBiasCombo) == kLodBiasCombo;
         const bool enableEdge = enableNow && !enableWas_;
         const bool disableEdge = disableNow && !disableWas_;
-        const bool lodEdge = lodNow && !lodWas_;
         enableWas_ = enableNow;
         disableWas_ = disableNow;
-        lodWas_ = lodNow;
         if (disableEdge && debugOn) {
             return ComboEvent::Disable;
         }
         if (enableEdge) {
             return ComboEvent::Enable;
         }
-        if (lodEdge && debugOn) {
-            return ComboEvent::LodBias;
-        }
         return ComboEvent::None;
     }
     // The app came back from a suspend: what was held before is not known any more.
-    void Reset() { enableWas_ = disableWas_ = lodWas_ = false; }
+    void Reset() { enableWas_ = disableWas_ = false; }
 
   private:
-    bool enableWas_ = false, disableWas_ = false, lodWas_ = false;
+    bool enableWas_ = false, disableWas_ = false;
 };
 
 } // namespace debug
