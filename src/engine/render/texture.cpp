@@ -2,6 +2,7 @@
 
 #include "engine/render/gpu_sizes.h"
 #include "engine/render/spill_check.h"
+#include "platform/gpu_transfer.h"
 
 namespace render {
 namespace {
@@ -58,6 +59,10 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
         const assets::TextureLevel &l = info.levels[level];
         glCompressedTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(level), internalFormat, l.width, l.height, 0,
                                static_cast<GLsizei>(l.size), data + l.offset);
+        // Post-port bug A2 (D-175): vitaGL writes a power-of-two DXT level with an asynchronous GPU transfer it never waits for, and the next level
+        // may move the texture's block (vgl_realloc, gpu_utils.c:710) while that transfer still runs: level 0 then ends up half written in the new
+        // block and the rest lands in memory that is free or already someone else's. Wait here, level by level.
+        platform::WaitForGpuTransfers();
     }
 
     spill_check::CheckBoundTexture("texture upload"); // M7 step 7.3 (D-157): the data must be in CDRAM (plan 11)

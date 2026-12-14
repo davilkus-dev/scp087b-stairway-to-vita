@@ -105,6 +105,8 @@ like. The z-fighting at a wall corner seen at the same time is a different bug (
   **Not proven on the Vita:** the code shows the hazard, only the owner's run shows that it is the cause.
 - **A diagnostic is in the build** (`render/texture_audit.*`): it knows what every mip level of every 3D texture must look like in GPU memory and
   reads it back after the game set loads, after 60 s of play and at the main menu; see D-175 for the `TEXAUDIT:` lines and the owner's test.
+- **The fix is the pull request's second commit** (D-175 item 4): `platform::WaitForGpuTransfers()` (`sceGxmTransferFinish`) after every level
+  `CreateTexture` uploads. The first commit alone is the control build; the owner compares the two. Not confirmed on the Vita.
 
 **Round 2 (after the owner's run).** The z-fighting at a wall corner (per-frame flicker): handled after the corruption, with the report of the
 geometry scan (coplanar or overlapping faces); D-158 item 1(b) (the 24-bit depth buffer) is the earlier note on the same kind of sign.

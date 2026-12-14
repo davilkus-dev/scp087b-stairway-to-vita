@@ -92,5 +92,25 @@ class TestWiring(unittest.TestCase):
             self.assertIn(call, ('glActiveTexture', 'glBindTexture', 'vglGetTexDataPointer'), call)
 
 
+class TestTransferWait(unittest.TestCase):
+    """D-175 item 4: every uploaded level waits for the GPU's transfer queue, through platform/ (hard rule 8)."""
+
+    def test_platform_wrapper_is_the_only_gxm_call(self):
+        self.assertIn('src/platform/gpu_transfer.cpp', (ROOT / 'CMakeLists.txt').read_text())
+        self.assertIn('sceGxmTransferFinish();', text('platform/gpu_transfer.cpp'))
+        for path in SRC.rglob('*'):
+            if path.suffix in ('.cpp', '.h') and path.name != 'gpu_transfer.cpp':
+                self.assertNotIn('sceGxmTransferFinish', re.sub(r'//[^\n]*', '', path.read_text()), path)
+
+    def test_every_compressed_level_is_followed_by_the_wait(self):
+        source = text('engine/render/texture.cpp')
+        loop = source[source.index('for (unsigned level = 0; level < info.mipCount; ++level) {'):]
+        loop = loop[:loop.index('spill_check::CheckBoundTexture')]
+        upload = loop.index('glCompressedTexImage2D(')
+        wait = loop.index('platform::WaitForGpuTransfers();')
+        self.assertLess(upload, wait)  # inside the same loop body, after the upload of the level
+        self.assertEqual(1, loop.count('glCompressedTexImage2D('))
+
+
 if __name__ == '__main__':
     unittest.main()
