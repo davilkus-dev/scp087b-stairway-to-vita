@@ -3,8 +3,9 @@
 Three kinds of check, all of them host-side (D-110):
   1. The feedback MODEL: why a still picture builds up on the PC and not with exact sampling. A one-dimensional model of
      the pause loop (history blended over the frozen world at 0.97, then copied back, 8-bit rounding) against a sharp
-     edge: with exact 1:1 sampling it never changes (a fixed point); with Blitz3D's half-texel bilinear sampling the edge
-     smears and moves for about 100 passes and then stops. The numbers are the evidence quoted in D-171.
+     edge: with exact 1:1 sampling it never changes (a fixed point); with a sub-texel bilinear sampling the edge softens and
+     moves for about 100 passes and then stops. A full half texel (Blitz3D's D3D7 sprite) smeared the whole Vita picture
+     (33 px, owner 2026-12-14), the 1/8 texel of PauseBlur::kTexelOffset gives about 8 px and 2 px. Numbers quoted in D-171.
   2. The POLICY, compiled for the host with the REAL `BlurByState` of src/game/player_loop.h behind the run's adaptor:
      the cap of the build-up passes, the ramp after a resume, the original's own `BlurTimer` counting untouched, and the
      original's power coming back as soon as anything else owns the blur (an event, the death blur).
@@ -29,18 +30,19 @@ def read(rel):
 
 # --- 1. the model of the feedback ----------------------------------------------------------------------------------
 
-def feedback(passes, half_texel, power=0.97, width=400, edge=200):
+def feedback(passes, offset, power=0.97, width=400, edge=200):
     """The pause loop on one row: a still world with a 0 -> 255 edge, the history starts as the world.
     Each pass: shown = world * (1 - power) + sample(history) * power, rounded to 8 bits; history = shown (the copy of
-    the back buffer, taken before the texts). `sample` is exact (the texel under the pixel) or half a texel to the left
-    with bilinear filtering (the average of the texel to the left and the texel itself), the edge clamped."""
+    the back buffer, taken before the texts). `sample` is exact for offset 0, else bilinear `offset` of a texel to the
+    left of the pixel centre: (1 - offset) * the texel under the pixel + offset * the texel to its left, the edge clamped
+    (offset 1/2 is Blitz3D's D3D7 half-pixel case)."""
     world = [0] * edge + [255] * (width - edge)
     history = list(world)
     rows = {}
     for n in range(1, passes + 1):
         shown = []
         for i in range(width):
-            sample = (history[max(i - 1, 0)] + history[i]) / 2.0 if half_texel else history[i]
+            sample = (1.0 - offset) * history[i] + offset * history[max(i - 1, 0)]
             shown.append(int(world[i] * (1.0 - power) + sample * power + 0.5))
         history = shown
         rows[n] = shown
@@ -53,11 +55,15 @@ def edge_width_and_shift(row, edge=200):
     return first(229.5) - first(25.5), first(127.5) - edge
 
 
+KTEXEL = 0.125   # PauseBlur::kTexelOffset
+
+
 class FeedbackModel(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.exact = feedback(300, False)
-        cls.half = feedback(300, True)
+        cls.exact = feedback(300, 0.0)
+        cls.half = feedback(300, 0.5)         # the first build: Blitz3D's half texel
+        cls.eighth = feedback(300, KTEXEL)    # the decided value
 
     def test_exact_sampling_of_a_still_picture_is_a_fixed_point(self):
         # why the port shows no build-up while paused: the picture blended with itself never changes
@@ -65,23 +71,42 @@ class FeedbackModel(unittest.TestCase):
         for n in (1, 10, 100, 300):
             self.assertEqual(self.exact[n], world, f'pass {n}')
 
-    def test_half_texel_sampling_builds_up_visibly_and_then_settles(self):
-        widths = {n: edge_width_and_shift(self.half[n]) for n in (1, 10, 25, 50, 100, 150, 300)}
-        # grows: 1, 6, 14, 25, 33 px (10-90 %), the crossing drifts down-right by about 11 px
+    def test_a_half_texel_is_a_smear(self):
+        # what the owner saw on the Vita on 2026-12-14 ("the entire screen blurred to the right sharply"): 33 px wide, 11 px moved
+        w, s = edge_width_and_shift(self.half[PAUSE_CAP])
+        self.assertGreaterEqual(w, 30)
+        self.assertGreaterEqual(s, 8)
+
+    def test_the_decided_offset_is_a_slight_softening_with_a_small_drift(self):
+        widths = {n: edge_width_and_shift(self.eighth[n]) for n in (1, 10, 25, 50, 100, 150, 300)}
+        # it still builds up visibly: 3 px at pass 10 ... 8 px at the cap
         self.assertLessEqual(widths[1][0], 1)
-        self.assertGreaterEqual(widths[10][0], 5)
-        self.assertGreaterEqual(widths[25][0], 12)
-        self.assertGreaterEqual(widths[50][0], 22)
-        self.assertGreaterEqual(widths[100][0], 30)
-        self.assertGreaterEqual(widths[100][1], 8)
-        # and it is a plateau, not an endless growth: the 8-bit blend stops changing about pass 100
-        self.assertLessEqual(abs(widths[300][0] - widths[100][0]), 2)
-        self.assertEqual(self.half[150], self.half[300])
+        self.assertGreaterEqual(widths[25][0], 4)
+        self.assertGreaterEqual(widths[PAUSE_CAP][0], 6)
+        # ... but it stays a few pixels: at most 9 px wide (10-90 %), at most 3 px moved: never a smear
+        self.assertLessEqual(widths[PAUSE_CAP][0], 9)
+        self.assertLessEqual(widths[PAUSE_CAP][1], 3)
+        self.assertGreaterEqual(widths[PAUSE_CAP][1], 1)
+        # and a plateau, not an endless growth: nothing changes any more after the cap
+        self.assertLessEqual(abs(widths[300][0] - widths[PAUSE_CAP][0]), 1)
+
+    def test_the_decided_offset_is_much_gentler_than_the_half_texel(self):
+        w_half, s_half = edge_width_and_shift(self.half[PAUSE_CAP])
+        w, s = edge_width_and_shift(self.eighth[PAUSE_CAP])
+        self.assertLessEqual(4 * w, w_half + 1)
+        self.assertLessEqual(3 * s, s_half + 1)
+
+    def test_the_offsets_that_could_be_tuned_to(self):
+        # D-171's table: 1/16 -> about 4 px / 1 px, 3/16 -> about 12 px / 4 px
+        w16, s16 = edge_width_and_shift(feedback(PAUSE_CAP, 1 / 16)[PAUSE_CAP])
+        w316, s316 = edge_width_and_shift(feedback(PAUSE_CAP, 3 / 16)[PAUSE_CAP])
+        self.assertTrue(3 <= w16 <= 5 and 0 <= s16 <= 2, (w16, s16))
+        self.assertTrue(10 <= w316 <= 14 and 3 <= s316 <= 5, (w316, s316))
 
     def test_the_cap_is_where_the_model_has_almost_settled(self):
         self.assertEqual(PAUSE_CAP, 100)
-        w100 = edge_width_and_shift(self.half[PAUSE_CAP])[0]
-        w300 = edge_width_and_shift(self.half[300])[0]
+        w100 = edge_width_and_shift(self.eighth[PAUSE_CAP])[0]
+        w300 = edge_width_and_shift(self.eighth[300])[0]
         self.assertGreaterEqual(w100, int(0.9 * w300))
 
 
@@ -297,15 +322,16 @@ class Wiring(unittest.TestCase):
         self.assertIn('scene->UpdateBlur(PauseBlur::kPausePower);', run)
         self.assertIn('static constexpr float kPausePower = 0.97f;', read('src/game/pause_blur.h'))
 
-    def test_pass_loop_uses_the_cap_and_the_half_texel_flag(self):
+    def test_pass_loop_uses_the_cap_and_the_texel_offset(self):
         run = read('src/game/run.cpp')
         step = run[run.index('void Run::Impl::PauseStep'):run.index('// --- one pass of `While QUIT`')]
-        self.assertIn('scene->SetBlurHalfTexel(true);', step)
+        self.assertIn('scene->SetBlurTexelOffset(PauseBlur::kTexelOffset);', step)
         self.assertIn('if (pauseBlur.BuildUpPass()) {', step)
-        self.assertIn('scene->SetBlurHalfTexel(false);', step)
+        self.assertIn('scene->SetBlurTexelOffset(0.0f);', step)
         self.assertIn('pauseBlur.EndPause();', step)
         # the sampling is switched off for a new run too
         self.assertIn('pauseBlur.Reset();', run)
+        self.assertIn('scene->SetBlurTexelOffset(0.0f);\n    deathAccum = 0;', run)
 
     def test_the_blur_block_goes_through_the_tail_adaptor_only(self):
         run = read('src/game/run.cpp')
@@ -318,23 +344,27 @@ class Wiring(unittest.TestCase):
         block = block[:block.index('\n}\n')]
         self.assertNotIn('PauseBlur', block)
 
-    def test_scene_and_renderer_carry_the_flag(self):
-        self.assertIn('bool blurHalfTexel = false;', read('src/engine/scene/snapshot.h'))
-        self.assertIn('out.blurHalfTexel = blurHalfTexel_;', read('src/engine/scene/scene.cpp'))
-        self.assertIn('void SetBlurHalfTexel(bool on)', read('src/engine/scene/scene.h'))
+    def test_scene_and_renderer_carry_the_offset(self):
+        self.assertIn('float blurTexelOffset = 0.0f;', read('src/engine/scene/snapshot.h'))
+        self.assertIn('out.blurTexelOffset = blurTexelOffset_;', read('src/engine/scene/scene.cpp'))
+        self.assertIn('void SetBlurTexelOffset(float texels)', read('src/engine/scene/scene.h'))
         renderer = read('src/engine/render/scene_renderer.cpp')
-        self.assertIn('const bool halfTexel = snap.blurHalfTexel;', renderer)
-        self.assertIn('-0.5f / static_cast<float>(kWidth)', renderer)
-        self.assertIn('0.5f / static_cast<float>(kHeight)', renderer)
-        # exact sampling everywhere else: the history is created NEAREST and the flag is the only way to LINEAR
+        self.assertIn('const float texelOffset = snap.blurTexelOffset;', renderer)
+        # applied ONCE: one uvMap offset per draw (left in u, up in v of the bottom-up render target), not per axis twice
+        self.assertEqual(renderer.count('-texelOffset / static_cast<float>(kWidth)'), 1)
+        self.assertEqual(renderer.count('texelOffset / static_cast<float>(kHeight)'), 1)
+        self.assertEqual(renderer.count('kSceneUvMap[2] + du, kSceneUvMap[3] + dv'), 1)
+        # the history is copied once per UpdateBlur seen, so the offset steps once per pause pass, not once per frame
+        self.assertEqual(renderer.count('if (snap.blurUpdates != blurSeenUpdates) {'), 1)
+        # exact sampling everywhere else: the history is created NEAREST and a non-zero offset is the only way to LINEAR
         self.assertRegex(renderer, r'GL_TEXTURE_MIN_FILTER, GL_NEAREST\);\s*\n\s*glTexParameteri\(GL_TEXTURE_2D, '
                                    r'GL_TEXTURE_MAG_FILTER, GL_NEAREST\);\s*\n\s*glTexParameteri\(GL_TEXTURE_2D, '
                                    r'GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE\)')
 
     def test_no_shader_source_changed(self):
-        # the baked binaries must stay valid: this change needs no re-bake (the half texel is a uvMap offset)
+        # the baked binaries must stay valid: this change needs no re-bake (the offset is a uvMap offset)
         blur = read('src/engine/render/shaders/fx_blur.frag')
-        self.assertNotIn('half', blur.lower().replace('half-', ''))
+        self.assertNotIn('offset', blur.lower())
 
 
 if __name__ == '__main__':

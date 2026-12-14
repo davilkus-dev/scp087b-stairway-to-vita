@@ -93,6 +93,18 @@ AnisotropyStatus EnableTextureAnisotropy(Texture &texture, int &validateCode) {
     return AnisotropyStatus::NotApplicable;
 }
 
+void DescribeTextureAnisotropy(const Texture &texture, char *out, unsigned capacity) {
+    if (out != nullptr && capacity != 0) {
+        out[0] = '\0';
+    }
+    if (!texture.Valid()) {
+        return;
+    }
+    glActiveTexture(GL_TEXTURE0);
+    glBindTexture(GL_TEXTURE_2D, texture.id);
+    platform::DescribeAnisotropyValidation(vglGetGxmTexture(GL_TEXTURE_2D), out, capacity);
+}
+
 void DestroyTexture(Texture &texture) {
     if (texture.id != 0) {
         glDeleteTextures(1, &texture.id);

@@ -411,7 +411,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     ticks = 0;
     pauseAccum = 0;
     pauseBlur.Reset();
-    scene->SetBlurHalfTexel(false);
+    scene->SetBlurTexelOffset(0.0f);
     deathAccum = 0;
     deathQuitArmed = false;
     slowTicksLogged = 0;
@@ -502,11 +502,12 @@ void Run::Impl::PauseStep(const GameInput &in) {
     // thread from the HUD: game/run_overlay.cpp.) The blur is applied before the snapshot so that the renderer copies
     // this frame into the history, as the original's UpdateBlur does after its RenderWorld.
     // DEVIATION(D-171, owner request 2026-12-12): presentation only, `BlurTimer = 250` stays (the enemies read it,
-    // 1975). (a) The renderer samples the history as Blitz3D's D3D7 sprite does (half a texel off, bilinear), which is
-    // what makes the picture visibly blur while paused on the PC and in a still, exactly sampled feedback does not;
+    // 1975). (a) The renderer samples the history bilinear and a fraction of a texel off (`PauseBlur::kTexelOffset`), as
+    // Blitz3D's D3D7 sprite does by half a texel; that is what makes the picture visibly blur while paused on the PC, and
+    // an exactly sampled feedback of a still picture does not;
     // (b) the build-up stops after `PauseBlur::kBuildUpPasses` passes: later passes leave the history alone (no
     // UpdateBlur) and the renderer keeps drawing the held picture with the last power (0.97).
-    scene->SetBlurHalfTexel(true);
+    scene->SetBlurTexelOffset(PauseBlur::kTexelOffset);
     if (pauseBlur.BuildUpPass()) {
         scene->UpdateBlur(PauseBlur::kPausePower);
         if (pauseBlur.Passes() == PauseBlur::kBuildUpPasses) {
@@ -553,7 +554,7 @@ void Run::Impl::PauseStep(const GameInput &in) {
     if (!s.IsPaused) {
         log.Write("GAME: pause blur: the pause ended after %d build-up passes; the blur recovers in %d ticks (BlurTimer stays %.0f)",
                   pauseBlur.Passes(), PauseBlur::kRecoveryTicks, static_cast<double>(s.BlurTimer));
-        scene->SetBlurHalfTexel(false);
+        scene->SetBlurTexelOffset(0.0f);
         pauseBlur.EndPause();
     }
 }

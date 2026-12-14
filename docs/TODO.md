@@ -43,7 +43,7 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 3. Distance cut-off for the line-of-sight checks (item 5 there).
 4. No blur build-up while paused (item 4 there). **Built 2026-12-12 (D-171, batch 2) as the owner refined it: visible build-up like the PC, capped, almost instant recovery; done once the owner's Vita test passes.**
 5. Mipmaps for the floor signs (item 3 there).
-6. Anisotropic filtering (plan §21). **Built 2026-12-12 (D-172, batch 2): GXM has an on/off anisotropic mode that VitaSDK does not name (min filter 2 + control word 0 bit 14, validated); on for the 3D textures with mips in both profiles, not the signs; done once the owner's Vita test passes** (the first report said "not possible": corrected, see D-172 item 1).
+6. Anisotropic filtering (plan §21). **Built 2026-12-12 (D-172, batch 2): GXM has an on/off anisotropic mode that VitaSDK does not name (min filter 2 + control word 0 bit 14, validated); on for 18 stairwell and model textures with mips in both profiles, not the signs, lightmaps, glimpses, fog and white. The first Vita run (2026-12-14): `sceGxmTextureValidate` refused all 29 tried (0x805B0003), so nothing was enabled; the second build writes the min filter directly, leaves out the 12 and logs one `ANISO-DIAG:` block that names the cause (D-172 item 5); done once the owner's Vita test shows it enabled and sharper.**
 7. "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
 8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
@@ -165,8 +165,8 @@ decision entry and the owner's test. Listed also in plan §21.
    Improvement: do not let it build up while paused, e.g. hold or reset the blur power on pause and resume. To be decided and
    tested by the owner after the port, with its own decision entry. Plan §21.
    **Refined by the owner and built 2026-12-12 (D-171, batch 2):** the owner saw that the PC build-up is visible while paused and the Vita's is not (an exactly sampled
-   feedback of a still picture is a fixed point; Blitz3D samples the history half a texel off with bilinear filtering, so every pass blurs and shifts it). Now: the pause
-   reproduces that sampling for a capped 100 passes (2 s), then holds the picture; after the resume the power ramps back to the normal 0.4 in 9 ticks (0.15 s) instead of
+   feedback of a still picture is a fixed point; Blitz3D samples the history half a texel off with bilinear filtering, so every pass blurs and shifts it; half a texel smeared the Vita picture, the owner's first test
+   2026-12-14, so it is now 1/8 of a texel). Now: the pause samples the history with that offset for a capped 100 passes (2 s), then holds the picture; after the resume the power ramps back to the normal 0.4 in 9 ticks (0.15 s) instead of
    the 250-tick tail; `BlurTimer`, the tick order and the RNG are untouched. Waiting for the owner's Vita test.
 5. **Distance cut-off for the line-of-sight checks (owner, 2026-12-04).** Found while testing step 5.3: an enemy that ends up far
    from the player (the debug force put BLUR's eyekiller outside the building, where it fell forever) makes every tick's

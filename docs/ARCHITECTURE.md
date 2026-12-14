@@ -217,8 +217,10 @@ loads in between).
   anisotropic mode of its own (min filter value 2 = ANISO_LINEAR and bit 14 of control word 0, named in Sony's header, not in VitaSDK's, whose stub does not
   export `sceGxmTextureSetAnisoMode`). `platform::EnableTextureAnisotropy` (`src/platform/gxm_texture.*`, the only `<psp2/gxm.h>` for it) sets both on the
   texture's GXM descriptor, checks it with `sceGxmTextureValidate` and puts it back if refused; `render::EnableTextureAnisotropy` hands it vitaGL's own GXM
-  texture (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy` does it once for every 3D texture with a mip chain, except `gfx/sign.jpg.t9` (the floor
-  signs), called by `GameSet::Load` right after `LoadGame`. Both D-108 profiles; on or off only, the degree is inferred to be 2x (the SGX543 family reports a maximum of 2x in Apple's driver); nothing per frame.
+  texture (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy` does it once for every 3D texture with a mip chain, except twelve left alone by name (the floor signs'
+  `sign.jpg.t9`, `fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse sprites), called by `GameSet::Load` right after `LoadGame`. The
+  candidate (min filter 2 written into bits 10-11 + bit 14) is built on a copy and the texture is written only if `sceGxmTextureValidate`
+  returns 0; the first refused texture gets one `ANISO-DIAG:` logging block (D-172 item 5). Both D-108 profiles; on or off only, the degree is inferred to be 2x (the SGX543 family reports a maximum of 2x in Apple's driver); nothing per frame.
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
   skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
   English set (`tests/test_loader_port.py` prints the exact numbers).
@@ -491,8 +493,9 @@ per game tick while the effect is on. The renderer draws with the power of the p
 the new power. Power >= 1 is clamped (fully opaque history); OB-006 `UpdateBlur(camera)` is therefore the original's
 frozen picture. The history is 960 x 544 RGBA8 without MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that
 vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
-offset), which makes a still picture a fixed point; while the game is paused `Snapshot::blurHalfTexel` makes the renderer
-sample it as Blitz3D's D3D7 sprite does (LINEAR, `uvMap` offset (-0.5 / 960, +0.5 / 544): half a texel up and left), so the
+offset), which makes a still picture a fixed point; while the game is paused `Snapshot::blurTexelOffset` (1/8 texel,
+`PauseBlur::kTexelOffset`; Blitz3D's D3D7 sprite is half a texel off, which smeared the Vita picture) makes the renderer
+sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the
 feedback blurs and drifts the picture. The pause loop caps it (`game/pause_blur.h`: 100 passes, then no more `UpdateBlur`)
 and the resume recovers in 9 ticks by replacing the POWER of the 250-tick tail (`BlurTimer` itself is untouched).
 

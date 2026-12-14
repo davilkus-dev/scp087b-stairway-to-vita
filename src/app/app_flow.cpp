@@ -400,8 +400,13 @@ struct AppFlow::Impl : public Services {
     // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
     // from its start (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
     // same voice over: Credits -> Menu does not restart it.
+    // Post-port batch 2 (D-170, owner 2026-12-14): the first-launch gamma calibration screen is silent; the menu music starts when it
+    // closes into the main menu. The Settings re-open path is not "first launch" (calibrationDone is 1 by then): the music goes on.
+    bool FirstLaunchCalibrationUp() const {
+        return core::Save().Settings().calibrationDone == 0 && std::strcmp(stack.TopId(), kCalibrationScreen) == 0;
+    }
     audio::MusicMode MusicWanted() const {
-        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested) {
+        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested && !FirstLaunchCalibrationUp()) {
             return audio::MusicMode::Menu;
         }
         return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;

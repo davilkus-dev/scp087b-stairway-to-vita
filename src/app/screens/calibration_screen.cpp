@@ -1,7 +1,8 @@
 // The display-gamma calibration screen (post-port batch 2, owner request 2026-12-12, TODO C2, D-170): a console-style
-// "adjust until the left image is barely visible" screen with three example pictures of the Smiler, a gamma slider and a
-// Continue button. It opens once on the first launch, over the main menu, and again from Settings ("Calibrate display
-// gamma").
+// "adjust until the left image is barely visible" screen with three example pictures of the Smiler, a gamma slider and
+// nothing else: the slider is the only row and the enter button confirms (owner, 2026-12-14). It opens once on the first
+// launch, over the main menu (the menu music stays silent until it closes, AppFlow::MusicWanted), and again from Settings
+// ("Calibrate display gamma").
 //
 // WHAT IT CHANGES: only the display gamma of post_final (D-137 item 9, the Settings row "Display gamma", the same
 // `gammaX100`, 0.80 .. 1.60 in steps of 0.05, default 1.00), never the original's Brightness (AmbientLight, gameplay).
@@ -14,7 +15,7 @@
 // never holds near-black values (DXT1 would band them) and the levels are exact for every gamma.
 //
 // THE FLAG. `calibrationDone` (settings byte 18 of the save layout since version 1, never set before this screen) is set and
-// committed when the player presses Continue the first time. Every save written by 1.0.0 has it 0, so the screen is shown once
+// committed when the player confirms (the enter button) the first time. Every save written by 1.0.0 has it 0, so the screen is shown once
 // to existing players too. On the first launch the cancel button does nothing (the screen has to be confirmed); from Settings
 // the cancel button leaves, keeping what the slider says (as every Settings row does).
 
@@ -26,6 +27,8 @@
 
 #include <cmath>
 #include <cstdio>
+#include <utility>
+#include <vector>
 
 namespace {
 
@@ -36,6 +39,7 @@ constexpr int kTilesX = (ui::kScreenWidth - (3 * kTile + 2 * kGap)) / 2; // 104
 constexpr int kTilesY = 64;
 constexpr int kTextY = kTilesY + kTile + 10;                   // the instruction under the pictures
 constexpr int kTextWidth = 800;
+constexpr int kSliderY = 392; // the slider's row (one row: 38 px pitch, then the prompt row at 502)
 
 constexpr ui::Color kBlack{0, 0, 0, 255};
 
@@ -51,11 +55,11 @@ class CalibrationScreen : public ui::Screen {
         stack_ = &ctx.stack;
         firstTime_ = core::Save().Settings().calibrationDone == 0;
         ui::PageLayout &layout = page_.layout();
-        layout.left = 230;
-        layout.width = 500;
+        // The column of Settings (left 120, width 720): the row's label and its track and number need that room (the first
+        // build used a 500 px column and the label ran into the track, owner 2026-12-14). The one row sits under the text.
         layout.titleY = 12;
-        layout.listTop = 392;
-        layout.listBottom = 392 + 2 * layout.rowPitch + 4; // the slider and Continue
+        layout.listTop = kSliderY;
+        layout.listBottom = kSliderY + layout.rowPitch + 4;
         page_.SetTitle("ui.calibration.title");
         // The same value and range as Settings > Display gamma (D-148 item 6, plan 15.3).
         page_.AddSlider(
@@ -66,9 +70,15 @@ class CalibrationScreen : public ui::Screen {
                 core::Save().SetSettings(settings);
             },
             "%.2f");
-        page_.AddButton("ui.calibration.continue", [this]() { Confirm(); });
+        // The slider is the only row: the enter button (or a tap on the Continue prompt) confirms the value.
+        page_.SetConfirmHandler([this]() { Confirm(); });
         // First time: the screen has to be confirmed, so there is no Back; from Settings there is.
-        page_.UseDefaultPrompts(!firstTime_);
+        std::vector<ui::Prompt> prompts = {{"ui.prompt.adjust", ui::PromptAction::None},
+                                           {"ui.prompt.continue", ui::PromptAction::Confirm}};
+        if (!firstTime_) {
+            prompts.push_back({"ui.prompt.back", ui::PromptAction::Cancel});
+        }
+        page_.SetPrompts(std::move(prompts));
         if (firstTime_) {
             services_.Log("UI: the display gamma calibration screen opens (the first time: calibrationDone is 0)");
         }

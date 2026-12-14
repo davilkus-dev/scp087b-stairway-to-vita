@@ -550,6 +550,7 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
 
 void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount) {
     unsigned enabled = 0, rejected = 0, left = 0, notApplicable = 0;
+    bool diagnosed = false;
     for (NamedTexture &texture : textures_) {
         bool excluded = false;
         for (unsigned i = 0; i < exceptCount; ++i) {
@@ -568,6 +569,14 @@ void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except
             ++rejected;
             log.Write("RESOURCES: anisotropy refused for %s: sceGxmTextureValidate returned 0x%08x; the texture is unchanged\n",
                       texture.name.c_str(), static_cast<unsigned>(code));
+            if (!diagnosed) { // D-172: one logging-only block for the FIRST refused texture
+                diagnosed = true;
+                char block[2048];
+                DescribeTextureAnisotropy(texture.value, block, sizeof block);
+                log.Write("ANISO-DIAG: the first refused texture is %s (%ux%u, %u mips, flags 0x%04x)\n%s", texture.name.c_str(),
+                          static_cast<unsigned>(texture.value.width), static_cast<unsigned>(texture.value.height),
+                          static_cast<unsigned>(texture.value.mipCount), static_cast<unsigned>(texture.value.flags), block);
+            }
             break;
         case AnisotropyStatus::NotApplicable:
             ++notApplicable;

@@ -49,6 +49,9 @@ void DestroyTexture(Texture &texture);
 // `validateCode` is sceGxmTextureValidate's result when Rejected.
 enum class AnisotropyStatus { Enabled, NotApplicable, Rejected };
 AnisotropyStatus EnableTextureAnisotropy(Texture &texture, int &validateCode);
+// Logging only (D-172, 2026-12-14): the `ANISO-DIAG:` lines of platform::DescribeAnisotropyValidation for one texture (the first one
+// the GPU interface refused), written into `out`. Binds the texture on unit 0; changes nothing.
+void DescribeTextureAnisotropy(const Texture &texture, char *out, unsigned capacity);
 
 // Binds to texture unit 0 (GL_TEXTURE0).
 void BindTexture(const Texture &texture);

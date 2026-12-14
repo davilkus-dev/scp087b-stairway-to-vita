@@ -899,7 +899,7 @@ original: enable anisotropic filtering for 3D textures if vitaGL/the GPU support
 (D-108), and let the owner compare. Presentation only (D-126), never part of the faithful port.
 **Built 2026-12-12 (batch 2, [D-172](DECISIONS.md)):** vitaGL ignores the anisotropy parameter (accepts only 1), but the GXM texture has an on/off anisotropic mode
 (min filter ANISO_LINEAR = 2 and control word 0 bit 14, named in Sony's header, not in VitaSDK's); it is set through `platform::EnableTextureAnisotropy`, validated, for the
-3D textures with mips (not the signs) in both profiles. On or off only, inferred to be 2x (Apple's driver reports a maximum of 2x on the same SGX543 family). Waiting for the owner's Vita test.
+18 stairwell and model textures with mips (not the signs, lightmaps, glimpse sprites, fog, white) in both profiles. On or off only, inferred to be 2x (Apple's driver reports a maximum of 2x on the same SGX543 family). The first Vita run: validate refused every texture; a diagnostic block is in for the next run (D-172 item 5).
 
 **Multiplayer.** The original has a multiplayer mode in `server.bb` (UDP streams, a text
 protocol, chat, a "spook" admin menu, AFK handling, `ACT_WALK`/`ACT_DARKNESS` spooks). Not ported

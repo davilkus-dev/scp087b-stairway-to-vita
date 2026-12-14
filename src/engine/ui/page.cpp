@@ -415,6 +415,11 @@ bool Page::Update(const Context &ctx, const UiEvents &ev) {
     if ((ev.steps & kDown) != 0) {
         MoveFocus(+1);
     }
+    if (ev.confirm && onConfirm_) {
+        const auto confirm = onConfirm_; // a copy: it may pop the screen that owns this page
+        confirm();
+        return false;
+    }
     if (ev.confirm && focus_ >= 0) {
         Activate(items_[static_cast<std::size_t>(focus_)]);
         return false; // the action may have rebuilt the page or popped the screen: one action per tick
@@ -454,6 +459,10 @@ bool Page::Update(const Context &ctx, const UiEvents &ev) {
             const PromptAction action = prompts_[static_cast<std::size_t>(prompt)].action;
             if (action == PromptAction::Cancel) {
                 cancel = true;
+            } else if (action == PromptAction::Confirm && onConfirm_) {
+                const auto confirm = onConfirm_;
+                confirm();
+                acted = true;
             } else if (action == PromptAction::Confirm && focus_ >= 0) {
                 Activate(items_[static_cast<std::size_t>(focus_)]);
                 acted = true;

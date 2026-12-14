@@ -275,7 +275,7 @@ struct SceneRenderer::Impl {
     GLuint historyFramebuffer = 0;
     float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
     std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
-    bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's half-texel sampling)
+    bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's offset sampling)
     platform::Log *log = nullptr;
     int swapInterval = 1;
 
@@ -1267,25 +1267,28 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
             SetBlend(scene::kBlendAlpha);
             SetCull(true);
             UseProgram(blur.handle);
-            // D-171: the pause screen samples the history as Blitz3D's D3D7 sprite does: bilinear, half a texel up and
-            // to the left of the pixel centre (the viewport maps screen pixel i to texel coordinate i, the edge between
-            // two texels; Blitz3D adds no half-pixel correction, gxscene.cpp setViewport / setPerspProj). Each pass then
-            // averages two texels in x and in y and moves the picture half a pixel down and to the right, which makes
-            // a still picture blur and drift while the feedback runs. Everywhere else the sampling is exact (NEAREST,
-            // no offset), as proven on the Vita; the texture's v axis runs bottom-up (kSceneUvMap), so "up" is +v.
-            const bool halfTexel = snap.blurHalfTexel;
-            const float du = halfTexel ? -0.5f / static_cast<float>(kWidth) : 0.0f;
-            const float dv = halfTexel ? 0.5f / static_cast<float>(kHeight) : 0.0f;
+            // D-171: the pause screen samples the history bilinear and `blurTexelOffset` of a texel up and to the left of
+            // the pixel centre. Blitz3D's D3D7 sprite is half a texel off (the viewport maps screen pixel i to texel
+            // coordinate i, the edge between two texels; no half-pixel correction, gxscene.cpp setViewport /
+            // setPerspProj), which on the Vita smeared the whole picture far more than the PC's "a little bit" (the
+            // owner, 2026-12-14); the offset is therefore a fraction (PauseBlur::kTexelOffset). Each pass then mixes in
+            // that fraction of the neighbour texel and moves the picture that fraction of a pixel down and to the right.
+            // Everywhere else the sampling is exact (NEAREST, no offset), as proven on the Vita; the texture's v axis
+            // runs bottom-up (kSceneUvMap), so "up" is +v.
+            const float texelOffset = snap.blurTexelOffset;
+            const bool offsetSampling = texelOffset != 0.0f; // "sampled with an offset": the filter is LINEAR
+            const float du = -texelOffset / static_cast<float>(kWidth);
+            const float dv = texelOffset / static_cast<float>(kHeight);
             glUniform4f(blur.uniform[kBUvMap], kSceneUvMap[0], kSceneUvMap[1], kSceneUvMap[2] + du, kSceneUvMap[3] + dv);
             glUniform1i(blur.uniform[kBTex0], 0);
             glUniform1f(blur.uniform[kBPower], power);
             glActiveTexture(GL_TEXTURE0);
             glBindTexture(GL_TEXTURE_2D, historyTexture);
-            if (halfTexel != historyLinear) {
-                const GLint filter = halfTexel ? GL_LINEAR : GL_NEAREST;
+            if (offsetSampling != historyLinear) {
+                const GLint filter = offsetSampling ? GL_LINEAR : GL_NEAREST;
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
                 glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
-                historyLinear = halfTexel;
+                historyLinear = offsetSampling;
             }
             glBindBuffer(GL_ARRAY_BUFFER, quadBuffer);
             glVertexAttribPointer(0, 2, GL_FLOAT, GL_FALSE, 2 * sizeof(float), nullptr);

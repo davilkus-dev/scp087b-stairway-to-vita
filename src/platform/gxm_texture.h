@@ -13,8 +13,11 @@
 // family reports a maximum of 2x anisotropy in Apple's driver (Unreal Engine 4 logs of iOS devices, D-172 item 1), so ENABLED is
 // inferred to be 2x on the Vita; its own register is not publicly documented and nothing was measured on it.
 //
-// SAFETY. Only the texture descriptor in our own memory is touched, never the image data, and the result is checked with
-// sceGxmTextureValidate: a texture that the GPU interface rejects is put back exactly as it was (no fallback beyond "unchanged").
+// SAFETY. Only the texture descriptor in our own memory is touched, never the image data. The candidate (min filter 2 written
+// straight into bits 10-11, as vitaGL's own setter does, plus bit 14) is built on a COPY and judged by sceGxmTextureValidate: the
+// texture itself is changed only when that passes, so a texture that the GPU interface rejects stays exactly as it was (no fallback
+// beyond "unchanged"). On the first Vita run (2026-12-12) validate refused all 29 textures with 0x805B0003 (SCE_GXM_ERROR_INVALID_VALUE);
+// DescribeAnisotropyValidation is the logging-only block that finds out which part it objects to.
 
 namespace platform {
 
@@ -26,5 +29,12 @@ enum class AnisotropyResult {
 
 // `gxmTexture` is a SceGxmTexture* (vitaGL's, from vglGetGxmTexture) of a texture with a mip chain. Render thread, at load time.
 AnisotropyResult EnableTextureAnisotropy(void *gxmTexture, int &validateCode);
+
+// Logging only; changes nothing. Writes into `out` (NUL-terminated, at most `capacity` bytes) lines starting `ANISO-DIAG:` for ONE
+// texture: its type, format, size, mip count, data pointer and the four control words; then the result of sceGxmTextureValidate for
+// (a) the descriptor as it is, (b) min filter 2 only, (c) bit 14 only, (d) both, each on a copy, for vitaGL's descriptor with all
+// its mips, with one mip, and for a descriptor that Sony's own sceGxmTextureInitSwizzledArbitrary makes for the same data; then what
+// the SDK's sceGxmTextureSetMinFilter(2) does to a copy, and control word 0 before / after for the combination that is applied.
+void DescribeAnisotropyValidation(void *gxmTexture, char *out, unsigned capacity);
 
 } // namespace platform

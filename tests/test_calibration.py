@@ -198,6 +198,58 @@ def plan_pack(key):
     return plan.pack_of(key) if hasattr(plan, 'pack_of') else 'menu' if key in port_images.PORT_IMAGES else '?'
 
 
+# --- 3b. the layout of the one row ----------------------------------------------------------------------------------
+
+class SliderRowLayout(unittest.TestCase):
+    """Owner, 2026-12-14: on the first build the slider's label and its track overlapped (a 500 px column). Measured with the
+    REAL baked menu font (the pipeline's own converter + the independent font reader), EN and RU, against the geometry
+    constants of src/engine/ui/page.cpp: the label must end well before the track starts."""
+
+    @classmethod
+    def setUpClass(cls):
+        import font_reader
+        import test_fonts
+        from assets import fonts
+        data = test_fonts.LIBERATION.read_bytes()
+        chars = ''.join(fonts.char_set(fonts.MENU_FONT, {}))
+        blob = fonts.convert(data, 30, fonts.MENU_FONT, chars)
+        cls.font30 = font_reader.read_entry(blob['data'], (blob['width'], blob['height']))
+        page = read('src/engine/ui/page.cpp')
+        cls.padding = int(re.search(r'constexpr int kRowPadding = (\d+);', page).group(1))
+        cls.track = int(re.search(r'constexpr int kTrackWidth = (\d+)', page).group(1))
+        cls.reserve = int(re.search(r'constexpr int kValueReserve = (\d+);', page).group(1))
+        header = read('src/engine/ui/page.h')
+        cls.left = int(re.search(r'int left = (\d+), width = (\d+);', header).group(1))
+        cls.width = int(re.search(r'int left = (\d+), width = (\d+);', header).group(2))
+
+    def test_the_screen_keeps_the_pages_default_column(self):
+        screen = read('src/app/screens/calibration_screen.cpp')
+        self.assertNotIn('layout.left', screen)
+        self.assertNotIn('layout.width', screen)
+        self.assertEqual((self.left, self.width), (120, 720))
+
+    def test_label_ends_before_the_track_in_both_languages(self):
+        en = read('assets/strings/en.txt')
+        ru = read('assets/strings/ru.txt')
+        for text in (en, ru):
+            label = re.search(r'(?m)^ui\.settings\.gamma = (.+)$', text).group(1).strip()
+            end = self.left + self.padding + self.font30.string_width(label)
+            track_x = self.left + self.width - self.padding - self.reserve - 12 - self.track
+            self.assertLess(end + 24, track_x, (label, end, track_x))      # at least 24 px of air
+        # and the old 500 px column really did collide (the owner's report)
+        label = re.search(r'(?m)^ui\.settings\.gamma = (.+)$', en).group(1).strip()
+        old_end = 230 + self.padding + self.font30.string_width(label)
+        old_track = 230 + 500 - self.padding - self.reserve - 12 - self.track
+        self.assertGreater(old_end, old_track)
+
+    def test_the_row_sits_between_the_text_and_the_prompt_row(self):
+        screen = read('src/app/screens/calibration_screen.cpp')
+        slider_y = int(re.search(r'constexpr int kSliderY = (\d+);', screen).group(1))
+        text_y = 64 + 224 + 10                      # kTilesY + kTile + 10
+        self.assertGreaterEqual(slider_y, text_y + 2 * 28 + 8)   # two wrapped lines of the small font fit above it
+        self.assertLessEqual(slider_y + 38, 502 - 20)            # the row ends above the prompt row (y 502)
+
+
 # --- 4. the wiring ---------------------------------------------------------------------------------------------------
 
 class Wiring(unittest.TestCase):
@@ -235,7 +287,8 @@ class Wiring(unittest.TestCase):
         cancel = screen[screen.index('void OnCancel'):screen.index('void Draw')]
         self.assertIn('if (firstTime_) {', cancel)
         self.assertIn('return;', cancel)
-        self.assertIn('page_.UseDefaultPrompts(!firstTime_);', screen)
+        self.assertIn('if (!firstTime_) {', screen)
+        self.assertIn('prompts.push_back({"ui.prompt.back", ui::PromptAction::Cancel});', screen)
 
     def test_the_image_goes_through_post_final_and_the_menu_set(self):
         painter = read('src/engine/render/painter.cpp')
@@ -248,12 +301,35 @@ class Wiring(unittest.TestCase):
         # no shader source changed: the baked binaries stay valid
         self.assertIn('fullscreen.vert', read('src/engine/render/shader_programs.h'))
 
+    def test_the_slider_is_the_only_row_and_the_enter_button_confirms(self):
+        # owner, 2026-12-14: no Continue row; the enter button confirms and the prompt row says so
+        screen = read('src/app/screens/calibration_screen.cpp')
+        self.assertEqual(screen.count('page_.AddSlider('), 1)
+        self.assertNotIn('AddButton', screen)
+        self.assertNotIn('ui.calibration.continue', screen)
+        self.assertIn('page_.SetConfirmHandler([this]() { Confirm(); });', screen)
+        self.assertIn('{"ui.prompt.continue", ui::PromptAction::Confirm}', screen)
+        # the toolkit: the handler takes the enter button and a tap on a Confirm prompt, before the focused item
+        page = read('src/engine/ui/page.cpp')
+        update = page[page.index('bool Page::Update'):page.index('// --- one frame')]
+        self.assertIn('if (ev.confirm && onConfirm_) {', update)
+        self.assertLess(update.index('if (ev.confirm && onConfirm_) {'), update.index('if (ev.confirm && focus_ >= 0) {'))
+        self.assertIn('action == PromptAction::Confirm && onConfirm_', update)
+        en = read('assets/strings/en.txt')
+        self.assertIn('ui.prompt.continue = {enter} Continue', en)
+        self.assertNotIn('ui.calibration.continue', en + read('assets/strings/ru.txt'))
+
+    def test_the_menu_music_waits_for_the_calibration_screen(self):
+        flow = read('src/app/app_flow.cpp')
+        self.assertIn('core::Save().Settings().calibrationDone == 0 && std::strcmp(stack.TopId(), kCalibrationScreen) == 0', flow)
+        self.assertIn('!playRequested && !FirstLaunchCalibrationUp()) {', flow)
+
     def test_strings_exist_in_both_languages(self):
         import check_strings
         en = check_strings.parse((ROOT / 'assets/strings/en.txt').read_bytes())
         ru = check_strings.parse((ROOT / 'assets/strings/ru.txt').read_bytes())
-        for key in ('ui.calibration.title', 'ui.calibration.text', 'ui.calibration.continue', 'ui.settings.calibrate',
-                    'ui.settings.calibrate.hint'):
+        for key in ('ui.calibration.title', 'ui.calibration.text', 'ui.prompt.adjust', 'ui.prompt.continue',
+                    'ui.settings.calibrate', 'ui.settings.calibrate.hint'):
             self.assertIn(key, en, key)
             self.assertIn(key, ru, key)
         self.assertEqual(en['ui.calibration.text'], 'Adjust the slider until the left image is barely visible.')

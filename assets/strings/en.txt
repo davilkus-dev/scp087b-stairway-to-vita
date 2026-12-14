@@ -26,6 +26,8 @@ pause.sensitivity = Sensitivity:
 ui.prompt.select = {enter} Select
 ui.prompt.back = {back} Back
 ui.prompt.navigate = {dpad} Navigate
+ui.prompt.adjust = {dpad} Adjust
+ui.prompt.continue = {enter} Continue
 # Words that the widgets use.
 ui.yes = Yes
 ui.no = No
@@ -65,7 +67,6 @@ ui.settings.calibrate.hint = Three test pictures help you set the gamma.
 # Post-port batch 2 (D-170): the display-gamma calibration screen (first launch, and from Settings).
 ui.calibration.title = Display gamma
 ui.calibration.text = Adjust the slider until the left image is barely visible.
-ui.calibration.continue = Continue
 ui.settings.mode = Mode
 ui.settings.mode.performance = Performance
 ui.settings.mode.battery = Battery saver

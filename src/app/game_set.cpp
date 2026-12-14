@@ -160,11 +160,26 @@ bool GameSet::Load(bool russian) {
         log.Flush();
         return false;
     }
-    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering for the world and model textures, in both D-108 profiles (see the entry for
-    // the reasoning); NOT for the floor signs' shared texture (the owner's rule), whose sampling is its own (D-138).
+    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering for the textures of the stairwell's geometry and the models, in both D-108
+    // profiles (see the entry for the reasoning). Left alone, by entry name (owner / maintainer, 2026-12-14): the floor signs' shared
+    // texture (the owner's rule, its sampling is D-138's), the vignette sprite and the flat white texture (nothing to sharpen), the five
+    // lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing billboards: never a grazing footprint).
     {
-        static const char *const kNoAnisotropy[] = {"gfx/sign.jpg.t9"};
-        deps_.resources->EnableAnisotropy(log, kNoAnisotropy, 1);
+        static const char *const kNoAnisotropy[] = {
+            "gfx/sign.jpg.t9",
+            "gfx/fog.jpg.t9",
+            "gfx/white.jpg.t9",
+            "gfx/endingscene_lightmap0.jpg.t57",
+            "gfx/endingscene_lightmap1.jpg.t57",
+            "gfx/endingscene_lightmap2.jpg.t57",
+            "gfx/endingscene_lightmap3.jpg.t57",
+            "gfx/endingscene_lightmap4.jpg.t57",
+            "gfx/npc/glimpse1.png.t11",
+            "gfx/npc/glimpse2.png.t11",
+            "gfx/npc/glimpse3.png.t11",
+            "gfx/npc/glimpse4.png.t11",
+        };
+        deps_.resources->EnableAnisotropy(log, kNoAnisotropy, sizeof kNoAnisotropy / sizeof kNoAnisotropy[0]);
     }
     if (deps_.audio != nullptr) {
         const assets::LoaderStats &read = deps_.resources->LoaderStats();

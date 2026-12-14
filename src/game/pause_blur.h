@@ -1,7 +1,7 @@
 #pragma once
 // The blur of the pause screen (post-port, owner request 2026-12-12, D-171). PRESENTATION ONLY (D-126): nothing here
 // touches a game variable, a random number or the order of a tick. The two things it decides are what the renderer
-// is told (`UpdateBlur` power, and whether to sample the history the way Blitz3D does), never what the game does.
+// is told (`UpdateBlur` power, and how to sample the history), never what the game does.
 //
 // What the original does (game.bb:887-934, 1285-1302, dreamfilter.bb): every pass of the pause loop calls
 // `UpdateBlur(0.97)` and sets `BlurTimer = 250`; after the resume the blur block passes `0.7 + BlurTimer/1000` for 250
@@ -10,7 +10,9 @@
 //     1:1 sampling, as the port does in play, that is a fixed point (a still picture blended with itself): nothing
 //     builds up. The PC build-up comes from Blitz3D sampling the history with bilinear filtering half a texel off
 //     (D3D7 has no half-pixel correction, `camera.cpp` / `gxscene.cpp`), so every pass blurs and shifts the picture a
-//     little (D-171 item 2). The port reproduces that for the pause only: `Scene::SetBlurHalfTexel(true)`.
+//     little (D-171 item 2). A full half texel was far too strong on the Vita (owner, 2026-12-14: the whole picture
+//     smeared to the right, "much more than a little bit"), so the port samples a FRACTION of that, in the pause only:
+//     `Scene::SetBlurTexelOffset(kTexelOffset)`.
 //   - The owner's wishes: the build-up must not go on for ever (cap: `kBuildUpPasses` passes, then the picture is
 //     held) and the resume must recover almost at once (`kRecoveryTicks`, instead of the 250-tick tail).
 //
@@ -25,6 +27,11 @@ class PauseBlur {
   public:
     static constexpr int kBuildUpPasses = 100;       // 2.0 s of pause passes (50 per second); then the picture is held
     static constexpr int kRecoveryTicks = 9;         // 0.15 s at 60 ticks per second
+    // The sub-texel offset of the pause's history sampling, in texels (1/8): after the 100 passes of the cap a sharp edge is
+    // about 8 px wide (10-90 %) and has moved about 2 px down and to the right (tests/test_pause_blur.py, 1-D model with the
+    // GPU's 8-bit blend). The first build used 1/2 (33 px wide, 11 px moved): a smear. Between 1/16 (4 px, 1 px) and 3/16
+    // (12 px, 4 px) is the owner's to tune.
+    static constexpr float kTexelOffset = 0.125f;
     static constexpr float kPausePower = 0.97f;      // game.bb:891
     static constexpr float kRestPower = 0.4f;        // game.bb:1300: the blur of normal play
     static constexpr float kPauseBlurTimer = 250.0f; // game.bb:892
