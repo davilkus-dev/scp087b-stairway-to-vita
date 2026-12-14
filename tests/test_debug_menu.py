@@ -66,19 +66,19 @@ class TestTheTwoCombinations(unittest.TestCase):
         self.assertIn('Select + Start', COMBO)
         self.assertIn('Select + Square', COMBO)
 
-    def test_the_anisotropy_pair_clashes_with_nothing(self):
-        # D-172 item 6 (owner request 2026-12-14): Select + Square, a tool shortcut read only while debug mode is on
-        aniso, enable, disable = combo('kAnisoCombo'), combo('kEnableCombo'), combo('kDisableCombo')
-        self.assertEqual(aniso, {'Select', 'Square'})
+    def test_the_lod_bias_pair_clashes_with_nothing(self):
+        # D-173 item 4 (owner request 2026-12-14): Select + Square, a tool shortcut read only while debug mode is on
+        lodpair, enable, disable = combo('kLodBiasCombo'), combo('kEnableCombo'), combo('kDisableCombo')
+        self.assertEqual(lodpair, {'Select', 'Square'})
         # not a subset of either of the two, and neither is a subset of it
-        self.assertFalse(aniso <= enable or aniso <= disable)
-        self.assertFalse(enable <= aniso or disable <= aniso)
+        self.assertFalse(lodpair <= enable or lodpair <= disable)
+        self.assertFalse(enable <= lodpair or disable <= lodpair)
         # the game's and the menus' own buttons (D-105): none of them is in the pair
         for name in ('L', 'R', 'Cross', 'Circle', 'Start', 'Up', 'Down', 'Left', 'Right', 'Triangle'):
-            self.assertNotIn(name, aniso)
+            self.assertNotIn(name, lodpair)
         # the overlays that the owner named or that were found
         for known in ({'Select', 'L'}, {'L', 'R'}, {'Select', 'R'}, {'Start', 'Square'}):
-            self.assertFalse(known <= aniso, f'the anisotropy pair contains {known}')
+            self.assertFalse(known <= lodpair, f'the LOD bias pair contains {known}')
         # nothing outside the debug code reads Select or Square: the game never sees them
         for path in (SRC / 'game').rglob('*'):
             if path.suffix in ('.cpp', '.h'):
@@ -157,7 +157,7 @@ int main() {
         if (w.Update(h, true) == ComboEvent::Enable) ++enables;
         std::printf("REPEAT enables=%d\n", enables);
     }
-    // 5b. Anisotropy (D-172 item 6): Select + Square, once per press, only while debug mode is on, in either order, not for a part of it
+    // 5b. LOD bias (D-173 item 4): Select + Square, once per press, only while debug mode is on, in either order, not for a part of it
     {
         int events = 0, whileOff = 0, parts = 0, enableLeak = 0;
         for (int order = 0; order < 2; ++order) {
@@ -166,16 +166,16 @@ int main() {
             std::uint32_t h = a;
             if (w.Update(h, true) != ComboEvent::None) ++parts;
             h |= b;
-            if (w.Update(h, true) == ComboEvent::Anisotropy) ++events;
+            if (w.Update(h, true) == ComboEvent::LodBias) ++events;
             for (int t = 0; t < 20; ++t) if (w.Update(h, true) != ComboEvent::None) ++events;      // holding on: no repeat
             h &= ~b; w.Update(h, true);
-            h |= b; if (w.Update(h, true) == ComboEvent::Anisotropy) ++events;                    // released and pressed again: one more
+            h |= b; if (w.Update(h, true) == ComboEvent::LodBias) ++events;                    // released and pressed again: one more
         }
-        { ComboWatcher w; std::uint32_t h = kButtonSelect | kButtonSquare; if (w.Update(h, false) == ComboEvent::Anisotropy) ++whileOff; }
+        { ComboWatcher w; std::uint32_t h = kButtonSelect | kButtonSquare; if (w.Update(h, false) == ComboEvent::LodBias) ++whileOff; }
         // Select + Start is still the "off" event, the enable hold still the enable event, even with Select / Square down as well
         { ComboWatcher w; if (w.Update(kButtonSelect | kButtonStart, true) != ComboEvent::Disable) ++enableLeak; }
         { ComboWatcher w; if (w.Update(kEnableCombo | kButtonSelect, true) != ComboEvent::Enable) ++enableLeak; }
-        std::printf("ANISO events=%d parts=%d whileOff=%d leaks=%d\n", events, parts, whileOff, enableLeak);
+        std::printf("LODBIAS events=%d parts=%d whileOff=%d leaks=%d\n", events, parts, whileOff, enableLeak);
     }
     // 6. HeldMask adds the shoulders
     { TestInput in; in.lHeld = true; in.held = kButtonDown; in.rHeld = false;
@@ -225,9 +225,9 @@ class TestTheWatcher(unittest.TestCase):
     def test_the_shoulders_join_the_mask(self):
         self.assertIn('MASK 1', self.out)
 
-    def test_the_anisotropy_pair_fires_once_per_press_and_only_with_debug_mode_on(self):
+    def test_the_lod_bias_pair_fires_once_per_press_and_only_with_debug_mode_on(self):
         # two orders x (the press, then the press again after a release) = 4 events; a part never fires; debug off: never
-        self.assertIn('ANISO events=4 parts=0 whileOff=0 leaks=0', self.out)
+        self.assertIn('LODBIAS events=4 parts=0 whileOff=0 leaks=0', self.out)
 
 
 class TestTheChordsAreGone(unittest.TestCase):

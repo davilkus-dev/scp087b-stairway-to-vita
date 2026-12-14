@@ -288,11 +288,11 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
             return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
         }
-        const unsigned anisotropyFilter = slot.value.anisotropyFilter;
+        const bool lodBiased = slot.value.lodBiased;
         DestroyTexture(slot.value);
         slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
-        if (anisotropyFilter != 0) { // D-172: vitaGL set the new descriptor's filters at the upload, the value in force is applied again
-            EnableTextureAnisotropy(slot.value, anisotropyFilter);
+        if (lodBiased) {    // D-173: the new GL texture starts at bias 0; the value in force is set again
+            EnableTextureLodBias(slot.value, lodBiasSteps_);
         }
         doneBytes += e->dataSize;
         if (hook != nullptr) {
@@ -552,7 +552,7 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
     return drainedBefore && loader.Drained() ? LoadStatus::Done : LoadStatus::Working;
 }
 
-void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount) {
+void ResourceSet::EnableLodBias(platform::Log &log, const char *const *except, unsigned exceptCount) {
     unsigned applied = 0, left = 0, notApplicable = 0;
     for (NamedTexture &texture : textures_) {
         const bool candidate = !texture.value.Is2dImage() && texture.value.mipCount > 1;
@@ -562,25 +562,25 @@ void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except
         }
         if (excluded && candidate) {
             ++left;
-        } else if (EnableTextureAnisotropy(texture.value, anisotropyMode_) == AnisotropyStatus::Applied) {
+        } else if (EnableTextureLodBias(texture.value, lodBiasSteps_) == LodBiasStatus::Applied) {
             ++applied;
         } else {
             ++notApplicable;
         }
     }
-    log.Write("RESOURCES: anisotropic filtering (D-172, galaxy-vita method): min filter %u on %u textures, %u left alone by name, %u not "
-              "applicable (2D images, single-level and non-trilinear textures)\n",
-              anisotropyMode_, applied, left, notApplicable);
+    log.Write("RESOURCES: texture LOD bias (D-173): %d/%d mip level (%.3f) on %u textures, %u left alone by name, %u not applicable (2D images "
+              "and single-level textures)\n",
+              lodBiasSteps_, kLodBiasStepsPerLevel, static_cast<double>(lodBiasSteps_) / kLodBiasStepsPerLevel, applied, left, notApplicable);
 }
 
-unsigned ResourceSet::SetAnisotropyMode(unsigned minFilter) {
+unsigned ResourceSet::SetLodBias(int steps) {
     unsigned changed = 0;
     for (NamedTexture &texture : textures_) {
-        if (texture.value.anisotropyFilter != 0 && EnableTextureAnisotropy(texture.value, minFilter) == AnisotropyStatus::Applied) {
+        if (texture.value.lodBiased && EnableTextureLodBias(texture.value, steps) == LodBiasStatus::Applied) {
             ++changed;
         }
     }
-    anisotropyMode_ = minFilter;
+    lodBiasSteps_ = steps;
     return changed;
 }
 

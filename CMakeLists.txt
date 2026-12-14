@@ -201,7 +201,6 @@ set(GAME_SOURCES
   src/platform/clock_profile.cpp
   src/platform/data_folder.cpp
   src/platform/file_reader.cpp
-  src/platform/gxm_texture.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
   src/platform/message_dialog.cpp

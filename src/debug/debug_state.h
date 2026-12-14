@@ -37,12 +37,13 @@ struct DebugState {
 enum class TestView : std::uint8_t { Free, SignView, Walk, Animation, Page2D, SoundPage };
 constexpr int kTestViewCount = 6;
 
-// The debug anisotropy toggle (post-port batch 2, D-172, owner request 2026-12-14): the min filter of the textures that carry the
-// anisotropic mode is none (vitaGL's normal trilinear value), 2 or 3. The release value is the last (platform::kAnisotropicMinFilter);
-// the toggle is not saved and every launch starts at it.
-constexpr int kAnisotropyModeCount = 3;
-constexpr const char *kAnisotropyModeName[kAnisotropyModeCount] = {"none", "2", "3"};
-constexpr int kAnisotropyDefaultMode = 2;
+// The debug texture LOD bias toggle (post-port batch 2, D-173 item 4, owner request 2026-12-14): the bias of the textures that carry it cycles
+// through these states, in steps of 1/8 mip level (render::kLodBiasStepsPerLevel); the release value is the third (render::kReleaseLodBiasSteps).
+// The toggle is not saved and every launch starts at the release value.
+constexpr int kLodBiasModeCount = 4;
+constexpr int kLodBiasModeSteps[kLodBiasModeCount] = {0, -2, -4, -6};
+constexpr const char *kLodBiasModeName[kLodBiasModeCount] = {"0", "-0.25", "-0.5", "-0.75"};
+constexpr int kLodBiasDefaultMode = 2;
 
 class Tools {
   public:
@@ -104,9 +105,9 @@ class Tools {
     virtual void SetPicturesRussian(bool russian) = 0;
     virtual void SkipSequence() = 0; // skip the intro, the white-out or the credits that runs
 
-    // --- anisotropy (D-172): the debug toggle of the treated textures' min filter; 0 none, 1 = 2, 2 = 3 (kAnisotropyModeName)
-    virtual int AnisotropyMode() const = 0;
-    virtual void SetAnisotropyMode(int mode) = 0; // re-applies it to every treated texture (render thread job), logs one line, shows a note
+    // --- texture LOD bias (D-173): the debug toggle of the treated textures' bias; the mode is an index into kLodBiasModeSteps / kLodBiasModeName
+    virtual int LodBiasMode() const = 0;
+    virtual void SetLodBiasMode(int mode) = 0; // sets it on every treated texture (render thread job), logs one line, shows a note
 };
 
 // What the app flow hands to the screens of the debug menu.

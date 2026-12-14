@@ -160,14 +160,14 @@ bool GameSet::Load(bool russian) {
         log.Flush();
         return false;
     }
-    // Post-port batch 2 (D-172, TODO C6, the galaxy-vita method): the anisotropic min filter value in the GXM descriptor of the 3D textures that
-    // have a mip chain (the stairwell's geometry, the floor signs and the models), in both D-108 profiles. The floor signs' texture is INCLUDED
-    // (owner, 2026-12-14): batch 1 samples it with its mip chain (D-162). Left alone, by entry name: the vignette sprite and the flat white
+    // Post-port batch 2 (D-173, TODO C6; D-172: GXM has no anisotropic filtering): a small negative texture LOD bias on the 3D textures that have
+    // a mip chain (the stairwell's geometry, the floor signs and the models), in both D-108 profiles. The floor signs' texture is included
+    // (it has a mip chain since batch 1, D-162; the owner's look decides). Left alone, by entry name: the vignette sprite and the flat white
     // texture (nothing to sharpen), the five lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing
-    // billboards: never a grazing footprint). The glyph atlas of the signs (the Pretext font, a font entry, not a texture entry) is not
-    // touched either: its chain is bleed-free only to level 3 and a wider footprint could pull in the neighbouring glyphs.
+    // billboards: never a grazing footprint). The glyph atlas of the signs (the Pretext font, a font entry, not a texture entry) is not touched
+    // either: its chain is bleed-free only to level 3 and a finer level could pull in the neighbouring glyphs.
     {
-        static const char *const kNoAnisotropy[] = {
+        static const char *const kNoLodBias[] = {
             "gfx/fog.jpg.t9",
             "gfx/white.jpg.t9",
             "gfx/endingscene_lightmap0.jpg.t57",
@@ -180,7 +180,7 @@ bool GameSet::Load(bool russian) {
             "gfx/npc/glimpse3.png.t11",
             "gfx/npc/glimpse4.png.t11",
         };
-        deps_.resources->EnableAnisotropy(log, kNoAnisotropy, sizeof kNoAnisotropy / sizeof kNoAnisotropy[0]);
+        deps_.resources->EnableLodBias(log, kNoLodBias, sizeof kNoLodBias / sizeof kNoLodBias[0]);
     }
     if (deps_.audio != nullptr) {
         const assets::LoaderStats &read = deps_.resources->LoaderStats();

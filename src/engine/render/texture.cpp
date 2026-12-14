@@ -2,7 +2,6 @@
 
 #include "engine/render/gpu_sizes.h"
 #include "engine/render/spill_check.h"
-#include "platform/gxm_texture.h"
 
 namespace render {
 namespace {
@@ -73,22 +72,17 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
     return true;
 }
 
-AnisotropyStatus EnableTextureAnisotropy(Texture &texture, unsigned value) {
+LodBiasStatus EnableTextureLodBias(Texture &texture, int steps) {
     if (!texture.Valid() || texture.Is2dImage() || texture.mipCount < 2) {
-        return AnisotropyStatus::NotApplicable;
+        return LodBiasStatus::NotApplicable;
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture.id);
-    // vitaGL's own GXM texture of the bound texture: the one its draws use (the same struct is handed to sceGxmSetFragmentTexture)
-    if (platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D), value) != platform::AnisotropyResult::Applied) {
-        return AnisotropyStatus::NotApplicable;
-    }
-    texture.anisotropyFilter = static_cast<std::uint8_t>(value);
-    return AnisotropyStatus::Applied;
-}
-
-void ReapplyBoundTextureAnisotropy(unsigned value) {
-    platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D), value);
+    // vitaGL: tex->lod_bias = steps + 31 (GL_MAX_TEXTURE_LOD_BIAS), written into the descriptor now and at every later upload / filter change.
+    // glTexParameteri takes the integer as it is; glTexParameterf would only cast its float to an integer.
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, steps);
+    texture.lodBiased = true;
+    return LodBiasStatus::Applied;
 }
 
 void DestroyTexture(Texture &texture) {

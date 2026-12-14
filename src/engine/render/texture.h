@@ -29,7 +29,7 @@ struct Texture {
     assets::TextureFormat format = assets::TextureFormat::Dxt1;
     std::uint32_t diskBytes = 0; // stored entry bytes
     std::uint32_t gpuBytes = 0;  // estimated payload (gpu_sizes.h)
-    std::uint8_t anisotropyFilter = 0; // D-172: 0 = not treated; else the min filter value that EnableTextureAnisotropy wrote (1 = none, 2, 3)
+    bool lodBiased = false;      // D-173: EnableTextureLodBias treated it (the value in force is the resource set's)
 
     bool Valid() const { return id != 0; }
     bool Is2dImage() const { return (flags & assets::kTexFlagImage2d) != 0; }
@@ -44,15 +44,17 @@ void DestroyTexture(Texture &texture);
 // Binds to texture unit 0 (GL_TEXTURE0).
 void BindTexture(const Texture &texture);
 
-// Anisotropic filtering of one 3D texture that has a mip chain, the galaxy-vita method (post-port batch 2, D-172): the min filter field
-// of vitaGL's own GXM descriptor of the texture gets `value` (platform::kAnisotropicMinFilter in the release; the debug toggle also uses
-// platform::kPlainMinFilter and 2; platform/gxm_texture.h; no bit 14, no validate). NotApplicable: a 2D image, a single level, or a
-// texture that is not trilinear; nothing changes. Binds the texture on unit 0 and records `value` in texture.anisotropyFilter.
-// vitaGL rewrites the min filter whenever the same texture is uploaded or its filter is set again, so this is called after the upload
-// and again after such a rewrite (ResourceSet::SwitchLanguage; ReapplyBoundTextureAnisotropy below). Render thread.
-enum class AnisotropyStatus { Applied, NotApplicable };
-AnisotropyStatus EnableTextureAnisotropy(Texture &texture, unsigned value);
-// The same for the texture that is bound to unit 0 right now (no record): used right after a glTexParameteri of its min filter.
-void ReapplyBoundTextureAnisotropy(unsigned value);
+// A small NEGATIVE texture LOD bias on the 3D textures that have a mip chain (post-port batch 2, D-173; owner request 2026-12-14): GXM
+// cannot sample anisotropically (D-172), so floors and walls at grazing angles are sharpened by choosing a finer mip level. vitaGL's
+// `glTexParameteri(GL_TEXTURE_LOD_BIAS, n)` stores the integer n (plus 31) in the texture's own state AND in the descriptor's 6-bit lod_bias
+// field, and writes it again from that state on every upload and filter change, so the value sticks without any re-apply. The unit is
+// the FIELD's: one step is 1/8 of a mip level (Vita3K reads the field as (lod_bias - 31) / 8; the pinned vitaGL adds no scale), the
+// range -31..+32 steps. `kLodBiasStepsPerLevel` names that. NotApplicable: a 2D image or a single level; nothing changes. Binds the
+// texture on unit 0 and records `lodBiased`. Render thread.
+constexpr int kLodBiasStepsPerLevel = 8;
+// The release value: -4 steps = -0.5 mip level (D-173 item 3). One constant; the debug toggle (Select + Square) shows 0, -2, -4, -6.
+constexpr int kReleaseLodBiasSteps = -4;
+enum class LodBiasStatus { Applied, NotApplicable };
+LodBiasStatus EnableTextureLodBias(Texture &texture, int steps);
 
 } // namespace render

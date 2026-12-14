@@ -216,7 +216,7 @@ struct Accumulator {
 
 struct RenderTest::Impl : public Tools {
     platform::Log *log = nullptr;
-    render::ResourceSet *resources = nullptr; // non-const since D-172: the debug anisotropy toggle changes the treated textures (render thread)
+    render::ResourceSet *resources = nullptr; // non-const since D-173: the debug LOD bias toggle changes the treated textures (render thread)
     std::unique_ptr<scene::Scene> scene;
     scene::SnapshotExchange exchange;
     scene::TripleBuffer<HudState> hud;
@@ -251,10 +251,10 @@ struct RenderTest::Impl : public Tools {
     //   animBuilt   the animation view's models
     //   soundBuilt  the sound page's listener and emitters (first sound page)
     //   pageBuilt   the 2D test page's fonts, pictures and string tables (first 2D page)
-    enum Job : int { kJobNone = 0, kJobScene, kJobWalk, kJobAnim, kJobSound, kJobPage, kJobFree, kJobAniso };
+    enum Job : int { kJobNone = 0, kJobScene, kJobWalk, kJobAnim, kJobSound, kJobPage, kJobFree, kJobLodBias };
     std::atomic<int> jobRequest{kJobNone};
-    std::atomic<unsigned> anisoRequestFilter{platform::kAnisotropicMinFilter}; // the min filter value kJobAniso writes (1, 2, 3)
-    std::atomic<unsigned> anisoJobCount{0};                                    // how many textures it changed
+    std::atomic<int> lodRequestSteps{render::kReleaseLodBiasSteps}; // the LOD bias (1/8 mip level) kJobLodBias sets
+    std::atomic<unsigned> lodJobCount{0};                           // how many textures it changed
     std::atomic<bool> jobDone{true};
     std::atomic<bool> jobOk{true};
     bool sceneBuilt = false, walkBuilt = false, animBuilt = false, soundBuilt = false, pageBuilt = false;
@@ -439,13 +439,13 @@ struct RenderTest::Impl : public Tools {
     bool RunLive() const override { return gameRun != nullptr && gameRun->Ready() && !gameRun->Idle() && runMode; }
     bool TestMode() const override { return !runMode; }
     void DisableDebug() override;
-    // D-172 (the debug anisotropy toggle): mode index 0 / 1 / 2 = min filter 1 (none) / 2 / 3 (kAnisotropyModeName). `anisoIndex` is the
-    // simulation thread's copy of what the render thread applied; the note is shown for about two seconds (FillDebugHud).
-    std::atomic<int> anisoIndex{kAnisotropyDefaultMode};
+    // D-173 (the debug LOD bias toggle): mode index 0..3 = bias 0, -0.25, -0.5, -0.75 mip level (kLodBiasModeSteps / kLodBiasModeName).
+    // `lodIndex` is the simulation thread's copy of what the render thread applied; the note is shown for about two seconds (FillDebugHud).
+    std::atomic<int> lodIndex{kLodBiasDefaultMode};
     char noteText[sizeof(DebugHud::note)] = {};
     std::uint64_t noteUntilUs = 0;
-    int AnisotropyMode() const override { return anisoIndex.load(std::memory_order_acquire); }
-    void SetAnisotropyMode(int mode) override;
+    int LodBiasMode() const override { return lodIndex.load(std::memory_order_acquire); }
+    void SetLodBiasMode(int mode) override;
     void FreezeRun(bool frozen) override {
         if (runMode && gameRun != nullptr && gameRun->Ready()) {
             gameRun->SetSuspended(frozen);
@@ -826,9 +826,9 @@ void RenderTest::Impl::RunPendingJob(int job) {
         FreeTestWorld("debug mode off");
         ok = true;
         break;
-    case kJobAniso: // D-172: the debug toggle, on the render thread (it binds textures and writes their GXM descriptors)
-        anisoJobCount.store(resources != nullptr ? resources->SetAnisotropyMode(anisoRequestFilter.load(std::memory_order_acquire)) : 0u,
-                            std::memory_order_release);
+    case kJobLodBias: // D-173: the debug toggle, on the render thread (it binds textures and calls vitaGL)
+        lodJobCount.store(resources != nullptr ? resources->SetLodBias(lodRequestSteps.load(std::memory_order_acquire)) : 0u,
+                          std::memory_order_release);
         ok = resources != nullptr;
         break;
     default:
@@ -1983,25 +1983,24 @@ void RenderTest::DebugDisable() {
     impl_->DisableDebug();
 }
 
-// D-172 (owner request 2026-12-14): the debug toggle of the anisotropy mode. Simulation thread, debug mode on; the render thread writes the
-// descriptors (RunJob), then one boot.log line and a note of about two seconds say what happened. The mode is not saved.
-void RenderTest::Impl::SetAnisotropyMode(int mode) {
-    static_assert(kAnisotropyModeCount == 3, "the mode index plus one is the min filter value: none = 1 (vitaGL's trilinear), 2, 3");
-    static_assert(platform::kPlainMinFilter == 1, "mode 0 (none) writes vitaGL's normal value");
-    static_assert(platform::kAnisotropicMinFilter == static_cast<unsigned>(kAnisotropyDefaultMode) + 1, "the default mode is the release value");
+// D-173 (owner request 2026-12-14): the debug toggle of the texture LOD bias. Simulation thread, debug mode on; the render thread sets the bias
+// (RunJob), then one boot.log line and a note of about two seconds say what happened. The mode is not saved.
+void RenderTest::Impl::SetLodBiasMode(int mode) {
+    static_assert(kLodBiasModeSteps[kLodBiasDefaultMode] == render::kReleaseLodBiasSteps, "the default mode is the release value");
+    static_assert(kLodBiasModeSteps[0] == 0, "mode 0 is no bias: vitaGL's default");
     if (resources == nullptr) {
         return;
     }
-    mode = mode < 0 ? 0 : (mode >= kAnisotropyModeCount ? kAnisotropyModeCount - 1 : mode);
-    anisoRequestFilter.store(static_cast<unsigned>(mode) + 1u, std::memory_order_release);
-    if (!RunJob(kJobAniso)) {
-        logQueue.Push("DEBUG: anisotropy mode -> %s FAILED (the render thread did not answer)", kAnisotropyModeName[mode]);
+    mode = mode < 0 ? 0 : (mode >= kLodBiasModeCount ? kLodBiasModeCount - 1 : mode);
+    lodRequestSteps.store(kLodBiasModeSteps[mode], std::memory_order_release);
+    if (!RunJob(kJobLodBias)) {
+        logQueue.Push("DEBUG: LOD bias -> %s FAILED (the render thread did not answer)", kLodBiasModeName[mode]);
         return;
     }
-    const unsigned count = anisoJobCount.load(std::memory_order_acquire);
-    anisoIndex.store(mode, std::memory_order_release);
-    logQueue.Push("DEBUG: anisotropy mode -> %s (%u textures)", kAnisotropyModeName[mode], count);
-    std::snprintf(noteText, sizeof noteText, "ANISOTROPY %s", kAnisotropyModeName[mode]);
+    const unsigned count = lodJobCount.load(std::memory_order_acquire);
+    lodIndex.store(mode, std::memory_order_release);
+    logQueue.Push("DEBUG: LOD bias -> %s (%u textures)", kLodBiasModeName[mode], count);
+    std::snprintf(noteText, sizeof noteText, "LOD BIAS %s", kLodBiasModeName[mode]);
     noteUntilUs = platform::MonotonicMicros() + 2000000u;
 }
 
@@ -2019,8 +2018,8 @@ void RenderTest::Impl::DisableDebug() {
     dbg.enabled = false;
     dbg.menuOpen = false;
     logQueue.Push("DEBUG: debug mode off");
-    if (anisoIndex.load(std::memory_order_acquire) != kAnisotropyDefaultMode) {
-        SetAnisotropyMode(kAnisotropyDefaultMode); // D-172: whatever debug mode changed is back to normal (item 2 of D-153)
+    if (lodIndex.load(std::memory_order_acquire) != kLodBiasDefaultMode) {
+        SetLodBiasMode(kLodBiasDefaultMode); // D-173: whatever debug mode changed is back to normal (item 2 of D-153)
         noteText[0] = '\0';
     }
     FreeDebugScenes(); // M7 7.1 (D-153 item 11): the debug scenes built since debug mode went on are freed

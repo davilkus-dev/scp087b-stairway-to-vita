@@ -331,15 +331,15 @@ struct AppFlow::Impl : public Services {
                 ++formed;
             }
             const bool cancel = event == debug::ComboEvent::Enable || formed >= 2;
-            // Select + Square (the anisotropy toggle, D-172) is not a plain Square either: the press that completes it, or that waits
+            // Select + Square (the LOD bias toggle, D-173) is not a plain Square either: the press that completes it, or that waits
             // for it, never reaches the view that is up.
             // The sound page of the test scene also reads a lone Select, so a Select press waits like the others and is dropped when it
             // turns out to be half of Select + Square (or of Select + Start).
-            const bool anisoPress = event == debug::ComboEvent::Anisotropy;
+            const bool lodPress = event == debug::ComboEvent::LodBias;
             const bool disablePress = event == debug::ComboEvent::Disable;
             for (DeferredPress &d : deferred) {
-                const bool comboCancels = d.bit == debug::kButtonSelect ? (anisoPress || disablePress)
-                                                                        : (cancel || (anisoPress && d.bit == debug::kButtonSquare));
+                const bool comboCancels = d.bit == debug::kButtonSelect ? (lodPress || disablePress)
+                                                                        : (cancel || (lodPress && d.bit == debug::kButtonSquare));
                 if (comboCancels) {
                     d.ticks = 0;
                     in.pressed &= ~d.bit;
@@ -357,10 +357,10 @@ struct AppFlow::Impl : public Services {
             Logf("DEBUG: debug mode off (%s held)", debug::kDisableComboText);
             return false;
         }
-        if (event == debug::ComboEvent::Anisotropy && canOpen) {
-            // D-172 (owner request 2026-12-14): the debug anisotropy toggle cycles none -> 2 -> 3 -> none; the render thread re-applies
-            // the min filter to the treated textures, one boot.log line and a two-second note say what it is now
-            api.tools.SetAnisotropyMode((api.tools.AnisotropyMode() + 1) % debug::kAnisotropyModeCount);
+        if (event == debug::ComboEvent::LodBias && canOpen) {
+            // D-173 (owner request 2026-12-14): the debug LOD bias toggle cycles 0 -> -0.25 -> -0.5 -> -0.75 -> 0; the render thread sets the
+            // bias of the treated textures, one boot.log line and a two-second note say what it is now
+            api.tools.SetLodBiasMode((api.tools.LodBiasMode() + 1) % debug::kLodBiasModeCount);
         }
         if (event == debug::ComboEvent::Enable && canOpen && !dbg.menuOpen) {
             if (!dbg.enabled) {

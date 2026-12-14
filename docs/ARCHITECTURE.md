@@ -213,17 +213,15 @@ loads in between).
   entry), uploads, sorts by name and checks that every mesh texture link names a loaded texture. `FindTexture /
   FindMesh / FindFont(name)` look up by pack path. Any failure stops loading with one `RESOURCES: FAIL <pack>
   <entry>: <reason>` line and frees everything (D-015, no placeholder). `Unload` deletes every GL object.
-- **Anisotropic filtering (post-port batch 2, D-172, the galaxy-vita method).** vitaGL ignores `GL_TEXTURE_MAX_ANISOTROPY_EXT` (accepts only 1) and the
-  system API has no way in (`sceGxmTextureValidate` rejects min filter 2 and bit 14; the `sceGxmTextureSetAnisoMode` export is not in firmware 3.65).
-  What a console accepts (the Super Mario Galaxy Vita port, per the maintainer): the min filter value 3 in a TRILINEAR texture's descriptor.
-  `platform::ApplyAnisotropicMinFilter` (`src/platform/gxm_texture.*`, the only `<psp2/gxm.h>` for it) writes `kAnisotropicMinFilter` = 3 into the
-  min filter field (control word 0, bits 10-11) of vitaGL's own GXM descriptor of a texture with a mip chain, the mip filter on and min filter
-  LINEAR; `render::EnableTextureAnisotropy` binds the texture and hands it vitaGL's descriptor (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy`
-  does it once for every 3D texture with a mip chain, except eleven left alone by name (`fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse
-  sprites; the floor signs' `sign.jpg.t9` is included, the signs' glyph atlas is a font entry and is not touched), called by `GameSet::Load` right
-  after `LoadGame`, one summary line in `boot.log`. vitaGL rewrites the field when the same texture is uploaded or its filter is set again, so the
-  mode is applied again after `SwitchLanguage` replaced a language texture (`label.jpg.t9`) and after the base-level-only draw (each treated texture records the value in force, `Texture::anisotropyFilter`, so a debug-toggled value survives both). A DEBUG toggle (Select + Square or the *Test views* entry) writes none / 2 / 3 into all treated textures on the render thread (`ResourceSet::SetAnisotropyMode`; not saved; see the debug menu section). Both D-108 profiles;
-  nothing per frame; the degree is at most 2x on the SGX543 family (Apple's driver).
+- **Texture LOD bias (post-port batch 2, D-173; D-172: GXM has no anisotropic filtering on the retail firmware, vitaGL accepts only 1, so nothing of that is built).**
+  A small NEGATIVE bias picks a finer mip level at grazing angles. `render::EnableTextureLodBias` (`engine/render/texture.cpp`, renderer only, no GXM code) binds a
+  texture and calls vitaGL's `glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_LOD_BIAS, steps)`: vitaGL stores `steps + 31` in its own texture state and writes it into the
+  descriptor's 6-bit `lod_bias` field now and at every later upload or filter change, so it sticks; the unit is the field's, **1/8 mip level per step** (Vita3K's reading,
+  `(lod_bias - 31) / 8`), release value `kReleaseLodBiasSteps` = -4 = -0.5 level. `ResourceSet::EnableLodBias` does it once for every 3D texture with a mip chain, except
+  eleven left alone by name (`fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse sprites; the floor signs' `sign.jpg.t9` is included, the signs' glyph atlas is a font
+  entry and is not touched), called by `GameSet::Load` right after `LoadGame`, one summary line in `boot.log`; a language texture that `SwitchLanguage` replaces (the map's
+  `label.jpg.t9`) gets the value in force again (`Texture::lodBiased`). A DEBUG toggle (Select + Square or the *Test views* entry) sets 0 / -0.25 / -0.5 / -0.75 on all
+  treated textures on the render thread (`ResourceSet::SetLodBias`; not saved; see the debug menu section). Both D-108 profiles; nothing per frame.
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the
   skin section of `mental.b3d.h` as it is stored; per font the 48 + 16 x glyphs byte table. About 1 MB for the
   English set (`tests/test_loader_port.py` prints the exact numbers).
@@ -1014,7 +1012,7 @@ menu (with debug mode already on and the menu closed it opens it again); **Selec
 While debug mode is on a Start press waits 4 ticks (67 ms) to see whether Select joins it, so the "off" combination never opens the pause screen, and a press of Triangle, Square or Down waits 8 ticks (133 ms) and is dropped when two of the four buttons of the enable hold are down, so the test scene's views do not act while the hold is put together (`AppFlow::Impl::TickDebug`). They share no button; the game's controls (D-105) never use Triangle and
 Square together; the menus use the D-pad, the stick, Cross / Circle; the overlays named by the owner and found (PSVShell Select + L + Up / Down, L + R, Select + R, L + R + Start / Select, Start + Square) are avoided.
 
-**A third pair, a tool shortcut (post-port batch 2, D-172 item 6, owner request 2026-12-14): Select + Square** (`kAnisoCombo`, `ComboEvent::Anisotropy`), read only while debug mode is on, cycles the **debug anisotropy mode** none -> 2 -> 3 of the treated textures' min filter (`debug::Tools::SetAnisotropyMode`; the same choice is the *Anisotropy (min filter)* entry of the *Test views* page). The render thread writes the descriptors (`kJobAniso`), `boot.log` gets `DEBUG: anisotropy mode -> none|2|3 (N textures)` and the debug overlay shows `ANISOTROPY none|2|3` for about two seconds (`DebugHud::note`); not saved, debug mode off puts the release value 3 back. The Square that completes the pair, and a Select press that waits 8 ticks like Triangle, Square and Down, never reach the test scene's views (the sound page reads a lone Select); with debug mode off nothing waits.
+**A third pair, a tool shortcut (post-port batch 2, D-173 item 5, owner request 2026-12-14): Select + Square** (`kLodBiasCombo`, `ComboEvent::LodBias`), read only while debug mode is on, cycles the **debug texture LOD bias** 0 -> -0.25 -> -0.5 (the release value) -> -0.75 of the treated textures (`debug::Tools::SetLodBiasMode`; the same choice is the *Texture LOD bias* entry of the *Test views* page). The render thread sets the bias (`kJobLodBias`), `boot.log` gets `DEBUG: LOD bias -> -0.5 (19 textures)` and the debug overlay shows `LOD BIAS -0.5` for about two seconds (`DebugHud::note`); not saved, debug mode off puts the release value back. The Square that completes the pair, and a Select press that waits 8 ticks like Triangle, Square and Down, never reach the test scene's views (the sound page reads a lone Select); with debug mode off nothing waits.
 
 **Where it lives.** `debug/debug_state.h` (plain C++): `DebugState` (enabled, menu open, overlays) and `Tools`, the interface the menu's screens call; `RenderTest::Impl` implements `Tools` over the run and the test scene;
 `app::Services::DebugApi()` hands both to the screens. `app/app_flow.cpp` (`TickDebug`, first in every tick): watches the combinations, owns a **second `ui::ScreenStack`** for the menu (so it opens over the run, where the main menu's stack is
@@ -1028,7 +1026,7 @@ The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit d
 | **Run** | start section (upper, lower, second), seed (random, 1, 2, 3, 12345, 87087, 20261203), restart now |
 | **Enemies** | preset (10), spawn 2.5 ahead (or remove all), kill the player |
 | **Events** | small event (38) and force, set piece (11) and force, ending 1 / 2, next milestone, done screen and intro, pictures in Russian, skip the sequence that runs |
-| **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere); **Anisotropy (min filter)** none / 2 / 3 (D-172 item 6; also Select + Square) |
+| **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere); **Texture LOD bias** 0 / -0.25 / -0.5 / -0.75 (D-173 item 5; also Select + Square) |
 | root | Close the menu, Turn debug mode off |
 
 A button that changes the world closes the menu, so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
