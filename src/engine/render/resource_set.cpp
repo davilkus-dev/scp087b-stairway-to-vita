@@ -3,7 +3,6 @@
 #include "engine/assets/pack.h"
 #include "engine/render/spill_check.h"
 #include "platform/runtime.h"
-#include "platform/gxm_texture.h"
 
 #include <algorithm>
 #include <cinttypes>
@@ -289,11 +288,11 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
             return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
         }
-        const bool anisotropic = slot.value.anisotropic;
+        const unsigned anisotropyFilter = slot.value.anisotropyFilter;
         DestroyTexture(slot.value);
         slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
-        if (anisotropic) {  // D-172: vitaGL set the new descriptor's filters at the upload, the mode is applied again
-            EnableTextureAnisotropy(slot.value);
+        if (anisotropyFilter != 0) { // D-172: vitaGL set the new descriptor's filters at the upload, the value in force is applied again
+            EnableTextureAnisotropy(slot.value, anisotropyFilter);
         }
         doneBytes += e->dataSize;
         if (hook != nullptr) {
@@ -563,7 +562,7 @@ void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except
         }
         if (excluded && candidate) {
             ++left;
-        } else if (EnableTextureAnisotropy(texture.value) == AnisotropyStatus::Applied) {
+        } else if (EnableTextureAnisotropy(texture.value, anisotropyMode_) == AnisotropyStatus::Applied) {
             ++applied;
         } else {
             ++notApplicable;
@@ -571,7 +570,18 @@ void ResourceSet::EnableAnisotropy(platform::Log &log, const char *const *except
     }
     log.Write("RESOURCES: anisotropic filtering (D-172, galaxy-vita method): min filter %u on %u textures, %u left alone by name, %u not "
               "applicable (2D images, single-level and non-trilinear textures)\n",
-              platform::kAnisotropicMinFilter, applied, left, notApplicable);
+              anisotropyMode_, applied, left, notApplicable);
+}
+
+unsigned ResourceSet::SetAnisotropyMode(unsigned minFilter) {
+    unsigned changed = 0;
+    for (NamedTexture &texture : textures_) {
+        if (texture.value.anisotropyFilter != 0 && EnableTextureAnisotropy(texture.value, minFilter) == AnisotropyStatus::Applied) {
+            ++changed;
+        }
+    }
+    anisotropyMode_ = minFilter;
+    return changed;
 }
 
 void ResourceSet::SampleFreeMemory() {

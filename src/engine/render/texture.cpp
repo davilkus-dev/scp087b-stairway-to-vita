@@ -73,22 +73,22 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
     return true;
 }
 
-AnisotropyStatus EnableTextureAnisotropy(Texture &texture) {
+AnisotropyStatus EnableTextureAnisotropy(Texture &texture, unsigned value) {
     if (!texture.Valid() || texture.Is2dImage() || texture.mipCount < 2) {
         return AnisotropyStatus::NotApplicable;
     }
     glActiveTexture(GL_TEXTURE0);
     glBindTexture(GL_TEXTURE_2D, texture.id);
     // vitaGL's own GXM texture of the bound texture: the one its draws use (the same struct is handed to sceGxmSetFragmentTexture)
-    if (platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D)) != platform::AnisotropyResult::Applied) {
+    if (platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D), value) != platform::AnisotropyResult::Applied) {
         return AnisotropyStatus::NotApplicable;
     }
-    texture.anisotropic = true;
+    texture.anisotropyFilter = static_cast<std::uint8_t>(value);
     return AnisotropyStatus::Applied;
 }
 
-void ReapplyBoundTextureAnisotropy() {
-    platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D));
+void ReapplyBoundTextureAnisotropy(unsigned value) {
+    platform::ApplyAnisotropicMinFilter(vglGetGxmTexture(GL_TEXTURE_2D), value);
 }
 
 void DestroyTexture(Texture &texture) {

@@ -94,7 +94,7 @@ struct AppFlow::Impl : public Services {
     struct DeferredPress {
         std::uint32_t bit;
         int ticks;
-    } deferred[3] = {{debug::kButtonTriangle, 0}, {debug::kButtonSquare, 0}, {debug::kButtonDown, 0}};
+    } deferred[4] = {{debug::kButtonTriangle, 0}, {debug::kButtonSquare, 0}, {debug::kButtonDown, 0}, {debug::kButtonSelect, 0}};
 
     AppState state = AppState::Boot;
     bool systemRussian =
@@ -331,8 +331,16 @@ struct AppFlow::Impl : public Services {
                 ++formed;
             }
             const bool cancel = event == debug::ComboEvent::Enable || formed >= 2;
+            // Select + Square (the anisotropy toggle, D-172) is not a plain Square either: the press that completes it, or that waits
+            // for it, never reaches the view that is up.
+            // The sound page of the test scene also reads a lone Select, so a Select press waits like the others and is dropped when it
+            // turns out to be half of Select + Square (or of Select + Start).
+            const bool anisoPress = event == debug::ComboEvent::Anisotropy;
+            const bool disablePress = event == debug::ComboEvent::Disable;
             for (DeferredPress &d : deferred) {
-                if (cancel) {
+                const bool comboCancels = d.bit == debug::kButtonSelect ? (anisoPress || disablePress)
+                                                                        : (cancel || (anisoPress && d.bit == debug::kButtonSquare));
+                if (comboCancels) {
                     d.ticks = 0;
                     in.pressed &= ~d.bit;
                 } else if ((in.pressed & d.bit) != 0) {
@@ -348,6 +356,11 @@ struct AppFlow::Impl : public Services {
             host.DebugDisable();
             Logf("DEBUG: debug mode off (%s held)", debug::kDisableComboText);
             return false;
+        }
+        if (event == debug::ComboEvent::Anisotropy && canOpen) {
+            // D-172 (owner request 2026-12-14): the debug anisotropy toggle cycles none -> 2 -> 3 -> none; the render thread re-applies
+            // the min filter to the treated textures, one boot.log line and a two-second note say what it is now
+            api.tools.SetAnisotropyMode((api.tools.AnisotropyMode() + 1) % debug::kAnisotropyModeCount);
         }
         if (event == debug::ComboEvent::Enable && canOpen && !dbg.menuOpen) {
             if (!dbg.enabled) {

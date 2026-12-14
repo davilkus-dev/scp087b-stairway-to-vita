@@ -22,6 +22,7 @@
 #include "engine/render/mesh.h"
 #include "engine/render/texture.h"
 #include "platform/log.h"
+#include "platform/gxm_texture.h"
 
 #include <cstdint>
 #include <string>
@@ -125,10 +126,15 @@ class ResourceSet {
     Language CurrentLanguage() const { return language_; }
 
     // Post-port batch 2 (D-172, the galaxy-vita method): gives every 3D texture of the set that has a mip chain the anisotropic min filter
-    // value in its GXM descriptor (EnableTextureAnisotropy), except the textures named in `except` (entry names; nothing is changed for
-    // them). Render thread, once, after LoadGame, before the first frame that draws them. Writes ONE summary line to `log`. A language
-    // texture that SwitchLanguage replaces keeps the mode (it is applied to the new texture, because vitaGL rewrites the filter at upload).
+    // value in its GXM descriptor (EnableTextureAnisotropy; the value is `AnisotropyMode()`, platform::kAnisotropicMinFilter until the
+    // debug toggle changes it), except the textures named in `except` (entry names; nothing is changed for them). Render thread, once,
+    // after LoadGame, before the first frame that draws them. Writes ONE summary line to `log`. A language texture that SwitchLanguage
+    // replaces keeps the value (it is applied to the new texture, because vitaGL rewrites the filter at upload).
     void EnableAnisotropy(platform::Log &log, const char *const *except, unsigned exceptCount);
+    // The DEBUG toggle (debug mode only, D-172 item 6): writes `minFilter` (1 = none, vitaGL's trilinear; 2; 3) into the descriptor of every
+    // texture that EnableAnisotropy treated and returns how many. Render thread. Not saved: a launch starts with the release value.
+    unsigned SetAnisotropyMode(unsigned minFilter);
+    unsigned AnisotropyMode() const { return anisotropyMode_; }
 
     // `name` is the pack entry path, e.g. "gfx/map0.x.m". nullptr if there is none.
     const Texture *FindTexture(const char *name) const;
@@ -172,6 +178,7 @@ class ResourceSet {
     std::uint64_t totalMicros_ = 0;
     bool loaded_ = false;
     Language language_ = Language::English;
+    unsigned anisotropyMode_ = platform::kAnisotropicMinFilter; // D-172: the min filter value of the treated textures (the debug toggle changes it)
 };
 
 } // namespace render

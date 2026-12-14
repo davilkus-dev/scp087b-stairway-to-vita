@@ -63,6 +63,12 @@ void DrawDebugOverlay(const render::Font &font, const DebugHud &hud, const Debug
     const int markerWidth = font.StringWidth(line, std::strlen(line));
     painter::DrawText(font, line, painter::kScreenWidth - markerWidth - 6, painter::kScreenHeight - step - 2, orange);
 
+    // A short note (the anisotropy toggle's new state, D-172) centred above the marker for the couple of seconds that the host keeps it.
+    if (hud.note[0] != '\0') {
+        const int noteWidth = font.StringWidth(hud.note, std::strlen(hud.note));
+        painter::DrawText(font, hud.note, (painter::kScreenWidth - noteWidth) / 2, painter::kScreenHeight - 3 * step - 2, yellow);
+    }
+
     // The blocks, bottom up. Each is a few lines, drawn in reading order.
     struct Line {
         char text[220];

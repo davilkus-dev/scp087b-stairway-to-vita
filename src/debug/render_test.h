@@ -153,14 +153,14 @@ class RenderTest {
     // Main thread, after the resources are loaded and before the simulation thread calls Tick. Builds the scene and the
     // renderer's target for `profile` (MSAA and vsync interval of render/render_profile.h) and logs the start view.
     // False (logged) if something is missing.
-    bool Init(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+    bool Init(render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
               platform::EnterButton enterButton);
     bool Ready() const { return ready_; }
     // M6 step 6.6 (D-154): Init in two parts. InitRenderer (boot, main thread, no game resources needed): the scene renderer and its targets,
     // enough for Frame() to draw the menus and the loading screen (the app layer alone, no world). InitGame (the first Play, render thread,
     // after the game set is loaded): the scene, the test floors, the run, the overlays: everything that needs game.pak. Init is both.
     bool InitRenderer(platform::Log &log, platform::ClockProfile profile);
-    bool InitGame(const render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
+    bool InitGame(render::ResourceSet &resources, platform::Log &log, platform::ClockProfile profile,
                   platform::EnterButton enterButton);
     bool RendererReady() const { return rendererReady_; }
     // M4 step 4.3: the audio engine the sound page plays through (null: audio did not start). Main thread, before Init.

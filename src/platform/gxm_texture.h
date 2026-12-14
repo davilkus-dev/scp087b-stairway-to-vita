@@ -14,8 +14,10 @@
 //
 // WHAT THIS DOES. For a texture that is not linear-strided, has at least two mip levels and is trilinear (min filter field 1 and the
 // mip filter bit set), the min filter field of control word 0 (bits 10-11, the field vitaGL's own vglSetTexMinFilter writes) is set
-// to kAnisotropicMinFilter. Nothing else is touched: the mip filter bit, the mag filter and the image data stay as they are. The
-// value is one constant (3; 2 is the documented alternative if 3 looks wrong); no runtime switch.
+// to the requested value: kAnisotropicMinFilter in the release. Nothing else is touched: the mip filter bit, the mag filter and the
+// image data stay as they are. The release value is one constant (3; 2 is the documented alternative if 3 looks wrong); no runtime
+// switch in the release. The DEBUG toggle (debug mode only, D-172 item 6) re-applies 1 (vitaGL's normal trilinear), 2 or 3 to the
+// treated textures; a texture whose field already holds one of the three is accepted again, so the value can be changed freely.
 //
 // vitaGL REWRITES the field from its own `tex->min_filter` on glTexParameteri, glTexImage2D / glCompressedTexImage2D /
 // glGenerateMipmap and on the fixed-function draw path (ffp.c, never used: rule 7); its custom-shader draw path writes it only for a
@@ -24,16 +26,19 @@
 
 namespace platform {
 
-// The minification filter value (SCE_GXM_TEXTURE_FILTER_MIPMAP_POINT in VitaSDK's names). 2 (MIPMAP_LINEAR) is the alternative.
+// The minification filter value of the release (SCE_GXM_TEXTURE_FILTER_MIPMAP_POINT in VitaSDK's names). 2 (MIPMAP_LINEAR) is the alternative.
 constexpr unsigned kAnisotropicMinFilter = 3;
+// vitaGL's normal value for a trilinear texture (SCE_GXM_TEXTURE_FILTER_LINEAR): "none" of the debug toggle.
+constexpr unsigned kPlainMinFilter = 1;
 
 enum class AnisotropyResult {
-    Applied,      // the min filter field of the descriptor now holds kAnisotropicMinFilter
+    Applied,      // the min filter field of the descriptor now holds the requested value
     NotApplicable // null, linear-strided, fewer than two mip levels, or not trilinear: the descriptor is untouched
 };
 
 // `gxmTexture` is a SceGxmTexture* (vitaGL's, from vglGetGxmTexture of the bound texture). Render thread; at load time or right after
 // vitaGL rewrote the filter of that texture.
-AnisotropyResult ApplyAnisotropicMinFilter(void *gxmTexture);
+// `value` is 1 (kPlainMinFilter), 2 or 3 (anything else is NotApplicable).
+AnisotropyResult ApplyAnisotropicMinFilter(void *gxmTexture, unsigned value);
 
 } // namespace platform
