@@ -2,9 +2,6 @@
 
 #include "engine/render/painter.h"
 #include "engine/render/texture.h"
-#include "engine/render/texture_audit.h"
-
-#include <cstdio>
 
 namespace render {
 
@@ -48,23 +45,6 @@ void VideoSurface::Shutdown() {
 bool VideoSurface::SetFrame(const std::uint8_t *planes, std::uint32_t width, std::uint32_t height) {
     if (!ready_ || planes == nullptr || width == 0 || height == 0) {
         return false;
-    }
-    // Post-port bug A2 (D-175): the decoder's frame buffers, for the audit's range log (the first few distinct addresses; the decoder's memory is
-    // not vitaGL's, so an overlap with a texture could only be an address-space mistake).
-    {
-        static const std::uint8_t *seen[8] = {};
-        for (unsigned i = 0; i < 8; ++i) {
-            if (seen[i] == planes) {
-                break;
-            }
-            if (seen[i] == nullptr) {
-                seen[i] = planes;
-                char name[32];
-                std::snprintf(name, sizeof name, "video frame buffer %u", i);
-                texture_audit::NoteRange(name, planes, static_cast<std::size_t>(width) * height * 3 / 2);
-                break;
-            }
-        }
     }
     const unsigned next = (current_ + 1) % kTextures;
     glBindTexture(GL_TEXTURE_2D, ids_[next]);

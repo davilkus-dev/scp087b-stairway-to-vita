@@ -5,7 +5,6 @@
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/memory_monitor.h"
-#include "engine/render/texture_audit.h"
 #include "platform/file_reader.h"
 #include "platform/memory_info.h"
 #include "platform/runtime.h"
@@ -207,7 +206,6 @@ bool GameSet::Load(bool russian) {
               static_cast<unsigned>(free.cdram >> 20), static_cast<unsigned>(free.phycont >> 20));
     log.Flush();
     render::memory_monitor::Point(russian ? "after the game set loads (ru)" : "after the game set loads (en)"); // M7 step 7.3 (D-157)
-    render::texture_audit::Check(russian ? "after the game set loads (ru)" : "after the game set loads (en)");    // post-port bug A2 (D-175)
     return true;
 }
 
@@ -240,7 +238,6 @@ bool GameSet::SwitchLanguage(bool russian) {
               ok ? "done" : "FAILED (the game plays with what is loaded)", (platform::MonotonicMicros() - startUs) / 1000);
     log.Flush();
     render::memory_monitor::Point(russian ? "after the language switch (to ru)" : "after the language switch (to en)"); // M7 step 7.3 (D-157)
-    render::texture_audit::Check(russian ? "after the language switch (to ru)" : "after the language switch (to en)");    // post-port bug A2 (D-175)
     return ok;
 }
 

@@ -114,8 +114,6 @@ set(GAME_SOURCES
   # M7 step 7.3 (D-157): the MEM: log with low-water marks and the CDRAM spill check
   src/engine/render/memory_monitor.cpp
   src/engine/render/spill_check.cpp
-  # post-port bug A2 (D-175): the texture audit (GPU memory against the pack)
-  src/engine/render/texture_audit.cpp
   src/engine/render/loading_screen.cpp
   src/engine/render/mesh.cpp
   src/engine/render/painter.cpp

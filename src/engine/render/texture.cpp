@@ -32,6 +32,10 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
         return false;
     }
 
+    // DEVIATION(D-175): the levels under 4 pixels a side are not uploaded (see UploadedMipCount); they are only sampled when the whole texture covers a
+    // few pixels, and the sampler holds the 4x4 level for those.
+    const unsigned mipCount = UploadedMipCount(info.width, info.height, info.mipCount);
+
     GLuint id = 0;
     glGenTextures(1, &id);
     if (id == 0) {
@@ -48,14 +52,14 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     } else {
-        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, info.mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, mipCount > 1 ? GL_LINEAR_MIPMAP_LINEAR : GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, info.ClampU() ? GL_CLAMP_TO_EDGE : GL_REPEAT);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, info.ClampV() ? GL_CLAMP_TO_EDGE : GL_REPEAT);
     }
 
     const GLenum internalFormat = InternalFormat(info.format);
-    for (unsigned level = 0; level < info.mipCount; ++level) {
+    for (unsigned level = 0; level < mipCount; ++level) {
         const assets::TextureLevel &l = info.levels[level];
         glCompressedTexImage2D(GL_TEXTURE_2D, static_cast<GLint>(level), internalFormat, l.width, l.height, 0,
                                static_cast<GLsizei>(l.size), data + l.offset);
@@ -69,11 +73,11 @@ bool CreateTexture(const assets::Entry &entry, const std::uint8_t *data, std::si
     out.id = id;
     out.width = info.width;
     out.height = info.height;
-    out.mipCount = info.mipCount;
+    out.mipCount = static_cast<std::uint8_t>(mipCount);
     out.flags = info.flags;
     out.format = info.format;
     out.diskBytes = static_cast<std::uint32_t>(size);
-    out.gpuBytes = DxtTextureGpuBytes(info.width, info.height, assets::BlockBytes(info.format), info.mipCount);
+    out.gpuBytes = DxtTextureGpuBytes(info.width, info.height, assets::BlockBytes(info.format), mipCount);
     return true;
 }
 
