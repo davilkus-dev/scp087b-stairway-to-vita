@@ -32,12 +32,14 @@ constexpr int kSignCanvasSize =
 constexpr int kSignTextX = 256; // game.bb:2107 Text(256, 256, number, True, True)
 constexpr int kSignTextY = 256;
 
-// The Blitz flags of the sign canvas, CreateTexture(512, 512) with the default flags 0 (bbblitz3d.cpp:1987 `%flags=0`;
-// Texture::Texture(w, h, flags, cnt) adds only CANVAS_TEXTURE, texture.cpp:91-95; the RGB|MIPMAP filter that
-// blitz3d_open installs, bbblitz3d.cpp:1938, is applied by filterFile to texture FILES only, texture.cpp:21-30, 79-91):
-// no MIPMAP flag, so the canvas has no mip chain and the sign is sampled at level 0. In the pack's entry vocabulary
-// (assets::kTexFlag*): colour only.
-constexpr std::uint16_t kSignTextureFlags = 1;
+// The flags of the sign texture in the pack's entry vocabulary (assets::kTexFlag*): colour (1) and mips (8).
+// The original's canvas, CreateTexture(512, 512) with the default flags 0 (bbblitz3d.cpp:1987 `%flags=0`; Texture::
+// Texture(w, h, flags, cnt) adds only CANVAS_TEXTURE, texture.cpp:91-95; the RGB|MIPMAP filter that blitz3d_open
+// installs, bbblitz3d.cpp:1938, is applied by filterFile to texture FILES only, texture.cpp:21-30, 79-91), has no mip
+// chain, so its signs shimmer at a distance (D-138 item 3). DEVIATION(D-162, owner request 2026-12-12): the sign
+// texture and the glyph atlas are sampled trilinear (D-138's option); the MIPMAP flag below is what tells the renderer
+// to use the chain the shared texture stores instead of level 0 only.
+constexpr std::uint16_t kSignTextureFlags = 1 | 8;
 
 // Text(256, 256, text, True, True) on the 512 x 512 canvas (game.bb:2107, 2850), as glyphs of `font` (the Pretext 128
 // entry): `out.font` is NOT set (the caller owns the pointer). Returns the number of glyphs.

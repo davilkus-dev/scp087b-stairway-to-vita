@@ -11,6 +11,7 @@
 //   float EntityX(e) / EntityY(e) / EntityZ(e) / EntityYaw(e) / EntityRoll(e)
 //   float AnimTime(e)        void SetAnimTime(e, float)            (game/animate2.h needs these two)
 //   bool  EntityVisible(a, b) / EntityInView(e, camera)            the collision world (D-139)
+//   bool  EnemyVisible(enemy, camera)                              EntityVisible with the distance limit (D-163)
 //   bool  EntityCollided(e, int type)                              EntityCollided(e, type) <> 0
 //   void  PositionEntity(e, x, y, z) / MoveEntity(e, x, y, z) / TranslateEntity(e, x, y, z) / RotateEntity(e, p, y, r)
 //   void  PointEntity(e, target) / ScaleEntity(e, x, y, z) / EntityType(e, int) / EntityRadius(e, x, y)
@@ -131,7 +132,7 @@ template <class H> void UpdateEnemies(GameState &s, H &h, const Sounds &snd) {
         // 1975-1979. And is bitwise and never short-circuits; EntityVisible is a plain read, so no side effect is
         // skipped.
         {
-            const bool visible = h.EntityVisible(enemy.collider, s.camera);
+            const bool visible = h.EnemyVisible(enemy.collider, s.camera); // DEVIATION(D-163): distance limit first
             if (visible && s.BlurTimer < 160.0f && !s.EndingSceneMod) { // 1975
                 const float range = core::blitz::Distance2(h.EntityX(enemy.collider), h.EntityY(enemy.collider),
                                                            h.EntityZ(enemy.collider), h.EntityX(s.collider),
@@ -145,13 +146,13 @@ template <class H> void UpdateEnemies(GameState &s, H &h, const Sounds &snd) {
 
         // 1981-1987
         {
-            const int notVisible = h.EntityVisible(enemy.collider, s.camera) ? 0 : 1; // (Not EntityVisible(...))
+            const int notVisible = h.EnemyVisible(enemy.collider, s.camera) ? 0 : 1; // (Not EntityVisible(...))
             if ((notVisible & enemy.playerlastseen) != 0) {                           // 1981
                 enemy.playerlastx =
                     core::blitz::ToInt(h.EntityX(s.collider)); // 1982: ORIGINAL-BUG(OB-017), an Int Field
                 enemy.playerlastz = core::blitz::ToInt(h.EntityZ(s.collider)); // 1983
                 enemy.playerlastseen = 0;                                      // 1984 False
-            } else if (h.EntityVisible(enemy.collider, s.camera)) {            // 1985
+            } else if (h.EnemyVisible(enemy.collider, s.camera)) {             // 1985
                 enemy.playerlastseen = 1;                                      // 1986 True
             }
         }

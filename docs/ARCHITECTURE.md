@@ -217,8 +217,8 @@ loads in between).
   anisotropic mode of its own (min filter value 2 = ANISO_LINEAR and bit 14 of control word 0, named in Sony's header, not in VitaSDK's, whose stub does not
   export `sceGxmTextureSetAnisoMode`). `platform::EnableTextureAnisotropy` (`src/platform/gxm_texture.*`, the only `<psp2/gxm.h>` for it) sets both on the
   texture's GXM descriptor, checks it with `sceGxmTextureValidate` and puts it back if refused; `render::EnableTextureAnisotropy` hands it vitaGL's own GXM
-  texture (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy` does it once for every 3D texture with a mip chain, except twelve left alone by name (the floor signs'
-  `sign.jpg.t9`, `fog.jpg`, `white.jpg`, the ending lightmaps, the glimpse sprites), called by `GameSet::Load` right after `LoadGame`. The
+  texture (`vglGetGxmTexture`); `ResourceSet::EnableAnisotropy` does it once for every 3D texture with a mip chain, except eleven left alone by name (`fog.jpg`,
+  `white.jpg`, the ending lightmaps, the glimpse sprites; the floor signs' `sign.jpg.t9` is included since batch 1 gave it a mip chain, the signs' glyph atlas is a font entry and has none), called by `GameSet::Load` right after `LoadGame`. The
   candidate (min filter 2 written into bits 10-11 + bit 14) is built on a copy and the texture is written only if `sceGxmTextureValidate`
   returns 0; the first refused texture gets one `ANISO-DIAG:` logging block (D-172 item 5). Both D-108 profiles; on or off only, the degree is inferred to be 2x (the SGX543 family reports a maximum of 2x in Apple's driver); nothing per frame.
 - Memory kept in RAM for M4: per mesh surface the positions (12 bytes per vertex) and the u16 indices, and the

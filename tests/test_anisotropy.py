@@ -23,9 +23,9 @@ def read(rel):
     return (ROOT / rel).read_text(encoding='utf-8')
 
 
-# Left alone by name (2026-12-14): the floor signs, the vignette sprite, the flat white texture, the five ending lightmaps and the four
-# glimpse sprites.
-EXCLUDED = ['gfx/sign.jpg.t9', 'gfx/fog.jpg.t9', 'gfx/white.jpg.t9'] + \
+# Left alone by name (2026-12-14): the vignette sprite, the flat white texture, the five ending lightmaps and the four glimpse sprites.
+# The floor signs' texture (sign.jpg.t9) is NOT in the list any more (owner, 2026-12-14: batch 1 gave it a mip chain, D-162).
+EXCLUDED = ['gfx/fog.jpg.t9', 'gfx/white.jpg.t9'] + \
            [f'gfx/endingscene_lightmap{i}.jpg.t57' for i in range(5)] + [f'gfx/npc/glimpse{i}.png.t11' for i in range(1, 5)]
 
 
@@ -132,6 +132,18 @@ class Wiring(unittest.TestCase):
         self.assertIn('deps_.resources->EnableAnisotropy(log, kNoAnisotropy, sizeof kNoAnisotropy / sizeof kNoAnisotropy[0]);', gs)
         names = re.findall(r'"(gfx/[^"]+\.t\d+)",', gs[gs.index('kNoAnisotropy[] = {'):gs.index('};', gs.index('kNoAnisotropy[] = {'))])
         self.assertEqual(sorted(names), sorted(EXCLUDED))
+
+    def test_the_sign_texture_gets_it_and_the_glyph_atlas_does_not(self):
+        gs = read('src/app/game_set.cpp')
+        block = gs[gs.index('kNoAnisotropy[] = {'):gs.index('};', gs.index('kNoAnisotropy[] = {'))]
+        self.assertNotIn('sign.jpg', block)                     # owner, 2026-12-14: the floor sign texture itself gets the mode
+        self.assertIn('D-162', gs)                              # because batch 1 samples it with its mip chain
+        self.assertIn('glyph atlas', gs)                        # the Pretext atlas (a font entry, bleed-free to level 3) is left alone
+        # the atlas is a FONT entry: ResourceSet::EnableAnisotropy only walks the textures
+        rs = read('src/engine/render/resource_set.cpp')
+        body = rs[rs.index('void ResourceSet::EnableAnisotropy'):rs.index('void ResourceSet::SampleFreeMemory')]
+        self.assertIn('for (NamedTexture &texture : textures_)', body)
+        self.assertNotIn('fonts_', body)
 
     def test_every_excluded_name_is_an_entry_of_the_plan(self):
         # entry name = plan path + ".t<flags>": the plan paths must exist (a renamed texture would silently get the mode)

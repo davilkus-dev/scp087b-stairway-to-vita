@@ -142,6 +142,9 @@ class TestPortMatchesCpp(unittest.TestCase):
             stripped = text.replace('glTexImage2D(GL_TEXTURE_2D, 0, GL_ALPHA', '')
             if path.name == 'scene_renderer.cpp':
                 self.assertEqual(stripped.count('glTexImage2D('), 3, path)
+            elif path.name == 'font.cpp':
+                # D-162: the second call is the atlas's last bleed-free level (vitaGL builds the chain up to it, no data sent)
+                self.assertEqual(stripped.count('glTexImage2D('), 1, path)
             elif path.name == 'video_surface.cpp':
                 # M6 step 6.6: the video's textures start as 8 x 8 placeholders that vglSetupTexture replaces with the decoder's frames
                 self.assertEqual(stripped.count('glTexImage2D('), 1, path)

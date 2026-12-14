@@ -105,6 +105,17 @@ void RunOverlay::DrawScreen(const RunHud &h) const {
         draw2d::SetFont(hud_);
         draw2d::Color(sc.grey, sc.grey, sc.grey);
         draw2d::Text(cx, cy, text, true, false);
+        if (sc.textId == kTextCreatedBy) {
+            // DEVIATION(D-161): two more credit lines under the original's line (game.bb:4336 stays where it was), in the
+            // same font, grey and fade, shown during the same 400 passes (8400-8800: no timer or count changes).
+            const bool ru = h.russian && ruLoaded_;
+            const int step = draw2d::FontHeight() * 2;
+            const char *keys[2] = {"credits.end2.based", "credits.end2.port"};
+            for (int line = 0; line < 2; ++line) {
+                const char *t = (ru ? stringsRu_ : strings_).Get(keys[line]);
+                draw2d::Text(cx, cy + step * (line + 1), t != nullptr ? t : "?", true, false);
+            }
+        }
         break;
     }
     case ScreenKind::Done: { // 747: scpdone.jpg (the shared logo) and the Vita prompt (D-123 option A)

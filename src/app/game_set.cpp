@@ -160,13 +160,14 @@ bool GameSet::Load(bool russian) {
         log.Flush();
         return false;
     }
-    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering for the textures of the stairwell's geometry and the models, in both D-108
-    // profiles (see the entry for the reasoning). Left alone, by entry name (owner / maintainer, 2026-12-14): the floor signs' shared
-    // texture (the owner's rule, its sampling is D-138's), the vignette sprite and the flat white texture (nothing to sharpen), the five
-    // lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing billboards: never a grazing footprint).
+    // Post-port batch 2 (D-172, TODO C6): anisotropic filtering for the textures of the stairwell's geometry, the floor signs and the models, in
+    // both D-108 profiles (see the entry for the reasoning). The floor signs' texture is INCLUDED (owner, 2026-12-14): batch 1 samples it with
+    // its mip chain (D-162), so it qualifies. Left alone, by entry name: the vignette sprite and the flat white texture (nothing to sharpen), the
+    // five lightmaps of the ending scene (smooth baked light) and the four glimpse sprites (camera-facing billboards: never a grazing footprint).
+    // The glyph atlas of the signs (the Pretext font, not a texture entry) stays without it: its chain is bleed-free only to level 3 and a wider
+    // anisotropic footprint could pull in the neighbouring glyphs.
     {
         static const char *const kNoAnisotropy[] = {
-            "gfx/sign.jpg.t9",
             "gfx/fog.jpg.t9",
             "gfx/white.jpg.t9",
             "gfx/endingscene_lightmap0.jpg.t57",
