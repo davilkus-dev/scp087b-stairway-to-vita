@@ -53,6 +53,7 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 2. vitaGL's 32 MiB circular pool could shrink, if measured (D-157 item 5).
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
+5. Research Vita hardware anisotropic filtering (owner, outside this project's scope): is there any way to enable the SGX543's 2x anisotropy on retail firmware (e.g. the removed `sceGxmTextureSetAnisoMode` of early firmware, GPU register / control word bits not validated by GXM, how retail games or Sony's own SDK did it); not a task of this port, see D-172 for everything already tried.
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`).
