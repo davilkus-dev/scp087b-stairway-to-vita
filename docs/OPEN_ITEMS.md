@@ -60,6 +60,7 @@ Copied on purpose; fixed in one pass at the end, each tested by you.
 | OB-022 | The SCP-173 "trick" events almost never trigger (trigger area too small) |
 | OB-040 | The transition music cuts off instead of fading |
 | OB-042 | The elevator event can restart if you climb back up |
+| OB-043 | Black rectangle (the vignette) in ending 2; being fixed now, see A15 |
 
 No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not ported: OB-008, OB-009, OB-010.
 

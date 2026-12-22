@@ -46,14 +46,14 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    z = 1 sized to fill the view at zoom 1 (`game.bb:659-668`, `src/engine/scene/vignette.h`); ACT_ENDING_2 sets `CameraZoom camera,0.5` at
    `FloorTimer` 2020 (`game.bb:4223`), so it covers 50 % x 53 % of the screen (computed); the owner's photo shows about 51 % x 54 %. The
    original has the same code, so by its source it should show it too (not checked on a PC). Fix idea: scale the sprite by 1 / zoom, for every
-   `CameraZoom` (also `game.bb:1205`, `4368`); needs a decision entry + DEVIATION, or an ORIGINAL_BUGS row.
+   `CameraZoom` (also `game.bb:1205`, `4368`); logged as OB-043; the fix needs a decision entry (D-177) + DEVIATION.
 
 **B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
 OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
 ending blur gets the camera handle), OB-011 (two sounds loaded twice), OB-012 (4:3 logic frustum on the 16:9 view), OB-014 (3D sounds
 played with `PlaySound`), OB-015 (undeclared `StartX` / `EndX`), OB-016 (undeclared `SoundChannel2`), OB-017 (Int position fields),
 OB-020 (ACT_MENTAL_TRAP comparison), OB-021 (ACT_WAIT timer index), OB-022 (ACT_TRICK trigger radius), OB-040 (integer division in the
-transition music volume), OB-042 (elevator timer overwritten). No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only
+transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 vignette at half zoom: A15, being fixed now). No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only
 (not ported): OB-008, OB-009, OB-010.
 
 **C. Improvements over the original (owner's ideas)**
