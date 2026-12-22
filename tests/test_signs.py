@@ -14,16 +14,16 @@ import font_reader  # noqa: E402
 import logo_report  # noqa: E402
 import signs_port as sp  # noqa: E402
 
-PRETEXT = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/Pretext.TTF'
+SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'   # D-193
 GAME_BB = ROOT / 'reference/original/scp087b-ee-v4.1/source/game.bb'
 GXFONT = ROOT / 'reference/blitz3d/gxruntime/gxfont.cpp'
 BLITZ_CUBE_H = ROOT / 'src/core/blitz_cube.h'
-HAVE_REF = PRETEXT.is_file() and GAME_BB.is_file()
+HAVE_REF = GAME_BB.is_file()
 
 
-def pretext_font():
+def sign_font():
     chars = ''.join(chr(c) for c in range(32, 123))
-    blob = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', chars)
+    blob = fonts.convert(SIGN_FONT.read_bytes(), 128, 'gfx/pretext.ttf', chars)
     return font_reader.read_entry(blob['data'], (blob['width'], blob['height']))
 
 
@@ -99,12 +99,12 @@ class TestCreateCube(unittest.TestCase):
 
 @unittest.skipUnless(HAVE_REF, 'reference/original not present')
 class TestGlyphLayout(unittest.TestCase):
-    """Text(256, 256, text, True, True) on the 512 x 512 canvas. Hand values: advances and offsets are the Pretext
+    """Text(256, 256, text, True, True) on the 512 x 512 canvas. Hand values: advances and offsets are the sign font's
     metrics of the converted font; the centring is worked out here with C integer division."""
 
     @classmethod
     def setUpClass(cls):
-        cls.font = pretext_font()
+        cls.font = sign_font()
         cls.cube = sp.parse_cube()
 
     def rects(self, text):
@@ -112,31 +112,31 @@ class TestGlyphLayout(unittest.TestCase):
 
     def test_152(self):
         # width 3 * 86 = 258 -> origin x = 256 - 129 = 127; height 128 -> y = 256 - 64 = 192; pens 127, 213, 299;
-        # ink x = pen + xoff (20, 11, 13), y = 192 + 23
+        # ink x = pen + xoff (19, 10, 9), y = 192 + 22
         self.assertEqual(self.font.string_width('152'), 258)
-        self.assertEqual(self.rects('152'), [(147, 215, 46, 84), (224, 215, 64, 84), (312, 215, 60, 84)])
+        self.assertEqual(self.rects('152'), [(146, 214, 47, 84), (223, 214, 64, 84), (308, 214, 66, 84)])
         canvas, box = font_reader.render(self.font, '152', 256, 256, True, True, 512, 512)
-        self.assertEqual(box, (147, 215, 372, 299))      # the ink: x 147..371, y 215..298
+        self.assertEqual(box, (146, 214, 374, 298))      # the ink: x 146..373, y 214..297
 
     def test_exclamation_mark(self):
-        # width 30 -> x = 256 - 15 = 241, ink at pen + 1, y = 192 + 43
-        self.assertEqual(self.rects('!'), [(242, 235, 29, 58)])
+        # width 30 -> x = 256 - 15 = 241, ink at pen + 0, y = 192 + 43
+        self.assertEqual(self.rects('!'), [(241, 235, 29, 59)])
 
     def test_left(self):
-        # widths 61 + 66 + 61 + 69 = 257: odd, 257 // 2 = 128 -> x = 128; pens 128, 189, 255, 316; xoff 1, 1, 0, 1;
-        # F is 88 high with yoff 19
+        # widths 61 + 66 + 61 + 69 = 257: odd, 257 // 2 = 128 -> x = 128; pens 128, 189, 255, 316; xoff 0 each;
+        # every capital is 84 high with yoff 22
         self.assertEqual(self.font.string_width('LEFT'), 257)
-        self.assertEqual(self.rects('LEFT'), [(129, 215, 60, 84), (190, 215, 65, 84), (255, 211, 60, 88),
-                                               (317, 215, 67, 84)])
+        self.assertEqual(self.rects('LEFT'), [(128, 214, 61, 84), (189, 214, 65, 84), (255, 214, 61, 84),
+                                               (316, 214, 68, 84)])
 
     def test_four_random_characters(self):
-        # r # Z 8: advances 77, 33, 64, 86 = 260 -> x = 126; pens 126, 203, 236, 300; xoff 0, 1, 1, 10
-        self.assertEqual(self.rects('r#Z8'), [(126, 230, 76, 69), (204, 235, 32, 64), (237, 215, 63, 84),
-                                              (310, 215, 66, 84)])
+        # r # Z 8: advances 77, 33, 64, 86 = 260 -> x = 126; pens 126, 203, 236, 300; xoff 0, 0, 0, 9
+        self.assertEqual(self.rects('r#Z8'), [(126, 230, 77, 69), (203, 234, 33, 63), (236, 214, 64, 84),
+                                              (309, 214, 67, 84)])
 
     def test_blanks_only_advance(self):
         # D, blank, A, T, blank: widths 68 + 38 + 65 + 69 + 38 = 278 -> x = 117; the blanks have no glyph
-        self.assertEqual(self.rects('D AT '), [(118, 207, 66, 92), (224, 215, 65, 84), (289, 215, 67, 84)])
+        self.assertEqual(self.rects('D AT '), [(117, 214, 67, 84), (223, 214, 65, 84), (288, 214, 68, 84)])
         self.assertEqual(self.rects(' '), [])
 
     def test_long_text_is_clipped_like_the_copy(self):
@@ -147,7 +147,7 @@ class TestGlyphLayout(unittest.TestCase):
         self.assertEqual(len(glyphs), 5)
         self.assertEqual(glyphs[0]['x'], -6)
         clipped = sp.clip_glyph(glyphs[0])
-        self.assertEqual(clipped[:4], (0, 215, 59, 299))
+        self.assertEqual(clipped[:4], (0, 214, 59, 298))
         self.assertEqual(clipped[4:], (glyphs[0]['ax'] + 6, glyphs[0]['ay']))
         for g in glyphs:
             self.assertIsNotNone(sp.clip_glyph(g))
@@ -189,7 +189,7 @@ class TestGlyphLayout(unittest.TestCase):
 class TestGlyphQuads(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.font = pretext_font()
+        cls.font = sign_font()
         cls.cube = sp.parse_cube()
         cls.aw, cls.ah = 1024, 1024
 
@@ -318,10 +318,10 @@ class TestDepthBiasAndTextureFlags(unittest.TestCase):
 
     @unittest.skipUnless(HAVE_REF, 'the reference snapshot is not here')
     def test_atlas_chain_is_capped_at_the_bleed_free_level(self):
-        # D-162: the Pretext atlas has a chain deeper than its bleed-free depth; the upload stops at level 3 and the
+        # D-162: the sign font's atlas has a chain deeper than its bleed-free depth; the upload stops at level 3 and the
         # sign draw samples it trilinear, so no level that mixes neighbouring glyphs is reachable.
         chars = ''.join(chr(c) for c in range(32, 123))
-        data = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', chars)['data']
+        data = fonts.convert(SIGN_FONT.read_bytes(), 128, 'gfx/pretext.ttf', chars)['data']
         mips, bleed = data[2], data[3]
         self.assertEqual(bleed, fonts.BLEED_FREE_LEVELS)
         self.assertEqual(bleed, 3)

@@ -22,7 +22,7 @@ try:
 except ImportError:  # Pillow is missing
     fonts = None
 
-PRETEXT = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/Pretext.TTF'
+SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
 LIBERATION = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'
 COMPILER = shutil.which('g++')
 DRAW_TEXT = '_ZN7painter8DrawTextERKN6render4FontEPKciiRKNS_5ColorE'
@@ -36,12 +36,12 @@ SOURCES = [
 ]
 
 
-@unittest.skipUnless(fonts is not None and COMPILER and PRETEXT.is_file(), 'needs Pillow, g++ and reference/')
+@unittest.skipUnless(fonts is not None and COMPILER, 'needs Pillow and g++')
 class TestTextBatch(unittest.TestCase):
     def test_same_triangles_fewer_draw_calls(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
-            baked = [(PRETEXT, 128, 'gfx/pretext.ttf', [chr(c) for c in range(32, 123)]),
+            baked = [(SIGN_FONT, 128, 'gfx/pretext.ttf', [chr(c) for c in range(32, 123)]),
                      (LIBERATION, 18, 'gfx/courier.ttf', fonts.char_set('gfx/courier.ttf', {}))]
             baked += [(LIBERATION, size, 'gfx/menu.ttf', fonts.char_set('gfx/menu.ttf', {}))
                       for size in fonts.MENU_SIZES]

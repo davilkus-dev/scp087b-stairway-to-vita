@@ -92,6 +92,8 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
         src = game_dir / rel
         if key in port_sounds.PORT_SOUNDS:   # DEVIATION(D-190): the port's own file under the original's entry name
             src = port_sounds.ROOT / port_sounds.PORT_SOUNDS[key].source
+        if key in fonts.PORT_REPLACED:       # DEVIATION(D-193): the port's own sign font under the original's entry name
+            src = fonts.PORT_REPLACED[key][0]
         if key == SHARED_LOGO:
             # one picture for both languages: the overlay's file stays in overlay_files and is reported as not shipped
             items.append(Item('game', key, src, rel, False))

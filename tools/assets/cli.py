@@ -211,7 +211,8 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                         **({'substitute': report['substituted'][paths.blitz_path(it.original)]}
                            if paths.blitz_path(it.original) in report['substituted'] else {}),
                         **({'code_spellings': report['code_spellings'][it.path]}
-                           if it.path in report['code_spellings'] else {})})
+                           if it.path in report['code_spellings'] else {}),
+                        **({'replacement': fonts.PORT_REPLACED[it.path][1]} if it.path in fonts.PORT_REPLACED else {})})
                 continue
             if (name, it.path) in meshes:
                 modes = sorted({u.mode for u in report['mesh_uses'][it.original]})

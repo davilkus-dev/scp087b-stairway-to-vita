@@ -11,8 +11,9 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
    with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
    MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
-2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. The port ships rendered glyphs; the
-   public repository also carries the `.TTF` itself in `reference/`.
+2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. **Replaced (D-193, Proposed)** by the port's own font, Stairwell
+   Type, drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 8), and
+   the public repository carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
    games".
 
@@ -142,7 +143,7 @@ The current credits name MacLeod under CC BY **3.0**; the files were downloaded 
 | spider model | br-n518 [Spider](https://opengameart.org/content/spider-2) (animated, `.blend`; needs export and re-timing) | CC0 |
 | concrete, marble, plaster, metal door, fabric | [ambientCG](https://docs.ambientcg.com/license/) or [Poly Haven](https://polyhaven.com/license) | CC0 |
 | `Door_1`, `glimpse3`, intro photograph, monster skin photos | a CB door texture; a `glimpse1/2` variant; a render of the game; CC0 fabric and leather | CC BY-SA 3.0 / own / CC0 |
-| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed | SIL OFL 1.1 |
+| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed. Done: drawn as Stairwell Type (D-193) | SIL OFL 1.1 |
 
 A replaced sound or model changes what the player hears or sees, so each needs the usual decision entry. A
 replacement must also keep the length where the game logic waits on it.
@@ -264,7 +265,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | npc/mental.b3d | 1 | safe | owner-confirmed (its texture path names Joonas) |
 | map/radio.x | 1 | known | identical to CB `GFX/items/radio.x` except line endings |
 | map/spider.x | 1 | unconfirmed | animated spider, Blender export; no source |
-| Pretext.TTF (baked glyphs) | 1 | unconfirmed | enStep 1997, "All Rights Reserved"; no licence found |
+| Pretext.TTF (baked glyphs) | 1 | unconfirmed | enStep 1997, "All Rights Reserved"; no licence found: replaced in the port by its own font (D-193) |
 | Courier substitute, menu font | 2 | known | Liberation Mono, SIL OFL 1.1 |
 | emblem (port) | 1 | safe | SCP emblem, owner-confirmed, CC BY-SA 3.0 |
 | menu background (port) | 1 | known | the port's render of the game's hallway (inherits the textures above) |

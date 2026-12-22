@@ -104,6 +104,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
+| [D-193](#d-193-the-signs-use-the-ports-own-font-stairwell-type) | The signs use the port's own font, Stairwell Type (Proposed) |
 
 ## Accepted
 
@@ -1757,6 +1758,29 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 6. **Built** by `tools/make_radio_song.py` (ffmpeg and the standard library, fixed random seed: the same bytes on every run with one ffmpeg build).
    It never opens the original. The static is generated without the original's loop.
 7. **Differences left:** the song has 5 dB more below 200 Hz (still 22 dB under the whole) and its own quieter bridge at about 112-125 s.
+
+### D-193 The signs use the port's own font, Stairwell Type
+**Proposed (worker, 2026-12-22; the owner decided that the font is redrawn: "same feel, just not copyrighted"). Host-tested (`tests/test_sign_font.py`,
+`tests/test_fonts.py`, `tests/test_signs.py`, `tests/test_text_batch.py`); not run on the Vita. The owner judges the pictures first
+([research/sign_font/](research/sign_font/)).**
+1. **Why.** `GFX/Pretext.TTF` (enStep, 1997) says "All Rights Reserved" and no licence was found (docs/LICENCE_REPORT.md).
+2. **What.** `tools/make_sign_font.py` draws **Stairwell Type** and writes `tools/font_sources/stairwell_type/StairwellType.ttf` (characters 32-126). The
+   pipeline bakes it in place of the original's file under the old entry name `gfx/pretext.ttf.f128` (`fonts.PORT_REPLACED`, `DEVIATION(D-193)`): floor
+   signs, "PAUSED", "YOU DIED". Game code and shaders do not change; size 128, 1-bit, atlas 1024 x 1024, bleed-free to mip 3 and the entry's
+   1,399,605 bytes stay (D-131, D-162). The original's file stays in `reference/` only.
+3. **Same metrics:** em 1000, ascent / descent 1034 / 233, every advance width, and every side overhang that Blitz turns into cell width, so every text has the
+   width and place it had (tested for 32-126). The figures 1-9 choose their own bearings; the ink of a glyph starts at most 4 pixels elsewhere, 16 for the 3 (the original's has no hooks).
+4. **Drawn from nothing.** Letter skeletons as numbers (pen strokes with a radius); the script melts them (wobble, blur and threshold, seeded noise)
+   and breaks them with gaps and bites placed per letter. No font is read, nothing was traced or fitted to the original's shapes. Measured on the original and
+   used: the metrics, cap and x-height, share of ink, average stroke weight, how many letters break. The original was looked at for the feel.
+5. **Overlap** (intersection over union at 128, [table](research/sign_font/overlap.md)): capitals 0.61, small letters 0.61, figures 0.56, signs 0.50 on average; an
+   unrelated slab face (Liberation Mono Bold, stretched to the same boxes and thickened) gives 0.64, 0.67, 0.60, 0.70. Closest letters: K 0.73, N 0.71, v 0.71,
+   D 0.70: solid letters that fill the same box; their breaks are elsewhere.
+6. **Differences an eye finds side by side:** the 3 has its hooks, the 0 and O split on a slant, the 6 breaks at the top, `?` and `$` are easier to read.
+7. **Licence, for the owner to decide:** SIL Open Font License 1.1, copyright Davilkus Games, no reserved font name; prepared so in the name table and `OFL.txt`.
+   The name was searched on the web (2026-12-22): no font called "Stairwell Type" was found.
+8. **Left:** two port-made pictures still show the old glyphs ("13"): `sce_sys/livearea/contents/screenshot_3.png` and its source
+   `tools/art_sources/screenshots/shot_3_floor13.png` (also in README.md).
 
 ## Inconsistencies to settle
 

@@ -16,7 +16,9 @@ from assets import cli, fonts, plan, ttf  # noqa: E402
 import font_reader  # noqa: E402
 
 PRETEXT = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/Pretext.TTF'
+# The original's file is read here for its metrics only: the new font must have the same ones.
 LIBERATION = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'
+SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'     # what ships in its place (D-193)
 HAVE_REF = PRETEXT.is_file()
 
 
@@ -48,6 +50,7 @@ class TestGdiMetrics(unittest.TestCase):
     def setUpClass(cls):
         cls.pre = ttf.TTF(PRETEXT.read_bytes())
         cls.mono = ttf.TTF(LIBERATION.read_bytes())
+        cls.sign = ttf.TTF(SIGN_FONT.read_bytes())
 
     def test_tables(self):
         p, m = self.pre, self.mono
@@ -134,6 +137,18 @@ class TestGdiMetrics(unittest.TestCase):
         self.assertEqual(width(' '), 38)
         self.assertEqual(width('Created by JackFastGame'), 1551)
 
+    def test_the_sign_font_has_the_metrics_of_the_font_it_replaces(self):
+        # D-193: every text of the game sits where it did. The cell without a VDMX table is the ceilings of the win metrics.
+        p, s = self.pre, self.sign
+        self.assertEqual((s.units_per_em, s.win_ascent, s.win_descent), (p.units_per_em, p.win_ascent, p.win_descent))
+        g, n = ttf.gdi_font(p, 128), ttf.gdi_font(s, 128)
+        self.assertEqual((n.ppem, n.ascent, n.descent, n.height, n.internal_leading), (g.ppem, g.ascent, g.descent, g.height, g.internal_leading))
+        self.assertEqual(n.vertical_source, 'win metrics')
+        for c in range(32, 127):
+            self.assertTrue(s.has_char(c), chr(c))
+            self.assertEqual(s.advance_units(s.glyph_index(c)), p.advance_units(p.glyph_index(c)), chr(c))
+            self.assertEqual(n.blitz_width(c), g.blitz_width(c), chr(c))       # the width and the shift inside the cell
+
     def test_string_widths_liberation(self):
         g = ttf.gdi_font(self.mono, 18)
         # 1229 units * 15 / 2048 = 9.0 px for every character
@@ -149,7 +164,7 @@ class TestGdiMetrics(unittest.TestCase):
         # for every baked character: a sanity check of the rounding rule.
         import io
         from PIL import ImageFont
-        for path, height in ((PRETEXT, 128), (LIBERATION, 18)):
+        for path, height in ((PRETEXT, 128), (SIGN_FONT, 128), (LIBERATION, 18)):
             data = path.read_bytes()
             g = ttf.gdi_font(ttf.TTF(data), height)
             pf = ImageFont.truetype(io.BytesIO(data), g.ppem, layout_engine=ImageFont.Layout.BASIC)
@@ -176,7 +191,7 @@ class TestTextRules(unittest.TestCase):
 class TestConvertedFonts(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.pre_blob = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
+        cls.pre_blob = fonts.convert(SIGN_FONT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
         cls.mono_blob = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf', hud_chars())
         cls.pre = font_reader.read_entry(cls.pre_blob['data'], (1024, 1024))
         cls.mono = font_reader.read_entry(cls.mono_blob['data'],
@@ -218,7 +233,7 @@ class TestConvertedFonts(unittest.TestCase):
         self.assertLess(abs((y0 + y1) / 2 - 256), 8)
         self.assertTrue(any(canvas))
 
-    def test_pretext_is_one_bit_coverage(self):
+    def test_sign_font_is_one_bit_coverage(self):
         data, _, _ = self.pre.levels[0]
         self.assertEqual(set(data), {0, 255})
         mid = self.pre.levels[1][0]
@@ -263,7 +278,7 @@ class TestConvertedFonts(unittest.TestCase):
         self.assertTrue(bleed_violations(self.pre, 6))
 
     def test_every_glyph_bitmap_is_in_the_atlas_as_rasterised(self):
-        data = PRETEXT.read_bytes()
+        data = SIGN_FONT.read_bytes()
         gdi = ttf.gdi_font(ttf.TTF(data), 128)
         glyphs = fonts.rasterise(data, gdi, [ord(c) for c in pretext_chars()], True)
         level0, aw, _ = self.pre.levels[0]
@@ -278,10 +293,10 @@ class TestConvertedFonts(unittest.TestCase):
         self.assertEqual(self.pre.glyphs[32].advance, 38)
 
     def test_one_more_bleed_free_level_would_not_fit_1024(self):
-        data = PRETEXT.read_bytes()
+        data = SIGN_FONT.read_bytes()
         glyphs = [g for g in fonts.rasterise(data, ttf.gdi_font(ttf.TTF(data), 128),
                                              range(32, 123), True) if g.w]
-        for m, area, fits in ((3, 635776, True), (4, 999680, False)):
+        for m, area, fits in ((3, 646400, True), (4, 1013760, False)):
             a = 1 << m
             cells = [(g.code, fonts._round_up(g.w + 2 * a, a), fonts._round_up(g.h + 2 * a, a))
                      for g in glyphs]
@@ -289,7 +304,7 @@ class TestConvertedFonts(unittest.TestCase):
             self.assertEqual(fonts.pack_cells(cells, a) is not None, fits)
 
     def test_determinism(self):
-        again = fonts.convert(PRETEXT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
+        again = fonts.convert(SIGN_FONT.read_bytes(), 128, 'gfx/pretext.ttf', pretext_chars())
         self.assertEqual(again['data'], self.pre_blob['data'])
         again = fonts.convert(LIBERATION.read_bytes(), 18, 'gfx/courier.ttf', hud_chars())
         self.assertEqual(again['data'], self.mono_blob['data'])

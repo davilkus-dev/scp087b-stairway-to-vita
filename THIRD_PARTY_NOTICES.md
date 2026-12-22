@@ -92,11 +92,9 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
 - Other sounds, textures and models carry no authorship information in the files. Two music tracks
   have different tags: "Deep Hell" (artist tag `SCP-9341-D`, described as a part of "Gathering
   Darkness") and "Elevator" (tagged "footsteps on stone patio", Mary Milton).
-- **Pretext font** (`GFX/Pretext.TTF` of the original, used for the floor-number signs): its
-  metadata reads "Copyright (c) 1997 enStep Incorporated. All Rights Reserved." The project owner
-  states that the company no longer exists, that the font is a digitisation of an older
-  public-domain face and that it is widely circulated in font archives. It is used without a
-  separate licence by the owner's decision.
+- **Sign font: Stairwell Type** (D-193), the port's own work, Copyright 2026 Davilkus Games, SIL Open Font License 1.1 (proposed);
+  see [tools/font_sources/stairwell_type/OFL.txt](tools/font_sources/stairwell_type/OFL.txt). It replaces the original's `GFX/Pretext.TTF`
+  (enStep Incorporated, 1997, all rights reserved), which this port does not ship.
 
 - **Boot sequence (M6 step 6.6, D-154).** The credits card shows a small **SCP Foundation emblem**, drawn white from the SVG the project owner
   uploaded to the build session (2026-12-07), kept as `tools/art_sources/scp_foundation_emblem.svg`. It is the Wikimedia Commons file "SCP_Foundation_(emblem).svg" (its original name). The file itself carries no author or licence information. The SCP

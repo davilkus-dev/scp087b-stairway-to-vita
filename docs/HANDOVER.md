@@ -92,8 +92,8 @@ Test `DAVG00091`.
 Notices in `THIRD_PARTY_NOTICES.md` and `licenses/`. Open, and the owner knows: the exact CC variants of the original
 game and the Extended Edition (with a link to the authors' statements; the owner says Regalis confirmed them to the
 community); credits or licences for the "Deep Hell" and "Elevator" tracks and for textures, models and other sounds
-(Kevin MacLeod is credited in the manual); `Pretext.TTF` (metadata: all rights reserved) is used by the owner's decision,
-not under a licence. The original Windows `.exe` and `fmod.dll` were removed from history on purpose: never add them
+(Kevin MacLeod is credited in the manual); `Pretext.TTF` (metadata: all rights reserved) is replaced by the port's
+own font, Stairwell Type (D-193, Proposed; the owner chooses its licence). The original Windows `.exe` and `fmod.dll` were removed from history on purpose: never add them
 back. The removed vitaGL samples and `gxmfun` are still in old commits.
 
 ## Pitfalls

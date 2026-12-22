@@ -43,7 +43,7 @@ def input_files(game_dir, overlay_dir):
             root = Path(root)
             found += [(f'{tag}/{p.relative_to(root).as_posix()}', p)
                       for p in root.rglob('*') if p.is_file()]
-    sources = {Path(source) for _, (source, _what) in list(fonts.SUBSTITUTES.items()) + list(fonts.PORT_FONTS.items())}
+    sources = {Path(source) for _, (source, _what) in [*fonts.SUBSTITUTES.items(), *fonts.PORT_FONTS.items(), *fonts.PORT_REPLACED.items()]}
     for source in sources:
         found.append((f'font/{source.name}', source))
     for spec in port_images.PORT_IMAGES.values():   # M6 step 6.6: the sources of the pictures made for the port
