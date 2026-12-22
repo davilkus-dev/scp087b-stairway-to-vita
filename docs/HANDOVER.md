@@ -73,27 +73,15 @@ Test `DAVG00091`.
 | M5 | 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor events, 5.4 set pieces/endings/intro (D-142-D-145) | passed, done 2026-12-04; the whole solo game runs from the intro to both endings |
 | M6 | menus, settings, saves, debug menu, boot, language (6.1-6.6; D-148 to D-154) | passed, done 2026-12-07 (follow-ups PR 65, 66) |
 | M7 | 7.1+7.2 clocks/MSAA measured (D-108, D-155 benchmark removed), 7.3 memory budget (D-157), 7.4 loader thread (D-156), 7.5 store art (D-158) | passed, done 2026-12-08; a main-menu background with a flicker (D-159) is in progress |
-| **M8** | release candidate: the owner's full playthroughs EN/RU in both profiles, credits and licences, version, final VPK (plan §22) | **next** |
+| M8 | release candidate: credits and licences (D-192, D-196), version, final VPK. The full playthroughs were replaced by the owner's event-by-event tests (2026-12-22) | the release itself is **next** |
 
-- Merged untested (PENDING_REVIEW): floor-0 walker fix (PR 34), sound-page fix (PR 39), CI and agent docs (D-147).
-- Not tested on the Vita: the Battery saver profile (press Start in the debug scene to switch; the Mode is saved in the save data since
-  M6 step 6.2; expect `333/222/111/111` with `verified=yes` at start and every resume) and the other PENDING_REVIEW rows.
-- A launch error C1-2755-9 before `main()` vanished after a console restart (TODO).
+- The owner accepted every PENDING_REVIEW row on 2026-12-22. Both power modes are tested on the Vita.
 - The respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer
   branch, never taken in solo (ported as a dead branch, D-143); the debug walker's +1.0 (D-139 step 4.1b) is not the game.
-- M6 wave 2 runs three workers in parallel: let 6.1 fix the shared interfaces (screen registry, settings keys) so 6.3-6.5
-  add their own files and collide only in `CMakeLists.txt`; a combined test build of a wave (as 5.3 + 5.4) saves Vita rounds.
-- **M6 groundwork settled 2026-12-05 (D-148):** settings and progress in the system save data (D-014/D-114 corrected),
-  Liberation Mono menu font, generated button symbols, touch in the menu toolkit, debug combos picked by the owner at 6.3,
-  gamma slider in 6.5. **Before 6.6, ask the owner** for the splash wording, credits card and menu placeholders.
 - `docs/DECISIONS.md` ends with "Inconsistencies to settle" (stale lines found 2026-12-04): clear them when you touch an entry.
 
 ## Licensing (public repository, CC BY-SA 4.0)
-Notices in `THIRD_PARTY_NOTICES.md` and `licenses/`. Open, and the owner knows: the exact CC variants of the original
-game and the Extended Edition (with a link to the authors' statements; the owner says Regalis confirmed them to the
-community); credits or licences for the "Deep Hell" and "Elevator" tracks and for textures, models and other sounds
-(Kevin MacLeod is credited in the manual); `Pretext.TTF` (metadata: all rights reserved) is replaced by the port's
-own font, Floor 173 (D-193, SIL OFL 1.1). The original Windows `.exe` and `fmod.dll` were removed from history on purpose: never add them
+Notices in `THIRD_PARTY_NOTICES.md` and `licenses/`; research in `LICENCE_REPORT.md`; the open points are closed as accepted risk (D-196). The original Windows `.exe` and `fmod.dll` were removed from history on purpose: never add them
 back. The removed vitaGL samples and `gxmfun` are still in old commits.
 
 ## Pitfalls
@@ -130,5 +118,4 @@ back. The removed vitaGL samples and `gxmfun` are still in old commits.
   difference.
 
 ## First things in a new maintainer session
-1. Read as above. 2. Check that `main`'s latest CI run is green (no local full build needed). 3. Tell the owner you took over and ask what is next (likely an M6 wave, the Battery saver run, the
-PENDING_REVIEW batch, the licensing items).
+1. Read as above. 2. Check that `main`'s latest CI run is green (no local full build needed). 3. Tell the owner you took over and ask what is next (`docs/OPEN_ITEMS.md`).

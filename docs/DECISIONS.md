@@ -109,6 +109,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 | [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 | [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs |
+| [D-196](#d-196-licence-questions-closed-as-accepted-risk) | Licence questions closed as accepted risk |
 
 ## Accepted
 
@@ -1921,6 +1922,15 @@ exception to D-126 (logic exact).
    longer takes part in the loops of `ILLUSIONS` and `ENDING_2`, which draw per monster. So the sequence after such a moment, and with it the
    map that a death's `RestartGame` makes, differs; it already depends on how the player plays.
 7. **The simulator** (`docs/research/balance/sim`) reads the same table: `rebalanced=1` and `name=value` on the command line.
+
+### D-196 Licence questions closed as accepted risk
+**Accepted 2026-12-22 (owner).** Two open points of [LICENCE_REPORT.md](LICENCE_REPORT.md) are closed without more research:
+1. **The Extended Edition's own licence.** No statement by its author, JackFastGame, was found. The owner's reasoning: it is built on SCP-087-B
+   (CC BY-SA 3.0), whose share-alike term requires adaptations to carry the same licence, so it is treated as CC BY-SA; its only developer has been
+   inactive for a long time. The Russian team's site also distributes it as CC BY-SA 3.0 (the report, "Licences of the two games").
+2. **The 56 shipped files of unknown source** (34 sounds, 20 textures, the spider model, the old font, since replaced by D-193) stay as they are.
+
+If a rights holder ever asks, the file is credited or replaced, as `radioMusic.ogg` (D-190) and the sign font (D-193) were.
 
 ## Inconsistencies to settle
 
