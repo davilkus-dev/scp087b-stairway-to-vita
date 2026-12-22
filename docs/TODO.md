@@ -50,6 +50,11 @@ Not usable: OpenAL Soft (hard rule 6), FMOD (the original's engine; its Vita bui
 the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only with re-encoded assets, and still no mixer).
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
 
+## SCP – Containment Breach: Blitz text and number functions made 1:1 (before that port)
+All differences, their size and tested replacement code: [research/BLITZ_TEXT_NUMBERS.md](research/BLITZ_TEXT_NUMBERS.md). This game reaches none with a
+visible effect, so nothing changes here. First the owner runs `docs/research/blitz_text_numbers/probe.bb` once with the official Blitz3D 1.108 on Windows; then
+one step corrects four functions and adds the missing ones.
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and `changeinfo_08.xml`.
