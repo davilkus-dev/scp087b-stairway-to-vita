@@ -123,7 +123,7 @@ No speech found. The spectrogram shows radio static with one burst at about 2.2â
 
 ### Radio/radioMusic.ogg (EN only): line 5175, radio prop in the broken-room event
 
-**Sung song, not transcribed.** The words are unintelligible, even from separated vocals. The model outputs kept in `raw/` disagree completely and must not be used as lyrics.
+**Sung song, not transcribed:** BTS, "Boy With Luv (feat. Halsey)" under static (identified by the owner, 2026-12-22). A commercial song, to be replaced; no subtitles needed.
 
 ## 3. Events
 
