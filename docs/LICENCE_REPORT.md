@@ -9,7 +9,7 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 **May have to come out or be replaced**
 
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
-   with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190, Proposed)** by Kevin
+   with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
    MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
 2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. The port ships rendered glyphs; the
    public repository also carries the `.TTF` itself in `reference/`.

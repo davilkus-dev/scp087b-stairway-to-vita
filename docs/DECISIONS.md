@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-186 to D-190 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -99,11 +99,11 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | original bugs, graphics and loading (OB-004, OB-002) |
 | [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
-| [D-186](#d-186-the-bugs-of-the-pr-102-test-a16-a17-a18-a20) | **Proposed:** The bugs of the PR #102 test: the debug menu over the pause, its answers, the flash at a run's start, the lower sector with the second area (A16, A17, A18, A20) |
-| [D-187](#d-187-the-return-from-the-system-no-thread-that-draws-or-plays-waits-for-the-card-open_items-a21) | **Proposed:** the return from the system: no thread that draws or plays waits for the card (A21) |
-| [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | **Proposed:** the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
-| [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter (Proposed; built, Vita test pending) |
-| [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song (Proposed) |
+| [D-186](#d-186-the-bugs-of-the-pr-102-test-a16-a17-a18-a20) | The bugs of the PR #102 test: the debug menu over the pause, its answers, the flash at a run's start, the lower sector with the second area (A16, A17, A18, A20) |
+| [D-187](#d-187-the-return-from-the-system-no-thread-that-draws-or-plays-waits-for-the-card-open_items-a21) | the return from the system: no thread that draws or plays waits for the card (A21) |
+| [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
+| [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
+| [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
 
 ## Accepted
 
@@ -1648,7 +1648,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 4. **OB-040, the transition's music (`game.bb:3641`).** `/60.0`: the volume goes from 58/60 to 0 over the passes `FloorTimer` 402 to 460.
 
 ### D-188 The walls' relief made clearly visible: Medium (OPEN_ITEMS A19)
-**Proposed (worker). The intent (relief clearly visible) and the value Medium are the owner's (2026-12-22, chosen from the preview, PR #110; "no need for another texture"); the rest is the worker's. Host-tested (`tests/test_bump.py`) and syntax-checked, NOT run on a Vita.** Changes D-183 items 4 and 5. Report and pictures: `docs/research/normals/`.
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #120).** **Proposed (worker). The intent (relief clearly visible) and the value Medium are the owner's (2026-12-22, chosen from the preview, PR #110; "no need for another texture"); the rest is the worker's. Host-tested (`tests/test_bump.py`) and syntax-checked, NOT run on a Vita.** Changes D-183 items 4 and 5. Report and pictures: `docs/research/normals/`.
 1. **Why it was barely visible:** the light 0.3 above the camera is almost straight in front of a wall seen head-on (29 % of a slope counts at 1 unit, 15 % at 2), has no sideways part, and the formula darkened wall 1 by up to 2.8 %.
 2. **A fixed light** from above, on wall 1 also from one side, lying exactly along every vertical wall. The CPU feeds the unchanged `world_ffp_bump` a light 10,000 above the camera and, for the light only, a world matrix sheared `y' = y + shearX x + shearZ z` (`core/bump_light.h`). Walls cannot get darker when approached, and the light does not move as the player does. **No new bake.** The shader's header comment ("just above the camera") is out of date until the next one.
 3. **Values** (`game/bump_maps.h`). Wall 1: strength 0.95, shear 0.7 / 0.7, brush colour x 0.987 (cancels half of the brightening its own picture gives). Wall 2: strength 1.2, light from straight above (its map's upright joints do not lie on the picture's), colour unchanged.
@@ -1666,7 +1666,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 5. **The light** (the game has none: ambient colour and linear black fog): a point 0.3 above the camera, the player's own, as the fog already suggests. Per pixel: slopes dot direction to the light, plus (n.z - 1) x L.z, so a flat texel is exactly unchanged and the walls' mean brightness stays; a multiplier 1 + 0.8 x that on the lit, textured colour, before fog. Strength, rise, v scale and offset are CPU-side values: tuning needs no new bake.
 6. **Cost.** Textures 2 x 349,568 bytes (computed). Tangents 8 bytes per vertex of every static (collapsed) mesh and of the cube: 0.36 MiB for the 47,797 vertices of the packed static meshes (computed). One more texture fetch and about a dozen instructions per wall pixel (counted from the source, not compiled). Frame time, **estimated, not measured**: +0.5 to +1.5 ms in Performance (13.1 ms worst 1 % measured, D-108) and +1 to +3 ms in Battery saver (21.2 ms of 33.3).
 7. **Needs one bake:** `world_ffp_bump` is compiled only on the owner's Vita; until its files are committed the game package does not build (`tools/check_shaders.py`, D-015).
-8. **Changed by D-188** (Proposed): the light of item 5 and the strengths of item 4. The bed joints of the second wall do not line up either (measured for D-188: about 0.4 of a course off; kept).
+8. **Changed by D-188:** the light of item 5 and the strengths of item 4. The bed joints of the second wall do not line up either (measured for D-188: about 0.4 of a course off; kept).
 
 ### D-182 Original-bugs pass, enemies and events (OB-012, 015, 017, 021, 022, 042)
 **Accepted 2026-12-22 (owner; passed on the Vita, PR #102).** **Intent is the owner's (2026-12-22: repair every bug of the D-127 pass); the choices are the worker's and are Proposed. Host-tested (`tests/test_original_bugs_3.py`, and the comparisons with the original with the same repairs made in its text in memory, `tests/bb_fixes_3.py`), NOT run on a Vita.** Gameplay changes (D-126). Code: `DEVIATION(D-182, OB-xxx)`. Replaces D-117's "logic frustum stays 4:3" and the Int `StartX` / `EndX` of the event steps.
@@ -1680,7 +1680,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 8. **RNG:** the map and the sequence of a seed are unchanged. In play the draws made can differ where an event or a glimpse now triggers at another moment.
 
 ### D-189 2D text is drawn in runs, not one draw call per letter (2026-12-22)
-**Asked for by the owner on 2026-12-22; how it is done is the worker's proposal.** Built, syntax-checked with the pinned VitaSDK, proved on the host; NOT run on a Vita. Background: [research/BATCHING.md](research/BATCHING.md). Applies D-015, D-101 (no new shader), D-176 (circular pool).
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #120).** **Asked for by the owner on 2026-12-22; how it is done is the worker's proposal.** Built, syntax-checked with the pinned VitaSDK, proved on the host; NOT run on a Vita. Background: [research/BATCHING.md](research/BATCHING.md). Applies D-015, D-101 (no new shader), D-176 (circular pool).
 1. **A run is consecutive strings with the same atlas, tint and edge rule.** `painter::DrawText` puts two triangles per glyph into one fixed array; `ui_text` takes the tint and the edge rule as uniforms, so another colour or font ends the run. `painter::TextBatch` (in `ui::Renderer::Draw`, the run HUD, the debug overlay, the boot cards) lets a run go over several strings; outside one, each string is a call of its own.
 2. **Order is never changed.** Every other painter call (picture, rectangle, `Cls`, `Begin2d`) draws the waiting text first, and the outermost `TextBatch` draws what is left. Triangles of one call are blended in the order given, so overlapping strings in a run (shadows of the same colour) look as before.
 3. **Buffer:** 1,024 glyphs (96 KiB of static memory). A full array is drawn and the run goes on; no letter is dropped. vitaGL copies client vertex data into its circular pool at the draw call (read in the pinned source), so the array is reused at once; the D-175 wait is not needed.
@@ -1690,7 +1690,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 7. **Not batched:** pictures, rectangles, anything in 3D (the floor signs already draw a sign in one call).
 
 ### D-186 The bugs of the PR #102 test (A16, A17, A18, A20)
-**Proposed (worker, 2026-12-22). The wishes are the owner's (A16, A17, A20); the choices below are the worker's. Host-tested (`tests/test_debug_rules.py`, `tests/test_blur_history.py`, `tests/test_save_data.py`), NOT run on a Vita.** Changes D-153 (the debug menu) and D-171 (the blur). Debug mode, saves and presentation only: no game logic (D-126).
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #120).** **Proposed (worker, 2026-12-22). The wishes are the owner's (A16, A17, A20); the choices below are the worker's. Host-tested (`tests/test_debug_rules.py`, `tests/test_blur_history.py`, `tests/test_save_data.py`), NOT run on a Vita.** Changes D-153 (the debug menu) and D-171 (the blur). Debug mode, saves and presentation only: no game logic (D-126).
 
 **A16, the debug menu over the pause.** Opening it there puts the pause menu away and leaves the run's own pause **without a tick** (the run is frozen first, its voices stay paused, the blur's passes are not touched), so every tool works as from play. Closing it brings the same pause back.
 1. A tool that **moves the player or changes the world** (floor jump or step, spawn or remove, kill, a forced event or set piece, an ending jump, a milestone, the intro, a restart) ends that pause: the game goes on and the result is seen. The camera only follows in a tick, so a pause brought back would still show the old place. The blur ends as at a resume, without the old frozen picture over the new place. Noclip is a mode, not an event: the pause comes back with it on or off. Overlays, choices and views change nothing.
@@ -1710,7 +1710,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 **A20, the lower sector with the second area.** Invariant of the save data: `reachedSecondArea` means `reachedLowerSector` (`MarkReachedSecondArea` sets both; `Sanitize` repairs; a repaired load is written back once, `SAVE: repaired: ...`). **How a save got there:** the two flags are written where the original writes `sector` (the transition of floor 50) and `area` (the first ending). A run that reaches the ending without passing the transition writes only the second: the debug menu's ending 1, set pieces or floor jumps past floor 50 (they set the section in memory, not in the save), or "Unlock all sections" and a start in the lower sector. No such path was found in play from the top. Which of these the owner's save took is not known.
 
 ### D-187 The return from the system: no thread that draws or plays waits for the card (OPEN_ITEMS A21)
-**Proposed (worker of the A21 step, 2026-12-22); host-tested, linked with the VitaSDK, NOT run on a Vita.** Applies D-015, D-108, D-116, D-141, D-159, D-176, D-178.
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #120).** **Proposed (worker of the A21 step, 2026-12-22); host-tested, linked with the VitaSDK, NOT run on a Vita.** Applies D-015, D-108, D-116, D-141, D-159, D-176, D-178.
 **Evidence from the owner's `platform.log`** (read by the maintainer): on the reported return 1,974 ms passed between the `resume` stamp and the first tick (20-30 ms on the other 22 returns), with `ticks=1 late_ticks=0` in the first batch, so the simulation thread waited before its tick clock was reset. The only thing there that can wait is the write and flush of `platform.log` (`OnResume` posts to a lock-free queue). Away about 68 s. No `pause` line preceded it: the process was frozen before it could poll, so the mixer ran on waking with no voice paused.
 Owner's report: after several trips home, back in the main menu, the sound broke up and the picture stood for about 3 s, once. His `boot.log` ends before the event.
 1. **What is known.** Proven by reading the code: the menu track and the streamed sounds were read from the card on SoLoud's mixer thread with its audio lock held; the simulation thread wrote and flushed `platform.log` (every 5 s and on the way back), the render thread wrote `boot.log`; the render thread drew nothing while the clocks were applied. Proven from the package's objects (disassembly): `WavStreamInstance::getAudio` rewinds a looping stream from inside itself, and after a read that ends before the stream's length it asks for frames for ever (a failed reopen would have silenced the game for good; that did not happen to the owner). **Not proven:** that the card was slow that time. A card that answers only after some seconds is the one cause found that gives both symptoms: **likely**, with the log above, for about 2 s of the picture's standstill; the rest of the 3-5 s and the sound itself are not shown by the log. A hold of the whole process by the system at that moment would look the same.
@@ -1734,7 +1734,7 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 (D-177 to D-184 are taken by work in progress.)
 
 ### D-190 The broken-room radio plays a free track instead of the original's commercial song
-**Proposed (worker, 2026-12-22; the owner decided that the song is replaced, the track and the sound are the worker's choice; the owner listened to the file and keeps it, 2026-12-22). Host-tested
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #120).** **Proposed (worker, 2026-12-22; the owner decided that the song is replaced, the track and the sound are the worker's choice; the owner listened to the file and keeps it, 2026-12-22). Host-tested
 (`tests/test_radio_song.py`); not run on the Vita yet.**
 1. **Why.** `SFX/Radio/radioMusic.ogg` is BTS, "Boy With Luv (feat. Halsey)" (docs/LICENCE_REPORT.md) and may not be shipped.
 2. **What.** `assets/sfx/radio_music.ogg` goes into `game.pak` under the old name `sfx/radio/radiomusic.ogg.3d` (`tools/assets/port_sounds.py`,

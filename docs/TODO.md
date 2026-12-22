@@ -80,7 +80,7 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
-   - **`SFX/Radio/radioMusic.ogg` replaced (D-190, Proposed; Vita test pending):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
+   - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
      broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
 2. The `docs/PENDING_REVIEW.md` batch check.
 3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
@@ -277,6 +277,8 @@ the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only w
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
 
 ## Reported in the PR #102 test (owner, 2026-12-22; OPEN_ITEMS A16 to A20)
+**A16 to A21 are done: fixed in PR #120 and passed on the owner's Vita on 2026-12-22 (D-186 to D-188). Left: the menu background (A19, last lines).** The notes as they
+were reported:
 - **A16, debug menu while paused.** The debug menu draws over the pause menu, and "Noclip" cannot be turned on. Wanted: opening the debug menu leaves the
   pause (the debug menu holds the game itself); closing it brings the pause back.
 - **A17, silent refusals of the debug menu.** Known: "Jump to ending 2" does nothing from another section. `Run::DebugJumpToEnding`, `DebugForceSetPiece`,

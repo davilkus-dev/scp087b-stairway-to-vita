@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (PR #102 merged; A16 to A20, D7, D8). Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (PR #120 merged: A16 to A21, text batching, the radio song). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -36,13 +36,12 @@ A short, plain list of everything still open after release 1.0.0. The full notes
     overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
 14. ✅ ~~**Sounds keep playing after quitting to the main menu.**~~ Fixed (PR #102).
 15. ✅ ~~**Black rectangle in ending 2.**~~ Fixed (D-177, PR #102).
-16. **Debug menu over the pause menu:** the two overlap, and noclip cannot be turned on while the game is paused.
-17. **The debug menu refuses silently**, for example "Jump to ending 2" from the wrong section. It should offer to switch, or say why not.
-18. **Bright flash at the start:** sometimes the picture is bright for a frame or two before the dark start.
-19. **The walls' relief (normal maps) is barely visible.** It must become clearer without darkening a wall you stand close to.
-20. **Section 2 can be unlocked while section 1 is not.** Section 2 must always unlock section 1.
-21. **Broken sound and a freeze of about 3 seconds** once when coming back from the home screen to the main menu. Being worked on; the cause is not
-    proven yet.
+16. ✅ ~~**Debug menu over the pause menu.**~~ Fixed (D-186, PR #120).
+17. ✅ ~~**The debug menu refuses silently.**~~ Fixed (D-186, PR #120).
+18. ✅ ~~**Bright flash at the start.**~~ Fixed (D-186, PR #120).
+19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); still to do: render the main menu's background picture again with the new walls.
+20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
+21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
 
 ## B. Bugs of the original game
 
@@ -80,7 +79,7 @@ the first ending is close to impossible. A setting brings back the original bala
    The owner gives the go right before it starts.
 7. ✅ ~~**Batching and GPU instancing.**~~ Answered in [research/BATCHING.md](research/BATCHING.md): possible, but nothing in the 3D world is worth it (about 9
    draw calls on a normal floor; the pixels are the limit). The one candidate, menu text (one draw call per letter), is
-   being built (owner, 2026-12-22). Instanced skinned enemies: an idea for Containment Breach.
+   built (D-189, PR #120). Instanced skinned enemies: an idea for Containment Breach.
 8. ✅ ~~**Anisotropic filtering, second look.**~~ Closed (2026-12-22): two probe runs on your Vita show that a normal app cannot switch it on
    ([report](research/ANISOTROPIC_FILTERING.md)). The -0.5 bias (D-173) stays. For a separate project after this game, with a kernel plugin:
    [the starting prompt](research/ANISO_KERNEL_PLUGIN_PROMPT.md).
@@ -90,7 +89,7 @@ the first ending is close to impossible. A setting brings back the original bala
 1. **Licensing:** the exact Creative Commons variants of the original and the Extended Edition, two music tracks, the origin of
    textures, models and sounds, the `Pretext.TTF` font; also the SoLoud copyright line and a few small vitaGL library licences.
    **Report done (2026-12-22): [LICENCE_REPORT.md](LICENCE_REPORT.md).** `radioMusic.ogg` (BTS, a commercial song)
-   is replaced by Kevin MacLeod's "Your Call" (D-190, Proposed: to hear on the Vita). Open before the next release: add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
+   is replaced by Kevin MacLeod's "Your Call" (D-190, heard on the Vita). Open before the next release: add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
    about the font, ask the Extended Edition's author for a licence statement.
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).
