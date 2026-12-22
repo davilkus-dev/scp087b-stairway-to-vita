@@ -1,0 +1,349 @@
+encounter,player,numbers,attempts,passed,died,not_finished,median_s_warning_to_death,mean_s_under_threat,close_calls_per_attempt,median_s_length
+173,first-time,main (today),64,0,64,0,5.1,0.5,1.00,17
+173,average,main (today),64,0,64,0,4.2,0.3,1.00,15
+173,experienced,main (today),64,0,64,0,2.6,0.2,1.00,12
+173,near-perfect,main (today),24,0,24,0,2.5,0.2,1.00,12
+173_2,first-time,main (today),64,7,52,5,2.9,0.6,0.83,32
+173_2,average,main (today),64,16,30,18,11.5,0.2,0.48,56
+173_2,experienced,main (today),64,64,0,0,,0.0,0.00,42
+173_2,near-perfect,main (today),24,24,0,0,,0.0,0.00,44
+ATTENTION,first-time,main (today),64,4,59,1,16.8,16.2,1.50,49
+ATTENTION,average,main (today),64,2,50,12,34.1,24.5,1.27,64
+ATTENTION,experienced,main (today),64,8,51,5,45.9,23.0,1.05,69
+ATTENTION,near-perfect,main (today),24,4,18,2,12.5,23.0,0.92,50
+BEHIND,first-time,main (today),64,33,31,0,1.7,0.0,0.48,39
+BEHIND,average,main (today),64,53,11,0,1.2,0.0,0.17,39
+BEHIND,experienced,main (today),64,63,1,0,4.2,0.0,0.02,37
+BEHIND,near-perfect,main (today),24,24,0,0,,0.0,0.00,37
+BIGSTAIRSROOM,first-time,main (today),64,19,27,18,5.1,3.6,0.61,77
+BIGSTAIRSROOM,average,main (today),64,33,12,19,6.4,4.3,0.36,80
+BIGSTAIRSROOM,experienced,main (today),64,58,6,0,7.0,7.5,0.50,65
+BIGSTAIRSROOM,near-perfect,main (today),24,24,0,0,,7.3,0.12,64
+BLUR,first-time,main (today),64,45,0,19,,0.0,0.00,105
+BLUR,average,main (today),64,37,0,27,,0.0,0.00,79
+BLUR,experienced,main (today),64,64,0,0,,0.0,0.00,46
+BLUR,near-perfect,main (today),24,24,0,0,,0.0,0.00,47
+BREATH,first-time,main (today),64,64,0,0,,0.0,0.00,23
+BREATH,average,main (today),64,64,0,0,,0.0,0.00,20
+BREATH,experienced,main (today),64,64,0,0,,0.0,0.00,19
+BREATH,near-perfect,main (today),24,24,0,0,,0.0,0.00,19
+BROKENROOM,first-time,main (today),64,62,0,2,,0.0,0.00,37
+BROKENROOM,average,main (today),64,64,0,0,,0.0,0.00,31
+BROKENROOM,experienced,main (today),64,64,0,0,,0.0,0.00,26
+BROKENROOM,near-perfect,main (today),24,24,0,0,,0.0,0.00,29
+CELL,first-time,main (today),64,64,0,0,,0.0,0.00,23
+CELL,average,main (today),64,64,0,0,,0.0,0.00,20
+CELL,experienced,main (today),64,64,0,0,,0.0,0.00,19
+CELL,near-perfect,main (today),24,24,0,0,,0.0,0.00,18
+CELL_2,first-time,main (today),64,64,0,0,,0.0,0.00,28
+CELL_2,average,main (today),64,63,0,1,,0.0,0.00,25
+CELL_2,experienced,main (today),64,64,0,0,,0.0,0.00,21
+CELL_2,near-perfect,main (today),24,24,0,0,,0.0,0.00,20
+CHARGE173,first-time,main (today),64,63,0,1,,0.5,0.98,24
+CHARGE173,average,main (today),64,64,0,0,,0.5,1.00,21
+CHARGE173,experienced,main (today),64,64,0,0,,0.4,1.00,18
+CHARGE173,near-perfect,main (today),24,24,0,0,,0.4,1.00,20
+CORNER_TRAP,first-time,main (today),64,64,0,0,,1.0,0.98,34
+CORNER_TRAP,average,main (today),64,64,0,0,,1.0,1.00,30
+CORNER_TRAP,experienced,main (today),64,64,0,0,,0.8,1.00,26
+CORNER_TRAP,near-perfect,main (today),24,24,0,0,,0.8,1.00,28
+ELEVATOR,first-time,main (today),64,28,18,18,4.4,1.6,1.11,42
+ELEVATOR,average,main (today),64,50,10,4,6.5,2.5,1.19,31
+ELEVATOR,experienced,main (today),64,59,5,0,6.8,2.8,1.11,28
+ELEVATOR,near-perfect,main (today),24,24,0,0,,2.8,1.00,28
+ELEVATOR_START,first-time,main (today),64,64,0,0,,0.0,0.00,52
+ELEVATOR_START,average,main (today),64,64,0,0,,0.0,0.00,49
+ELEVATOR_START,experienced,main (today),64,64,0,0,,0.0,0.00,47
+ELEVATOR_START,near-perfect,main (today),24,24,0,0,,0.0,0.00,51
+ENDING,first-time,main (today),64,0,64,0,,,,12
+ENDING,average,main (today),64,13,51,0,,,,68
+ENDING,experienced,main (today),64,64,0,0,,,,106
+ENDING,near-perfect,main (today),24,24,0,0,,,,105
+ENDING_2,first-time,main (today),64,25,39,0,,,,34
+ENDING_2,average,main (today),64,25,39,0,,,,34
+ENDING_2,experienced,main (today),64,19,45,0,,,,25
+ENDING_2,near-perfect,main (today),24,15,9,0,,,,33
+FLASH,first-time,main (today),64,63,0,1,,0.0,0.00,34
+FLASH,average,main (today),64,64,0,0,,0.0,0.00,32
+FLASH,experienced,main (today),64,64,0,0,,0.0,0.00,24
+FLASH,near-perfect,main (today),24,24,0,0,,0.0,0.00,23
+GORIGHT,first-time,main (today),64,0,64,0,10.5,4.7,1.11,25
+GORIGHT,average,main (today),64,26,36,2,7.9,5.2,0.75,43
+GORIGHT,experienced,main (today),64,63,1,0,3.1,6.6,0.02,67
+GORIGHT,near-perfect,main (today),24,24,0,0,,6.7,0.00,71
+HALLWAYTRAP,first-time,main (today),64,13,51,0,2.5,2.7,1.09,16
+HALLWAYTRAP,average,main (today),64,31,33,0,2.3,2.8,1.02,24
+HALLWAYTRAP,experienced,main (today),64,55,9,0,2.9,3.2,1.00,22
+HALLWAYTRAP,near-perfect,main (today),24,24,0,0,,3.3,1.00,23
+ILLUSIONS,first-time,main (today),64,17,47,0,11.3,15.9,1.52,35
+ILLUSIONS,average,main (today),64,15,48,1,20.8,24.1,1.84,43
+ILLUSIONS,experienced,main (today),64,45,19,0,5.4,5.4,1.06,27
+ILLUSIONS,near-perfect,main (today),24,23,1,0,12.1,6.8,0.08,30
+ILLUSIONS_2,first-time,main (today),64,6,58,0,11.7,16.7,1.91,33
+ILLUSIONS_2,average,main (today),64,8,53,3,20.2,31.4,2.44,43
+ILLUSIONS_2,experienced,main (today),64,45,19,0,8.8,9.5,1.09,39
+ILLUSIONS_2,near-perfect,main (today),24,21,3,0,11.4,10.3,0.50,39
+LIGHT,first-time,main (today),64,64,0,0,,0.0,0.00,36
+LIGHT,average,main (today),64,64,0,0,,0.0,0.00,33
+LIGHT,experienced,main (today),64,64,0,0,,0.0,0.00,29
+LIGHT,near-perfect,main (today),24,24,0,0,,0.0,0.00,30
+LIGHTS,first-time,main (today),64,9,55,0,2.9,2.1,1.06,16
+LIGHTS,average,main (today),64,25,39,0,2.4,2.9,0.88,20
+LIGHTS,experienced,main (today),64,59,5,0,2.2,4.9,0.25,28
+LIGHTS,near-perfect,main (today),24,24,0,0,,4.5,0.00,29
+LOCK,first-time,main (today),64,64,0,0,,0.0,0.00,24
+LOCK,average,main (today),64,64,0,0,,0.0,0.00,22
+LOCK,experienced,main (today),64,64,0,0,,0.0,0.00,21
+LOCK,near-perfect,main (today),24,24,0,0,,0.0,0.00,21
+MAZE,first-time,main (today),64,26,33,5,16.7,21.3,1.27,69
+MAZE,average,main (today),64,21,26,17,35.6,32.8,1.28,95
+MAZE,experienced,main (today),64,64,0,0,,7.8,0.12,46
+MAZE,near-perfect,main (today),24,24,0,0,,7.5,0.00,45
+MENTAL_TRAP,first-time,main (today),64,18,45,1,0.9,9.9,0.92,48
+MENTAL_TRAP,average,main (today),64,28,32,4,23.4,25.9,1.25,65
+MENTAL_TRAP,experienced,main (today),64,57,7,0,0.4,8.2,0.91,35
+MENTAL_TRAP,near-perfect,main (today),24,18,0,6,,8.3,0.08,48
+RANDOM_SOUND,first-time,main (today),64,62,0,2,,0.0,0.00,29
+RANDOM_SOUND,average,main (today),64,63,0,1,,0.0,0.00,25
+RANDOM_SOUND,experienced,main (today),64,64,0,0,,0.0,0.00,22
+RANDOM_SOUND,near-perfect,main (today),24,24,0,0,,0.0,0.00,22
+ROAR,first-time,main (today),64,64,0,0,,0.0,0.00,29
+ROAR,average,main (today),64,64,0,0,,0.0,0.00,25
+ROAR,experienced,main (today),64,64,0,0,,0.0,0.00,23
+ROAR,near-perfect,main (today),24,24,0,0,,0.0,0.00,24
+RUN,first-time,main (today),64,2,62,0,2.5,1.0,1.00,18
+RUN,average,main (today),64,11,51,2,2.4,1.8,0.92,17
+RUN,experienced,main (today),64,53,11,0,6.3,4.5,0.33,32
+RUN,near-perfect,main (today),24,24,0,0,,4.8,0.04,33
+RUN_2,first-time,main (today),64,13,49,2,6.5,3.7,0.89,25
+RUN_2,average,main (today),64,29,31,4,7.0,4.4,0.80,30
+RUN_2,experienced,main (today),64,64,0,0,,1.5,0.00,25
+RUN_2,near-perfect,main (today),24,24,0,0,,3.2,0.00,26
+RUN_3,first-time,main (today),64,19,42,3,3.4,3.1,0.92,27
+RUN_3,average,main (today),64,26,37,1,2.8,2.9,0.72,37
+RUN_3,experienced,main (today),64,53,11,0,3.9,4.5,0.47,35
+RUN_3,near-perfect,main (today),24,24,0,0,,4.1,0.00,35
+RUN_4,first-time,main (today),64,63,1,0,7.2,1.2,0.09,24
+RUN_4,average,main (today),64,63,0,1,,0.2,0.02,21
+RUN_4,experienced,main (today),64,64,0,0,,0.0,0.00,18
+RUN_4,near-perfect,main (today),24,24,0,0,,0.0,0.00,19
+SPIDER,first-time,main (today),64,64,0,0,,0.0,0.00,25
+SPIDER,average,main (today),64,64,0,0,,0.0,0.00,21
+SPIDER,experienced,main (today),64,64,0,0,,0.0,0.00,19
+SPIDER,near-perfect,main (today),24,24,0,0,,0.0,0.00,19
+STEPS,first-time,main (today),64,64,0,0,,0.0,0.00,23
+STEPS,average,main (today),64,63,0,1,,0.0,0.00,20
+STEPS,experienced,main (today),64,64,0,0,,0.0,0.00,19
+STEPS,near-perfect,main (today),24,24,0,0,,0.0,0.00,19
+SUDDEN_ATTACK,first-time,main (today),64,64,0,0,,2.8,0.67,42
+SUDDEN_ATTACK,average,main (today),64,64,0,0,,2.8,0.73,31
+SUDDEN_ATTACK,experienced,main (today),64,64,0,0,,2.8,0.83,22
+SUDDEN_ATTACK,near-perfect,main (today),24,24,0,0,,2.7,0.79,23
+TRANSITION,first-time,main (today),64,22,41,1,12.0,8.2,0.81,50
+TRANSITION,average,main (today),64,25,36,3,12.1,12.6,0.84,49
+TRANSITION,experienced,main (today),64,56,7,1,14.7,7.7,0.30,43
+TRANSITION,near-perfect,main (today),24,23,0,1,,9.7,0.08,43
+TRICK1,first-time,main (today),64,35,29,0,1.8,1.2,0.50,36
+TRICK1,average,main (today),64,37,27,0,1.2,0.6,0.44,33
+TRICK1,experienced,main (today),64,64,0,0,,0.0,0.00,32
+TRICK1,near-perfect,main (today),24,24,0,0,,0.0,0.00,31
+TRICK2,first-time,main (today),64,51,12,1,1.7,0.4,0.19,32
+TRICK2,average,main (today),64,47,16,1,1.2,0.4,0.27,29
+TRICK2,experienced,main (today),64,64,0,0,,0.0,0.00,26
+TRICK2,near-perfect,main (today),24,24,0,0,,0.0,0.00,26
+TRICK3,first-time,main (today),64,0,62,2,1.0,1.0,0.97,17
+TRICK3,average,main (today),64,0,64,0,1.2,1.2,1.00,17
+TRICK3,experienced,main (today),64,29,29,6,2.0,2.4,0.92,35
+TRICK3,near-perfect,main (today),24,23,1,0,3.4,3.3,0.96,37
+TURNAROUND,first-time,main (today),64,64,0,0,,0.0,0.00,25
+TURNAROUND,average,main (today),64,62,0,2,,0.0,0.00,22
+TURNAROUND,experienced,main (today),64,64,0,0,,0.0,0.00,19
+TURNAROUND,near-perfect,main (today),24,24,0,0,,0.0,0.00,22
+UNKNOWN,first-time,main (today),64,61,0,3,,0.0,0.00,56
+UNKNOWN,average,main (today),64,63,0,1,,0.0,0.00,50
+UNKNOWN,experienced,main (today),64,64,0,0,,0.0,0.00,35
+UNKNOWN,near-perfect,main (today),24,24,0,0,,0.0,0.00,35
+WAIT,first-time,main (today),64,8,55,1,12.2,11.2,1.55,27
+WAIT,average,main (today),64,31,30,3,22.9,25.8,1.25,42
+WAIT,experienced,main (today),64,64,0,0,,6.2,0.00,29
+WAIT,near-perfect,main (today),24,24,0,0,,6.9,0.00,31
+173,first-time,original numbers,64,10,54,0,5.9,0.6,0.84,21
+173,average,original numbers,64,35,29,0,5.4,0.2,0.45,27
+173,experienced,original numbers,64,64,0,0,,0.0,0.00,26
+173,near-perfect,original numbers,16,16,0,0,,0.0,0.00,25
+173_2,first-time,original numbers,64,1,57,6,2.6,0.6,0.91,30
+173_2,average,original numbers,64,2,40,22,8.0,0.3,0.66,67
+173_2,experienced,original numbers,64,64,0,0,,0.0,0.00,42
+173_2,near-perfect,original numbers,16,16,0,0,,0.0,0.00,44
+ATTENTION,first-time,original numbers,64,2,58,4,22.0,19.5,1.52,52
+ATTENTION,average,original numbers,64,0,49,15,37.9,24.6,1.27,71
+ATTENTION,experienced,original numbers,64,5,39,20,50.1,26.7,0.89,86
+ATTENTION,near-perfect,original numbers,16,1,8,7,14.9,47.1,0.56,99
+BEHIND,first-time,original numbers,64,22,42,0,1.8,0.0,0.66,31
+BEHIND,average,original numbers,64,55,9,0,1.1,0.0,0.14,40
+BEHIND,experienced,original numbers,64,63,1,0,4.7,0.0,0.02,37
+BEHIND,near-perfect,original numbers,16,16,0,0,,0.0,0.00,40
+BIGSTAIRSROOM,first-time,original numbers,64,15,30,19,4.7,3.3,0.61,74
+BIGSTAIRSROOM,average,original numbers,64,31,11,22,6.4,4.0,0.27,86
+BIGSTAIRSROOM,experienced,original numbers,64,56,8,0,8.1,7.5,0.48,64
+BIGSTAIRSROOM,near-perfect,original numbers,16,16,0,0,,7.3,0.06,64
+ELEVATOR,first-time,original numbers,64,28,19,17,4.4,1.6,1.00,41
+ELEVATOR,average,original numbers,64,50,10,4,6.5,2.5,1.17,31
+ELEVATOR,experienced,original numbers,64,57,7,0,6.8,2.8,1.09,29
+ELEVATOR,near-perfect,original numbers,16,16,0,0,,2.8,1.00,29
+ENDING,first-time,original numbers,64,0,64,0,,,,12
+ENDING,average,original numbers,64,9,55,0,,,,67
+ENDING,experienced,original numbers,64,22,42,0,,,,56
+ENDING,near-perfect,original numbers,16,0,16,0,,,,14
+ENDING_2,first-time,original numbers,64,20,44,0,,,,24
+ENDING_2,average,original numbers,64,20,44,0,,,,24
+ENDING_2,experienced,original numbers,64,21,43,0,,,,29
+ENDING_2,near-perfect,original numbers,16,10,6,0,,,,36
+GORIGHT,first-time,original numbers,64,0,64,0,10.3,4.5,1.12,24
+GORIGHT,average,original numbers,64,26,36,2,9.0,5.2,0.73,43
+GORIGHT,experienced,original numbers,64,63,1,0,3.1,6.6,0.02,67
+GORIGHT,near-perfect,original numbers,16,16,0,0,,6.7,0.00,71
+HALLWAYTRAP,first-time,original numbers,64,15,49,0,2.5,2.7,1.09,16
+HALLWAYTRAP,average,original numbers,64,27,37,0,2.4,2.8,1.02,18
+HALLWAYTRAP,experienced,original numbers,64,54,10,0,2.9,3.2,1.00,22
+HALLWAYTRAP,near-perfect,original numbers,16,16,0,0,,3.3,1.00,23
+ILLUSIONS,first-time,original numbers,64,15,49,0,12.3,16.4,1.56,32
+ILLUSIONS,average,original numbers,64,13,51,0,19.7,21.7,1.78,40
+ILLUSIONS,experienced,original numbers,64,40,24,0,4.9,5.1,1.09,27
+ILLUSIONS,near-perfect,original numbers,16,16,0,0,,6.0,0.06,30
+ILLUSIONS_2,first-time,original numbers,64,6,58,0,17.0,18.2,2.09,33
+ILLUSIONS_2,average,original numbers,64,8,51,5,23.0,30.9,2.39,45
+ILLUSIONS_2,experienced,original numbers,64,41,23,0,6.4,9.2,1.06,36
+ILLUSIONS_2,near-perfect,original numbers,16,14,2,0,21.9,10.2,0.50,39
+LIGHTS,first-time,original numbers,64,14,49,1,3.0,2.4,0.88,16
+LIGHTS,average,original numbers,64,26,38,0,2.6,2.9,0.73,21
+LIGHTS,experienced,original numbers,64,62,2,0,2.4,4.3,0.28,28
+LIGHTS,near-perfect,original numbers,16,16,0,0,,4.1,0.00,28
+MAZE,first-time,original numbers,64,14,46,4,15.1,19.5,1.25,55
+MAZE,average,original numbers,64,21,23,20,17.6,31.3,1.28,94
+MAZE,experienced,original numbers,64,64,0,0,,7.9,0.08,47
+MAZE,near-perfect,original numbers,16,16,0,0,,7.6,0.00,47
+MENTAL_TRAP,first-time,original numbers,64,21,42,1,0.9,5.2,0.81,48
+MENTAL_TRAP,average,original numbers,64,37,18,9,1.0,12.0,0.53,70
+MENTAL_TRAP,experienced,original numbers,64,57,7,0,0.4,7.1,0.92,35
+MENTAL_TRAP,near-perfect,original numbers,16,11,0,5,,5.5,0.06,53
+RUN,first-time,original numbers,64,0,64,0,2.7,1.1,1.00,18
+RUN,average,original numbers,64,9,55,0,2.8,1.8,0.92,17
+RUN,experienced,original numbers,64,59,5,0,7.0,4.6,0.39,33
+RUN,near-perfect,original numbers,16,16,0,0,,4.6,0.06,33
+RUN_2,first-time,original numbers,64,13,49,2,6.2,3.8,0.91,29
+RUN_2,average,original numbers,64,32,29,3,7.1,4.1,0.67,33
+RUN_2,experienced,original numbers,64,64,0,0,,0.7,0.00,26
+RUN_2,near-perfect,original numbers,16,16,0,0,,2.0,0.00,26
+RUN_3,first-time,original numbers,64,9,53,2,3.4,2.6,0.94,24
+RUN_3,average,original numbers,64,14,49,1,2.6,2.2,0.83,26
+RUN_3,experienced,original numbers,64,49,15,0,5.3,5.0,0.53,37
+RUN_3,near-perfect,original numbers,16,16,0,0,,5.3,0.00,39
+RUN_4,first-time,original numbers,64,63,1,0,6.8,0.9,0.05,24
+RUN_4,average,original numbers,64,63,0,1,,0.1,0.02,21
+RUN_4,experienced,original numbers,64,64,0,0,,0.0,0.00,18
+RUN_4,near-perfect,original numbers,16,16,0,0,,0.1,0.00,19
+TRANSITION,first-time,original numbers,64,25,37,2,10.5,9.9,0.89,51
+TRANSITION,average,original numbers,64,35,15,14,11.9,25.7,0.56,58
+TRANSITION,experienced,original numbers,64,60,2,2,22.7,7.4,0.16,45
+TRANSITION,near-perfect,original numbers,16,16,0,0,,5.5,0.00,44
+TRICK1,first-time,original numbers,64,44,20,0,2.0,0.9,0.34,37
+TRICK1,average,original numbers,64,54,10,0,1.6,0.4,0.19,37
+TRICK1,experienced,original numbers,64,64,0,0,,0.0,0.00,32
+TRICK1,near-perfect,original numbers,16,16,0,0,,0.0,0.00,31
+TRICK2,first-time,original numbers,64,55,8,1,1.9,0.3,0.14,33
+TRICK2,average,original numbers,64,56,7,1,1.4,0.2,0.11,31
+TRICK2,experienced,original numbers,64,64,0,0,,0.0,0.00,26
+TRICK2,near-perfect,original numbers,16,16,0,0,,0.0,0.00,26
+TRICK3,first-time,original numbers,64,0,62,2,1.0,1.0,0.97,17
+TRICK3,average,original numbers,64,0,64,0,1.2,1.2,1.00,17
+TRICK3,experienced,original numbers,64,29,29,6,2.0,2.4,0.92,35
+TRICK3,near-perfect,original numbers,16,15,1,0,3.4,3.3,0.94,37
+WAIT,first-time,original numbers,64,8,56,0,13.0,10.6,1.42,30
+WAIT,average,original numbers,64,33,25,6,14.2,18.1,0.92,45
+WAIT,experienced,original numbers,64,64,0,0,,4.4,0.00,29
+WAIT,near-perfect,original numbers,16,16,0,0,,4.6,0.00,32
+173,first-time,proposal,64,19,45,0,8.0,0.6,0.70,26
+173,average,proposal,64,49,14,1,9.3,0.2,0.22,29
+173,experienced,proposal,64,64,0,0,,0.0,0.00,26
+173,near-perfect,proposal,24,24,0,0,,0.0,0.00,26
+173_2,first-time,proposal,64,8,51,5,3.2,0.6,0.80,36
+173_2,average,proposal,64,19,25,20,15.2,0.2,0.39,62
+173_2,experienced,proposal,64,64,0,0,,0.0,0.00,42
+173_2,near-perfect,proposal,24,24,0,0,,0.0,0.00,44
+ATTENTION,first-time,proposal,64,39,25,0,11.1,7.8,0.69,52
+ATTENTION,average,proposal,64,57,6,1,15.1,5.8,0.16,58
+ATTENTION,experienced,proposal,64,59,5,0,20.6,6.8,0.14,49
+ATTENTION,near-perfect,proposal,24,18,6,0,12.5,12.5,0.42,49
+BIGSTAIRSROOM,first-time,proposal,64,28,18,18,4.3,2.8,0.50,80
+BIGSTAIRSROOM,average,proposal,64,39,6,19,3.5,3.2,0.30,79
+BIGSTAIRSROOM,experienced,proposal,64,64,0,0,,5.6,0.28,64
+BIGSTAIRSROOM,near-perfect,proposal,24,24,0,0,,5.3,0.04,64
+ENDING,first-time,proposal,64,0,64,0,,,,13
+ENDING,average,proposal,64,57,7,0,,,,99
+ENDING,experienced,proposal,64,64,0,0,,,,96
+ENDING,near-perfect,proposal,24,24,0,0,,,,95
+ENDING_2,first-time,proposal,64,39,25,0,,,,39
+ENDING_2,average,proposal,64,39,25,0,,,,39
+ENDING_2,experienced,proposal,64,36,28,0,,,,40
+ENDING_2,near-perfect,proposal,24,22,2,0,,,,36
+GORIGHT,first-time,proposal,64,29,35,0,7.2,3.7,0.94,40
+GORIGHT,average,proposal,64,40,22,2,4.8,4.6,0.52,58
+GORIGHT,experienced,proposal,64,63,1,0,3.2,6.6,0.02,67
+GORIGHT,near-perfect,proposal,24,24,0,0,,6.7,0.00,71
+HALLWAYTRAP,first-time,proposal,64,40,24,0,2.1,2.6,0.91,25
+HALLWAYTRAP,average,proposal,64,49,15,0,1.9,2.6,0.67,25
+HALLWAYTRAP,experienced,proposal,64,61,3,0,2.5,2.8,0.25,22
+HALLWAYTRAP,near-perfect,proposal,24,24,0,0,,2.8,0.21,22
+ILLUSIONS,first-time,proposal,64,36,27,1,26.2,26.9,2.06,60
+ILLUSIONS,average,proposal,64,36,15,13,39.7,55.2,3.39,89
+ILLUSIONS,experienced,proposal,64,64,0,0,,5.6,0.45,27
+ILLUSIONS,near-perfect,proposal,24,23,1,0,2.7,8.9,0.50,31
+ILLUSIONS_2,first-time,proposal,64,27,36,1,28.0,32.6,2.69,59
+ILLUSIONS_2,average,proposal,64,28,18,18,36.3,56.9,3.52,94
+ILLUSIONS_2,experienced,proposal,64,63,1,0,15.6,10.5,0.94,43
+ILLUSIONS_2,near-perfect,proposal,24,24,0,0,,8.3,0.50,39
+LIGHTS,first-time,proposal,64,27,37,0,3.0,2.0,0.78,20
+LIGHTS,average,proposal,64,52,12,0,3.2,2.4,0.39,22
+LIGHTS,experienced,proposal,64,63,1,0,3.5,4.1,0.11,28
+LIGHTS,near-perfect,proposal,24,24,0,0,,3.2,0.00,28
+MENTAL_TRAP,first-time,proposal,64,31,32,1,1.5,8.3,0.78,55
+MENTAL_TRAP,average,proposal,64,48,14,2,9.5,16.7,0.69,65
+MENTAL_TRAP,experienced,proposal,64,62,2,0,5.8,7.9,0.45,44
+MENTAL_TRAP,near-perfect,proposal,24,18,0,6,,6.8,0.17,49
+RUN,first-time,proposal,64,34,29,1,3.1,2.5,0.52,23
+RUN,average,proposal,64,50,13,1,3.0,3.4,0.33,32
+RUN,experienced,proposal,64,64,0,0,,4.3,0.03,31
+RUN,near-perfect,proposal,24,24,0,0,,3.3,0.04,30
+RUN_2,first-time,proposal,64,19,43,2,6.3,4.0,0.88,29
+RUN_2,average,proposal,64,43,17,4,7.1,4.5,0.62,35
+RUN_2,experienced,proposal,64,64,0,0,,1.1,0.00,25
+RUN_2,near-perfect,proposal,24,24,0,0,,2.8,0.00,26
+RUN_3,first-time,proposal,64,42,21,1,3.2,4.2,0.61,44
+RUN_3,average,proposal,64,37,25,2,2.5,3.6,0.55,44
+RUN_3,experienced,proposal,64,62,2,0,2.7,5.5,0.58,30
+RUN_3,near-perfect,proposal,24,24,0,0,,5.6,0.54,30
+RUN_4,first-time,proposal,64,54,10,0,6.8,2.1,0.22,24
+RUN_4,average,proposal,64,58,5,1,6.5,0.8,0.08,21
+RUN_4,experienced,proposal,64,64,0,0,,0.0,0.00,18
+RUN_4,near-perfect,proposal,24,24,0,0,,0.1,0.00,19
+TRANSITION,first-time,proposal,64,40,22,2,12.6,5.8,0.47,59
+TRANSITION,average,proposal,64,34,28,2,12.7,8.4,0.64,53
+TRANSITION,experienced,proposal,64,64,0,0,,1.0,0.03,43
+TRANSITION,near-perfect,proposal,24,24,0,0,,0.5,0.00,43
+TRICK1,first-time,proposal,64,50,14,0,2.2,1.1,0.31,39
+TRICK1,average,proposal,64,54,10,0,1.6,1.0,0.28,38
+TRICK1,experienced,proposal,64,64,0,0,,0.0,0.00,32
+TRICK1,near-perfect,proposal,24,24,0,0,,0.0,0.00,31
+TRICK2,first-time,proposal,64,55,8,1,2.1,0.4,0.14,33
+TRICK2,average,proposal,64,56,7,1,1.6,0.5,0.17,32
+TRICK2,experienced,proposal,64,64,0,0,,0.0,0.00,26
+TRICK2,near-perfect,proposal,24,24,0,0,,0.0,0.00,26
+TRICK3,first-time,proposal,64,43,19,2,1.4,1.5,0.72,31
+TRICK3,average,proposal,64,36,28,0,1.4,1.5,0.55,28
+TRICK3,experienced,proposal,64,58,0,6,,1.4,0.00,38
+TRICK3,near-perfect,proposal,24,24,0,0,,1.6,0.00,35
+WAIT,first-time,proposal,64,24,39,1,17.8,12.4,1.19,45
+WAIT,average,proposal,64,47,16,1,28.4,15.3,0.77,46
+WAIT,experienced,proposal,64,64,0,0,,1.6,0.00,30
+WAIT,near-perfect,proposal,24,24,0,0,,2.0,0.00,30

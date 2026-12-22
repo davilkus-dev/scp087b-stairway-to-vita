@@ -1,0 +1,264 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 869 654" width="869" height="654" role="img" aria-label="Survival per encounter, today and with the proposed numbers">
+<rect width="869" height="654" fill="#ffffff"/>
+<text x="12.0" y="24.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="15" fill="#191919" text-anchor="start" font-weight="600">How often each player gets past an encounter (simulated)</text>
+<text x="12.0" y="43.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#666666" text-anchor="start" font-weight="400">Share of attempts survived, today and with the proposed numbers, same maps and players. One dot: no difference</text>
+<circle cx="18" cy="60" r="5" fill="#f47230"/>
+<text x="28.0" y="64.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="start" font-weight="400">today</text>
+<circle cx="82" cy="60" r="5" fill="#257de0"/>
+<text x="92.0" y="64.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="start" font-weight="400">proposal</text>
+<text x="150.0" y="80.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="start" font-weight="600">First-time player</text>
+<line x1="150.0" x2="150.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="150.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0%</text>
+<line x1="201.2" x2="201.2" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="201.2" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">25%</text>
+<line x1="252.5" x2="252.5" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="252.5" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">50%</text>
+<line x1="303.8" x2="303.8" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="303.8" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">75%</text>
+<line x1="355.0" x2="355.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="355.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
+<line x1="178.8" x2="236.5" y1="103.0" y2="103.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="178.8" cy="103.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>LIGHTS first-time: today 14%</title></circle>
+<circle cx="236.5" cy="103.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>LIGHTS first-time: proposal 42%</title></circle>
+<line x1="262.1" x2="310.2" y1="125.0" y2="125.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="262.1" cy="125.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK1 first-time: today 55%</title></circle>
+<circle cx="310.2" cy="125.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK1 first-time: proposal 78%</title></circle>
+<line x1="313.4" x2="326.2" y1="147.0" y2="147.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="313.4" cy="147.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK2 first-time: today 80%</title></circle>
+<circle cx="326.2" cy="147.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK2 first-time: proposal 86%</title></circle>
+<line x1="156.4" x2="258.9" y1="169.0" y2="169.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="156.4" cy="169.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN first-time: today 3%</title></circle>
+<circle cx="258.9" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN first-time: proposal 53%</title></circle>
+<line x1="191.6" x2="210.9" y1="191.0" y2="191.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="191.6" cy="191.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_2 first-time: today 20%</title></circle>
+<circle cx="210.9" cy="191.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_2 first-time: proposal 30%</title></circle>
+<line x1="210.9" x2="284.5" y1="213.0" y2="213.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="210.9" cy="213.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_3 first-time: today 30%</title></circle>
+<circle cx="284.5" cy="213.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_3 first-time: proposal 66%</title></circle>
+<line x1="351.8" x2="323.0" y1="235.0" y2="235.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="351.8" cy="235.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_4 first-time: today 98%</title></circle>
+<circle cx="323.0" cy="235.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_4 first-time: proposal 84%</title></circle>
+<line x1="150.0" x2="210.9" y1="257.0" y2="257.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="150.0" cy="257.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173 first-time: today 0%</title></circle>
+<circle cx="210.9" cy="257.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173 first-time: proposal 30%</title></circle>
+<line x1="175.6" x2="226.9" y1="279.0" y2="279.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="175.6" cy="279.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>WAIT first-time: today 12%</title></circle>
+<circle cx="226.9" cy="279.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>WAIT first-time: proposal 38%</title></circle>
+<circle cx="255.7" cy="301.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BEHIND first-time: today 52%</title></circle>
+<circle cx="255.7" cy="301.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BEHIND first-time: proposal 52%</title></circle>
+<line x1="207.7" x2="249.3" y1="323.0" y2="323.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="207.7" cy="323.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP first-time: today 28%</title></circle>
+<circle cx="249.3" cy="323.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP first-time: proposal 48%</title></circle>
+<line x1="220.5" x2="278.1" y1="345.0" y2="345.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="220.5" cy="345.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRANSITION first-time: today 34%</title></circle>
+<circle cx="278.1" cy="345.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRANSITION first-time: proposal 62%</title></circle>
+<line x1="162.8" x2="274.9" y1="367.0" y2="367.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="162.8" cy="367.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ATTENTION first-time: today 6%</title></circle>
+<circle cx="274.9" cy="367.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ATTENTION first-time: proposal 61%</title></circle>
+<circle cx="233.3" cy="389.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MAZE first-time: today 41%</title></circle>
+<circle cx="233.3" cy="389.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MAZE first-time: proposal 41%</title></circle>
+<line x1="150.0" x2="242.9" y1="411.0" y2="411.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="150.0" cy="411.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>GORIGHT first-time: today 0%</title></circle>
+<circle cx="242.9" cy="411.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>GORIGHT first-time: proposal 45%</title></circle>
+<circle cx="239.7" cy="433.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ELEVATOR first-time: today 44%</title></circle>
+<circle cx="239.7" cy="433.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ELEVATOR first-time: proposal 44%</title></circle>
+<line x1="172.4" x2="175.6" y1="455.0" y2="455.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="172.4" cy="455.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173_2 first-time: today 11%</title></circle>
+<circle cx="175.6" cy="455.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173_2 first-time: proposal 12%</title></circle>
+<line x1="210.9" x2="239.7" y1="477.0" y2="477.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="210.9" cy="477.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM first-time: today 30%</title></circle>
+<circle cx="239.7" cy="477.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM first-time: proposal 44%</title></circle>
+<circle cx="150.0" cy="499.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING first-time: today 0%</title></circle>
+<circle cx="150.0" cy="499.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING first-time: proposal 0%</title></circle>
+<line x1="191.6" x2="278.1" y1="521.0" y2="521.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="191.6" cy="521.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP first-time: today 20%</title></circle>
+<circle cx="278.1" cy="521.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP first-time: proposal 62%</title></circle>
+<line x1="204.5" x2="265.3" y1="543.0" y2="543.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="204.5" cy="543.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS first-time: today 27%</title></circle>
+<circle cx="265.3" cy="543.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS first-time: proposal 56%</title></circle>
+<line x1="169.2" x2="236.5" y1="565.0" y2="565.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="169.2" cy="565.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 first-time: today 9%</title></circle>
+<circle cx="236.5" cy="565.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 first-time: proposal 42%</title></circle>
+<line x1="150.0" x2="287.7" y1="587.0" y2="587.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="150.0" cy="587.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK3 first-time: today 0%</title></circle>
+<circle cx="287.7" cy="587.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK3 first-time: proposal 67%</title></circle>
+<line x1="230.1" x2="274.9" y1="609.0" y2="609.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="230.1" cy="609.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING_2 first-time: today 39%</title></circle>
+<circle cx="274.9" cy="609.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING_2 first-time: proposal 61%</title></circle>
+<text x="397.0" y="80.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="start" font-weight="600">Average player</text>
+<line x1="397.0" x2="397.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="397.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0%</text>
+<line x1="448.2" x2="448.2" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="448.2" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">25%</text>
+<line x1="499.5" x2="499.5" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="499.5" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">50%</text>
+<line x1="550.8" x2="550.8" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="550.8" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">75%</text>
+<line x1="602.0" x2="602.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="602.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
+<line x1="477.1" x2="563.6" y1="103.0" y2="103.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="477.1" cy="103.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>LIGHTS average: today 39%</title></circle>
+<circle cx="563.6" cy="103.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>LIGHTS average: proposal 81%</title></circle>
+<line x1="515.5" x2="570.0" y1="125.0" y2="125.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="515.5" cy="125.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK1 average: today 58%</title></circle>
+<circle cx="570.0" cy="125.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK1 average: proposal 84%</title></circle>
+<line x1="547.5" x2="576.4" y1="147.0" y2="147.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="547.5" cy="147.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK2 average: today 73%</title></circle>
+<circle cx="576.4" cy="147.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK2 average: proposal 88%</title></circle>
+<line x1="432.2" x2="557.2" y1="169.0" y2="169.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="432.2" cy="169.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN average: today 17%</title></circle>
+<circle cx="557.2" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN average: proposal 78%</title></circle>
+<line x1="489.9" x2="534.7" y1="191.0" y2="191.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="489.9" cy="191.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_2 average: today 45%</title></circle>
+<circle cx="534.7" cy="191.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_2 average: proposal 67%</title></circle>
+<line x1="480.3" x2="515.5" y1="213.0" y2="213.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="480.3" cy="213.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_3 average: today 41%</title></circle>
+<circle cx="515.5" cy="213.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_3 average: proposal 58%</title></circle>
+<line x1="598.8" x2="582.8" y1="235.0" y2="235.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="598.8" cy="235.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_4 average: today 98%</title></circle>
+<circle cx="582.8" cy="235.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_4 average: proposal 91%</title></circle>
+<line x1="397.0" x2="554.0" y1="257.0" y2="257.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="397.0" cy="257.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173 average: today 0%</title></circle>
+<circle cx="554.0" cy="257.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173 average: proposal 77%</title></circle>
+<line x1="496.3" x2="547.5" y1="279.0" y2="279.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="496.3" cy="279.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>WAIT average: today 48%</title></circle>
+<circle cx="547.5" cy="279.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>WAIT average: proposal 73%</title></circle>
+<circle cx="566.8" cy="301.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BEHIND average: today 83%</title></circle>
+<circle cx="566.8" cy="301.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BEHIND average: proposal 83%</title></circle>
+<line x1="486.7" x2="550.8" y1="323.0" y2="323.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="486.7" cy="323.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP average: today 44%</title></circle>
+<circle cx="550.8" cy="323.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP average: proposal 75%</title></circle>
+<line x1="477.1" x2="505.9" y1="345.0" y2="345.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="477.1" cy="345.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRANSITION average: today 39%</title></circle>
+<circle cx="505.9" cy="345.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRANSITION average: proposal 53%</title></circle>
+<line x1="403.4" x2="579.6" y1="367.0" y2="367.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="403.4" cy="367.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ATTENTION average: today 3%</title></circle>
+<circle cx="579.6" cy="367.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ATTENTION average: proposal 89%</title></circle>
+<circle cx="464.3" cy="389.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MAZE average: today 33%</title></circle>
+<circle cx="464.3" cy="389.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MAZE average: proposal 33%</title></circle>
+<line x1="480.3" x2="525.1" y1="411.0" y2="411.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="480.3" cy="411.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>GORIGHT average: today 41%</title></circle>
+<circle cx="525.1" cy="411.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>GORIGHT average: proposal 62%</title></circle>
+<circle cx="557.2" cy="433.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ELEVATOR average: today 78%</title></circle>
+<circle cx="557.2" cy="433.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ELEVATOR average: proposal 78%</title></circle>
+<line x1="448.2" x2="457.9" y1="455.0" y2="455.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="448.2" cy="455.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173_2 average: today 25%</title></circle>
+<circle cx="457.9" cy="455.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173_2 average: proposal 30%</title></circle>
+<line x1="502.7" x2="521.9" y1="477.0" y2="477.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="502.7" cy="477.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM average: today 52%</title></circle>
+<circle cx="521.9" cy="477.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM average: proposal 61%</title></circle>
+<line x1="438.6" x2="579.6" y1="499.0" y2="499.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="438.6" cy="499.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING average: today 20%</title></circle>
+<circle cx="579.6" cy="499.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING average: proposal 89%</title></circle>
+<line x1="496.3" x2="554.0" y1="521.0" y2="521.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="496.3" cy="521.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP average: today 48%</title></circle>
+<circle cx="554.0" cy="521.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP average: proposal 77%</title></circle>
+<line x1="445.0" x2="512.3" y1="543.0" y2="543.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="445.0" cy="543.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS average: today 23%</title></circle>
+<circle cx="512.3" cy="543.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS average: proposal 56%</title></circle>
+<line x1="422.6" x2="486.7" y1="565.0" y2="565.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="422.6" cy="565.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 average: today 12%</title></circle>
+<circle cx="486.7" cy="565.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 average: proposal 44%</title></circle>
+<line x1="397.0" x2="512.3" y1="587.0" y2="587.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="397.0" cy="587.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK3 average: today 0%</title></circle>
+<circle cx="512.3" cy="587.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK3 average: proposal 56%</title></circle>
+<line x1="477.1" x2="521.9" y1="609.0" y2="609.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="477.1" cy="609.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING_2 average: today 39%</title></circle>
+<circle cx="521.9" cy="609.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING_2 average: proposal 61%</title></circle>
+<text x="644.0" y="80.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="start" font-weight="600">Experienced player</text>
+<line x1="644.0" x2="644.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="644.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">0%</text>
+<line x1="695.2" x2="695.2" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="695.2" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">25%</text>
+<line x1="746.5" x2="746.5" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="746.5" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">50%</text>
+<line x1="797.8" x2="797.8" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="797.8" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">75%</text>
+<line x1="849.0" x2="849.0" y1="88" y2="620" stroke="#e4e4e4" stroke-width="1"/>
+<text x="849.0" y="636.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="11" fill="#666666" text-anchor="middle" font-weight="400">100%</text>
+<line x1="833.0" x2="845.8" y1="103.0" y2="103.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="833.0" cy="103.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>LIGHTS experienced: today 92%</title></circle>
+<circle cx="845.8" cy="103.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>LIGHTS experienced: proposal 98%</title></circle>
+<circle cx="849.0" cy="125.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK1 experienced: today 100%</title></circle>
+<circle cx="849.0" cy="125.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK1 experienced: proposal 100%</title></circle>
+<circle cx="849.0" cy="147.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK2 experienced: today 100%</title></circle>
+<circle cx="849.0" cy="147.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK2 experienced: proposal 100%</title></circle>
+<line x1="813.8" x2="849.0" y1="169.0" y2="169.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="813.8" cy="169.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN experienced: today 83%</title></circle>
+<circle cx="849.0" cy="169.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN experienced: proposal 100%</title></circle>
+<circle cx="849.0" cy="191.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_2 experienced: today 100%</title></circle>
+<circle cx="849.0" cy="191.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_2 experienced: proposal 100%</title></circle>
+<line x1="813.8" x2="842.6" y1="213.0" y2="213.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="813.8" cy="213.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_3 experienced: today 83%</title></circle>
+<circle cx="842.6" cy="213.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_3 experienced: proposal 97%</title></circle>
+<circle cx="849.0" cy="235.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>RUN_4 experienced: today 100%</title></circle>
+<circle cx="849.0" cy="235.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>RUN_4 experienced: proposal 100%</title></circle>
+<line x1="644.0" x2="849.0" y1="257.0" y2="257.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="644.0" cy="257.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173 experienced: today 0%</title></circle>
+<circle cx="849.0" cy="257.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173 experienced: proposal 100%</title></circle>
+<circle cx="849.0" cy="279.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>WAIT experienced: today 100%</title></circle>
+<circle cx="849.0" cy="279.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>WAIT experienced: proposal 100%</title></circle>
+<circle cx="845.8" cy="301.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BEHIND experienced: today 98%</title></circle>
+<circle cx="845.8" cy="301.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BEHIND experienced: proposal 98%</title></circle>
+<line x1="826.6" x2="842.6" y1="323.0" y2="323.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="826.6" cy="323.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP experienced: today 89%</title></circle>
+<circle cx="842.6" cy="323.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MENTAL_TRAP experienced: proposal 97%</title></circle>
+<line x1="823.4" x2="849.0" y1="345.0" y2="345.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="823.4" cy="345.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRANSITION experienced: today 88%</title></circle>
+<circle cx="849.0" cy="345.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRANSITION experienced: proposal 100%</title></circle>
+<line x1="669.6" x2="833.0" y1="367.0" y2="367.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="669.6" cy="367.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ATTENTION experienced: today 12%</title></circle>
+<circle cx="833.0" cy="367.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ATTENTION experienced: proposal 92%</title></circle>
+<circle cx="849.0" cy="389.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>MAZE experienced: today 100%</title></circle>
+<circle cx="849.0" cy="389.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>MAZE experienced: proposal 100%</title></circle>
+<circle cx="845.8" cy="411.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>GORIGHT experienced: today 98%</title></circle>
+<circle cx="845.8" cy="411.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>GORIGHT experienced: proposal 98%</title></circle>
+<circle cx="833.0" cy="433.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ELEVATOR experienced: today 92%</title></circle>
+<circle cx="833.0" cy="433.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ELEVATOR experienced: proposal 92%</title></circle>
+<circle cx="849.0" cy="455.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>173_2 experienced: today 100%</title></circle>
+<circle cx="849.0" cy="455.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>173_2 experienced: proposal 100%</title></circle>
+<line x1="829.8" x2="849.0" y1="477.0" y2="477.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="829.8" cy="477.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM experienced: today 91%</title></circle>
+<circle cx="849.0" cy="477.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>BIGSTAIRSROOM experienced: proposal 100%</title></circle>
+<circle cx="849.0" cy="499.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING experienced: today 100%</title></circle>
+<circle cx="849.0" cy="499.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING experienced: proposal 100%</title></circle>
+<line x1="820.2" x2="839.4" y1="521.0" y2="521.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="820.2" cy="521.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP experienced: today 86%</title></circle>
+<circle cx="839.4" cy="521.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>HALLWAYTRAP experienced: proposal 95%</title></circle>
+<line x1="788.1" x2="849.0" y1="543.0" y2="543.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="788.1" cy="543.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS experienced: today 70%</title></circle>
+<circle cx="849.0" cy="543.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS experienced: proposal 100%</title></circle>
+<line x1="788.1" x2="845.8" y1="565.0" y2="565.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="788.1" cy="565.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 experienced: today 70%</title></circle>
+<circle cx="845.8" cy="565.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ILLUSIONS_2 experienced: proposal 98%</title></circle>
+<line x1="736.9" x2="829.8" y1="587.0" y2="587.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="736.9" cy="587.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>TRICK3 experienced: today 45%</title></circle>
+<circle cx="829.8" cy="587.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>TRICK3 experienced: proposal 91%</title></circle>
+<line x1="704.9" x2="759.3" y1="609.0" y2="609.0" stroke="#bdbdbd" stroke-width="2"/>
+<circle cx="704.9" cy="609.0" r="5" fill="#f47230" stroke="#ffffff" stroke-width="2"><title>ENDING_2 experienced: today 30%</title></circle>
+<circle cx="759.3" cy="609.0" r="5" fill="#257de0" stroke="#ffffff" stroke-width="2"><title>ENDING_2 experienced: proposal 56%</title></circle>
+<text x="136.0" y="107.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">LIGHTS</text>
+<text x="136.0" y="129.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">TRICK1</text>
+<text x="136.0" y="151.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">TRICK2</text>
+<text x="136.0" y="173.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">RUN</text>
+<text x="136.0" y="195.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">RUN_2</text>
+<text x="136.0" y="217.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">RUN_3</text>
+<text x="136.0" y="239.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">RUN_4</text>
+<text x="136.0" y="261.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">173</text>
+<text x="136.0" y="283.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">WAIT</text>
+<text x="136.0" y="305.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">BEHIND</text>
+<text x="136.0" y="327.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">MENTAL_TRAP</text>
+<text x="136.0" y="349.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">TRANSITION</text>
+<text x="136.0" y="371.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ATTENTION</text>
+<text x="136.0" y="393.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">MAZE</text>
+<text x="136.0" y="415.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">GORIGHT</text>
+<text x="136.0" y="437.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ELEVATOR</text>
+<text x="136.0" y="459.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">173_2</text>
+<text x="136.0" y="481.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">BIGSTAIRSROOM</text>
+<text x="136.0" y="503.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ENDING</text>
+<text x="136.0" y="525.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">HALLWAYTRAP</text>
+<text x="136.0" y="547.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ILLUSIONS</text>
+<text x="136.0" y="569.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ILLUSIONS_2</text>
+<text x="136.0" y="591.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">TRICK3</text>
+<text x="136.0" y="613.0" font-family="system-ui,Segoe UI,Helvetica,Arial,sans-serif" font-size="12" fill="#191919" text-anchor="end" font-weight="400">ENDING_2</text>
+</svg>

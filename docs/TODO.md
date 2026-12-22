@@ -307,6 +307,8 @@ the first one above all. After the original-bugs pass and the full audit the gam
 - **First:** a list of every encounter and both endings with the numbers that decide them (speeds, distances, timers, stamina, kill radius, where the
   player can go), and which cannot be survived or only by luck. From the code, then checked by the owner in play. The owner approves the new
   numbers before anything is built.
+- **Research done (2026-12-22, simulated, nothing built): [research/BALANCE.md](research/BALANCE.md)**: every encounter and both endings with today's numbers, proposed numbers with
+  the alternatives tried, and questions for the owner. It also found that `ACT_173` cannot be passed at all since the OB-015 repair.
 - **Known candidates:** ending 1; `ACT_TRICK1` / `ACT_TRICK2`, which since the OB-022 repair (D-182, in test) trap the player in a dead end with
   the 173 behind and a drop ahead.
 - **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
