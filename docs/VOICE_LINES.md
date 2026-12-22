@@ -123,7 +123,7 @@ No speech found. The spectrogram shows radio static with one burst at about 2.2â
 
 ### Radio/radioMusic.ogg (EN only): line 5175, radio prop in the broken-room event
 
-**Sung song, not transcribed:** BTS, "Boy With Luv (feat. Halsey)" under static (identified by the owner, 2026-12-22). A commercial song, to be replaced; no subtitles needed.
+**Sung song, not transcribed:** BTS, "Boy With Luv (feat. Halsey)" under static (identified by the owner, 2026-12-22). A commercial song; the port plays the instrumental "Your Call" by Kevin MacLeod instead (D-190), so no subtitles are needed.
 
 ## 3. Events
 

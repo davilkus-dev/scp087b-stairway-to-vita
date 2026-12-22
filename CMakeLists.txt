@@ -280,12 +280,12 @@ configure_file(cmake/owner.txt.in "${CMAKE_CURRENT_BINARY_DIR}/dg_owner.txt" @ON
 configure_file(cmake/permissions.txt.in "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" @ONLY)
 
 # Everything under assets/ is packed with its relative path (app0:/assets/...), except hidden
-# files and README.md notes. The VitaSDK macro builds a flag string, so paths must not contain
-# spaces, semicolons or '='.
+# files, README.md notes and assets/sfx/ (inputs of the asset packs, D-190). The VitaSDK macro
+# builds a flag string, so paths must not contain spaces, semicolons or '='.
 file(GLOB_RECURSE _asset_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "assets/*")
 set(GAME_RESOURCES)
 foreach(path IN LISTS _asset_files)
-  if(path MATCHES "(^|/)\\." OR path MATCHES "(^|/)README\\.md$")
+  if(path MATCHES "(^|/)\\." OR path MATCHES "(^|/)README\\.md$" OR path MATCHES "^assets/sfx/")
     continue()
   endif()
   if(path MATCHES "[ ;=]")

@@ -88,8 +88,8 @@ the first ending is close to impossible. A setting brings back the original bala
 
 1. **Licensing:** the exact Creative Commons variants of the original and the Extended Edition, two music tracks, the origin of
    textures, models and sounds, the `Pretext.TTF` font; also the SoLoud copyright line and a few small vitaGL library licences.
-   **Report done (2026-12-22): [LICENCE_REPORT.md](LICENCE_REPORT.md).** Open before the next release: replace
-   `radioMusic.ogg` (it is BTS, "Boy With Luv (feat. Halsey)", a commercial song), add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
+   **Report done (2026-12-22): [LICENCE_REPORT.md](LICENCE_REPORT.md).** `radioMusic.ogg` (BTS, a commercial song)
+   is replaced by Kevin MacLeod's "Your Call" (D-190, Proposed: to hear on the Vita). Open before the next release: add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
    about the font, ask the Extended Edition's author for a licence statement.
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).

@@ -323,7 +323,7 @@ Ten of the `ogg` sounds of `game.pak` are `ogg_stream` entries instead (type 6; 
 so `LoadSound` finds them as before): `sfx/music/{the_beginning, deep_hell, ice_demon, elevator, gathering_darkness, escape, last_seconds_of_life, ending}.ogg.2d`,
 `sfx/events/ambient_cave.ogg.2d` (the cave's music channel) and `sfx/events/chase.ogg.2d`. `tools/assets/music_streams.py` lists them with the line of
 `game.bb` that uses each, and the build stops if a listed sound is 3D, in a language pack, not 44.1 kHz or shorter than 20 s. The English set is then 112 sounds:
-49 `pcm` (11.69 MiB), 53 `ogg` (9.67 MiB, in RAM) and 10 `ogg_stream` (10.99 MiB, on the card only). A 3D sound, a voice line, a radio line and
+49 `pcm` (11.69 MiB), 53 `ogg` (9.66 MiB, in RAM) and 10 `ogg_stream` (10.99 MiB, on the card only). A 3D sound, a voice line, a radio line and
 every sound of a language pack stay in RAM (D-176 item 1 gives the reason for each group).
 
 #### How the original loads them (verified in the Blitz3D source)
@@ -364,6 +364,8 @@ uses the plain average (L+R)/2, as the task and plan 12.2 specify.
   (10 ambients, `radiomusic.ogg` at 22.05 kHz stereo, and the two Russian `dontlook*` files). The
   original's mono down-mix of these cannot be baked into Ogg bytes; the engine has to play them as
   mono (or the owner decides to convert them: not done, "never re-encode Vorbis").
+* **One sound is not the original's (D-190).** `radiomusic.ogg.3d` is made from `assets/sfx/radio_music.ogg` (`tools/assets/port_sounds.py`; the
+  original is a commercial song): the same name, format and frame count, 1,591,871 bytes instead of 1,595,985. The manifest entry has a `replacement` text.
 * **Dynamic names.** `"SFX\Radio\radio"+(i+1)+".ogg"` becomes the glob `radio*.ogg` in the
   inventory, which also matches `radioEnding.ogg` and `radioMusic.ogg` (they are loaded by their
   own lines). `sounds.py` reads the glued expression from the source line, requires it to be a
@@ -1311,7 +1313,8 @@ bytes, rounded up to 4 KiB. If a later pipeline change makes a sample bigger, th
 `read failed: buffer too small` and fails: raise the constant. Everything goes to
 `ux0:data/DAVG00087/boot.log` through `platform::Log`; a failure never stops the boot. A good run
 writes (from the packs of the 2026-12-02 measurement; the sizes and CRCs of `pcm`, `texture`, `mesh` and `font` entries can differ
-with other ffmpeg, Pillow or FreeType versions, the entry counts, the `ogg` entries and the word `ok` do not):
+with other ffmpeg, Pillow or FreeType versions, the entry counts, the `ogg` entries and the word `ok` do not; since D-190
+`radiomusic.ogg.3d` has 1,591,871 bytes, CRC 0x3e41f0f6):
 
 ```text
 ASSETS: checking app0:assets/*.pak, sample buffer 1597440 bytes

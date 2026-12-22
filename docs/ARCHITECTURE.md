@@ -691,7 +691,7 @@ music and the video stream are not channels.
 
 Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
 result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
-`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.67 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
+`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.66 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
 `SOUNDTEST: ready, 112 sounds; circle sound=sfx/radio/radiomusic.ogg.3d music sound=sfx/music/ice_demon.ogg.2d; open with L + R + Square`.
 With the page open, one line per action and every second `SOUNDTEST: t=<n>s voices=<active>/<all> live=<n> queue_hw=<n> overflows=0
 pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drains=<n> paused=0` (about 43 mixer callbacks a second:
