@@ -80,6 +80,9 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
+   - **Missing credits added (D-192, proposed; Vita check pending):** MacLeod's "Giant Wyrm" and "Satiate" (all his tracks now CC BY 4.0), SCP:
+     Containment Breach, Zaeyde, the Russian team, the 2012 game's licence. **Still open:** the unconfirmed files, the font, the Extended
+     Edition's licence.
    - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
      broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
 2. The `docs/PENDING_REVIEW.md` batch check.

@@ -104,6 +104,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
+| [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 
 ## Accepted
 
@@ -1764,6 +1765,25 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 6. **Built** by `tools/make_radio_song.py` (ffmpeg and the standard library, fixed random seed: the same bytes on every run with one ffmpeg build).
    It never opens the original. The static is generated without the original's loop.
 7. **Differences left:** the song has 5 dB more below 200 Hz (still 22 dB under the whole) and its own quieter bridge at about 112-125 s.
+
+### D-192 Credits for the identified sources
+**Proposed (worker, 2026-12-22; the owner asked for the missing credits, the version and the wording are the worker's choice). Host-tested
+(`tests/test_credits.py`); not run on a Vita.** Source of the facts: [LICENCE_REPORT.md](LICENCE_REPORT.md), grades Proven and Likely only.
+1. **Kevin MacLeod's tracks are named under CC BY 4.0**, all five ("Gathering Darkness", "Ice Demon", "Giant Wyrm", "Satiate" strings,
+   "Your Call"); the credits said 3.0 for two of them. Reason: the licensor's own site now offers the music under 4.0 and gives a 4.0
+   credit template ([FAQ](https://incompetech.com/music/royalty-free/faq.html)), so that is the licence a user of these tracks is offered
+   today, and one version for one author is clearer. The earlier games probably took their copies when the site said 3.0 (guess: no date
+   of the change was found). **How checked:** the report read the FAQ on 2026-12-22; in this step the site answered 503, and only search
+   excerpts of the FAQ were seen. One mirror page still links the 3.0 text.
+2. **One line for the five tracks**, "all edited", with the port's own edit of "Your Call" (radio filter and static) named. It replaces
+   the two music paragraphs of D-190; the other four edits are the earlier games' (listed in `THIRD_PARTY_NOTICES.md`).
+3. **SCP: Containment Breach** is credited as "Joonas Rikkonen (Regalis) and contributors" with the repository link. Its `Credits.txt`
+   names people by role, not by file, so nobody can be matched to the files used here.
+4. **"SCP-087" by Zaeyde**, CC BY-SA 3.0, as the wiki page's "cite this page" box says. **SCP-087-B (2012):** CC BY-SA 3.0, from its page.
+5. **The Russian team** by the names and roles of `INFO_RU.txt`, in Cyrillic in both languages (no transliteration is invented).
+6. **The Extended Edition's credit is unchanged** and no licence is added for it: no statement by its author was found.
+7. **Layout.** Screen: the new lines are under "The original game". E-manual: 14 pages instead of 9 per language; "Credits: more" and
+   "Music licences" are new pages, so that no page needs a smaller font (the page number is on every page, so all pictures changed).
 
 ## Inconsistencies to settle
 

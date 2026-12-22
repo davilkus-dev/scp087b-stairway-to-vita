@@ -64,21 +64,45 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
 ## The original game and the SCP Foundation
 
 - *SCP-087-B* (2012) by Regalis (Joonas Rikkonen). *SCP-087-B Extended Edition* by JackFastGame.
-  Russian localisation by the team named in `reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt`.
-  Their code, art and audio belong to them.
+  Russian localisation of the Extended Edition, as named in
+  `reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt`: Дмитрий Сазанов (audio translation, texture work), Татьяна Низова
+  (help with translation), Олег Сиряк (fix of the sign texture); voices: Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков,
+  Вячеслав Калимулин. Their code, art and audio belong to them.
 - **Licensing chain, as stated by the project owner (2026-12-02):** the original game is released
   under Creative Commons, which Regalis confirmed to the community. The Extended Edition is a work
   made on that Creative Commons project and is released under Creative Commons as well. This port
   is a work made on both and is released under CC BY-SA 4.0 (see [LICENSE](LICENSE)). The games'
-  archives contain no licence file, and the exact Creative Commons variant of each is not yet
-  recorded here. Add it, with a link to the authors' statement, when it is available.
+  archives contain no licence file. The 2012 game: **CC BY-SA 3.0**, as the page that offers its download states,
+  https://www.scpcbgame.com/scp-087-b.html. For the Extended Edition the exact variant is not recorded here: no statement by
+  its author was found ([docs/LICENCE_REPORT.md](docs/LICENCE_REPORT.md)).
+- **Material from *SCP-087-B* (2012)** by Regalis (Joonas Rikkonen), **CC BY-SA 3.0**,
+  https://creativecommons.org/licenses/by-sa/3.0/, from https://www.scpcbgame.com/scp-087-b.html: the voices "behind",
+  "dontlook" and "no" (English), the sounds "fireout", "loudstep", "match", "roar", "stone" and "death", the ambients 1 to 9,
+  the monster skins "173", "mental", "glimpse1", "glimpse2" and the sign. **Changes** (made for the Extended Edition): some files
+  are as released; others have a longer tail or are mixed with a second sound ("ambient6", "ambient7", "death"), and
+  "ambient21", "crush2" and "dontlook_reverb" appear to be built from them.
+- **SCP: Containment Breach** by Joonas Rikkonen (Regalis) and contributors, **CC BY-SA 3.0**,
+  https://creativecommons.org/licenses/by-sa/3.0/, source https://github.com/Regalis11/scpcb (its contributors are listed in
+  `Credits.txt` there). About 60 files of the game come from it: ambient sounds; the bells, chase music and light switch; player
+  footsteps and breaths; monster footsteps; horror stingers 4 and 5; the radio's click; the music under one voice line; the button and explosion sounds; parts
+  of the ending music; the fog texture; the radio model and its texture. **Changes** (made for the Extended Edition): many
+  are unchanged; others are mixed with other sounds, repeated, cut or slowed down. The list by file is in the appendix of
+  [docs/LICENCE_REPORT.md](docs/LICENCE_REPORT.md).
+- **This port's changes** to files from both: textures are converted to compressed formats and some short sounds to another
+  audio format (D-121, D-126).
 - Based on SCP-087 from the SCP Wiki, https://scp-wiki.wikidot.com/scp-087, used under
-  Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0). The author of the article is
-  credited on that page.
-- **Music: Kevin MacLeod** (incompetech.com), "Gathering Darkness" and "Ice Demon", and tracks of
-  the game that are edits of them. Licensed under Creative Commons Attribution 3.0,
-  https://creativecommons.org/licenses/by/3.0/. The credit is in the e-manual (Licences page).
-  The music stays under its own licence and is not covered by this project's licence.
+  Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0), https://creativecommons.org/licenses/by-sa/3.0/.
+  "SCP-087" is by **Zaeyde**.
+- **Music: Kevin MacLeod** (incompetech.com), licensed under **Creative Commons: By Attribution 4.0**,
+  https://creativecommons.org/licenses/by/4.0/ (the version his site names today, D-192). All edited:
+  - "Gathering Darkness": the track of that name, and "Deep Hell" (the same from 32.9 s) and "Last Seconds Of Life" (cut up).
+  - "Ice Demon": the track of that name.
+  - "Giant Wyrm" (USUAN1600035): "The Beginning", cut from 144.8 s.
+  - "Satiate", strings version (USUAN1200056): the first part of "Ending", taken by way of SCP: Containment Breach and joined
+    with that game's ending music.
+
+  These edits were made for the earlier games; the port ships the files as the Extended Edition has them. The credit is in the
+  in-game Credits screen and the e-manual. The music stays under its own licence and is not covered by this project's licence.
 - **Radio song (D-190): "Your Call" by Kevin MacLeod** (incompetech.com), ISRC USUAN1500010. Licensed under Creative Commons:
   By Attribution 4.0, https://creativecommons.org/licenses/by/4.0/. **Edited:** played 0.25 % slower, compressed, softly clipped,
   band-limited like a small radio, with generated static before and after it (`assets/sfx/radio_music.ogg`, made by
@@ -89,9 +113,8 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   by the project owner (2026-12-08); see [licenses/CC-BY-SA-3.0.md](licenses/CC-BY-SA-3.0.md). `assets/music/menu_endless_staircase.ogg`
   is the owner's MP3 re-encoded to Ogg Vorbis, trimmed and faded at the end, and cut to start at 38.0 s (`assets/music/README.md`). Credited in the
   in-game Credits screen and the e-manual (Licences page).
-- Other sounds, textures and models carry no authorship information in the files. Two music tracks
-  have different tags: "Deep Hell" (artist tag `SCP-9341-D`, described as a part of "Gathering
-  Darkness") and "Elevator" (tagged "footsteps on stone patio", Mary Milton).
+- The source of the other sounds, textures and models is not known (docs/LICENCE_REPORT.md, "Unconfirmed assets"). The tags
+  of "Elevator" ("footsteps on stone patio", Mary Milton) name a recording that is not in the file.
 - **Pretext font** (`GFX/Pretext.TTF` of the original, used for the floor-number signs): its
   metadata reads "Copyright (c) 1997 enStep Incorporated. All Rights Reserved." The project owner
   states that the company no longer exists, that the font is a digitisation of an older

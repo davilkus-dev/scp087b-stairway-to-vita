@@ -95,12 +95,17 @@ and say what happened and where. If you can, attach the log files from
 
 ## Credits
 
-- **SCP-087-B** (2012): Regalis (Joonas Rikkonen)
-- **SCP-087-B Extended Edition**: JackFastGame, with the Russian localisation team
+- **SCP-087-B** (2012): Regalis (Joonas Rikkonen), [CC BY-SA 3.0](https://www.scpcbgame.com/scp-087-b.html)
+- **SCP-087-B Extended Edition**: JackFastGame
+- **Russian version** of the Extended Edition: Дмитрий Сазанов (audio translation, textures), Татьяна Низова (translation
+  help), Олег Сиряк (sign texture fix); voices: Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков, Вячеслав Калимулин
+- **SCP: Containment Breach** ([source](https://github.com/Regalis11/scpcb)) by Joonas Rikkonen (Regalis) and
+  contributors: sounds, textures and the radio model, some edited, CC BY-SA 3.0
 - **PS Vita port**: Davilkus Games
-- **Based on** [SCP-087](https://scp-wiki.wikidot.com/scp-087) from the SCP Wiki
-- **Music**: Kevin MacLeod ([incompetech.com](https://incompetech.com)), *Gathering Darkness* and *Ice Demon*;
-  *Your Call* (edited: radio filter and static), CC BY 4.0
+- **Based on** ["SCP-087"](https://scp-wiki.wikidot.com/scp-087) by Zaeyde, from the SCP Wiki, CC BY-SA 3.0
+- **Music**: Kevin MacLeod ([incompetech.com](https://incompetech.com)), *Gathering Darkness*, *Ice Demon*, *Giant Wyrm*,
+  *Satiate* (strings) and *Your Call*, all edited (*Your Call*: radio filter and static),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Main menu music**: Glenn Leroi, *SCP-087-B song (Endless Staircase) (extended version)*
   ([YouTube](https://www.youtube.com/@GlennLeroi))
 - **Libraries**: vitaGL and vitaShaRK (Rinnegatamante), SoLoud (Jari Komppa), parts of Blitz3D
@@ -110,8 +115,8 @@ and say what happened and where. If you can, attach the log files from
 
 This port is released under
 [Creative Commons Attribution-ShareAlike 4.0](LICENSE) (CC BY-SA 4.0), © Davilkus Games. The SCP
-Foundation content is under CC BY-SA 3.0, Kevin MacLeod's music under CC BY 3.0 (*Your Call*: CC BY 4.0) and Glenn Leroi's
-track under CC BY-SA 3.0. Libraries and fonts keep their own licences: see
+Foundation content and the material from SCP-087-B (2012) and SCP: Containment Breach are under CC BY-SA 3.0, Kevin
+MacLeod's music under CC BY 4.0 and Glenn Leroi's track under CC BY-SA 3.0. Libraries and fonts keep their own licences: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
 This is an unofficial, non-commercial fan project. It is not affiliated with or endorsed by the SCP
@@ -137,6 +142,22 @@ VitaShell. Скачайте `.vpk` из [последнего релиза](http
 
 **Управление:** левый стик или крестовина — ходьба, правый стик — обзор, L (удерживать) — бег,
 R или Cross (удерживать) — нажать кнопку в мире, START — пауза.
+
+**Авторы:**
+
+- **SCP-087-B** (2012): Regalis (Joonas Rikkonen), [CC BY-SA 3.0](https://www.scpcbgame.com/scp-087-b.html)
+- **SCP-087-B Extended Edition**: JackFastGame
+- **Русская версия** Extended Edition: Дмитрий Сазанов (перевод аудио, текстуры), Татьяна Низова (помощь с переводом),
+  Олег Сиряк (исправление текстуры таблички); озвучивание: Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков,
+  Вячеслав Калимулин
+- **SCP: Containment Breach** ([исходный код](https://github.com/Regalis11/scpcb)), Joonas Rikkonen (Regalis) и другие
+  участники проекта: звуки, текстуры и модель радио, часть с изменениями, CC BY-SA 3.0
+- **По мотивам** [«SCP-087»](https://scp-wiki.wikidot.com/scp-087), автор Zaeyde, SCP Wiki, CC BY-SA 3.0
+- **Музыка**: Kevin MacLeod ([incompetech.com](https://incompetech.com)), *Gathering Darkness*, *Ice Demon*, *Giant Wyrm*,
+  *Satiate* (версия для струнных) и *Your Call*, все с изменениями (*Your Call*: фильтр радио и помехи),
+  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Музыка главного меню**: Glenn Leroi, *SCP-087-B song (Endless Staircase) (extended version)*
+  ([YouTube](https://www.youtube.com/@GlennLeroi)), CC BY-SA 3.0
 
 Об ошибках пишите в [issues](https://github.com/davilkus-dev/scp087b-stairway-to-vita/issues)
 (можно на русском), по возможности приложите логи из `ux0:data/DAVG00087/`.
