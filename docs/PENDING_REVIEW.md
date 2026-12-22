@@ -42,3 +42,4 @@ are tested on the console before they are merged (see AGENTS.md, "Maintainer dut
 | AGENTS/CLAUDE/HANDOVER: no local full build before a push, only the tests that cover the change; CI is the gate (owner, 2026-12-14; docs only) | [PR 84](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/84) | Nothing on the console | 2026-12-14 |
 | OPEN_ITEMS: batch 1+2 done items marked, anisotropy outcome and research item (docs only) | [PR 85](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/85) | Nothing on the console | 2026-12-14 |
 | OPEN_ITEMS: A2 done (D-175), z-fighting task added, loading stutter note (docs only) | [PR 88](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/88) | Nothing on the console | 2026-12-14 |
+| AGENTS/HANDOVER: maintainer Opus 5.6, workers Sonnet 5.6 (Haiku 5.5 subagents unchanged) (docs only) | [PR 91](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/91) | Nothing on the console | 2026-12-22 |
