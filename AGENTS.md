@@ -20,7 +20,8 @@ maintainer's how-to, not rules.
 | **Worker** | One plan step per separate Claude Code session, own branch, one pull request | Sonnet 5.6; the maintainer picks effort Medium, High or Extra (xhigh) per step, never Low |
 | **Subagent** | An easy, well-defined piece (search, mechanical edit, small test, docs table) launched with the Agent tool by the maintainer or a worker inside its own session; never a new session | Haiku 5.5 (Agent tool `model: haiku`); the launcher picks `effort` low, medium, high or xhigh (Extra) |
 
-**Never effort Max. Never Ultracode or the Workflow tool.** Whoever launches a subagent briefs it fully, keeps it inside
+**Never effort Max.** **Ultracode and the Workflow tool only after asking the owner, each time** (owner, 2026-12-22): the maintainer
+says what it would do, with which models, and waits for a yes for that one run; the yes also covers the agents' models. Workers never use them. Whoever launches a subagent briefs it fully, keeps it inside
 these rules and verifies everything it returns (read the diff, run the checks) before committing; the launcher stays
 responsible.
 
