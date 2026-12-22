@@ -1,4 +1,4 @@
-# SCP-087-B Extended Edition for PS Vita
+# SCP-087-B Extended Edition+ for PS Vita
 
 **An unlit stairwell that goes down further than it should. Go down. There is no way back up.**
 
@@ -6,6 +6,16 @@ A native PS Vita port of **SCP-087-B Extended Edition v4.1**, the fan-made horro
 [SCP-087](https://scp-wiki.wikidot.com/scp-087). It plays like the PC original: the same
 randomly generated stairwell, events, monsters, sounds and both endings. The controls, menus and
 performance are made for the Vita.
+
+### Why the plus?
+
+**Extended Edition+** is the Extended Edition as it was meant to be:
+
+- **Restored:** things that were made for the original but never worked or were never switched on.
+- **Cleaned up:** more than a dozen bugs of the original game itself, in its endings, sounds, enemies and events.
+
+It is still the same game: the same stairwell, events, monsters and endings. The plus arrives with the next release and is
+being tested now; version 1.0.0 still copies the original's bugs. Inside the game the title stays *Extended Edition*.
 
 <p align="center">
   <img src="tools/art_sources/screenshots/shot_0_scp173.png" width="49%" alt="SCP-173 on the stairs">
@@ -108,10 +118,14 @@ Interactive Entertainment Inc.
 
 ## Русский
 
-**SCP-087-B Расширенное издание для PS Vita** — нативный порт фанатской хоррор-игры
+**SCP-087-B Extended Edition+ (Расширенное издание+) для PS Vita** — нативный порт фанатской хоррор-игры
 SCP-087-B Extended Edition v4.1: та же бесконечная лестница, события, монстры и обе концовки, с
 управлением и меню для Vita. Игра полностью на русском (тексты, надписи и голос); язык берётся из
 настроек консоли или выбирается в меню.
+
+**Почему «плюс»?** Восстановлено то, что было задумано в оригинале, но не работало или не было включено, и исправлено больше
+десятка ошибок самой оригинальной игры. Это появится в следующем релизе (сейчас тестируется); версия 1.0.0 ещё повторяет ошибки
+оригинала. В самой игре название остаётся прежним.
 
 **Установка:** нужна PS Vita с поддержкой homebrew (HENkaku / Ensō, h-encore или HENlo) и
 VitaShell. Скачайте `.vpk` из [последнего релиза](https://github.com/davilkus-dev/scp087b-stairway-to-vita/releases/latest),
