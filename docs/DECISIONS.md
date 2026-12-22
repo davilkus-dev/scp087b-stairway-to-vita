@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-187 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -99,6 +99,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | original bugs, graphics and loading (OB-004, OB-002) |
 | [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
+| [D-187](#d-187-the-return-from-the-system-no-thread-that-draws-or-plays-waits-for-the-card-open_items-a21) | **Proposed:** the return from the system: no thread that draws or plays waits for the card (A21) |
 
 ## Accepted
 
@@ -1659,6 +1660,18 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 6. **OB-022: radius 0.5 instead of 0.25, height unchanged** (ACT_TRICK3, the same trick, is written with 0.5). The trigger is 0.45 in the plane around the middle of a 1-wide side passage (the player's centre can be 0.3 either side of it): walking through cannot miss it. **Consequence:** that passage is a dead end with a 2-unit drop; the 173 appears between the player and the way out, so a player who goes in there now dies (the 173 or the fall). The way to the next floor does not go through it. In the original the trick practically never happened.
 7. **OB-042: ACT_ELEVATOR_START ends at `FloorTimer` 0**, so climbing back to floor 92 does not start it again. The camera shake's three draws of the last tick are kept.
 8. **RNG:** the map and the sequence of a seed are unchanged. In play the draws made can differ where an event or a glimpse now triggers at another moment.
+
+### D-187 The return from the system: no thread that draws or plays waits for the card (OPEN_ITEMS A21)
+**Proposed (worker of the A21 step, 2026-12-22); host-tested, linked with the VitaSDK, NOT run on a Vita.** Applies D-015, D-108, D-116, D-141, D-159, D-176, D-178.
+Owner's report: after several trips home, back in the main menu, the sound broke up and the picture stood for about 3 s, once. His `boot.log` ends before the event.
+1. **What is known.** Proven by reading the code: the menu track and the streamed sounds were read from the card on SoLoud's mixer thread with its audio lock held; the simulation thread wrote and flushed `platform.log` (every 5 s and on the way back), the render thread wrote `boot.log`; the render thread drew nothing while the clocks were applied. Proven from the package's objects (disassembly): `WavStreamInstance::getAudio` rewinds a looping stream from inside itself, and after a read that ends before the stream's length it asks for frames for ever (a failed reopen would have silenced the game for good; that did not happen to the owner). **Not proven:** that the card was slow that time. A card that answers only after some seconds is the one cause found that gives both symptoms (likely); a freeze of the whole process by the system would too.
+2. **Streams (one implementation for the menu track and the D-176 sounds; `engine/audio/stream_cache.*`).** The decoder reads RAM only: the entry's first 64 KiB (the head, shared by the voices of a sound) and a ring of 4 x 32 KiB per voice that a reader thread of the mixer (core 2) keeps filled, past the file's end into what follows the head, so a loop has its data. At least 96 KiB are ahead: over 5 s at 150 kbit/s. Late data: the voice fades out in one buffer, plays silence without moving its decoder, and fades back in (100 ms) with 48 KiB ready. A music voice's time leaves that silence out, so the crossfade (D-159) and the credits (D-178) follow what was heard; its fades wait with it, and no fade moves more than 100 ms in one pass. A read that fails is tried on a reopened pack, then every 250 ms; no voice ends for it. A further voice of a sound needs no card access (the first voice's parse is copied).
+3. **Logs.** From the moment the simulation starts (`platform.log`) and the main menu is up (`boot.log`), `Log::Write` and `Flush` only copy into RAM; one writer thread (core 2) puts the lines in the files within about 100 ms. Before that the writes are as before (a boot that crashes keeps its lines). A buffer that overflows says so.
+4. **Clocks on resume (D-108 unchanged: the same setters, the same readback 100 ms later, the same three retries).** The loop no longer sleeps for it: the picture and the ticks go on, the voices stay held until the readback. The startup and the debug profile switch wait as before.
+5. **Evidence next time (`platform.log`).** `RETURN n:` two lines about 5 s after each resume (when each step was done; longest gap of the simulation, render, audio control and mixer threads; longest file access; streams that ran dry), `SLOW:` any file access over 100 ms with thread and file (at most 4 per 5 s), `STALL:` the same gaps outside a return when one reaches 500 ms (also likely once at the first Play, from the loading).
+6. **Cost.** RAM: heads 11 x 64 KiB, rings 12 x 128 KiB (2.2 MiB in all, against 768 KiB of read-ahead before), 128 KiB more for each further overlapping voice; two thread stacks of 128 KiB; 64 KiB of log buffers. No allocation per tick; no new work on core 0.
+7. **Not covered.** A further overlapping voice's ring is allocated at its first play (no card access). The boot's own reads and the loading screen still read the card on their threads. vitaGL and the system's own file use are outside this.
+8. **Choices the docs did not settle:** the sizes above; silence with a fade rather than a shorter loop of old audio; the report's 5 s window and thresholds; logs stay synchronous until the boot is over.
 
 ## Open — owner decides
 

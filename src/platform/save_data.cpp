@@ -1,6 +1,7 @@
 #include "platform/save_data.h"
 
 #include "platform/app_util.h"
+#include "platform/io_watch.h"
 #include "platform/runtime.h"
 
 #include <psp2/apputil.h>
@@ -191,6 +192,7 @@ struct SaveData::Impl : core::SaveStorage {
             const std::uint64_t t0 = MonotonicMicros();
             const bool ok = slots.Write(*this, payload);
             const std::uint64_t us = MonotonicMicros() - t0;
+            NoteFileAccess("write", "savedata0: (save commit)", static_cast<std::uint32_t>(core::kFileSize), t0);
             log.Write("SAVE: write slot=%d seq=%u ok=%d us=%" PRIu64 "\n", ok ? slots.CurrentSlot() : slots.NextSlot(),
                       static_cast<unsigned>(slots.Sequence() + (ok ? 0 : 1)), ok ? 1 : 0, us);
             log.Flush();

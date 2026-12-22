@@ -62,6 +62,7 @@ set(GAME_SOURCES
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
+  src/app/return_report.cpp
   src/app/menu_flicker.cpp
   # M6 step 6.6 (D-154): the boot sequence, its checks and the game set (loaded at the first Play, language switch)
   src/app/boot_checks.cpp
@@ -201,6 +202,7 @@ set(GAME_SOURCES
   src/platform/clock_profile.cpp
   src/platform/data_folder.cpp
   src/platform/file_reader.cpp
+  src/platform/io_watch.cpp
   src/platform/gpu_transfer.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
@@ -215,6 +217,8 @@ set(GAME_SOURCES
   src/engine/audio/audio.cpp
   src/engine/audio/mixer_soloud.cpp
   src/engine/audio/sound_bank.cpp
+  # D-187: the streamed sounds' read-ahead (RAM only on the mixer thread)
+  src/engine/audio/stream_cache.cpp
   src/engine/audio/sound_scene.cpp
   src/platform/thread.cpp
 )

@@ -158,7 +158,7 @@ class TestEngineRules(unittest.TestCase):
         # an idle lane is one whose last voice is no longer valid; a new lane only when none is idle; refused at the cap
         self.assertIn('candidate->voice == 0 || !d.soloud.isValidVoiceHandle(candidate->voice)', play)
         self.assertIn('entry.lanes.size() >= kMaxLanesPerSource', play)
-        self.assertIn('OpenLane(', play)
+        self.assertIn('AddLane(', play)
         self.assertIn('lane->wav->setLooping(entry.loop)', play)
         loop = function_body(mixer, 'void Mixer::LoopSource(')
         self.assertIn('s.loop = true', loop)
@@ -170,9 +170,9 @@ class TestEngineRules(unittest.TestCase):
 
     def test_stream_files_check_the_entry_type(self):
         mixer = text('engine/audio/mixer_soloud.cpp')
-        self.assertIn('e->type != entryType_', mixer)
-        self.assertIn('lane->file.Open(packPath, packId, entryName, 6, &totals, error)', mixer)
-        self.assertIn('file->Open(packPath, packId, entryName, 0, nullptr, error)', mixer)   # the menu track is still a raw entry
+        self.assertIn('e->type != type_', text('engine/audio/stream_cache.cpp'))
+        self.assertIn('sound.packPath, sound.packId, sound.entryName, 6,', mixer)
+        self.assertIn('packPath, packId, entryName, 0, nullptr, error)', mixer)   # the menu track is still a raw entry
 
     def test_logs_that_show_the_saving(self):
         self.assertIn('AUDIO: game streams (%s)', text('engine/audio/audio.cpp'))

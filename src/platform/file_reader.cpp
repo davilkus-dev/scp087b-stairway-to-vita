@@ -1,6 +1,11 @@
 #include "file_reader.h"
 
+#include "platform/io_watch.h"
+#include "platform/runtime.h"
+
 #include <psp2/io/fcntl.h>
+
+#include <cstring>
 
 namespace platform {
 
@@ -19,7 +24,11 @@ void FileReader::Close() {
 
 bool FileReader::Open(const char *path) {
     Close();
+    const std::size_t length = std::strlen(path);
+    std::strncpy(name_, path + (length >= sizeof(name_) ? length - (sizeof(name_) - 1) : 0), sizeof(name_) - 1);
+    const std::uint64_t start = MonotonicMicros();
     const SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
+    NoteFileAccess("open", name_, 0, start);
     if (fd < 0) {
         return false;
     }
@@ -53,7 +62,9 @@ bool FileReader::ReadAt(std::uint64_t offset, void *destination, std::size_t siz
     std::size_t remaining = size;
     while (remaining != 0) {
         const std::size_t ask = remaining < kRequestBytes ? remaining : kRequestBytes;
+        const std::uint64_t start = MonotonicMicros();
         const SceSSize got = sceIoRead(fd_, out, static_cast<SceSize>(ask));
+        NoteFileAccess("read", name_, static_cast<std::uint32_t>(ask), start);
         if (got <= 0) {
             position_ = ~std::uint64_t{0};
             return false;

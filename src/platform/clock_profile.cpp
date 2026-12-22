@@ -52,39 +52,66 @@ std::uint8_t PowerModeForClockProfile(ClockProfile profile) {
                                                                            : core::PowerMode::Performance);
 }
 
-bool ApplyClockProfile(ClockProfile profile, const char *event, unsigned attempt, Log &log) {
-    const bool saver = profile == ClockProfile::BatterySaver;
-    const ClockValues &requested = saver ? kBatterySaver : kPerformance;
+void ClockApply::Begin(ClockProfile profile, const char *event, std::uint64_t nowUs) {
+    profile_ = profile;
+    event_ = event;
+    attempt_ = 0;
+    Set(nowUs);
+}
+
+void ClockApply::Set(std::uint64_t nowUs) {
+    const ClockValues &requested = profile_ == ClockProfile::BatterySaver ? kBatterySaver : kPerformance;
+    for (std::size_t i = 0; i < requested.size(); ++i) {
+        results_[i] = kClocks[i].set(requested[i]);
+    }
+    ++attempt_;
+    setAtUs_ = nowUs;
+    state_ = State::Settling;
+}
+
+ClockApply::State ClockApply::Step(std::uint64_t nowUs, Log &log) {
+    // The hardware clock probe waits for the settings to take effect before reading them.
+    if (state_ != State::Settling || nowUs - setAtUs_ < kSettleUs) {
+        return state_;
+    }
+    const ClockValues &requested = profile_ == ClockProfile::BatterySaver ? kBatterySaver : kPerformance;
     ClockValues results{};
     ClockValues actual{};
-    for (std::size_t i = 0; i < requested.size(); ++i) {
-        results[i] = kClocks[i].set(requested[i]);
-    }
-    // The hardware clock probe waits for the settings to take effect before reading them.
-    sceKernelDelayThread(100000);
     for (std::size_t i = 0; i < actual.size(); ++i) {
+        results[i] = results_[i];
         actual[i] = kClocks[i].get();
     }
     const bool verified = actual == requested && results == ClockValues{};
     log.Write("clocks event=%s attempt=%u profile=%s ARM/BUS/GPU/XBAR MHz requested=%d/%d/%d/%d "
               "readback=%d/%d/%d/%d setters=%d/%d/%d/%d verified=%s\n",
-              event, attempt, ClockProfileName(profile), requested[0], requested[1], requested[2], requested[3],
+              event_, attempt_, ClockProfileName(profile_), requested[0], requested[1], requested[2], requested[3],
               actual[0], actual[1], actual[2], actual[3], results[0], results[1], results[2], results[3],
               verified ? "yes" : "no");
     log.Flush();
-    return verified;
+    if (verified) {
+        state_ = State::Idle;
+        return State::Verified;
+    }
+    if (attempt_ < kMaxAttempts) {
+        Set(nowUs);
+        return state_;
+    }
+    log.Write("clock verification exhausted event=%s attempts=%u verified=no; continuing.\n", event_, kMaxAttempts);
+    log.Flush();
+    state_ = State::Idle;
+    return State::Failed;
 }
 
 bool ApplyClockProfileWithRetry(ClockProfile profile, const char *event, Log &log) {
-    constexpr unsigned kMaxAttempts = 4; // Initial application plus up to three retries.
-    for (unsigned attempt = 1; attempt <= kMaxAttempts; ++attempt) {
-        if (ApplyClockProfile(profile, event, attempt, log)) {
-            return true;
+    ClockApply apply;
+    apply.Begin(profile, event, MonotonicMicros());
+    for (;;) {
+        sceKernelDelayThread(ClockApply::kSettleUs);
+        const ClockApply::State state = apply.Step(MonotonicMicros(), log);
+        if (state != ClockApply::State::Settling) {
+            return state == ClockApply::State::Verified;
         }
     }
-    log.Write("clock verification exhausted event=%s attempts=%u verified=no; continuing.\n", event, kMaxAttempts);
-    log.Flush();
-    return false;
 }
 
 } // namespace platform
