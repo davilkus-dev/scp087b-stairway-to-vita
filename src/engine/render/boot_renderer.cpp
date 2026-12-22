@@ -1,5 +1,4 @@
 #include "boot_renderer.h"
-#include "circular_pool.h"
 #include "shader_binary.h"
 
 #include "platform/runtime.h"
@@ -15,25 +14,25 @@ constexpr int kHeight = 544;
 // all of CDRAM, 96 MiB, and all user RAM but 16 MiB, 97 MiB; vglInit maps and clears every byte of them: 2.3-2.6 s measured on the Vita Slim).
 // CDRAM: the measured use is 46,189 KiB (45.1 MiB) after the first scene frame (4x MSAA target, both blur targets, the English game
 // set), plus the debug scenes and the Russian pictures (not measured; the margin covers them); 72 MiB leaves about 27 MiB (a third of the
-// pool) free. RAM: vitaGL's own use is about 37 MiB (measured: the 32 MiB circular pool for temporary vertex data, shader patcher memory,
-// index tables); 56 MiB leaves about 19 MiB. The phycont pool is given at the first Play (game_set.cpp) and the dialog pool is not used.
+// pool) free. RAM: with D-157's 32 MiB circular pool vitaGL used about 37 MiB of a 56 MiB pool (measured: lowest free 19,916 KiB); the
+// circular pool is 8 MiB smaller since D-176 item 14, so the pool is too (48 MiB): the same margin, about 19 MiB, and 8 MiB more
+// free user memory for the system. The phycont pool is given at the first Play (game_set.cpp) and the dialog pool is not used.
 // The memory log and the spill check (memory_monitor.h, spill_check.h) report when a margin is gone.
 constexpr int kCdramPoolBytes = 72 * 1024 * 1024;
-constexpr int kRamPoolBytes = 56 * 1024 * 1024;
-// vitaGL's circular pool (D-176, D-157 item 5): the default of the pinned vitaGL, set explicitly so that the size is visible here and in the
-// log (`MEM: vitaGL circular pool`). NOT changed in D-176: the owner's measured run (the peak the log shows) decides a smaller size.
-constexpr unsigned kCircularPoolBytes = 32u * 1024 * 1024;
+constexpr int kRamPoolBytes = 48 * 1024 * 1024;
+// vitaGL's circular pool (D-176, D-157 item 5), in the RAM pool: everything vitaGL keeps only until the GPU has read it, in 3 equal
+// parts (one per frame in flight). Measured peak 854 KiB in one frame of an 8,192 KiB part (Performance mode); 24 MiB is the owner's
+// floor. A part that is full does not corrupt anything: the rest of that frame's allocations are ordinary blocks.
+constexpr unsigned kCircularPoolBytes = 24u * 1024 * 1024;
 constexpr char kProgramPath[] = "app0:assets/shaders/boot-triangle.bin";
 GLint offsetLocation = -1;
 
 void Present() {
-    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
 }
 
 // The same swap with the common-dialog update on: the system draws its dialog (platform/message_dialog.h) over this frame.
 void PresentWithDialog() {
-    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_TRUE);
 }
 
@@ -55,6 +54,7 @@ const char *Init(platform::Log *log) {
                    static_cast<unsigned long>(vglMemTotal(VGL_MEM_VRAM) >> 20), static_cast<unsigned long>(vglMemTotal(VGL_MEM_RAM) >> 20),
                    static_cast<unsigned long>(vglMemTotal(VGL_MEM_PHYCONT) >> 20),
                    static_cast<unsigned long>(vglMemTotal(VGL_MEM_BUDGET) >> 20));
+        log->Write("BOOT: vitaGL circular pool: %u KiB of the RAM pool\n", kCircularPoolBytes / 1024u);
         log->Flush();
     }
 

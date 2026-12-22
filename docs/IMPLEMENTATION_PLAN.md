@@ -473,7 +473,7 @@ enforces the rule itself:
   CDRAM budget before Play and checks `vglMemFree(VGL_MEM_VRAM)` before and after each upload.
   A mismatch (texture placed outside CDRAM) is a fatal error in debug builds, naming the file.
 
-**As built in M7 step 7.3 (D-157, accepted 2026-12-08):** the pools are fixed sizes (`vglInitWithCustomSizes`: CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB at the
+**As built in M7 step 7.3 (D-157, accepted 2026-12-08):** the pools are fixed sizes (`vglInitWithCustomSizes`: CDRAM 72 MiB, RAM 56 MiB (48 MiB since D-176 item 14, post-port), phycont 4 MiB at the
 first Play) instead of "everything free"; `vglUseExtraMem` stays at its default; the check observes through the kernel's block type of every
 texture's data, the pool deltas of every load and the pool margins of every sample (`spill_check.h`), and the memory is logged at fixed points
 (`memory_monitor.h`). Fatal = a build without `NDEBUG` (`./build.sh --debug`).
@@ -488,7 +488,7 @@ texture's data, the pool deltas of every load and the pool margins of every samp
 | 3D textures (DXT, with mips, §12.1) | ≈ 15 MiB |
 | 2D images, menu background, fonts (§12.1) | ≈ 8 MiB |
 | Vertex and index buffers (52k vertices, measured 1.2 MiB; was ≈ 128k, ≈ 6 MiB) | ≈ 1.2 MiB |
-| vitaGL internal pools (to measure) | ≈ 16 MiB (M7 7.3, D-157: CDRAM pool 72 MiB, of which about 45 MiB measured in use at 4x MSAA; RAM pool 56 MiB, of which about 37 MiB in use, 32 MiB of it vitaGL's circular temporary pool) |
+| vitaGL internal pools (to measure) | ≈ 16 MiB (M7 7.3, D-157: CDRAM pool 72 MiB, of which about 45 MiB measured in use at 4x MSAA; RAM pool 56 MiB, of which about 37 MiB in use, 32 MiB of it vitaGL's circular temporary pool; post-port 48 MiB and 24 MiB, D-176 item 14) |
 | **Total** | **≈ 60 MiB** — about half of CDRAM, leaves room for Containment Breach later |
 
 **Main RAM budget (estimates):** audio ≈ 51 MiB (§12.2, incl. menu music), collision meshes

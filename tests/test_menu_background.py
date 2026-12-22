@@ -79,7 +79,8 @@ class TestMusic(unittest.TestCase):
         self.assertIn('LoadMenuMusic("app0:assets/menu.pak", 0, "music/menu_endless_staircase.ogg.stream", bootLog)', main)
         flow = (SRC / 'app/app_flow.cpp').read_text()
         self.assertIn('SetMusic(d.MusicWanted())', flow)
-        self.assertIn('return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;', flow)
+        self.assertIn('return state == AppState::Credits && CreditsCue().play ? audio::MusicMode::Credits : audio::MusicMode::Off;',
+                      flow)                                                # D-178: the credits' music has a delay
         self.assertIn('DEVIATION(D-159)', flow)
         mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
         self.assertIn('music->loadFile(file.get())', mixer)          # streamed from the pack, not loadMem

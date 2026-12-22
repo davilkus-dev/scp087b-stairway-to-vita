@@ -114,6 +114,7 @@ ChannelId Engine::StartChannel(SoundId sound, const float *position) {
     c.serial = SerialOf(channel);
     c.sound = sound;
     c.volume255 = info->defaultVolume255;
+    c.epoch = static_cast<std::uint16_t>(stopEpoch_.load(std::memory_order_relaxed));
     if (position != nullptr) {
         c.flags = kPlayHasPosition;
         c.v[0] = position[0];
@@ -156,6 +157,14 @@ void Engine::StopChannel(ChannelId channel) {
 
 bool Engine::ChannelPlaying(ChannelId channel) {
     return table_.IsPlaying(channel);
+}
+
+unsigned Engine::StopAllChannels() {
+    const unsigned stopped = table_.StopAll();
+    // Not a queued command: no tick may follow (the main menu sends none), and it must be in force before an unpause
+    // that follows it (release here; MaintainPause reads the pause flags first, then this).
+    stopEpoch_.fetch_add(1, std::memory_order_release);
+    return stopped;
 }
 
 void Engine::ChannelVolume(ChannelId channel, float volume) {
@@ -303,6 +312,7 @@ void Engine::MaintainPin() {
 
 void Engine::MaintainPause() {
     const bool want = systemPaused_.load(std::memory_order_acquire) || gamePaused_.load(std::memory_order_acquire);
+    ApplyStopAll(); // A14: AFTER the flags are read and BEFORE they are applied, so a stopped voice is never resumed
     if (want != paused_) {
         // Voice by voice, not SoLoud's pause-all: the keep-alive voice keeps ticking so that the mixer's callbacks stay
         // measurable while the game is silent, and a voice started while paused starts paused (Play).
@@ -339,6 +349,21 @@ void Engine::MaintainPause() {
             if (channel.active) {
                 ApplyGains(channel);
             }
+        }
+    }
+}
+
+// A14: the voices of the channels started before the latest StopAllChannels. Their mirror marks keep the handles finished.
+void Engine::ApplyStopAll() {
+    const std::uint16_t epoch = static_cast<std::uint16_t>(stopEpoch_.load(std::memory_order_acquire));
+    if (epoch == appliedEpoch_) {
+        return;
+    }
+    appliedEpoch_ = epoch;
+    for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
+        if (channels_[slot].active && channels_[slot].epoch != epoch) {
+            mixer_.Stop(channels_[slot].voice);
+            EndChannel(slot);
         }
     }
 }
@@ -410,6 +435,11 @@ void Engine::Play(const Command &c) {
     if (c.slot >= kChannelSlots) {
         return;
     }
+    ApplyStopAll();
+    if (c.epoch != appliedEpoch_) { // requested before a StopAllChannels, not started yet: it never starts (A14)
+        mirror_.MarkEnded(c.slot, c.serial);
+        return;
+    }
     if (channels_[c.slot].active) {
         // The simulation thread reuses a slot only after its channel is over, so this means a lost end mark: stop the
         // old voice rather than leak it.
@@ -423,6 +453,7 @@ void Engine::Play(const Command &c) {
     AudioChannel &channel = channels_[c.slot];
     channel = AudioChannel{};
     channel.serial = c.serial;
+    channel.epoch = c.epoch;
     channel.sound = c.sound;
     channel.source = info->source;
     channel.is3d = info->is3d;
@@ -477,6 +508,14 @@ void Engine::MaintainMusic() {
                 musicActive_ = -1;
             }
         }
+    }
+    // C10: the level follows its target; from silence it is taken at once
+    const float level = std::min(1.0f, std::max(0.0f, musicLevel_.load(std::memory_order_acquire)));
+    if (music_[0].voice == 0 && music_[1].voice == 0) {
+        musicGain_ = level;
+    } else {
+        const float most = static_cast<float>(elapsed) / static_cast<float>(kMusicFadeUs);
+        musicGain_ += std::min(most, std::max(-most, level - musicGain_));
     }
     auto start = [&](int slot) {
         MusicVoice &m = music_[slot];
@@ -533,13 +572,20 @@ void Engine::MaintainMusic() {
             continue;
         }
         any = true;
-        const float volume = m.level * GroupGain(SoundGroup::Music);
+        const float volume = m.level * musicGain_ * GroupGain(SoundGroup::Music);
         if (std::fabs(volume - m.applied) > kGainEpsilon) {
             mixer_.SetGains(m.voice, volume, 1.0f, 1.0f);
             m.applied = volume;
         }
     }
     musicSilent_.store(!any, std::memory_order_release);
+    std::uint64_t position = 0;
+    if (musicActive_ >= 0) {
+        const Voice voice = music_[musicActive_].voice;
+        position = (static_cast<std::uint64_t>(voice) << 32) |
+                   static_cast<std::uint32_t>(mixer_.VoiceTime(voice) * 1000.0);
+    }
+    musicNow_.store(position, std::memory_order_release);
 }
 
 float Engine::GroupGain(SoundGroup group) const {

@@ -38,6 +38,8 @@ class GameAudio {
             engine_->StopChannel(channel);
         }
     }
+    // A14, not a Blitz command: every channel of the run stops (engine audio.h StopAllChannels).
+    unsigned StopAllChannels() { return engine_ != nullptr ? engine_->StopAllChannels() : 0; }
     bool ChannelPlaying(audio::ChannelId channel) { return engine_ != nullptr && engine_->ChannelPlaying(channel); }
     void ChannelVolume(audio::ChannelId channel, float volume) {
         if (engine_ != nullptr) {

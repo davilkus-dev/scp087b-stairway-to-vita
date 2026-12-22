@@ -2,7 +2,6 @@
 
 #include "core/string_table.h"
 #include "engine/assets/string_file.h"
-#include "engine/render/circular_pool.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 
@@ -92,7 +91,6 @@ void Present(float fraction) {
     const int width = static_cast<int>(static_cast<float>(g_image.width) * f);
     draw2d::Color(kBarGrey, kBarGrey, kBarGrey);
     draw2d::Rect(left, draw2d::kGraphicsHeight - kBarBottomMargin, width, kBarHeight, true);
-    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
 }
 
