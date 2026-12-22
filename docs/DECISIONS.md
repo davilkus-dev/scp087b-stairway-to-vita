@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-195 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -108,7 +108,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 | [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
-| [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs (Proposed) |
+| [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs |
 
 ## Accepted
 
@@ -1891,8 +1891,8 @@ its look in two rounds of pictures ([research/sign_font/](research/sign_font/));
    `tools/art_sources/screenshots/shot_3_floor13.png` (also in README.md).
 
 ### D-195 Rebalanced numbers, the Classic balance setting and two repairs
-**Proposed (worker, 2026-12-22). The owner chose the numbers, the setting and the repairs (research/BALANCE.md section D; TODO.md "Rebalance
-the game"); the way they are built is the worker's. Host-tested and compared with the balance simulator; not run on a Vita.** A deliberate
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #133). The owner chose the numbers, the setting and the repairs (research/BALANCE.md section D; TODO.md "Rebalance
+the game"); the way they are built is the worker's. Host-tested and compared with the balance simulator.** A deliberate
 exception to D-126 (logic exact).
 1. **One table, two columns** (`src/game/balance.h`, D-015): classic = the original's numbers, rebalanced = section C of the report,
    the default. 37 numbers and small rules; the 38th of the report, the first 173's place (1.3), is a bug repair in both columns (PR #128,

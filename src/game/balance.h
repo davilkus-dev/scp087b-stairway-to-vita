@@ -1,6 +1,6 @@
 #pragma once
 
-// The balance numbers of the events (D-195, Proposed): ONE table with two columns, read by the one implementation of
+// The balance numbers of the events (D-195): ONE table with two columns, read by the one implementation of
 // every event (D-015). "Classic" is the original game's numbers (the Settings row "Classic balance"), "rebalanced" is
 // the proposal of docs/research/BALANCE.md section C, which the owner chose on 2026-12-22 and which is the default.
 // A run takes its column when it starts (game::Run::StartRun) and keeps it until it ends: GameState::balance.
