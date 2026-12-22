@@ -73,7 +73,7 @@ Test `DAVG00091`.
 | M5 | 5.1 the run, 5.2 enemies/glimpses/death/restart, 5.3 small floor events, 5.4 set pieces/endings/intro (D-142-D-145) | passed, done 2026-12-04; the whole solo game runs from the intro to both endings |
 | M6 | menus, settings, saves, debug menu, boot, language (6.1-6.6; D-148 to D-154) | passed, done 2026-12-07 (follow-ups PR 65, 66) |
 | M7 | 7.1+7.2 clocks/MSAA measured (D-108, D-155 benchmark removed), 7.3 memory budget (D-157), 7.4 loader thread (D-156), 7.5 store art (D-158) | passed, done 2026-12-08; a main-menu background with a flicker (D-159) is in progress |
-| M8 | release candidate: credits and licences (D-192, D-196), version, final VPK. The full playthroughs were replaced by the owner's event-by-event tests (2026-12-22) | the release itself is **next** |
+| M8 | release candidate: credits and licences (D-192, D-196), version, final VPK. The full playthroughs were replaced by the owner's event-by-event tests (2026-12-22) | done, 1.1.0 released 2026-12-22 |
 
 - The owner accepted every PENDING_REVIEW row on 2026-12-22. Both power modes are tested on the Vita.
 - The respawn pick at `game.bb:5467-5468` (`PickedY + 0.5`, `ResetEntity` commented out) is in `Kill`'s multiplayer
