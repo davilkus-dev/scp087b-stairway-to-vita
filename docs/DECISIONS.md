@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174, D-191 and D-192 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -104,7 +104,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
-| [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | **Proposed:** overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
+| [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 
@@ -1779,7 +1779,7 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 7. **Differences left:** the song has 5 dB more below 200 Hz (still 22 dB under the whole) and its own quieter bridge at about 112-125 s.
 
 ### D-192 Credits for the identified sources
-**Proposed (worker, 2026-12-22; the owner asked for the missing credits, the version and the wording are the worker's choice). Host-tested
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Proposed (worker, 2026-12-22; the owner asked for the missing credits, the version and the wording are the worker's choice). Host-tested
 (`tests/test_credits.py`); not run on a Vita.** Source of the facts: [LICENCE_REPORT.md](LICENCE_REPORT.md), grades Proven and Likely only.
 1. **Kevin MacLeod's tracks are named under CC BY 4.0**, all five ("Gathering Darkness", "Ice Demon", "Giant Wyrm", "Satiate" strings,
    "Your Call"); the credits said 3.0 for two of them. Reason: the licensor's own site now offers the music under 4.0 and gives a 4.0
@@ -1798,7 +1798,7 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
    "Music licences" are new pages, so that no page needs a smaller font (the page number is on every page, so all pictures changed).
 
 ### D-191 Overlapping surfaces: depth layers and camera-relative matrices
-**Proposed (worker, 2026-12-22; the owner wishes every z-fight of `docs/ZFIGHT_SCAN.md` gone, the way is the worker's). Host-tested
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Proposed (worker, 2026-12-22; the owner wishes every z-fight of `docs/ZFIGHT_SCAN.md` gone, the way is the worker's). Host-tested
 (`tests/test_zfight_fix.py`); not run on the Vita.** A deliberate improvement: the original has the same overlaps and the same kind of depth buffer.
 1. **Camera-relative matrices** (`core::RotationOnly`, `RelativeToEye`): the view's translation is subtracted from each model (and sprite
    vertex) instead of being part of the view matrix. The same product, the same shaders, the same number of multiplications. Found while
@@ -1826,7 +1826,7 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 9. **Left alone, with the reason** (pairs inside one mesh, which share every matrix): `docs/ZFIGHT_SCAN.md`, "Fixed".
 
 ### D-193 The signs use the port's own font, Floor 173
-**Look, name and licence accepted 2026-12-22 (owner); Vita test pending.** The owner decided that the font is redrawn ("same feel, just not copyrighted") and chose
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Look, name and licence accepted 2026-12-22 (owner); Vita test pending.** The owner decided that the font is redrawn ("same feel, just not copyrighted") and chose
 its look in two rounds of pictures ([research/sign_font/](research/sign_font/)); round 2 is what ships. Host-tested (`tests/test_sign_font.py`, `tests/test_fonts.py`,
 `tests/test_signs.py`, `tests/test_text_batch.py`); not run on the Vita.
 1. **Why.** `GFX/Pretext.TTF` (enStep, 1997) says "All Rights Reserved" and no licence was found (docs/LICENCE_REPORT.md).

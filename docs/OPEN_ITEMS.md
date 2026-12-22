@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (PR #120 merged: A16 to A21, text batching, the radio song). Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (PR #125 merged: z-fighting, the sign font, credits, pictures). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -31,17 +31,18 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 10. **144-156 ms frame gaps** when the boot video opens.
 11. **Changing the language, then pressing Play,** freezes for about 1 s.
 12. **Launch error C1-2755-9** after many reinstalls. Seen only on the developer setup so far.
-13. **Z-fighting and overlapping geometry** (later): fix every coplanar / overlapping place listed in
-    [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (Z1 critical: the `map3.x` alcove ceiling; Z2-Z6 major). The original has the same
-    overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
+13. ✅ ~~**Z-fighting and overlapping geometry.**~~ Fixed, every place of [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (D-191, PR #125).
 14. ✅ ~~**Sounds keep playing after quitting to the main menu.**~~ Fixed (PR #102).
 15. ✅ ~~**Black rectangle in ending 2.**~~ Fixed (D-177, PR #102).
 16. ✅ ~~**Debug menu over the pause menu.**~~ Fixed (D-186, PR #120).
 17. ✅ ~~**The debug menu refuses silently.**~~ Fixed (D-186, PR #120).
 18. ✅ ~~**Bright flash at the start.**~~ Fixed (D-186, PR #120).
-19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the main menu's background picture is rendered again with the new walls (approved); the icon, LiveArea screenshots and README pictures too, still to do: your look at them.
+19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the menu background, icon, LiveArea and README pictures show the new walls (PR #125).
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
+22. **Debug menu, floor jump into empty space** (small): the two storeys below the first ending (jumps to 128 and 129) and below the second (164 and 165)
+    are empty shafts in the original too. A normal game never goes there, but the debug menu jumps there without a word and you fall to your death.
+    It should say so and refuse.
 
 ## B. Bugs of the original game
 
@@ -89,8 +90,8 @@ the first ending is close to impossible. A setting brings back the original bala
 1. **Licensing:** the exact Creative Commons variants of the original and the Extended Edition, two music tracks, the origin of
    textures, models and sounds, the `Pretext.TTF` font; also the SoLoud copyright line and a few small vitaGL library licences.
    **Report done (2026-12-22): [LICENCE_REPORT.md](LICENCE_REPORT.md).** `radioMusic.ogg` (BTS, a commercial song)
-   is replaced by Kevin MacLeod's "Your Call" (D-190, heard on the Vita). Open before the next release: add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
-   about the font, ask the Extended Edition's author for a licence statement.
+   is replaced by Kevin MacLeod's "Your Call" (D-190, heard on the Vita). The missing credits are in (D-192) and
+   the sign font is our own, Floor 173 (D-193, PR #125). Open: a licence statement from the Extended Edition's author, and the files whose source is still unknown (the report's list).
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).
