@@ -586,6 +586,8 @@ class DebugTable53(unittest.TestCase):
                 self.assertTrue(1 <= int(timer) <= 150, f'{name} timer {timer}')
             elif name == 'FLASH':
                 self.assertTrue(1 <= int(timer) <= 3, f'{name} timer {timer}')
+            elif name == 'ATTENTION' and room == 'gfx/map.x':
+                self.assertEqual(int(timer), 0, f'{name} on floor {floor}: it never starts in a plain room (OB-044)')
             else:
                 self.assertEqual(int(timer), t0, f'{name} timer on floor {floor}')
             if expect_room != '-':
