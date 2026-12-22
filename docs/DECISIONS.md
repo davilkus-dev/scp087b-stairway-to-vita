@@ -1377,6 +1377,15 @@ free where the player would not notice). Nothing here touches the game's code or
    area-averaged to 280x158 (the gate size of the previous file and of the pretty_livearea sample), 8-bit palette, 27 KB, made by
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
+7. **The walls' relief on these pictures (OPEN_ITEMS A19, 2026-12-22; the owner asked for the icon, the LiveArea screenshots
+   and the README pictures "the same way" as the menu's, D-159 item 13; not seen by them yet).** `tools/render_wall_relief.py`
+   multiplies the wall pixels of the old renders (kept in `tools/art_sources/screenshots/flat/`) by the game's relief factor
+   (D-188) for `shot_0`, `shot_2`, `shot_3`, `shot_4` and `icon_hallway`; `make_screenshots.py` and `make_icon.py` then make the
+   shipped files (same crops, sizes and palettes). `shot_1` shows no brick wall; `pic0.png`, the LiveArea background and gate and
+   the manual's pages have none either. Monsters (with the fainter earlier positions the port's blur left) and the floor sign are
+   masked; where the blur smeared a shot the factor is smeared the same way. Cameras projected onto the old pictures to 0.1-0.55
+   of a 960x544 pixel; mean brightness changes by -0.99 to +0.84 %. The sign's "13" keeps the original's font for now; the script
+   can redraw it in a font file (D-193's, when it is final).
 
 ### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
 **Accepted by the owner on 2026-12-08** after the Vita checks of PR 75 (background, flicker, the cut track looping with the engine crossfade in the menu and the ending-2 credits). **Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
@@ -1458,8 +1467,8 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
     blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
     the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
     (send `boot.log`, `platform.log`).
-13. **The picture with the walls' relief (OPEN_ITEMS A19, 2026-12-22; asked for by the owner, not seen by them yet).** The render of
-    item 1 is kept as `menu_background_flat.png`; `tools/render_menu_relief.py` multiplies its wall pixels by the factor
+13. **The picture with the walls' relief (OPEN_ITEMS A19, 2026-12-22; approved by the owner the same day).** The render of
+    item 1 is kept as `menu_background_flat.png`; `tools/render_wall_relief.py` multiplies its wall pixels by the factor
     `world_ffp_bump` gives that wall in the game (D-188: the game's tangents, normal map, light and values; the mip level of a
     960x544 screen) and writes `menu_background.png`. Camera, crop, fog, vignette, ceiling and floor are the old render's; the
     screenshot had caught a 1 degree head roll and a 1.034 zoom of the web port, measured against the picture. As stored

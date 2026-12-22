@@ -24,9 +24,21 @@ repository's root `python3 tools/art_sources/screenshots/palettes.py <web port>/
 and `node tools/art_sources/screenshots/render_scenes.js tools/art_sources/screenshots tools/art_sources/screenshots/scenes.json /tmp/pal.json`
 with the pre-installed Playwright.
 
+**Wall relief (D-188).** The web port has no normal maps: its renders are in `flat/`, and the `shot_*.png` and `icon_hallway.png`
+here are those renders with the game's relief on the brick walls, made by `python3 tools/render_wall_relief.py` (all pictures,
+about 5 minutes; or `... shot_3_floor13`). Only wall pixels change; monsters and the sign in front of a wall are masked. `shot_1`
+shows no brick wall (the start room; its stairwell is behind the camera) and has no `flat/` copy. A new render goes into `flat/`,
+and its camera, blur mix and monster ghosts in the script have to be measured again: the pictures caught the port's zoom pulse,
+its feedback blur and monsters that were still settling.
+
+**The sign's digits** still show the original's font. To draw them in another font file (the picture is written where you say,
+the committed one is not touched):
+
+    python3 tools/render_wall_relief.py --sign-font tools/font_sources/stairwell_type/StairwellType.ttf /tmp/shot_3.png
+
 Derived files: `python3 tools/make_screenshots.py` (LiveArea `screenshot_0..4.png`, 280x158), `python3 tools/make_icon.py`
 (`icon0.png`). Nothing in this folder is packaged.
 
 The main menu background (D-159) uses the same script: `tools/art_sources/menu/scenes.json` (one scene with `"scale": 2`, a
-1920x1088 render) -> `tools/art_sources/menu/menu_background_flat.png`; `tools/render_menu_relief.py` adds the walls' relief
+1920x1088 render) -> `tools/art_sources/menu/menu_background_flat.png`; `tools/render_wall_relief.py` adds the walls' relief
 (D-188) and writes `menu_background.png` there, which the asset pipeline (`tools/assets/port_images.py`) puts into menu.pak.
