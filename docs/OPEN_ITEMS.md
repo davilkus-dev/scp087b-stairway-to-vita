@@ -94,4 +94,6 @@ the first ending is close to impossible. A setting brings back the original bala
    the sign font is our own, Floor 173 (D-193, PR #125). Open: a licence statement from the Extended Edition's author, and the files whose source is still unknown (the report's list).
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).
-4. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).
+4. **For the next release notes:** "Install the new version over the old one. Deleting the game's bubble deletes your progress." (Seen on your Vita on
+   2026-12-22: bubble deleted, save gone.) Still to check once: a VPK installed over the old version with VitaShell keeps the save.
+5. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).
