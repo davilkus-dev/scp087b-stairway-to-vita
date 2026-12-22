@@ -76,6 +76,10 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
 (cd reference/original && sha256sum -c --quiet SHA256SUMS)   # reference untouched
 unzip -l build/vita/game.vpk                 # package contents
 ```
+- **Temporary (owner, 2026-12-22): CI does not run on pull requests**, only on `main` after a merge and by hand. Nobody waits for it: a
+  worker is done when the tests that cover the change pass locally and every changed C++ file passes a syntax-only compile with the
+  VitaSDK compiler; say so in the pull request. The maintainer starts one run by hand on the combined test branch. Where this file
+  says "CI is green", this note wins until it is removed.
 - **Done** = CI is green (GitHub Actions builds and runs every check), touched docs updated.
 - **No local full build before a push (owner, 2026-12-14).** Do not run `tools/ci/check.sh` or a full `./build.sh` to
   validate a change: CI does it on every push, the maintainer checks CI before handing a test to the owner, and the owner
