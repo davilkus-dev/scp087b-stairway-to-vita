@@ -117,7 +117,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 Title ID `DAVG00087`, owner UUID in `cmake/Game.cmake`, version `00.01` until first public
 release. **First public release (owner, 2026-12-10): version 1.0.0, `APP_VER` `01.00`**, published as a GitHub
 release (tag `v1.0.0`) with the VPK built by CI from the tagged `main` commit (default preset, the build the owner tests);
-the update history (`sce_sys/changeinfo/`) carries one `01.00` entry. Never change Title ID or owner UUID for updates (deploy ownership check uses them).
+the update history (`sce_sys/changeinfo/`) carries one entry per release. **Next release: 1.1.0, `APP_VER` `01.10`** (in preparation, 2026-12-22), the first one named Extended Edition+ (D-185). Never change Title ID or owner UUID for updates (deploy ownership check uses them).
 Titles: D-112.
 
 ### D-002 Toolchain and build
