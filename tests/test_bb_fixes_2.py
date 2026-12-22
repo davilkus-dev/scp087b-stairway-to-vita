@@ -6,19 +6,21 @@ old port. The engine half (no distance falloff for the red-mist voice) is the RE
 (tests/audio_engine_host.py). Nothing here ran on a Vita and no sound was heard.
 """
 import shutil
+import sys
 import unittest
 from pathlib import Path
 from unittest import mock
 
-import audio_engine_host as host
-import bb_fixes_2
-import events_twin_53 as et53
-import events_twin_54 as et54
-import test_events_53 as t53
-import test_events_54 as t54
-from bb_interp import f32
-
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / 'tests'))
+import audio_engine_host as host  # noqa: E402
+import bb_fixes_2  # noqa: E402
+import events_twin_53 as et53  # noqa: E402
+import events_twin_54 as et54  # noqa: E402
+import test_events_53 as t53  # noqa: E402
+import test_events_54 as t54  # noqa: E402
+from bb_interp import f32  # noqa: E402
+
 ht = t53.ht
 CAMERA = 3
 SOUND_EMITTER = et53.SOUND_EMITTER
