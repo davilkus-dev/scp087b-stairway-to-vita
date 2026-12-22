@@ -3,8 +3,10 @@
 name: build
 on:
   push:
-    branches: [main]      # branches are built through their pull request (one run per commit)
-  pull_request:
+    branches: [main]
+  # TEMPORARILY OFF (owner, 2026-12-22): no run on every pull request push, only on main and by hand. To turn it back on,
+  # uncomment the next line and remove the "Temporary" note in AGENTS.md.
+  # pull_request:       # branches are built through their pull request (one run per commit)
   workflow_dispatch:
 permissions:
   contents: read

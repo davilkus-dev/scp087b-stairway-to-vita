@@ -1,4 +1,4 @@
-# Development guide — SCP-087-B Extended Edition for PS Vita
+# Development guide — SCP-087-B Extended Edition+ for PS Vita
 
 The player-facing page is the [README](../README.md). This guide is for developers and AI agents: what the project is, how to build, test and deploy it, and where everything is.
 
@@ -146,6 +146,7 @@ All identity values live in `cmake/Game.cmake`:
 |---|---|
 | Title ID | `DAVG00087` (self-assigned; never change for updates, same for the owner UUID) |
 | Version | `01.00` (1.0.0, D-001) |
+| Project and release name | SCP-087-B Extended Edition+ (D-185; the "+" is never shown in the game, its manual or its LiveArea) |
 | Title / under the bubble | SCP-087-B Extended Edition / SCP-087-B |
 | Russian title / under the bubble | SCP-087-B Расширенное издание / SCP-087-B |
 

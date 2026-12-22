@@ -94,6 +94,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-177](#d-177-the-vignette-covers-the-view-below-camerazoom-1-ob-043-post-port-a15) | **Proposed:** the vignette covers the view below CameraZoom 1 (OB-043, post-port A15) |
 | [D-178](#d-178-the-ending-2-credits-music-a-delay-a-fade-in-quiet-under-the-radio-speech-then-a-rise-post-port-c10-changes-d-159) | **Proposed:** the ending-2 credits music: a delay, a fade-in, quiet under the radio speech, then a rise (post-port C10, changes D-159) |
 | [D-181](#d-181-original-bugs-pass-sounds-ob-011-ob-014-ob-020-ob-040) | **Proposed:** original-bugs pass, sounds: OB-011, OB-014, OB-020, OB-040 |
+| [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
 
 ## Accepted
 
@@ -1622,6 +1623,13 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 ## Open — owner decides
 
 None at the moment (2026-12-03).
+
+### D-185 The project is named Extended Edition+
+**Accepted 2026-12-22 (owner).** The repository, its documents and the releases use **SCP-087-B Extended Edition+**. The plus stands for: unused
+but intended content restored, and the original's own bugs repaired (the D-127 pass, `docs/ORIGINAL_BUGS.md`). The "+" appears nowhere in the
+game: title, menus, credits, save data, manual, LiveArea and `VITA_APP_NAME` keep "Extended Edition". JackFastGame's original keeps its own
+name wherever it is meant. Release 1.0.0 keeps its name (it still has the original's bugs); the plus starts with the next release.
+(D-177 to D-184 are taken by work in progress.)
 
 ## Inconsistencies to settle
 

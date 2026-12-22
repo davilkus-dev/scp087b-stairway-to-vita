@@ -87,6 +87,9 @@ No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not por
    decided.
 5. Research Vita hardware anisotropic filtering (outside this project): any way to enable the SGX543's 2x anisotropy on retail
    firmware. Everything already tried is in D-172.
+6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
+   merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
+   The owner gives the go right before it starts.
 
 ## E. Housekeeping
 
