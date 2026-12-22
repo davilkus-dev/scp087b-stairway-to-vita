@@ -1,0 +1,43 @@
+{
+ "strength0": {
+  "head1": { "channelsThatDiffer": 0, "max": 0 },
+  "head04": { "channelsThatDiffer": 0, "max": 0 },
+  "graze": { "channelsThatDiffer": 0, "max": 0 },
+  "corner": { "channelsThatDiffer": 0, "max": 0 },
+  "stairs": { "channelsThatDiffer": 0, "max": 0 },
+  "area2": { "channelsThatDiffer": 0, "max": 0 },
+  "far": { "channelsThatDiffer": 0, "max": 0 }
+ },
+ "reference": {
+  "head04/off/game": { "samples": 788, "meanError": 0.185, "maxError": 1, "within2": 100 },
+  "head04/off/bright": { "samples": 788, "meanError": 0.303, "maxError": 2, "within2": 100 },
+  "head04/was/game": { "samples": 788, "meanError": 0.216, "maxError": 1, "within2": 100 },
+  "head04/was/bright": { "samples": 788, "meanError": 0.282, "maxError": 2, "within2": 100 },
+  "head04/medium/game": { "samples": 788, "meanError": 0.212, "maxError": 2, "within2": 100 },
+  "head04/medium/bright": { "samples": 788, "meanError": 0.294, "maxError": 2, "within2": 100 },
+  "head1/off/game": { "samples": 784, "meanError": 0.26, "maxError": 2, "within2": 100 },
+  "head1/off/bright": { "samples": 784, "meanError": 0.42, "maxError": 3, "within2": 99.9 },
+  "head1/was/game": { "samples": 784, "meanError": 0.328, "maxError": 2, "within2": 100 },
+  "head1/was/bright": { "samples": 784, "meanError": 0.406, "maxError": 3, "within2": 99.9 },
+  "head1/medium/game": { "samples": 784, "meanError": 0.318, "maxError": 2, "within2": 100 },
+  "head1/medium/bright": { "samples": 784, "meanError": 0.464, "maxError": 3, "within2": 99.7 },
+  "graze/off/game": { "samples": 781, "meanError": 0.268, "maxError": 2, "within2": 100 },
+  "graze/off/bright": { "samples": 781, "meanError": 0.387, "maxError": 3, "within2": 99.6 },
+  "graze/was/game": { "samples": 781, "meanError": 0.266, "maxError": 3, "within2": 99.9 },
+  "graze/was/bright": { "samples": 781, "meanError": 0.412, "maxError": 5, "within2": 99.1 },
+  "graze/medium/game": { "samples": 781, "meanError": 0.27, "maxError": 3, "within2": 99.9 },
+  "graze/medium/bright": { "samples": 781, "meanError": 0.428, "maxError": 5, "within2": 99.2 },
+  "corner/off/game": { "samples": 772, "meanError": 0.212, "maxError": 1, "within2": 100 },
+  "corner/off/bright": { "samples": 772, "meanError": 0.335, "maxError": 2, "within2": 100 },
+  "corner/was/game": { "samples": 772, "meanError": 0.211, "maxError": 2, "within2": 100 },
+  "corner/was/bright": { "samples": 772, "meanError": 0.324, "maxError": 2, "within2": 100 },
+  "corner/medium/game": { "samples": 772, "meanError": 0.238, "maxError": 1, "within2": 100 },
+  "corner/medium/bright": { "samples": 772, "meanError": 0.364, "maxError": 2, "within2": 100 },
+  "area2/off/game": { "samples": 785, "meanError": 0.316, "maxError": 1, "within2": 100 },
+  "area2/off/bright": { "samples": 785, "meanError": 0.454, "maxError": 2, "within2": 100 },
+  "area2/was/game": { "samples": 785, "meanError": 0.318, "maxError": 2, "within2": 100 },
+  "area2/was/bright": { "samples": 785, "meanError": 0.427, "maxError": 3, "within2": 99.9 },
+  "area2/medium/game": { "samples": 785, "meanError": 0.31, "maxError": 1, "within2": 100 },
+  "area2/medium/bright": { "samples": 785, "meanError": 0.432, "maxError": 3, "within2": 99.9 }
+ }
+}

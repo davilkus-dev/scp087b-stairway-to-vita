@@ -1,0 +1,25 @@
+{
+ "surfaces": 45,
+ "meshes": 44,
+ "triangles": 12005,
+ "degenerate": 1348,
+ "verticalArea": 6844.4,
+ "slopedOrFlatArea": 24.7,
+ "irregularArea": 16.7,
+ "irregularMeshes": [
+  "gfx/map19.x.m",
+  "gfx/map27.x.m",
+  "gfx/map5_a2.x.m",
+  "gfx/map9.x.m",
+  "gfx/mapending.x.m"
+ ],
+ "mirroredPlanes": 1,
+ "directions": {
+  "wall1/x": { "corners": 37986, "worldLightDirection": [ 0, 0.867, 0.497 ], "spread": 0.1049 },
+  "wall1/z": { "corners": 12834, "worldLightDirection": [ 0.497, 0.867, 0 ], "spread": 0.0979 },
+  "wall2/x": { "corners": 8790, "worldLightDirection": [ 0, 1, 0 ], "spread": 0.1106 },
+  "wall2/z": { "corners": 2076, "worldLightDirection": [ 0, 1, 0 ], "spread": 0 }
+ },
+ "topOnlySpreadAllTriangles": 1.324,
+ "topWorst": { "mesh": "gfx/map19.x.m", "T": [ 0.9834900573119674, -0.180962170545402, 0 ], "B": [ -0.9021342216356466, 0.4314554973040049, 0 ], "n": [ 0, 0, -1 ], "area": 0.006765782753967997 }
+}

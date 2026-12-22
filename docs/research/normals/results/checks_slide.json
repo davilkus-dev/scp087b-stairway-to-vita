@@ -1,0 +1,102 @@
+{
+ "was": {
+  "z/walk": { "changeOfLightXY": 1.8824, "perStep": 0.0925, "maxLightZ": 0.9285 },
+  "z/approach": { "changeOfLightXY": 0.6984, "perStep": 0.0586, "maxLightZ": 0.9978 },
+  "z/bob": { "changeOfLightXY": 0.128, "perStep": 0.128, "maxLightZ": 0.9524 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.9285 },
+  "x/walk": { "changeOfLightXY": 1.8824, "perStep": 0.0925, "maxLightZ": 0.9285 },
+  "x/approach": { "changeOfLightXY": 0.6984, "perStep": 0.0586, "maxLightZ": 0.9978 },
+  "x/bob": { "changeOfLightXY": 0.128, "perStep": 0.128, "maxLightZ": 0.9524 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.9285 }
+ },
+ "subtle": {
+  "z/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "z/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "z/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "x/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "x/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 }
+ },
+ "medium": {
+  "z/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "z/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "z/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "x/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "x/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 }
+ },
+ "strong": {
+  "z/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "z/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "z/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "x/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "x/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 }
+ },
+ "more_strength": {
+  "z/walk": { "changeOfLightXY": 1.8824, "perStep": 0.0925, "maxLightZ": 0.9285 },
+  "z/approach": { "changeOfLightXY": 0.6984, "perStep": 0.0586, "maxLightZ": 0.9978 },
+  "z/bob": { "changeOfLightXY": 0.128, "perStep": 0.128, "maxLightZ": 0.9524 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.9285 },
+  "x/walk": { "changeOfLightXY": 1.8824, "perStep": 0.0925, "maxLightZ": 0.9285 },
+  "x/approach": { "changeOfLightXY": 0.6984, "perStep": 0.0586, "maxLightZ": 0.9978 },
+  "x/bob": { "changeOfLightXY": 0.128, "perStep": 0.128, "maxLightZ": 0.9524 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.9285 }
+ },
+ "higher": {
+  "z/walk": { "changeOfLightXY": 1.3765, "perStep": 0.0316, "maxLightZ": 0.3162 },
+  "z/approach": { "changeOfLightXY": 0.5334, "perStep": 0.0128, "maxLightZ": 0.8944 },
+  "z/bob": { "changeOfLightXY": 0.026, "perStep": 0.026, "maxLightZ": 0.324 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.3162 },
+  "x/walk": { "changeOfLightXY": 1.3765, "perStep": 0.0316, "maxLightZ": 0.3162 },
+  "x/approach": { "changeOfLightXY": 0.5334, "perStep": 0.0128, "maxLightZ": 0.8944 },
+  "x/bob": { "changeOfLightXY": 0.026, "perStep": 0.026, "maxLightZ": 0.324 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.3162 }
+ },
+ "side": {
+  "z/walk": { "changeOfLightXY": 1.8638, "perStep": 0.0855, "maxLightZ": 0.5145 },
+  "z/approach": { "changeOfLightXY": 0.7773, "perStep": 0.0382, "maxLightZ": 0.9749 },
+  "z/bob": { "changeOfLightXY": 0.0745, "perStep": 0.0745, "maxLightZ": 0.544 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.5126 },
+  "x/walk": { "changeOfLightXY": 1.8638, "perStep": 0.0855, "maxLightZ": 0.5145 },
+  "x/approach": { "changeOfLightXY": 0.7773, "perStep": 0.0382, "maxLightZ": 0.9749 },
+  "x/bob": { "changeOfLightXY": 0.0745, "perStep": 0.0745, "maxLightZ": 0.544 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.5126 }
+ },
+ "medium_old_maps": {
+  "z/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "z/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "z/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/walk": { "changeOfLightXY": 0.0002, "perStep": 0, "maxLightZ": 0 },
+  "x/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "x/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 }
+ },
+ "top_only": {
+  "z/walk": { "changeOfLightXY": 0.0003, "perStep": 0, "maxLightZ": 0.0001 },
+  "z/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "z/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0001 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0001 },
+  "x/walk": { "changeOfLightXY": 0.0003, "perStep": 0, "maxLightZ": 0.0001 },
+  "x/approach": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0003 },
+  "x/bob": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0001 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0.0001 }
+ },
+ "bent_bake": {
+  "z/walk": { "changeOfLightXY": 0.9412, "perStep": 0.0462, "maxLightZ": 0 },
+  "z/approach": { "changeOfLightXY": 0.3492, "perStep": 0.0293, "maxLightZ": 0 },
+  "z/bob": { "changeOfLightXY": 0.064, "perStep": 0.064, "maxLightZ": 0 },
+  "z/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 },
+  "x/walk": { "changeOfLightXY": 0.9412, "perStep": 0.0462, "maxLightZ": 0 },
+  "x/approach": { "changeOfLightXY": 0.3492, "perStep": 0.0293, "maxLightZ": 0 },
+  "x/bob": { "changeOfLightXY": 0.064, "perStep": 0.064, "maxLightZ": 0 },
+  "x/turn": { "changeOfLightXY": 0, "perStep": 0, "maxLightZ": 0 }
+ }
+}
