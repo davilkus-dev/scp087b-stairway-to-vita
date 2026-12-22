@@ -325,6 +325,13 @@ class Events(unittest.TestCase):
             x, _, z = self.placed(trace)[2][spider]
             self.assert_clear('SPIDER', fl, 'gfx/map.x', (x, fl.y - 0.5, z))
 
+    def test_the_first_173_stands_where_the_original_has_it(self):
+        # 0.5 further out it rushes everybody who passes: the way past is narrower than its 2.3 radius (3361)
+        for f, want in ((32, 8 - 1.8), (33, 0 + 1.8)):
+            fl = Floor(f)
+            enemies, _, _ = self.placed(self.run_script(self.setup('173', fl) + self.at(4.0, fl.stand, fl.z)))
+            self.assertAlmostEqual(enemies[0][0], want, delta=1e-3)
+
     def test_the_cell_173_stands_behind_the_middle_of_its_window(self):
         for f in (22, 23):
             fl = Floor(f)
