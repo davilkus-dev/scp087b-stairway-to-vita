@@ -1385,8 +1385,8 @@ free where the player would not notice). Nothing here touches the game's code or
    the manual's pages have none either. Monsters (with the fainter earlier positions the port's blur left) and the floor sign are
    masked; where the blur smeared a shot the factor is smeared the same way. Cameras projected onto the old pictures to 0.1-0.55
    of a 960x544 pixel; mean brightness changes by -0.99 to +0.84 %. The sign's "13" on `shot_3` is drawn again in Floor 173,
-   the port's sign font (D-193; final since 2026-12-22), at the size the old render drew it (about a quarter larger than the
-   game draws sign text).
+   the port's sign font (D-193; final since 2026-12-22), at the game's own size and place (the old render drew it about a
+   quarter larger).
 
 ### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
 **Accepted by the owner on 2026-12-08** after the Vita checks of PR 75 (background, flicker, the cut track looping with the engine crossfade in the menu and the ending-2 credits). **Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
