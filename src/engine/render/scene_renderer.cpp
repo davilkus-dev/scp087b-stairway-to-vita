@@ -1,5 +1,6 @@
 #include "engine/render/scene_renderer.h"
 
+#include "core/bump_light.h"
 #include "core/mat4.h"
 #include "engine/draw2d/layout.h"
 #include "engine/render/font.h"
@@ -205,10 +206,6 @@ enum ZMode { kZNormal, kZDisable, kZCmpOnly }; // gxscene.h:53-55
 // the quad towards the camera by about z^2 * 2^-20 / near = 0.001 z^2 world units (1 mm at 1 unit, 6 mm at the default
 // fog end, 10 cm at the far plane of 10).
 constexpr float kSignDepthBias = 2.0f * 9.5367431640625e-07f;
-
-// OB-002 (D-183): the light of the walls' relief sits this far above the camera (world units; the player's eyes are 0.58 above
-// the collider). A little above, so that a wall seen head-on still shows its bed joints lit from the top.
-constexpr float kBumpLightRise = 0.3f;
 
 Mat4 ToMat4(const Transform &t) {
     // Column-major: column 0 is the image of x (matrix column i), then j, k, and the translation.
@@ -868,13 +865,16 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     if (skinned) {
         // uniforms are already set above
     } else if (bump) {
-        const Mat4 world = ToMat4(model);
+        const render::Texture &wall = *tex0->gpu;
+        // The matrix of the LIGHT only (mvp draws the surface), D-188: core/bump_light.h.
+        const Mat4 lit = core::BumpLightModel(ToMat4(model), wall.bumpShearX, wall.bumpShearZ);
         glUniformMatrix4fv(prog.uniform[kNMvp], 1, GL_FALSE, mvp.m);
-        glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, world.m);
-        glUniform4f(prog.uniform[kNLight], camera.tform.v.x, camera.tform.v.y + kBumpLightRise, camera.tform.v.z,
-                    kBumpLightRise);
+        glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, lit.m);
+        glUniform4f(prog.uniform[kNLight], camera.tform.v.x, camera.tform.v.y + core::kBumpLightRise, camera.tform.v.z,
+                    core::kBumpLightW);
         glUniform3f(prog.uniform[kNAmbient], ambient[0], ambient[1], ambient[2]);
-        glUniform4f(prog.uniform[kNBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform4f(prog.uniform[kNBrush], brush.color[0] * wall.bumpTone, brush.color[1] * wall.bumpTone,
+                    brush.color[2] * wall.bumpTone, brush.alpha);
         glUniform3f(prog.uniform[kNUvU0], u0[0], u0[1], u0[2]);
         glUniform3f(prog.uniform[kNUvV0], v0[0], v0[1], v0[2]);
         glUniform2f(prog.uniform[kNBumpUv], tex0->gpu->bumpScaleV, tex0->gpu->bumpOffsetV);

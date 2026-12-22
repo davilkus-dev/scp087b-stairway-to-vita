@@ -1,8 +1,8 @@
 """OB-002 (D-183): the walls' relief from the original's two unused normal maps.
 
 The claims the design rests on are checked on the original files (which wall each map fits, its convention, the alignment of the
-second one), then the pipeline's entries, the tangent basis of src/core/tangent_basis.h (compiled for the host) and the wiring
-(vitaGL code, as text). The shader itself can only be compiled on the console (tools/shader_baker/). Standard library and Pillow.
+second one), then the pipeline's entries, the tangent basis of src/core/tangent_basis.h and the light of src/core/bump_light.h
+(D-188; both compiled for the host, the shader's vertex arithmetic redone here) and the wiring (vitaGL code, as text). The shader itself can only be compiled on the console (tools/shader_baker/). Standard library and Pillow.
 Not a PC build of the game (D-110); nothing here ran on a Vita.
 """
 import cmath
@@ -30,11 +30,16 @@ GFX = plan.GAME_DIR / 'GFX'
 CXX = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
 
 
+def bump_rows():
+    """[(wall entry, map entry, scaleV expression, offsetV, strength, tone, shearX, shearZ)] of src/game/bump_maps.h."""
+    text = (SRC / 'game/bump_maps.h').read_text()
+    rows = re.findall(r'\{"([^"]+)", "([^"]+)", ([^,]+), ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f, ([\d.]+)f\}', text)
+    return [(row[0], row[1], row[2].replace('f', ''), *(float(value) for value in row[3:])) for row in rows]
+
+
 def bump_table():
     """[(wall entry, map entry, scaleV expression, offsetV)] of src/game/bump_maps.h."""
-    text = (SRC / 'game/bump_maps.h').read_text()
-    rows = re.findall(r'\{"([^"]+)", "([^"]+)", ([^,]+), ([\d.]+)f, [\d.]+f\}', text)
-    return [(wall, normal, scale.replace('f', ''), float(offset)) for wall, normal, scale, offset in rows]
+    return [row[:4] for row in bump_rows()]
 
 
 def grey(name, size=None):
@@ -164,6 +169,21 @@ class TestThePipeline(unittest.TestCase):
                 self.assertLess(sum(errors) / len(errors), 6.0, (name, channel))  # of 255
             self.assertEqual(set(decoded[0::4]) | set(decoded[2::4]), {0})
 
+    def test_no_mip_level_is_tilted(self):
+        """D-188: the mean of x and y stays at 127.5 (zero slope) on every level; Blitz's chain drifts down by 2 steps."""
+        for base, name in (('gfx/bump.jpg', 'bump.jpg'), ('gfx/brickwallbump.jpg', 'brickwallbump.jpg')):
+            _, body = textures.parse_entry(normal_maps.convert(GFX / name, base)['data'])
+            offset, size = 0, 512
+            while size >= 1:
+                length = dxt.level_size(size, size, dxt.FORMAT_DXT5)
+                decoded = dxt_decode.decode_level(body[offset:offset + length], size, size, 'dxt5')
+                for channel in (3, 1):
+                    mean = sum(decoded[channel::4]) / (size * size)
+                    # under 8 x 8 a single block has too few values to hit 127.5 closer than one step
+                    self.assertLess(abs(mean - 127.5), 0.5 if size >= 8 else 1.01, (name, size, channel, mean))
+                offset, size = offset + length, size // 2
+            self.assertEqual(offset, len(body))
+
 
 HARNESS = r'''
 #include "core/tangent_basis.h"
@@ -235,6 +255,162 @@ class TestTangentBasis(unittest.TestCase):
             self.assertAlmostEqual(tangent[2], 0, delta=0.01)  # both in the face
 
 
+LIGHT_HARNESS = r'''
+#include "core/bump_light.h"
+#include <cstdio>
+int main() {
+    core::Mat4 world;
+    float shearX, shearZ;
+    std::printf("%.9g %.9g\n", static_cast<double>(core::kBumpLightRise), static_cast<double>(core::kBumpLightW));
+    while (std::scanf("%f %f", &shearX, &shearZ) == 2) {
+        for (float &f : world.m) if (std::scanf("%f", &f) != 1) return 1;
+        for (float f : core::BumpLightModel(world, shearX, shearZ).m) std::printf("%.9g ", static_cast<double>(f));
+        std::printf("\n");
+    }
+}
+'''
+
+
+def dot3(a, b):
+    return sum(x * y for x, y in zip(a, b))
+
+
+def unit(a):
+    length = math.sqrt(dot3(a, a))
+    return [x / length for x in a]
+
+
+def cross3(a, b):
+    return [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+
+
+def moved(matrix, v, w):
+    """mul(float4(v, w), model) of the shader on a column-major array."""
+    return [sum(matrix[c * 4 + r] * (v[c] if c < 3 else w) for c in range(4)) for r in range(3)]
+
+
+def as_float(value, code):
+    return struct.unpack(code, struct.pack(code, value))[0]
+
+
+def floor_model(n):
+    """CreateFloor: even floors at (0, -2n, 0), odd ones turned by 180 degrees at (8, -2n, -7); column-major."""
+    s = 1.0 if n % 2 == 0 else -1.0
+    shift = (0.0, 0.0) if n % 2 == 0 else (8.0, -7.0)
+    return [s, 0, 0, 0, 0, 1, 0, 0, 0, 0, s, 0, shift[0], -2.0 * n, shift[1], 1]
+
+
+WALL_SHEARS = ((0.7, 0.7), (0.0, 0.0))  # the two rows of the table
+# (tangent, bitangent) in mesh space. Level walls of the game in x = const and z = const, mirrored ones, skewed ones
+# (texture coordinates turned or sheared inside the wall's plane, as on the broken walls) ...
+WALLS = {
+    'z': ((1, 0, 0), (0, 1, 0)), 'z mirrored': ((-1, 0, 0), (0, -1, 0)), 'x': ((0, 0, -1), (0, 1, 0)),
+    'x mirrored': ((0, 0, 1), (0, 1, 0)), 'z turned': ((0.8, 0.6, 0), (-0.6, 0.8, 0)), 'z skewed': ((0.98, -0.18, 0), (-0.9, 0.43, 0)),
+    'x skewed': ((0, 0.5, -0.866), (0, 0.9, 0.436)), 'z upright u': ((0, 1, 0), (1, 0, 0)),
+}
+# ... and faces that are not level: brick floors, ceilings and a slope.
+LEVEL_FACES = {'floor': ((1, 0, 0), (0, 0, 1)), 'floor turned': ((0, 0, -1), (1, 0, 0)), 'slope': ((1, 0, 0), (0, 0.4, 0.9165))}
+
+
+@unittest.skipUnless(CXX, 'no C++ compiler on this host')
+class TestTheLight(unittest.TestCase):
+    """world_ffp_bump.vert's arithmetic with the matrix and the light the game hands it."""
+
+    @classmethod
+    def setUpClass(cls):
+        temp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(temp.cleanup)
+        tmp = Path(temp.name)
+        (tmp / 'l.cpp').write_text(LIGHT_HARNESS)
+        subprocess.run([CXX, '-std=c++17', '-Wall', '-Werror', '-I', str(SRC), '-o', str(tmp / 'l'), str(tmp / 'l.cpp')], check=True)
+        queries = [(shear, n) for shear in WALL_SHEARS for n in (2, 3, 199)]
+        text = '\n'.join(f'{x} {z} ' + ' '.join(map(str, floor_model(n))) for (x, z), n in queries)
+        out = subprocess.run([str(tmp / 'l')], input=text, capture_output=True, text=True, check=True).stdout.split()
+        cls.rise, cls.w = float(out[0]), float(out[1])
+        cls.models = {query: [float(v) for v in out[2 + 16 * i:18 + 16 * i]] for i, query in enumerate(queries)}
+
+    def cameras(self, n, point, normal):
+        """Camera positions in front of and behind a face, from touching it to across the room."""
+        for distance in (0.2, 0.5, 1.0, 3.0, 10.0):
+            for side in (1, -1):
+                for slide in (-6.0, -1.5, 0.0, 2.0, 9.0):
+                    at = [p + side * distance * m for p, m in zip(point, normal)]
+                    yield [at[0] + slide * abs(normal[2]), at[1] + 0.05 * slide, at[2] + slide * abs(normal[0])]
+
+    def light(self, model, camera, tangent, bitangent, position, code=None, w=None):
+        """vlight normalised, as the fragment shader has it; `code`: the interpolants rounded to 'f' or 'e' (half)."""
+        world = moved(model, position, 1)
+        u, v = unit(moved(model, tangent, 0)), unit(moved(model, bitangent, 0))
+        normal = unit(cross3(u, v))
+        light = [camera[0], camera[1] + self.rise, camera[2]]
+        towards = [light[0] - world[0], light[1] - (self.w if w is None else w) - world[1], light[2] - world[2]]
+        if dot3(normal, towards) < 0:
+            normal = [-x for x in normal]
+        to_light = [a - b for a, b in zip(light, world)]
+        vlight = [dot3(to_light, u), dot3(to_light, v), dot3(to_light, normal)]
+        if code:
+            vlight = [as_float(x, code) for x in vlight]
+        return unit(vlight)
+
+    def each_case(self, faces):
+        for (shear, n), model in self.models.items():
+            for name, (tangent, bitangent) in faces.items():
+                position = [3.5, -1.0, -0.5]
+                point = moved(floor_model(n), position, 1)
+                normal = unit(cross3(moved(floor_model(n), tangent, 0), moved(floor_model(n), bitangent, 0)))
+                yield (shear, n, name), model, tangent, bitangent, position, list(self.cameras(n, point, normal))
+
+    def test_a_wall_is_never_darkened_and_its_light_does_not_move(self):
+        for case, model, tangent, bitangent, position, cameras in self.each_case(WALLS):
+            seen = [self.light(model, camera, tangent, bitangent, position) for camera in cameras]
+            for direction in seen:
+                # the only part that can darken: at 5e-3 it takes 0.5 * 0.11 (mean squared slope) * 5e-3 = 0.03 % off the wall
+                self.assertLess(abs(direction[2]), 5e-3, case)
+                self.assertAlmostEqual(direction[0], seen[0][0], delta=2e-3, msg=case)
+                self.assertAlmostEqual(direction[1], seen[0][1], delta=2e-3, msg=case)
+
+    def test_the_light_comes_from_above_and_on_the_first_wall_from_one_side(self):
+        for (x, z), expected in (((0.7, 0.7), 0.7 / math.sqrt(1 + 0.7 ** 2)), ((0.0, 0.0), 0.0)):
+            for n in (2, 3):
+                for name in ('z', 'z mirrored', 'x', 'x mirrored'):
+                    tangent, bitangent = WALLS[name]
+                    u, v = moved(floor_model(n), tangent, 0), moved(floor_model(n), bitangent, 0)
+                    lx, ly, _ = self.light(self.models[(x, z), n], [4.0, -2.0 * n - 0.7, -0.5], tangent, bitangent, [3.5, -1.0, 0.0])
+                    world = [lx * a + ly * b for a, b in zip(u, v)]  # the direction in the room: the same whatever the UVs do
+                    along = world[0] if abs(u[0]) > 0.5 else world[2]  # the level direction along this wall
+                    length = math.hypot(expected, 1)
+                    self.assertAlmostEqual(along, expected / length, delta=2e-3, msg=(x, n, name))
+                    self.assertAlmostEqual(world[1], 1 / length, delta=2e-3, msg=(x, n, name))
+
+    def test_a_face_that_is_not_level_does_not_change_with_the_camera(self):
+        for case, model, tangent, bitangent, position, cameras in self.each_case(LEVEL_FACES):
+            seen = [self.light(model, camera, tangent, bitangent, position) for camera in cameras]
+            for direction in seen:
+                self.assertLess(direction[2], 5e-3, case)  # turned away: the darkening term is off from everywhere
+                self.assertAlmostEqual(direction[2], seen[0][2], delta=5e-3, msg=case)
+
+    def test_why_w_is_not_the_rise(self):
+        """With lightPos.w = the rise the normal of a brick floor turns with the camera position."""
+        model = self.models[(0.7, 0.7), 2]
+        tangent, bitangent = LEVEL_FACES['floor']
+        seen = {round(self.light(model, [x, -4.7, -0.5], tangent, bitangent, [3.5, -2.0, -0.5], w=self.rise)[2], 1) for x in (-3.0, 6.0)}
+        self.assertEqual(len(seen), 2, seen)
+
+    def test_the_direction_survives_32_and_16_bit_interpolants(self):
+        """The baker compiles with fast precision off (32-bit floats). Should the interpolants be halves all the same, the
+        values (up to about 1e4, below the half's 65504) keep the direction to a tenth of a degree."""
+        worst = {'f': 0.0, 'e': 0.0}
+        for case, model, tangent, bitangent, position, cameras in self.each_case({**WALLS, **LEVEL_FACES}):
+            for camera in cameras:
+                exact = self.light(model, camera, tangent, bitangent, position)
+                for code in worst:
+                    rounded = self.light(model, camera, tangent, bitangent, position, code=code)
+                    angle = math.degrees(math.acos(max(-1.0, min(1.0, dot3(exact, rounded)))))
+                    worst[code] = max(worst[code], angle)
+        self.assertLess(worst['f'], 0.001, worst)
+        self.assertLess(worst['e'], 0.1, worst)
+
+
 class TestWiring(unittest.TestCase):
     """The draw path is vitaGL code: checked as text."""
 
@@ -247,6 +423,23 @@ class TestWiring(unittest.TestCase):
         self.assertIn('for (const game::BumpMap &bump : game::kBumpMaps)', game_set)
         for _, normal, _, _ in bump_table():
             self.assertIn(f'"{normal}"', game_set)  # left out of the LOD bias
+
+    def test_the_table_holds_the_owners_medium(self):
+        """D-188: strength, tone and shear as chosen on 2026-12-22."""
+        self.assertEqual({row[0]: row[4:] for row in bump_rows()},
+                         {'gfx/brickwall.jpg.t9': (0.95, 0.987, 0.7, 0.7), 'gfx/brickwall_a2.jpg.t9': (1.2, 1.0, 0.0, 0.0)})
+
+    def test_the_light_and_the_tone_reach_the_program(self):
+        renderer = (SRC / 'engine/render/scene_renderer.cpp').read_text()
+        self.assertIn('core::BumpLightModel(ToMat4(model), wall.bumpShearX, wall.bumpShearZ)', renderer)
+        self.assertIn('glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, lit.m)', renderer)
+        self.assertRegex(renderer, r'camera\.tform\.v\.y \+ core::kBumpLightRise, camera\.tform\.v\.z,\s+core::kBumpLightW')
+        self.assertIn('brush.color[0] * wall.bumpTone', renderer)
+        game_set = (SRC / 'app/game_set.cpp').read_text()
+        self.assertRegex(game_set, r'bump\.strength,\s+bump\.tone,\s+bump\.shearX,\s+bump\.shearZ')
+        vert = (SRC / 'engine/render/shaders/world_ffp_bump.vert').read_text()  # the arithmetic TestTheLight redoes
+        self.assertIn('float3 toCamera = lightPos.xyz - float3(0.0f, lightPos.w, 0.0f) - world;', vert)
+        self.assertIn('vlight = float3(dot(toLight, axisU), dot(toLight, axisV), dot(toLight, faceNormal));', vert)
 
     def test_no_switch_and_no_second_path(self):
         for path in list(SRC.rglob('*.cpp')) + list(SRC.rglob('*.h')):

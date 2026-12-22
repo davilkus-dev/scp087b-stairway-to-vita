@@ -195,7 +195,8 @@ bool GameSet::Load(bool russian) {
         deps_.resources->EnableLodBias(log, kNoLodBias, sizeof kNoLodBias / sizeof kNoLodBias[0]);
     }
     for (const game::BumpMap &bump : game::kBumpMaps) { // OB-002 (D-183): the walls' relief
-        if (!deps_.resources->SetNormalMap(log, bump.texture, bump.normalMap, bump.scaleV, bump.offsetV, bump.strength)) {
+        if (!deps_.resources->SetNormalMap(log, bump.texture, bump.normalMap, bump.scaleV, bump.offsetV, bump.strength,
+                                           bump.tone, bump.shearX, bump.shearZ)) {
             log.Flush();
             return false;
         }
