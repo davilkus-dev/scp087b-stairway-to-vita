@@ -313,6 +313,10 @@ the first one above all. After the original-bugs pass and the full audit the gam
   the 173 behind and a drop ahead.
 - **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
   **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
+- **Numbers chosen (owner, 2026-12-22): the proposal of [research/BALANCE.md](research/BALANCE.md) section C**, not the harder set. Ending 1 keeps its voice; `GORIGHT` becomes
+  survivable; `SUDDEN_ATTACK` stays a pure scare. Not built yet; the start is the owner's word.
+- **Both balances (owner, 2026-12-22):** a plain room instead of `map12` where it would close the big stairs (floors 52-80, about 3 % of the maps; no random
+  number is drawn, all other maps stay the same); monsters that outlive their event go away once the player is two floors further (approved without naming a mode; read as a bug repair).
 - **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers
   in one table (D-015). Map generation stays the same for both.
 

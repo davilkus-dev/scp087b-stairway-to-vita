@@ -54,7 +54,7 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 ✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
 (OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
 
-**New, waiting for your decision (simulated, not yet seen on a Vita):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
+**New, you decided to repair it in both balances (2026-12-22; simulated, not yet seen on a Vita, not built):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
 big stairs room two floors below it (floors 52-80). Details and a debug-menu recipe: [research/BALANCE.md](research/BALANCE.md), sections A and B.
 
 ## C. Improvements over the original (your ideas)
