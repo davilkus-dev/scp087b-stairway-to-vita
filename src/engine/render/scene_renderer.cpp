@@ -8,6 +8,7 @@
 #include "engine/render/shader_registry.h"
 #include "engine/render/spill_check.h"
 #include "engine/render/texture.h"
+#include "engine/scene/blur_history.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
@@ -309,8 +310,7 @@ struct SceneRenderer::Impl {
     // multisampled; the frame is copied into it with a blit (glBlitNamedFramebuffer, NEAREST: a copy of the pixels).
     GLuint historyTexture = 0;
     GLuint historyFramebuffer = 0;
-    float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
-    std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
+    scene::BlurHistory blurState;      // the power of the history, the updates and drops already seen (D-186)
     bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's offset sampling)
     platform::Log *log = nullptr;
     int swapInterval = 1;
@@ -1328,7 +1328,14 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
     if (!snap.blurCreated || historyTexture == 0) {
         return;
     }
-    const float power = draw2d::BlurShaderPower(blurAppliedPower);
+    const float lastPower = blurState.Power();
+    if (blurState.TakeDrop(snap.blurDrops)) { // D-186: a new run (or a pause the debug menu ends); evidence for a flash
+        log->Write(
+            "SCENE: the blur history of the last picture is not drawn (its alpha was %.2f, copies since launch %u)\n",
+            static_cast<double>(lastPower), static_cast<unsigned>(blurState.Copies()));
+        log->Flush();
+    }
+    const float power = draw2d::BlurShaderPower(blurState.Power());
     if (power > 0.0f) { // alpha <= 0: the sprite is skipped (model.cpp:81)
         const shader_registry::Program &blur = shader_registry::Get(Id::FxBlur);
         if (blur.handle != 0) {
@@ -1369,9 +1376,7 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
             stats->blurDrawn = true;
         }
     }
-    if (snap.blurUpdates != blurSeenUpdates) {
-        blurSeenUpdates = snap.blurUpdates;
-        blurAppliedPower = snap.blurPower;
+    if (blurState.TakeUpdate(snap.blurUpdates, snap.blurPower)) {
         glBlitNamedFramebuffer(sceneFramebuffer, historyFramebuffer, 0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight,
                                GL_COLOR_BUFFER_BIT, GL_NEAREST);
         stats->historyCopied = true;

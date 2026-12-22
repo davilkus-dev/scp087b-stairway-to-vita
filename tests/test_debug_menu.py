@@ -273,10 +273,11 @@ class TestTheMenu(unittest.TestCase):
             self.assertIn(call, screens, f'no screen of the debug menu offers: {what}')
 
     def test_the_developer_texts_are_ascii_and_use_no_string_key(self):
+        # ui.debug.*: the answers of the menu (A17, D-186), in both languages as the owner asked; everything else is literals
         for path in SCREENS:
             text = path.read_text(encoding='utf-8')
             self.assertTrue(text.isascii(), f'{path.name} has a character that is not ASCII')
-            self.assertNotRegex(text, r'"ui\.[a-z0-9_.]+"', f'{path.name} names a string-table key; the developer menu is English literals')
+            self.assertNotRegex(text, r'"ui\.(?!debug\.)[a-z0-9_.]+"', f'{path.name} names a string-table key; the developer menu is English literals')
 
 
 class TestHiddenByDefault(unittest.TestCase):

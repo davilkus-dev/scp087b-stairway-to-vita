@@ -208,14 +208,16 @@ void ConfirmScreen::OnPush(Context &ctx) {
             action();
         }
     });
-    page_.AddButton(spec_.no, [this]() {
-        const auto action = spec_.onNo;
-        stack_->Pop();
-        if (action) {
-            action();
-        }
-    });
-    page_.SetFocus(spec_.focusYes ? 0 : 1);
+    if (!spec_.no.empty()) {
+        page_.AddButton(spec_.no, [this]() {
+            const auto action = spec_.onNo;
+            stack_->Pop();
+            if (action) {
+                action();
+            }
+        });
+    }
+    page_.SetFocus(spec_.focusYes || spec_.no.empty() ? 0 : 1);
     page_.UseDefaultPrompts(true);
     page_.Update(ctx, UiEvents{}); // the layout, so that the first frame already has the panel (ContentBottom)
 }

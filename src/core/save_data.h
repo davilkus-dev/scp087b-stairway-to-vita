@@ -49,6 +49,7 @@ struct SaveSettings {
 struct SaveProgress {
     std::uint8_t reachedLowerSector = 0; // options.ini sector = "Lower" (game.bb:3646-3647)
     std::uint8_t reachedSecondArea = 0;  // options.ini area = "The Second" (game.bb:4040-4041)
+    // INVARIANT (D-186): reachedSecondArea != 0 means reachedLowerSector != 0 (RepairProgress).
     std::uint8_t lastSection = 0;        // 0 upper, 1 lower, 2 second (the menu's default)
     std::uint8_t introSeen = 0;
     std::uint32_t endingsSeen = 0; // bit 0 ENDING, bit 1 ENDING_2
@@ -72,6 +73,9 @@ inline bool operator!=(const SaveProgress &a, const SaveProgress &b) {
 
 // The defaults of every field (the values above): what a first launch and a damaged save start with.
 SavePayload DefaultPayload();
+// The second area is only reached through the lower sector: an unlocked second area unlocks the lower sector (D-186).
+// True if `progress` broke that and was repaired. Sanitize calls it.
+bool RepairProgress(SaveProgress &progress);
 // Clamps every field to its range (booleans to 0/1, enums to a known value, brightness 10..150, gamma 80..160,
 // sensitivity 0.1..10 and a NaN to 0.75, volumes 0..100, lastSection 0..2, endingsSeen to its two bits). A loaded
 // file passes through it, so a value from a newer or corrupted-but-valid file never breaks the game.
@@ -93,7 +97,9 @@ enum class DecodeStatus { Ok, TooShort, BadMagic, BadVersion, BadHeaderSize, Bad
 const char *DecodeStatusText(DecodeStatus status);
 // Checks magic, version, header size, payload size and CRC; on Ok `payload` holds the sanitized fields and `sequence`
 // the header's. `payload` and `sequence` are not touched on any other status. Bytes after kFileSize are ignored.
-DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload &payload, std::uint32_t &sequence);
+// `repaired` (optional, set on Ok only): the file broke the progress invariant (RepairProgress) and `payload` does not.
+DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload &payload, std::uint32_t &sequence,
+                        bool *repaired = nullptr);
 
 // --- the two slots ------------------------------------------------------------------------------------------------
 constexpr int kSlotCount = 2; // save_a.bin, save_b.bin
@@ -121,12 +127,14 @@ struct SlotReport {
     DecodeStatus decode = DecodeStatus::TooShort; // meaningful when read == Ok
     std::uint32_t sequence = 0;                   // meaningful when decode == Ok
     std::size_t bytes = 0;
+    bool repaired = false; // meaningful when decode == Ok: the progress was repaired on load (D-186)
 };
 
 struct LoadResult {
     LoadOutcome outcome = LoadOutcome::FirstLaunch;
     int slot = -1;              // the slot the payload came from, -1 for the defaults
     std::uint32_t sequence = 0; // its sequence
+    bool repaired = false;      // the payload was repaired: the caller writes it back once (D-186)
     SlotReport slots[kSlotCount];
 };
 

@@ -900,6 +900,7 @@ void Scene::Publish(Snapshot &out) {
     out.blurUpdates = blurUpdates_;
     out.blurPower = blurPower_;
     out.blurTexelOffset = blurTexelOffset_;
+    out.blurDrops = blurDrops_;
     out.itemCount = 0;
     out.cameraCount = 0;
     out.itemsDropped = 0;

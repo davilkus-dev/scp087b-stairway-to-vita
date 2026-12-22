@@ -293,6 +293,35 @@ class SaveDataTest(unittest.TestCase):
             'reset dirty=0 commit=0 submits=3',
         ])
 
+    # --- the second area implies the lower sector (A20, D-186) ------------------------------------------------------
+
+    def test_reaching_the_second_area_unlocks_the_lower_sector(self):
+        self.assertEqual(self.run_lines('second'), ['lower=1 second=1 commit=1 again=0'])
+
+    def test_an_old_save_is_repaired_on_load_and_written_back_once(self):
+        broken = self.blob(5, reachedLowerSector=0, reachedSecondArea=1)
+        older = self.blob(4, reachedLowerSector=0, reachedSecondArea=0)
+        # first boot: repaired (slot A holds seq 5); the write goes to the other slot; second boot: nothing to repair
+        self.assertEqual(self.run_lines(f'repair {broken} {older}'),
+                         ['repaired=1 slot=0 lower=1 second=1 repaired=0 slot=1 lower=1 second=1'])
+
+    def test_a_sound_save_is_not_written_back(self):
+        for lower, second in ((0, 0), (1, 0), (1, 1)):
+            blob = self.blob(5, reachedLowerSector=lower, reachedSecondArea=second)
+            self.assertEqual(self.run_lines(f'repair {blob} -'),
+                             [f'repaired=0 slot=0 lower={lower} second={second} '
+                              f'repaired=0 slot=0 lower={lower} second={second}'])
+
+    def test_a_broken_older_slot_is_not_a_reason_to_write(self):
+        newest = self.blob(9, reachedLowerSector=1, reachedSecondArea=1)
+        stale = self.blob(8, reachedLowerSector=0, reachedSecondArea=1)
+        self.assertTrue(self.run_lines(f'repair {newest} {stale}')[0].startswith('repaired=0 slot=0 lower=1 second=1'))
+
+    def test_the_platform_writes_a_repair_back(self):
+        text = (ROOT / 'src/platform/save_data.cpp').read_text()
+        self.assertIn('if ((result.outcome != core::LoadOutcome::Loaded || result.repaired) && d.running) {', text)
+        self.assertIn('SAVE: repaired:', text)
+
     # --- the text of the Vita side --------------------------------------------------------------------------------
 
     def test_platform_text(self):

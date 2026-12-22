@@ -28,6 +28,7 @@ const DebugEvent &DebugEventAt(int index); // index 0 .. kDebugEventCount - 1, w
 struct ForcedEvent {
     bool ok = false;
     const char *why = ""; // when !ok
+    bool wrongArea = false; // when !ok: the player is in the other area
     int eventFloor = 0;   // f
     int landingFloor = 0; // where the player is put (f - 1; floor 1 for PROCEED)
     bool roomChanged = false;
@@ -44,6 +45,10 @@ struct EventRule {
     bool secondArea; // floors 141..170 (second area) instead of 8..135 (first area)
 };
 EventRule RuleOf(int act);
+
+// The floors of a forced event for a player on `playerFloor`, without a map: ok unless the player is in the other area
+// (PROCEED, the opening radio call, lives on floor 1 and takes any).
+ForcedEvent PlaceForcedEvent(int playerFloor, int index);
 
 // Writes the event into `plan` for a player on `playerFloor`: FloorActions / FloorTimer of f, FloorActions / FloorTimer
 // of f-1 cleared (that floor's own event would not match the room), the room of f-1. The caller rebuilds the floors
