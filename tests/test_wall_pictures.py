@@ -10,10 +10,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
+sys.path.insert(0, str(ROOT / 'tests'))
 
+import font_reader  # noqa: E402
+import signs_port  # noqa: E402
 import make_icon  # noqa: E402
 import make_screenshots  # noqa: E402
 import render_wall_relief as relief  # noqa: E402
+from assets import fonts  # noqa: E402
 from PIL import Image, ImageChops, ImageStat  # noqa: E402
 
 SHOTS = [name for name in relief.PICTURES if name != 'menu']
@@ -62,6 +66,14 @@ class TestPictures(unittest.TestCase):
 
 
 class TestSignDigits(unittest.TestCase):
+    def test_the_digits_are_where_and_as_large_as_in_the_game(self):
+        # the font entry as the pipeline bakes it, laid out by the sign twin of tests/test_signs.py
+        entry = fonts.convert(relief.SIGN_FONT.read_bytes(), 128, 'gfx/pretext.ttf', '13 ')
+        font = font_reader.read_entry(entry['data'], (entry['width'], entry['height']))
+        rects = [(g['x'], g['y'], g['x'] + g['w'], g['y'] + g['h']) for g in signs_port.layout_sign_text(font, '13')]
+        union = (min(r[0] for r in rects), min(r[1] for r in rects), max(r[2] for r in rects), max(r[3] for r in rects))
+        self.assertEqual(relief.game_digits(relief.SIGN_FONT).getbbox(), union)
+
     def test_only_the_digits_change_on_the_sign(self):
         p = relief.PICTURES['shot_3_floor13']
         self.assertEqual(p.sign_font, ROOT / 'tools/font_sources/floor_173/Floor173.ttf')

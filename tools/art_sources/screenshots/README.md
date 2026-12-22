@@ -33,7 +33,8 @@ its feedback blur and monsters that were still settling.
 
 **The sign's digits.** `flat/shot_3_floor13.png` shows the original's font; the same script draws the "13" again in the port's
 sign font, Floor 173 (`tools/font_sources/floor_173/Floor173.ttf`, D-193): the old digits are painted over under the sign's own
-light and the new ones get the sign's perspective and blur, at the size the render drew them.
+light and the new ones are laid out as the game draws its sign (the pipeline's glyphs at LoadFont height 128, centred), with
+the sign's perspective and blur. They are smaller than the web port's were (it drew a 128 px per em canvas font).
 
 Derived files: `python3 tools/make_screenshots.py` (LiveArea `screenshot_0..4.png`, 280x158), `python3 tools/make_icon.py`
 (`icon0.png`). Nothing in this folder is packaged.

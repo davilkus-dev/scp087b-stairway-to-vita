@@ -25,7 +25,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))     # the pose evaluator, as art_sources/screenshots/palettes.py uses it
 
-from assets import cli, mesh, normal_maps, plan, textures  # noqa: E402
+from assets import cli, fonts, mesh, normal_maps, plan, textures, ttf  # noqa: E402
 import mesh_reader  # noqa: E402
 import skin_pose  # noqa: E402
 
@@ -540,14 +540,15 @@ def apply(flat, factors):
 
 
 # --- the digits on the floor sign ------------------------------------------------------------------------------------
-# The floor-13 render shows the original's font, which the port replaces (D-193). The digits are redrawn: the light on
-# the sign is estimated from the face around them, the old digits are painted over with sign.jpg under that light, and
-# the new ones are drawn on the sign's canvas as the web port did (sign-atlas.ts: black, 128 px, centred), which gives
-# them the sign's perspective.
+# The floor-13 render shows the original's font, which the port replaces (D-193), and draws it larger than the game does
+# (a canvas font of 128 px per em; the game's LoadFont height 128 is about 100). The digits are redrawn: the light on the
+# sign is estimated from the face around them, the old digits are painted over with sign.jpg under that light, and the
+# new ones are drawn as the game draws them on its sign, with the sign's perspective.
 
 SIGN_TEXT = '13'
-SIGN_EM = 128                 # sign-atlas.ts: ctx.font = '128px SCPPretext' (the game's own size is about 100 per em)
-SIGN_TEXT_AT = (256, 244)     # the anchor that puts Pillow's "13" where the picture's is, on the 512 x 512 canvas
+SIGN_HEIGHT = 128             # game.bb LoadFont("GFX\\Pretext.TTF", 128): the pipeline's gfx/pretext.ttf.f128
+OLD_EM = 128                  # the render's own digits, to paint them over: sign-atlas.ts ctx.font = '128px SCPPretext'
+OLD_AT = (256, 244)           # the anchor that puts Pillow's "13" where the picture's is, on the 512 x 512 canvas
 # The port's blur as it left the digits: ((scale about the middle of the screen, weight), ...), fitted to the old digits
 # by least squares. It gives them their soft edge; the weights add up to 0.97, so black is not quite black.
 SIGN_MIX = ((0.995, 0.130), (0.9975, 0.191), (1.0, 0.195), (1.0025, 0.151), (1.005, 0.095), (1.0075, 0.025),
@@ -555,10 +556,25 @@ SIGN_MIX = ((0.995, 0.130), (0.9975, 0.191), (1.0, 0.195), (1.0025, 0.151), (1.0
 REPLACED_FONT = plan.GAME_DIR / 'GFX/Pretext.TTF'
 
 
-def _text_mask(font_path):
+def _old_mask():
     canvas = Image.new('L', (512, 512), 0)
-    ImageDraw.Draw(canvas).text(SIGN_TEXT_AT, SIGN_TEXT, font=ImageFont.truetype(str(font_path), SIGN_EM), fill=255,
+    ImageDraw.Draw(canvas).text(OLD_AT, SIGN_TEXT, font=ImageFont.truetype(str(REPLACED_FONT), OLD_EM), fill=255,
                                 anchor='mm')
+    return canvas
+
+
+def game_digits(font_path):
+    """The game's 512 x 512 sign canvas with its text in the font of `font_path`: the pipeline's 1-bit glyphs, placed as
+    Text(256, 256, text, True, True) places them (engine/draw2d/canvas_text.cpp)."""
+    data = Path(font_path).read_bytes()
+    gdi = ttf.gdi_font(ttf.TTF(data), SIGN_HEIGHT)
+    glyphs = fonts.rasterise(data, gdi, [ord(c) for c in SIGN_TEXT], fonts.ALIASED['gfx/pretext.ttf'])
+    canvas = Image.new('L', (512, 512), 0)
+    pen, top = 256 - sum(g.advance for g in glyphs) // 2, 256 - gdi.height // 2
+    for g in glyphs:
+        ink = Image.frombytes('L', (g.w, g.h), g.pixels)
+        canvas.paste(ink, (pen + g.xoff, top + g.yoff), ink)
+        pen += g.advance
     return canvas
 
 
@@ -586,9 +602,12 @@ def redraw_sign_digits(picture, image, font_path):
     frame = room(picture, 2 * width, 2 * height)
     sign = Image.open(_source('gfx/sign.jpg')).convert('RGB').resize((512, 512))
     texel = sign.load()
-    before, after = _text_mask(REPLACED_FONT), _text_mask(font_path)
+    before, after = _old_mask(), game_digits(font_path)
+    # the render maps the canvas onto the face two pixels in from each side (sign-atlas.ts), the game onto all of it
+    inset = Image.new('L', (512, 512), 0)
+    inset.paste(after.resize((508, 508), Image.Resampling.BILINEAR), (2, 2))
     either = Image.composite(Image.new('L', (512, 512), 255), before.point(lambda v: 255 if v > 8 else 0),
-                             after.point(lambda v: 255 if v > 8 else 0))
+                             inset.point(lambda v: 255 if v > 8 else 0))
     # every pixel within reach of a digit, the old ones' soft fringe included, soft at its own edge
     region = either.filter(ImageFilter.MaxFilter(25)).filter(ImageFilter.GaussianBlur(3)).load()
     new_cover = after.load()
@@ -614,7 +633,7 @@ def redraw_sign_digits(picture, image, font_path):
         entry[0] += 1
         for k in range(3):
             entry[1][k] += albedo[k]
-        entry[2] += at(new_cover, u, v) / 255
+        entry[2] += at(new_cover, (u * 512 - 2) / 508, (v * 512 - 2) / 508) / 255      # u, v of the whole face
         entry[3] += at(region, u, v) / 255
 
     def ink(x, y):
