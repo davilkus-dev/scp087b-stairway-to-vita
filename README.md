@@ -99,7 +99,8 @@ and say what happened and where. If you can, attach the log files from
 - **SCP-087-B Extended Edition**: JackFastGame, with the Russian localisation team
 - **PS Vita port**: Davilkus Games
 - **Based on** [SCP-087](https://scp-wiki.wikidot.com/scp-087) from the SCP Wiki
-- **Music**: Kevin MacLeod ([incompetech.com](https://incompetech.com)), *Gathering Darkness* and *Ice Demon*
+- **Music**: Kevin MacLeod ([incompetech.com](https://incompetech.com)), *Gathering Darkness* and *Ice Demon*;
+  *Your Call* (edited: radio filter and static), CC BY 4.0
 - **Main menu music**: Glenn Leroi, *SCP-087-B song (Endless Staircase) (extended version)*
   ([YouTube](https://www.youtube.com/@GlennLeroi))
 - **Libraries**: vitaGL and vitaShaRK (Rinnegatamante), SoLoud (Jari Komppa), parts of Blitz3D
@@ -109,7 +110,7 @@ and say what happened and where. If you can, attach the log files from
 
 This port is released under
 [Creative Commons Attribution-ShareAlike 4.0](LICENSE) (CC BY-SA 4.0), © Davilkus Games. The SCP
-Foundation content is under CC BY-SA 3.0, Kevin MacLeod's music under CC BY 3.0 and Glenn Leroi's
+Foundation content is under CC BY-SA 3.0, Kevin MacLeod's music under CC BY 3.0 (*Your Call*: CC BY 4.0) and Glenn Leroi's
 track under CC BY-SA 3.0. Libraries and fonts keep their own licences: see
 [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 

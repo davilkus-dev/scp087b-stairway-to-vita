@@ -254,15 +254,17 @@ Mips: width and height halve (minimum 1) down to 1x1: 1024x1024 has 11 levels, 1
 * **Decoding failures stop the build** (unknown image mode, a shipped image no call site or model
   uses, flags outside RGB/ALPHA/MASK/MIPMAP/CLAMP). No default, no fallback (D-015).
 
-#### Normal maps (OB-002, D-183)
+#### Normal maps (OB-002, D-183, D-188)
 
 `GFX/bump.jpg` (really a PNG, 300x300) and `GFX/brickwallbump.jpg` (JPEG, 512x512) are never loaded by the original
 code; the port's `world_ffp_bump` shader draws them, so `tools/assets/normal_maps.py` ships them in `game.pak` as
 `gfx/bump.jpg.nm` and `gfx/brickwallbump.jpg.nm`. Both are tangent-space normal maps (not height or shade maps):
 red = x along +U, green = y along +V, mortar recessed. Stored 512x512 (next power of two, nearest, as Blitz would) as
-DXT5 with a Blitz mip chain: **x in alpha, y in green**, red and blue 0, so the two values do not share a DXT1 colour
+DXT5: **x in alpha, y in green**, red and blue 0, so the two values do not share a DXT1 colour
 block; the shader rebuilds z (the blue channel of `bump.jpg` is not a normal's z). Header flags 9 (no ALPHA flag).
 349,568 bytes each (computed).
+The mip chain is the converter's own (D-188): a box filter of the slopes of level 0 in floating point, every level
+shifted so that the mean of x and y is zero slope, also after compression (Blitz's rounding down tilts far levels).
 
 #### Measured (M2 step 2, 2026-12-02; Python 3.13, Pillow 13.0.0; glimpse4 re-measured in step 3)
 
@@ -323,7 +325,7 @@ Ten of the `ogg` sounds of `game.pak` are `ogg_stream` entries instead (type 6; 
 so `LoadSound` finds them as before): `sfx/music/{the_beginning, deep_hell, ice_demon, elevator, gathering_darkness, escape, last_seconds_of_life, ending}.ogg.2d`,
 `sfx/events/ambient_cave.ogg.2d` (the cave's music channel) and `sfx/events/chase.ogg.2d`. `tools/assets/music_streams.py` lists them with the line of
 `game.bb` that uses each, and the build stops if a listed sound is 3D, in a language pack, not 44.1 kHz or shorter than 20 s. The English set is then 112 sounds:
-49 `pcm` (11.69 MiB), 53 `ogg` (9.67 MiB, in RAM) and 10 `ogg_stream` (10.99 MiB, on the card only). A 3D sound, a voice line, a radio line and
+49 `pcm` (11.69 MiB), 53 `ogg` (9.66 MiB, in RAM) and 10 `ogg_stream` (10.99 MiB, on the card only). A 3D sound, a voice line, a radio line and
 every sound of a language pack stay in RAM (D-176 item 1 gives the reason for each group).
 
 #### How the original loads them (verified in the Blitz3D source)
@@ -364,6 +366,8 @@ uses the plain average (L+R)/2, as the task and plan 12.2 specify.
   (10 ambients, `radiomusic.ogg` at 22.05 kHz stereo, and the two Russian `dontlook*` files). The
   original's mono down-mix of these cannot be baked into Ogg bytes; the engine has to play them as
   mono (or the owner decides to convert them: not done, "never re-encode Vorbis").
+* **One sound is not the original's (D-190).** `radiomusic.ogg.3d` is made from `assets/sfx/radio_music.ogg` (`tools/assets/port_sounds.py`; the
+  original is a commercial song): the same name, format and frame count, 1,591,871 bytes instead of 1,595,985. The manifest entry has a `replacement` text.
 * **Dynamic names.** `"SFX\Radio\radio"+(i+1)+".ogg"` becomes the glob `radio*.ogg` in the
   inventory, which also matches `radioEnding.ogg` and `radioMusic.ogg` (they are loaded by their
   own lines). `sounds.py` reads the glued expression from the source line, requires it to be a
@@ -1311,7 +1315,8 @@ bytes, rounded up to 4 KiB. If a later pipeline change makes a sample bigger, th
 `read failed: buffer too small` and fails: raise the constant. Everything goes to
 `ux0:data/DAVG00087/boot.log` through `platform::Log`; a failure never stops the boot. A good run
 writes (from the packs of the 2026-12-02 measurement; the sizes and CRCs of `pcm`, `texture`, `mesh` and `font` entries can differ
-with other ffmpeg, Pillow or FreeType versions, the entry counts, the `ogg` entries and the word `ok` do not):
+with other ffmpeg, Pillow or FreeType versions, the entry counts, the `ogg` entries and the word `ok` do not; since D-190
+`radiomusic.ogg.3d` has 1,591,871 bytes, CRC 0x3e41f0f6):
 
 ```text
 ASSETS: checking app0:assets/*.pak, sample buffer 1597440 bytes

@@ -1,5 +1,6 @@
 #include "engine/render/scene_renderer.h"
 
+#include "core/bump_light.h"
 #include "core/mat4.h"
 #include "engine/draw2d/layout.h"
 #include "engine/render/font.h"
@@ -8,6 +9,7 @@
 #include "engine/render/shader_registry.h"
 #include "engine/render/spill_check.h"
 #include "engine/render/texture.h"
+#include "engine/scene/blur_history.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
@@ -205,10 +207,6 @@ enum ZMode { kZNormal, kZDisable, kZCmpOnly }; // gxscene.h:53-55
 // fog end, 10 cm at the far plane of 10).
 constexpr float kSignDepthBias = 2.0f * 9.5367431640625e-07f;
 
-// OB-002 (D-183): the light of the walls' relief sits this far above the camera (world units; the player's eyes are 0.58 above
-// the collider). A little above, so that a wall seen head-on still shows its bed joints lit from the top.
-constexpr float kBumpLightRise = 0.3f;
-
 Mat4 ToMat4(const Transform &t) {
     // Column-major: column 0 is the image of x (matrix column i), then j, k, and the translation.
     Mat4 r = {};
@@ -309,8 +307,7 @@ struct SceneRenderer::Impl {
     // multisampled; the frame is copied into it with a blit (glBlitNamedFramebuffer, NEAREST: a copy of the pixels).
     GLuint historyTexture = 0;
     GLuint historyFramebuffer = 0;
-    float blurAppliedPower = 1.0f;     // the power of the previous UpdateBlur; an entity's alpha starts at 1
-    std::uint32_t blurSeenUpdates = 0; // the snapshot's blurUpdates at the last frame that was drawn
+    scene::BlurHistory blurState;      // the power of the history, the updates and drops already seen (D-186)
     bool historyLinear = false;        // D-171: the history texture's filter is LINEAR (the pause's offset sampling)
     platform::Log *log = nullptr;
     int swapInterval = 1;
@@ -868,13 +865,16 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     if (skinned) {
         // uniforms are already set above
     } else if (bump) {
-        const Mat4 world = ToMat4(model);
+        const render::Texture &wall = *tex0->gpu;
+        // The matrix of the LIGHT only (mvp draws the surface), D-188: core/bump_light.h.
+        const Mat4 lit = core::BumpLightModel(ToMat4(model), wall.bumpShearX, wall.bumpShearZ);
         glUniformMatrix4fv(prog.uniform[kNMvp], 1, GL_FALSE, mvp.m);
-        glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, world.m);
-        glUniform4f(prog.uniform[kNLight], camera.tform.v.x, camera.tform.v.y + kBumpLightRise, camera.tform.v.z,
-                    kBumpLightRise);
+        glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, lit.m);
+        glUniform4f(prog.uniform[kNLight], camera.tform.v.x, camera.tform.v.y + core::kBumpLightRise, camera.tform.v.z,
+                    core::kBumpLightW);
         glUniform3f(prog.uniform[kNAmbient], ambient[0], ambient[1], ambient[2]);
-        glUniform4f(prog.uniform[kNBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform4f(prog.uniform[kNBrush], brush.color[0] * wall.bumpTone, brush.color[1] * wall.bumpTone,
+                    brush.color[2] * wall.bumpTone, brush.alpha);
         glUniform3f(prog.uniform[kNUvU0], u0[0], u0[1], u0[2]);
         glUniform3f(prog.uniform[kNUvV0], v0[0], v0[1], v0[2]);
         glUniform2f(prog.uniform[kNBumpUv], tex0->gpu->bumpScaleV, tex0->gpu->bumpOffsetV);
@@ -1328,7 +1328,14 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
     if (!snap.blurCreated || historyTexture == 0) {
         return;
     }
-    const float power = draw2d::BlurShaderPower(blurAppliedPower);
+    const float lastPower = blurState.Power();
+    if (blurState.TakeDrop(snap.blurDrops)) { // D-186: a new run (or a pause the debug menu ends); evidence for a flash
+        log->Write(
+            "SCENE: the blur history of the last picture is not drawn (its alpha was %.2f, copies since launch %u)\n",
+            static_cast<double>(lastPower), static_cast<unsigned>(blurState.Copies()));
+        log->Flush();
+    }
+    const float power = draw2d::BlurShaderPower(blurState.Power());
     if (power > 0.0f) { // alpha <= 0: the sprite is skipped (model.cpp:81)
         const shader_registry::Program &blur = shader_registry::Get(Id::FxBlur);
         if (blur.handle != 0) {
@@ -1369,9 +1376,7 @@ void SceneRenderer::Impl::DrawBlurAndCopy(const scene::Snapshot &snap) {
             stats->blurDrawn = true;
         }
     }
-    if (snap.blurUpdates != blurSeenUpdates) {
-        blurSeenUpdates = snap.blurUpdates;
-        blurAppliedPower = snap.blurPower;
+    if (blurState.TakeUpdate(snap.blurUpdates, snap.blurPower)) {
         glBlitNamedFramebuffer(sceneFramebuffer, historyFramebuffer, 0, 0, kWidth, kHeight, 0, 0, kWidth, kHeight,
                                GL_COLOR_BUFFER_BIT, GL_NEAREST);
         stats->historyCopied = true;

@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import fonts, mesh, normal_maps, paths, port_images, port_streams, sounds, uses
+from . import fonts, mesh, normal_maps, paths, port_images, port_sounds, port_streams, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -90,6 +90,8 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
             raise ValueError(f'{rel} and {seen[key]} collide as {key}')
         seen[key] = rel
         src = game_dir / rel
+        if key in port_sounds.PORT_SOUNDS:   # DEVIATION(D-190): the port's own file under the original's entry name
+            src = port_sounds.ROOT / port_sounds.PORT_SOUNDS[key].source
         if key == SHARED_LOGO:
             # one picture for both languages: the overlay's file stays in overlay_files and is reported as not shipped
             items.append(Item('game', key, src, rel, False))

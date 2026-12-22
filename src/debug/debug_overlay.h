@@ -49,6 +49,7 @@ struct DebugRenderNumbers {
     bool valid = false;
     double fps = 0, frameMsAvg = 0, frameMsMax = 0;
     double draws = 0, triangles = 0, floorsActive = 0, floorsDrawn = 0;
+    double draws2d = 0; // the painter's draw calls (D-189): pictures, rectangles and text runs
     int msaa = 1, vsyncInterval = 1;
     platform::ClockProfile profile = platform::ClockProfile::Performance;
     bool memoryValid = false;

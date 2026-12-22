@@ -368,7 +368,7 @@ class Wiring(unittest.TestCase):
         self.assertEqual(renderer.count('texelOffset / static_cast<float>(kHeight)'), 1)
         self.assertEqual(renderer.count('kSceneUvMap[2] + du, kSceneUvMap[3] + dv'), 1)
         # the history is copied once per UpdateBlur seen, so the offset steps once per pause pass, not once per frame
-        self.assertEqual(renderer.count('if (snap.blurUpdates != blurSeenUpdates) {'), 1)
+        self.assertEqual(renderer.count('if (blurState.TakeUpdate(snap.blurUpdates, snap.blurPower)) {'), 1)
         # exact sampling everywhere else: the history is created NEAREST and a non-zero offset is the only way to LINEAR
         self.assertRegex(renderer, r'GL_TEXTURE_MIN_FILTER, GL_NEAREST\);\s*\n\s*glTexParameteri\(GL_TEXTURE_2D, '
                                    r'GL_TEXTURE_MAG_FILTER, GL_NEAREST\);\s*\n\s*glTexParameteri\(GL_TEXTURE_2D, '

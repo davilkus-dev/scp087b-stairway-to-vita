@@ -188,6 +188,10 @@ class Scene {
     // D-171: how the renderer samples the blur history (Snapshot::blurTexelOffset, in texels; 0 = exact). Presentation only;
     // the run sets it for the pause screen and back to 0 at the resume. Simulation thread.
     void SetBlurTexelOffset(float texels) { blurTexelOffset_ = texels; }
+    // D-186: what is in the history is another run's picture: it is not drawn until the next UpdateBlur has replaced
+    // it (Snapshot::blurDrops). The run calls it when a new run starts, and when the debug menu ends a pause.
+    // Simulation thread.
+    void DropBlurHistory() { ++blurDrops_; }
 
     // Copies the visible models and cameras into `out` in the order of World::enumVisible (world.cpp:12-26,
     // entity.cpp:119-125), skipping models with alpha <= 0 (model.cpp:81). The render transform is the world
@@ -273,6 +277,7 @@ class Scene {
     std::uint32_t blurUpdates_ = 0;
     float blurPower_ = 1.0f;
     float blurTexelOffset_ = 0.0f;
+    std::uint32_t blurDrops_ = 0;
 };
 
 } // namespace scene

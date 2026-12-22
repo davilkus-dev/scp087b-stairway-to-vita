@@ -19,7 +19,7 @@
 
 #include "engine/audio/mixer.h"
 
-#include "engine/assets/pack.h"
+#include "engine/audio/stream_cache.h"
 #include "platform/runtime.h"
 #include "platform/thread.h"
 
@@ -136,17 +136,20 @@ class MonoWavStream final : public SoLoud::WavStream {
     SoLoud::AudioSourceInstance *createInstance() override { return new MonoStreamInstance(this); }
 };
 
-// --- M7 (D-159): the streamed music's file: one raw pack entry read through a read-ahead buffer ---------------------------
-// SoLoud's WavStream (loadFile) decodes Vorbis from a SoLoud::File: stb_vorbis asks it for a few bytes at a time, so every call is
-// served from `buffer_`, and only a miss reads the next kMusicReadBytes of the entry from the pack (assets::Pack::ReadPart, its own
-// file handle, never shared with the loader thread). The calls come from the main thread (MusicLoad parses the headers) and, while the
-// voice plays, from the mixer thread only (one voice at a time). A failed read reopens the pack once (a handle can go bad across the
-// system's sleep) and tries again; if that fails too the file reads as ended and the voice stops.
-// D-176: the counters of every streamed GAME sound together (all their files add to these; the menu track keeps its own per-file ones).
+// --- M7 (D-159), D-176, D-187: the streamed sounds: Ogg entries decoded by SoLoud straight from a pack while they play ------
+// The decoder runs on SoLoud's mixer thread with SoLoud's audio lock held, so NOTHING here reads the card there. A SoLoud::File
+// over a read-ahead in RAM (stream_cache.h) serves it; the mixer's reader thread fills that read-ahead. A voice whose data is
+// late plays silence, leaves its decoder where it is, and fades back in when the data is there. The decoder must never be
+// given less than it asks for: this SoLoud's WavStreamInstance::getAudio asks for further frames until it has reached the
+// length of the stream, so a file that reads as ended before that would hold the mixer thread in that loop for good.
+constexpr std::uint32_t kReaderIdleUs = 20000;  // the reader looks for work every 20 ms
+constexpr std::uint32_t kRampFrames = 4410;     // 100 ms: the fade back in after silence
+
+// D-176: the counters of every streamed GAME sound together (the menu track keeps its own per-voice ones).
 struct GameTotals {
-    std::atomic<std::uint32_t> sources{0}, lanes{0}, plays{0}, laneReuses{0}, laneOpens{0}, noLane{0};
-    std::atomic<std::uint32_t> reads{0}, readErrors{0}, reopens{0}, maxReadUs{0}, maxStartUs{0};
-    std::atomic<std::uint64_t> bytes{0}, ramBytes{0};
+    std::atomic<std::uint32_t> sources{0}, lanes{0}, plays{0}, laneReuses{0}, laneOpens{0}, noLane{0}, maxStartUs{0};
+    std::atomic<std::uint64_t> ramBytes{0};
+    StreamCounters io;
 };
 
 void RaiseTo(std::atomic<std::uint32_t> &highest, std::uint32_t value) {
@@ -157,138 +160,150 @@ void RaiseTo(std::atomic<std::uint32_t> &highest, std::uint32_t value) {
 
 class PackStreamFile final : public SoLoud::File {
   public:
-    // `entryType`: 0 for the menu track (a raw entry, D-159), 6 for a streamed game sound (D-176). `totals`: the game sounds' shared counters, or null.
-    bool Open(const char *packPath, std::uint32_t packId, const char *entryName, std::uint8_t entryType, GameTotals *totals, const char *&error) {
-        packPath_ = packPath;
-        packId_ = packId;
-        entryName_ = entryName;
-        entryType_ = entryType;
-        totals_ = totals;
-        if (!OpenPack(error)) {
-            return false;
-        }
-        bufferStart_ = 0;
-        bufferLength_ = 0;
-        position_ = 0;
-        return true;
-    }
-    int eof() override { return position_ >= size_ ? 1 : 0; }
+    PackStreamFile(StreamEntry &entry, StreamCounters *total) : cache(entry, total) {}
+    int eof() override { return position_ >= length() ? 1 : 0; }
     unsigned int read(unsigned char *destination, unsigned int bytes) override {
         unsigned int done = 0;
-        while (done < bytes && position_ < size_) {
-            if (position_ < bufferStart_ || position_ >= bufferStart_ + bufferLength_) {
-                if (!Fill(position_)) {
+        while (done < bytes && position_ < length()) {
+            // `direct`: the parse on the loading thread, before the reader knows this file: what is missing is read here
+            while (direct && !cache.Ready(position_, std::min<std::uint32_t>(bytes - done, kStreamBlockBytes))) {
+                if (cache.Fill() != StreamCache::Step::Filled) {
                     break;
                 }
             }
-            const std::uint32_t offset = position_ - bufferStart_;
-            const std::uint32_t take = std::min<std::uint32_t>(bytes - done, bufferLength_ - offset);
-            std::memcpy(destination + done, buffer_ + offset, take);
-            done += take;
-            position_ += take;
+            const std::uint32_t got = cache.Read(position_, destination + done, bytes - done);
+            if (got == 0) {
+                break;
+            }
+            done += got;
+            position_ += got;
         }
         return done;
     }
-    unsigned int length() override { return size_; }
-    // D-176: reads the entry's first block into the read-ahead buffer now, so that the first voice's decoder opens (headers, first
-    // packets) from memory on the control thread instead of waiting for the card. True if the block is there afterwards.
-    bool Prime() {
-        position_ = 0;
-        return (bufferLength_ != 0 && bufferStart_ == 0) || Fill(0);
-    }
-    // RAM this file holds: the read-ahead block, the object, and the pack's table of contents (its strings are not counted).
-    std::uint64_t RamBytes() const { return sizeof(PackStreamFile) + static_cast<std::uint64_t>(pack_.EntryCount()) * sizeof(assets::Entry); }
+    unsigned int length() override { return cache.entry().Size(); }
     void seek(int offset) override {
-        position_ = offset < 0 ? 0u : std::min<std::uint32_t>(static_cast<std::uint32_t>(offset), size_);
+        position_ = offset < 0 ? 0u : std::min<std::uint32_t>(static_cast<std::uint32_t>(offset), length());
     }
     unsigned int pos() override { return position_; }
-    MusicStats Stats() const {
-        MusicStats s;
-        s.reads = reads_.load(std::memory_order_relaxed);
-        s.readErrors = readErrors_.load(std::memory_order_relaxed);
-        s.reopens = reopens_.load(std::memory_order_relaxed);
-        s.maxReadUs = maxReadUs_.load(std::memory_order_relaxed);
-        s.bytes = bytes_.load(std::memory_order_relaxed);
-        return s;
+    bool Ready(std::uint32_t bytes) { return cache.Ready(position_, bytes); }
+
+    StreamCache cache;
+    bool direct = false;
+
+  private:
+    std::uint32_t position_ = 0;
+};
+
+// One voice of a stream: SoLoud's Vorbis instance behind a gate.
+class GatedStreamInstance final : public SoLoud::WavStreamInstance {
+  public:
+    GatedStreamInstance(SoLoud::WavStream *parent, PackStreamFile &file)
+        : SoLoud::WavStreamInstance(parent), file_(file), planes_(parent->mChannels) {
+        file_.cache.silentFrames.store(0, std::memory_order_relaxed);
+        file_.cache.starving.store(false, std::memory_order_relaxed);
+        file_.cache.playing.store(true, std::memory_order_relaxed);
+    }
+    ~GatedStreamInstance() override {
+        file_.cache.starving.store(false, std::memory_order_relaxed);
+        file_.cache.playing.store(false, std::memory_order_relaxed);
+        file_.cache.Want(0); // the next voice starts at 0: the reader gets what follows the head ready for it
+    }
+    void getAudio(float *buffer, unsigned requested) override {
+        StreamCache &cache = file_.cache;
+        if (starved_) {
+            if (!file_.Ready(kStreamResumeReserve)) {
+                Silence(buffer, requested);
+                return;
+            }
+            starved_ = false;
+            ramp_ = 0;
+            cache.starving.store(false, std::memory_order_relaxed);
+        } else if (!file_.Ready(kStreamDecodeReserve)) {
+            starved_ = true;
+            cache.starving.store(true, std::memory_order_relaxed);
+            cache.starves.fetch_add(1, std::memory_order_relaxed);
+            if (ramp_ >= kRampFrames && file_.Ready(kStreamLastReserve)) { // one last buffer, fading out: no click
+                SoLoud::WavStreamInstance::getAudio(buffer, requested);
+                for (unsigned c = 0; c < planes_; ++c) {
+                    for (unsigned i = 0; i < requested; ++i) {
+                        buffer[c * requested + i] *= static_cast<float>(requested - i) / static_cast<float>(requested);
+                    }
+                }
+            } else {
+                Silence(buffer, requested);
+            }
+            return;
+        }
+        SoLoud::WavStreamInstance::getAudio(buffer, requested);
+        if (ramp_ < kRampFrames) {
+            for (unsigned c = 0; c < planes_; ++c) {
+                for (unsigned i = 0; i < requested; ++i) {
+                    const std::uint32_t at = ramp_ + i;
+                    if (at < kRampFrames) {
+                        buffer[c * requested + i] *= static_cast<float>(at) / static_cast<float>(kRampFrames);
+                    }
+                }
+            }
+            ramp_ = std::min(kRampFrames, ramp_ + requested);
+        }
     }
 
   private:
-    bool OpenPack(const char *&error) {
-        const assets::Status opened = pack_.Open(packPath_, packId_);
-        if (opened != assets::Status::Ok) {
-            error = assets::StatusText(opened);
-            return false;
-        }
-        index_ = pack_.Find(entryName_);
-        const assets::Entry *e = index_ == assets::Pack::kNotFound ? nullptr : pack_.At(index_);
-        if (e == nullptr || e->type != entryType_) { // a raw entry (tools/assets/port_streams.py) or an ogg_stream entry (music_streams.py)
-            error = e == nullptr ? "the entry is not in the pack" : "the entry is not of the stream type expected";
-            pack_.Close();
-            return false;
-        }
-        size_ = e->dataSize;
-        return true;
-    }
-    bool Fill(std::uint32_t at) {
-        const std::uint32_t want = std::min<std::uint32_t>(kMusicReadBytes, size_ - at);
-        const std::uint64_t start = platform::MonotonicMicros();
-        bool ok = pack_.ReadPart(index_, at, buffer_, want) == assets::Status::Ok;
-        if (!ok) {
-            const char *error = nullptr;
-            reopens_.fetch_add(1, std::memory_order_relaxed);
-            if (totals_ != nullptr) {
-                totals_->reopens.fetch_add(1, std::memory_order_relaxed);
-            }
-            ok = OpenPack(error) && pack_.ReadPart(index_, at, buffer_, want) == assets::Status::Ok;
-        }
-        const std::uint32_t us = static_cast<std::uint32_t>(platform::MonotonicMicros() - start);
-        RaiseTo(maxReadUs_, us);
-        if (totals_ != nullptr) {
-            RaiseTo(totals_->maxReadUs, us);
-        }
-        if (!ok) {
-            readErrors_.fetch_add(1, std::memory_order_relaxed);
-            if (totals_ != nullptr) {
-                totals_->readErrors.fetch_add(1, std::memory_order_relaxed);
-            }
-            bufferLength_ = 0;
-            position_ = size_; // ends the stream: the voice stops instead of playing garbage
-            return false;
-        }
-        reads_.fetch_add(1, std::memory_order_relaxed);
-        bytes_.fetch_add(want, std::memory_order_relaxed);
-        if (totals_ != nullptr) {
-            totals_->reads.fetch_add(1, std::memory_order_relaxed);
-            totals_->bytes.fetch_add(want, std::memory_order_relaxed);
-        }
-        bufferStart_ = at;
-        bufferLength_ = want;
-        return true;
+    void Silence(float *buffer, unsigned requested) {
+        std::fill(buffer, buffer + static_cast<std::size_t>(planes_) * requested, 0.0f);
+        file_.cache.silentFrames.fetch_add(requested, std::memory_order_relaxed);
+        file_.cache.silentTotal.fetch_add(requested, std::memory_order_relaxed);
     }
 
-    assets::Pack pack_;
-    GameTotals *totals_ = nullptr;
-    std::uint8_t entryType_ = 0;
-    const char *packPath_ = nullptr;
-    const char *entryName_ = nullptr;
-    std::uint32_t packId_ = 0;
-    std::uint32_t index_ = assets::Pack::kNotFound;
-    std::uint32_t size_ = 0;
-    std::uint32_t position_ = 0;
-    std::uint32_t bufferStart_ = 0, bufferLength_ = 0;
-    unsigned char buffer_[kMusicReadBytes];
-    std::atomic<std::uint32_t> reads_{0}, readErrors_{0}, reopens_{0}, maxReadUs_{0};
-    std::atomic<std::uint64_t> bytes_{0};
+    PackStreamFile &file_;
+    unsigned planes_;
+    std::uint32_t ramp_ = kRampFrames; // a voice starts at full level
+    bool starved_ = false;
 };
 
-// D-176: one voice's worth of a streamed game sound: its own file (a pack handle and a read-ahead block) and its own WavStream over it.
-// A WavStream shares its one File between all its voices (SoLoud 111), and the game does play one music source on two voices at once
-// (`ChaseSFX` as the chase channel and the music channel; a `MusicChannel` handle that is overwritten while the old voice plays on), so a
-// source owns one lane per simultaneous voice: lanes are made when a play finds none idle and are kept (never freed during play).
+// What WavStream::loadFile found in a stream (all public members of SoLoud 111's WavStream and AudioSource).
+struct ParsedStream {
+    int ogg = 0;
+    unsigned int dataOffset = 0, bits = 0, sampleCount = 0, channels = 0;
+    float rate = 0.0f;
+};
+
+class GatedWavStream final : public SoLoud::WavStream {
+  public:
+    explicit GatedWavStream(PackStreamFile &file) : file_(file) {}
+    SoLoud::AudioSourceInstance *createInstance() override { return new GatedStreamInstance(this, file_); }
+    // What loadFile found in the first voice's parse, without a second parse (no card access for a further voice).
+    ParsedStream Parsed() const { return {mOgg, mDataOffset, mBits, mSampleCount, mChannels, mBaseSamplerate}; }
+    void UseParsed(const ParsedStream &from) {
+        mOgg = from.ogg;
+        mDataOffset = from.dataOffset;
+        mBits = from.bits;
+        mSampleCount = from.sampleCount;
+        mChannels = from.channels;
+        mBaseSamplerate = from.rate;
+        mStreamFile = &file_;
+    }
+
+  private:
+    PackStreamFile &file_;
+};
+
+// One voice's worth of a stream: its own read-ahead and its own WavStream over it. A WavStream shares its one File between
+// all its voices (SoLoud 111), and the game does play one music source on two voices at once (`ChaseSFX` as the chase
+// channel and the music channel; a `MusicChannel` handle that is overwritten while the old voice plays on), so a sound
+// owns one lane per simultaneous voice: lanes are made when a play finds none idle and are kept (never freed during play).
 struct StreamLane {
-    PackStreamFile file;                 // declared first: destroyed after `wav`
-    std::unique_ptr<SoLoud::WavStream> wav;
-    Voice voice = 0;                     // the control thread's; a lane is idle when this voice is not (or no longer) valid
+    StreamLane(StreamEntry &entry, StreamCounters *total) : file(entry, total), wav(new GatedWavStream(file)) {}
+    PackStreamFile file; // declared first: destroyed after `wav`
+    std::unique_ptr<GatedWavStream> wav;
+    Voice voice = 0; // the control thread's; a lane is idle when this voice is not (or no longer) valid
+};
+
+// One streamed entry of a pack with everything its lanes share.
+struct StreamSound {
+    StreamEntry entry;
+    std::unique_ptr<StreamLane> proto; // the lane that parsed the Ogg; the first user of the sound takes it
+    ParsedStream parsed;
 };
 
 // --- the keep-alive voice: silence that never ends, and the evidence about the mixer thread
@@ -311,8 +326,13 @@ class KeepAliveInstance final : public SoLoud::AudioSourceInstance {
             if (gap32 > kLateGapUs) {
                 shared_.lateGaps.fetch_add(1, std::memory_order_relaxed);
             }
+            // a gap that spans the system's freeze of the app (sleep) is not one of the return's
+            if (shared_.resumes.load(std::memory_order_relaxed) == resumes_) {
+                RaiseTo(shared_.windowMaxGapUs, gap32);
+            }
         }
         last_ = now;
+        resumes_ = shared_.resumes.load(std::memory_order_relaxed);
         shared_.callbacks.fetch_add(1, std::memory_order_relaxed);
     }
     bool hasEnded() override { return false; }
@@ -320,6 +340,7 @@ class KeepAliveInstance final : public SoLoud::AudioSourceInstance {
   private:
     MixerShared &shared_;
     std::uint64_t last_ = 0;
+    std::uint32_t resumes_ = 0; // MixerShared::resumes at `last_`
 };
 
 class KeepAliveSource final : public SoLoud::AudioSource {
@@ -433,6 +454,10 @@ struct Mixer::Impl {
     SoLoud::Soloud soloud;
     MixerShared shared;
     GameTotals gameTotals; // D-176: before `sources`, so that the lanes' files never outlive the counters they add to
+    std::vector<std::unique_ptr<StreamSound>> streamSounds; // before every lane: the lanes read through them
+    StreamReader reader;                                    // every lane's read-ahead (D-187)
+    platform::Thread readerThread;
+    std::atomic<bool> readerStop{false};
     bool ready = false;
     std::unique_ptr<KeepAliveSource> keepAlive;
     struct Source {
@@ -442,9 +467,7 @@ struct Mixer::Impl {
         // D-176: a streamed source (SoundData::stream)
         bool streamed = false;
         bool loop = false; // LoopSound: every later lane voice loops (the playing ones through LoopVoice)
-        const char *packPath = nullptr;
-        std::uint32_t packId = 0;
-        const char *entryName = nullptr;
+        StreamSound *sound = nullptr;
         std::vector<std::unique_ptr<StreamLane>> lanes;
     };
     std::vector<Source> sources;
@@ -452,11 +475,28 @@ struct Mixer::Impl {
     std::unique_ptr<StreamSource> stream;
     SoLoud::handle streamVoice = 0;
     StreamStats lastStreamStats;
-    // M7 (D-159): the streamed music. Declared after `soloud`: destroyed before it (the WavStream stops its voices first), and the
-    // file after the WavStream that reads it.
-    std::unique_ptr<PackStreamFile> musicFile[kMusicSlots];
-    std::unique_ptr<SoLoud::WavStream> music[kMusicSlots];
+    // M7 (D-159): the streamed music. Declared after `soloud`: destroyed before it (the WavStream stops its voices first).
+    std::unique_ptr<StreamLane> music[kMusicSlots];
     std::atomic<std::uint32_t> musicStartUs[kMusicSlots] = {{0}, {0}};
+
+    static void ReaderEntry(void *user) {
+        auto &d = *static_cast<Impl *>(user);
+        while (!d.readerStop.load(std::memory_order_acquire)) {
+            if (!d.reader.Pump()) {
+                platform::SleepMicros(kReaderIdleUs);
+            }
+        }
+    }
+
+    // The music slot whose current voice is `voice`, or null.
+    const StreamLane *MusicLane(Voice voice) const {
+        for (const std::unique_ptr<StreamLane> &lane : music) {
+            if (lane != nullptr && lane->voice == voice && voice != 0) {
+                return lane.get();
+            }
+        }
+        return nullptr;
+    }
 };
 
 Mixer::Mixer() : impl_(new Impl) {}
@@ -501,6 +541,13 @@ bool Mixer::Init(unsigned maxActiveVoices, platform::Log &log) {
         d.soloud.deinit();
         return false;
     }
+    d.readerStop.store(false, std::memory_order_release);
+    if (!d.readerThread.Start("audio_reader", 2, &Impl::ReaderEntry, &d)) {
+        log.Write("AUDIO: FAIL the stream reader thread did not start\n");
+        log.Flush();
+        d.soloud.deinit();
+        return false;
+    }
     d.ready = true;
     return true;
 }
@@ -515,11 +562,13 @@ void Mixer::Shutdown() {
     // destroyed after them). An AudioSource's destructor calls stop on the Soloud object; no voice and no thread is
     // left to race with it.
     d.soloud.deinit();
+    d.readerStop.store(true, std::memory_order_release);
+    d.readerThread.Join(); // before the lanes it fills go
     d.sources.clear();
-    for (int i = 0; i < kMusicSlots; ++i) {
-        d.music[i].reset();
-        d.musicFile[i].reset();
+    for (std::unique_ptr<StreamLane> &lane : d.music) {
+        lane.reset();
     }
+    d.streamSounds.clear();
     d.keepAlive.reset();
     d.ready = false;
 }
@@ -566,27 +615,57 @@ bool MakeSource(const SoundData &sound, SourceInfo &info, const char *&error, Pc
     return true;
 }
 
-// D-176: makes one lane of a streamed source and appends it to `lanes`: opens the entry on its own pack handle and parses the Ogg (the
-// headers and the length read the first and the last block of the entry). Null with `error` set on failure.
-StreamLane *OpenLane(GameTotals &totals, std::vector<std::unique_ptr<StreamLane>> &lanes, const char *packPath, std::uint32_t packId,
-                     const char *entryName, bool loop, const char *&error) {
-    std::unique_ptr<StreamLane> lane(new StreamLane);
-    if (!lane->file.Open(packPath, packId, entryName, 6, &totals, error)) {
+// The shared part of a streamed entry: the one that exists, else a new one: the pack opened on a handle of its own, the head
+// read and the Ogg parsed (the parse reads the entry's last block for the length). Card access: the loading thread only.
+StreamSound *FindOrOpenSound(std::vector<std::unique_ptr<StreamSound>> &sounds, const char *packPath, std::uint32_t packId,
+                             const char *entryName, std::uint8_t entryType, StreamCounters *total, const char *&error) {
+    for (const std::unique_ptr<StreamSound> &sound : sounds) {
+        if (sound->entry.Is(packPath, entryName)) {
+            return sound.get();
+        }
+    }
+    std::unique_ptr<StreamSound> sound(new StreamSound);
+    if (!sound->entry.Open(packPath, packId, entryName, entryType, error)) {
         return nullptr;
     }
-    lane->wav.reset(new SoLoud::WavStream);
-    if (lane->wav->loadFile(&lane->file) != 0) {
+    sound->proto.reset(new StreamLane(sound->entry, total));
+    sound->proto->file.direct = true;
+    const bool parsed = sound->proto->wav->loadFile(&sound->proto->file) == 0;
+    sound->proto->file.direct = false;
+    if (!parsed) {
         error = "SoLoud could not open the Ogg";
         return nullptr;
     }
+    sound->parsed = sound->proto->wav->Parsed();
+    sound->proto->file.cache.Want(0); // the parse ended at the entry's tail: read ahead for a voice from the start
+    sounds.push_back(std::move(sound));
+    return sounds.back().get();
+}
+
+// One more voice's lane of a sound, handed to the reader. No card access. Null if the reader's list is full.
+std::unique_ptr<StreamLane> NewLane(StreamSound &sound, StreamCounters *total, StreamReader &reader, bool loop) {
+    std::unique_ptr<StreamLane> lane = std::move(sound.proto);
+    if (lane == nullptr) {
+        lane.reset(new StreamLane(sound.entry, total));
+        lane->wav->UseParsed(sound.parsed);
+    }
     lane->wav->setLooping(loop);
     lane->wav->setInaudibleBehavior(true, false); // a voice at volume 0 keeps playing (FMOD does: game.bb:713, 4057)
-    if (!lane->file.Prime()) {
-        error = "the first block of the entry could not be read";
+    if (!reader.Add(&lane->file.cache)) {
+        return nullptr;
+    }
+    return lane;
+}
+
+// A further lane of a streamed game source, appended to `lanes` and counted.
+StreamLane *AddLane(GameTotals &totals, StreamReader &reader, StreamSound &sound,
+                    std::vector<std::unique_ptr<StreamLane>> &lanes, bool loop) {
+    std::unique_ptr<StreamLane> lane = NewLane(sound, &totals.io, reader, loop);
+    if (lane == nullptr) {
         return nullptr;
     }
     totals.lanes.fetch_add(1, std::memory_order_relaxed);
-    totals.ramBytes.fetch_add(lane->file.RamBytes(), std::memory_order_relaxed);
+    totals.ramBytes.fetch_add(lane->file.cache.RamBytes() + sizeof(StreamLane), std::memory_order_relaxed);
     lanes.push_back(std::move(lane));
     return lanes.back().get();
 }
@@ -603,11 +682,14 @@ int Mixer::CreateSource(const SoundData &sound, SourceInfo &info, const char *&e
     Impl::Source entry;
     if (sound.stream) {
         entry.streamed = true;
-        entry.packPath = sound.packPath;
-        entry.packId = sound.packId;
-        entry.entryName = sound.entryName;
-        StreamLane *lane = OpenLane(d.gameTotals, entry.lanes, entry.packPath, entry.packId, entry.entryName, false, error);
+        entry.sound = FindOrOpenSound(d.streamSounds, sound.packPath, sound.packId, sound.entryName, 6, &d.gameTotals.io, error);
+        if (entry.sound == nullptr) {
+            return -1;
+        }
+        d.gameTotals.ramBytes.fetch_add(entry.sound->entry.RamBytes(), std::memory_order_relaxed);
+        StreamLane *lane = AddLane(d.gameTotals, d.reader, *entry.sound, entry.lanes, false);
         if (lane == nullptr) {
+            error = "the stream reader's list is full";
             return -1;
         }
         info.rate = static_cast<std::uint32_t>(lane->wav->mBaseSamplerate);
@@ -667,12 +749,11 @@ Voice Mixer::Play(int source, float volume, float left, float right, bool startP
             }
         }
         if (lane == nullptr) {
-            const char *error = nullptr;
             if (entry.lanes.size() >= kMaxLanesPerSource) {
                 d.gameTotals.noLane.fetch_add(1, std::memory_order_relaxed); // the caller counts it as a play that failed, like "no free voice"
                 return 0;
             }
-            lane = OpenLane(d.gameTotals, entry.lanes, entry.packPath, entry.packId, entry.entryName, entry.loop, error);
+            lane = AddLane(d.gameTotals, d.reader, *entry.sound, entry.lanes, entry.loop); // no card access
             if (lane == nullptr) {
                 return 0;
             }
@@ -689,7 +770,7 @@ Voice Mixer::Play(int source, float volume, float left, float right, bool startP
     const SoLoud::handle voice = d.soloud.play(src, 1.0f, 0.0f, true);
     if (lane != nullptr) {
         lane->voice = voice != 0 && d.soloud.isValidVoiceHandle(voice) ? voice : 0;
-        // the instance is made inside play(): the Ogg's headers and the first block are read here, on the control thread
+        // the instance is made inside play(): the Ogg's headers are parsed here, on the control thread, from the head in RAM
         RaiseTo(d.gameTotals.maxStartUs, static_cast<std::uint32_t>(platform::MonotonicMicros() - startUs));
     }
     if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
@@ -830,12 +911,12 @@ GameStreamStats Mixer::GameStreams() const {
     s.laneReuses = t.laneReuses.load(std::memory_order_relaxed);
     s.laneOpens = t.laneOpens.load(std::memory_order_relaxed);
     s.noLane = t.noLane.load(std::memory_order_relaxed);
-    s.reads = t.reads.load(std::memory_order_relaxed);
-    s.readErrors = t.readErrors.load(std::memory_order_relaxed);
-    s.reopens = t.reopens.load(std::memory_order_relaxed);
-    s.maxReadUs = t.maxReadUs.load(std::memory_order_relaxed);
+    s.reads = t.io.reads.load(std::memory_order_relaxed);
+    s.readErrors = t.io.readErrors.load(std::memory_order_relaxed);
+    s.reopens = t.io.reopens.load(std::memory_order_relaxed);
+    s.maxReadUs = t.io.maxReadUs.load(std::memory_order_relaxed);
     s.maxStartUs = t.maxStartUs.load(std::memory_order_relaxed);
-    s.bytes = t.bytes.load(std::memory_order_relaxed);
+    s.bytes = t.io.bytes.load(std::memory_order_relaxed);
     s.ramBytes = t.ramBytes.load(std::memory_order_relaxed);
     return s;
 }
@@ -849,33 +930,25 @@ bool Mixer::MusicLoad(int slot, const char *packPath, std::uint32_t packId, cons
     if (!d.ready || slot < 0 || slot >= kMusicSlots || d.music[slot]) {
         return d.ready && slot >= 0 && slot < kMusicSlots && d.music[slot] != nullptr;
     }
-    std::unique_ptr<PackStreamFile> file(new PackStreamFile);
+    const std::uint64_t start = platform::MonotonicMicros();
     const char *error = nullptr;
-    if (!file->Open(packPath, packId, entryName, 0, nullptr, error)) {
+    StreamSound *sound = FindOrOpenSound(d.streamSounds, packPath, packId, entryName, 0, nullptr, error);
+    std::unique_ptr<StreamLane> lane = sound != nullptr ? NewLane(*sound, nullptr, d.reader, loop) : nullptr;
+    const std::uint64_t took = platform::MonotonicMicros() - start;
+    if (lane == nullptr) {
         log.Write("AUDIO: FAIL music stream %s in %s: %s\n", entryName, packPath, error != nullptr ? error : "?");
         log.Flush();
         return false;
     }
-    std::unique_ptr<SoLoud::WavStream> music(new SoLoud::WavStream);
-    const std::uint64_t start = platform::MonotonicMicros();
-    const SoLoud::result result = music->loadFile(file.get());
-    const std::uint64_t took = platform::MonotonicMicros() - start;
-    if (result != 0) {
-        log.Write("AUDIO: FAIL music stream %s: SoLoud could not open the Ogg (%d %s)\n", entryName, static_cast<int>(result),
-                  d.soloud.getErrorString(result));
-        log.Flush();
-        return false;
-    }
-    music->setLooping(loop);
-    music->setInaudibleBehavior(true, false);
-    log.Write("AUDIO: music stream %d %s: %u bytes, %.0f Hz, %u channels, %.1f s, %s, read-ahead %u KiB, streamed from %s (not in RAM); "
-              "opened in %u us\n",
-              slot, entryName, file->length(), static_cast<double>(music->mBaseSamplerate), static_cast<unsigned>(music->mChannels),
-              static_cast<double>(music->getLength()), loop ? "looped" : "played once", kMusicReadBytes / 1024, packPath,
-              static_cast<unsigned>(took));
+    GatedWavStream &music = *lane->wav;
+    log.Write("AUDIO: music stream %d %s: %u bytes, %.0f Hz, %u channels, %.1f s, %s, streamed from %s (not in RAM): head %u KiB "
+              "(shared by the slots) + %u x %u KiB read ahead per slot, filled by the reader thread; opened in %u us\n",
+              slot, entryName, lane->file.length(), static_cast<double>(music.mBaseSamplerate),
+              static_cast<unsigned>(music.mChannels), static_cast<double>(music.getLength()), loop ? "looped" : "played once",
+              packPath, static_cast<unsigned>(kStreamHeadBytes / 1024), kStreamRingBlocks,
+              static_cast<unsigned>(kStreamBlockBytes / 1024), static_cast<unsigned>(took));
     log.Flush();
-    d.musicFile[slot] = std::move(file);
-    d.music[slot] = std::move(music);
+    d.music[slot] = std::move(lane);
     return true;
 }
 
@@ -888,14 +961,17 @@ Voice Mixer::MusicPlay(int slot, float volume, bool startPaused) {
     if (!d.ready || !MusicLoaded(slot)) {
         return 0;
     }
-    // play() creates the voice's instance (stb_vorbis opens the stream: the headers and the first 64 KiB are read here, on the
-    // control thread) before it takes SoLoud's lock; the mixer thread only decodes after the voice is unpaused.
+    // play() creates the voice's instance before it takes SoLoud's lock: stb_vorbis parses the headers from the head in
+    // RAM. No card access on this thread or on the mixer's.
+    StreamLane &lane = *d.music[slot];
     const std::uint64_t start = platform::MonotonicMicros();
-    const SoLoud::handle voice = d.soloud.play(*d.music[slot], 1.0f, 0.0f, true);
+    const SoLoud::handle voice = d.soloud.play(*lane.wav, 1.0f, 0.0f, true);
     d.musicStartUs[slot].store(static_cast<std::uint32_t>(platform::MonotonicMicros() - start), std::memory_order_relaxed);
     if (voice == 0 || !d.soloud.isValidVoiceHandle(voice)) {
+        lane.voice = 0;
         return 0;
     }
+    lane.voice = voice;
     d.soloud.setVolume(voice, volume);
     if (!startPaused) {
         d.soloud.setPause(voice, false);
@@ -904,20 +980,52 @@ Voice Mixer::MusicPlay(int slot, float volume, bool startPaused) {
 }
 
 double Mixer::MusicLength(int slot) const {
-    return MusicLoaded(slot) ? static_cast<double>(impl_->music[slot]->getLength()) : 0.0;
+    return MusicLoaded(slot) ? static_cast<double>(impl_->music[slot]->wav->getLength()) : 0.0;
 }
 
 double Mixer::VoiceTime(Voice voice) {
-    return static_cast<double>(impl_->soloud.getStreamTime(voice));
+    double seconds = static_cast<double>(impl_->soloud.getStreamTime(voice));
+    // SoLoud's clock runs on while a music voice waits for data: take the silence off, so that the loop's crossfade and
+    // the credits follow what has been heard.
+    if (const StreamLane *lane = impl_->MusicLane(voice)) {
+        seconds -= static_cast<double>(lane->file.cache.silentFrames.load(std::memory_order_relaxed)) /
+                   static_cast<double>(lane->wav->mBaseSamplerate);
+    }
+    return seconds > 0.0 ? seconds : 0.0;
+}
+
+bool Mixer::VoiceStarved(Voice voice) const {
+    const StreamLane *lane = impl_->MusicLane(voice);
+    return lane != nullptr && lane->file.cache.starving.load(std::memory_order_relaxed);
 }
 
 MusicStats Mixer::MusicStatistics(int slot) const {
     if (!MusicLoaded(slot)) {
         return MusicStats{};
     }
-    MusicStats s = impl_->musicFile[slot]->Stats();
+    StreamCounters &c = impl_->music[slot]->file.cache.counters();
+    MusicStats s;
+    s.reads = c.reads.load(std::memory_order_relaxed);
+    s.readErrors = c.readErrors.load(std::memory_order_relaxed);
+    s.reopens = c.reopens.load(std::memory_order_relaxed);
+    s.maxReadUs = c.maxReadUs.load(std::memory_order_relaxed);
+    s.bytes = c.bytes.load(std::memory_order_relaxed);
     s.lastStartUs = impl_->musicStartUs[slot].load(std::memory_order_relaxed);
     return s;
+}
+
+void Mixer::NoteResume() {
+    impl_->shared.resumes.fetch_add(1, std::memory_order_relaxed);
+    impl_->shared.windowMaxGapUs.store(0, std::memory_order_relaxed);
+}
+
+MixerHealth Mixer::TakeHealth() {
+    MixerHealth h;
+    h.maxGapUs = impl_->shared.windowMaxGapUs.exchange(0, std::memory_order_relaxed);
+    std::uint64_t silentFrames = 0;
+    impl_->reader.Totals(h.starves, silentFrames);
+    h.silentMs = static_cast<std::uint32_t>(silentFrames * 1000u / kMixerRate);
+    return h;
 }
 
 } // namespace audio

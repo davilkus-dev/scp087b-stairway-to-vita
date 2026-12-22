@@ -48,6 +48,7 @@ class FileReader {
 
   private:
     int fd_ = -1;
+    char name_[48] = {}; // the path's tail, for the report of a slow access (io_watch.h, D-187)
     std::uint64_t size_ = 0;
     std::uint64_t position_ = 0; // where the kernel's file pointer is, valid while IsOpen
 };

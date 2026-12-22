@@ -83,7 +83,7 @@ class TestMusic(unittest.TestCase):
                       flow)                                                # D-178: the credits' music has a delay
         self.assertIn('DEVIATION(D-159)', flow)
         mixer = (SRC / 'engine/audio/mixer_soloud.cpp').read_text()
-        self.assertIn('music->loadFile(file.get())', mixer)          # streamed from the pack, not loadMem
+        self.assertIn('->loadFile(&sound->proto->file)', mixer)      # streamed from the pack, not loadMem
         self.assertIn('class PackStreamFile final : public SoLoud::File', mixer)
         engine = (SRC / 'engine/audio/audio.cpp').read_text()
         self.assertIn('/*loop*/ false', engine)                       # each pass once: the engine loops with a crossfade

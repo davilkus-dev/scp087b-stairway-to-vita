@@ -12,6 +12,8 @@
 //
 // The menu reaches both through app::Services::DebugApi() (src/app/services.h).
 
+#include "game/debug_rules.h"
+
 #include <cstdint>
 
 namespace debug {
@@ -45,23 +47,27 @@ class Tools {
     virtual void FreezeRun(bool frozen) = 0; // the app flow: while the menu is open the run waits and its voices pause
     virtual bool RunLive() const = 0;        // a run is built and not idle: the run tools work
     virtual bool TestMode() const = 0;       // the render test scene is up instead of the run
-    virtual void EnterTestMode() = 0;        // the run waits (its voices pause); the test scene takes the pad
-    virtual void LeaveTestMode() = 0;        // back to the run (the view in use is left first)
+    virtual game::DebugReply EnterTestMode() = 0; // the run waits (its voices pause); the test scene takes the pad
+    virtual game::DebugReply LeaveTestMode() = 0; // back to the run (the view in use is left first)
     virtual TestView View() const = 0;       // test mode only
-    virtual void SetView(TestView view) = 0; // test mode only: leaves the current view, enters this one
+    virtual game::DebugReply SetView(TestView view) = 0; // test mode only: leaves the current view, enters this one
 
-    virtual void DisableDebug() = 0; // debug mode off: overlays off, noclip and the test scene left, the menu closed (the app flow
-                                     // closes its stacks)
+    virtual void
+    DisableDebug() = 0; // debug mode off: overlays off, noclip and the test scene left. The menu is closed by the app
+                        // flow, which then lets the run go on (or brings the pause screen back, D-186)
 
     // --- noclip: a free-flying camera in the real run, no collision, no gravity; leaving puts the player back where it began
     virtual bool Noclip() const = 0;
-    virtual void SetNoclip(bool on) = 0;
+    virtual game::DebugReply SetNoclip(bool on) = 0;
 
     // --- the run: floors, restart, seed, section
     virtual int PlayerFloor() const = 0;
     virtual int FloorCount() const = 0; // the highest floor number the jump accepts
-    virtual void JumpToFloor(int floor) = 0;
+    virtual game::DebugReply JumpToFloor(int floor) = 0;
     virtual void Restart() = 0; // a new run of the chosen section and seed
+    // A new run of `section` (it stays the chosen one); after its first tick `then` is carried out (D-186: the menu's
+    // answer to an action that another section allows).
+    virtual void RestartThen(int section, const game::DebugRequest &then) = 0;
     virtual int SeedCount() const = 0;
     virtual const char *SeedName(int index) const = 0;
     virtual int Seed() const = 0;
@@ -76,26 +82,28 @@ class Tools {
     virtual const char *EnemyPresetName(int index) const = 0;
     virtual int EnemyPreset() const = 0;
     virtual void SetEnemyPreset(int index) = 0;
-    virtual void SpawnEnemy() = 0; // 2.5 units in front of the player (or remove every enemy: the last preset)
-    virtual void KillPlayer() = 0;
+    virtual game::DebugReply
+    SpawnEnemy() = 0; // 2.5 units in front of the player (or remove every enemy: the last preset)
+    virtual game::DebugReply KillPlayer() = 0;
 
     // --- events (steps 5.3 and 5.4)
     virtual int EventCount() const = 0; // the 38 small floor events
     virtual const char *EventName(int index) const = 0;
     virtual int Event() const = 0;
     virtual void SetEvent(int index) = 0;
-    virtual void ForceEvent() = 0;
+    virtual game::DebugReply ForceEvent() = 0;
     virtual int SetPieceCount() const = 0; // the 11 set-piece presets
     virtual const char *SetPieceName(int index) const = 0;
     virtual int SetPiece() const = 0;
     virtual void SetSetPiece(int index) = 0;
-    virtual void ForceSetPiece() = 0;
-    virtual void JumpToEnding(int which) = 0; // 1: the first area's (floor 127), 2: the second area's (floor 163)
-    virtual void AdvanceEvent() = 0;          // the next milestone of the running event
-    virtual void PlayIntro() = 0;             // the "SCP done" screen and the intro
+    virtual game::DebugReply ForceSetPiece() = 0;
+    virtual game::DebugReply
+    JumpToEnding(int which) = 0;                 // 1: the first area's (floor 127), 2: the second area's (floor 163)
+    virtual game::DebugReply AdvanceEvent() = 0; // the next milestone of the running event
+    virtual game::DebugReply PlayIntro() = 0;    // the "SCP done" screen and the intro
     virtual bool PicturesRussian() const = 0; // the language of the intro's and the credits' pictures
     virtual void SetPicturesRussian(bool russian) = 0;
-    virtual void SkipSequence() = 0; // skip the intro, the white-out or the credits that runs
+    virtual game::DebugReply SkipSequence() = 0; // skip the intro, the white-out or the credits that runs
 };
 
 // What the app flow hands to the screens of the debug menu.

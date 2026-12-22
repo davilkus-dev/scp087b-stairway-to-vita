@@ -13,30 +13,17 @@
 // section the original would hold there (the transition sets `sector` to Lower). Otherwise it is refused with a line in
 // boot.log.
 
+#include "game/debug_rules.h"
 #include "game/event_floors.h"
 #include "game/game_context.h"
 
 namespace game {
 
-constexpr int kEventPresetCount = 11;
-
-struct EventPreset {
-    const char *name; // "ELEVATOR_START" ...
-    int action;       // FloorActions(f)
-    int timer;        // FloorTimer(f) as CreateMap writes it (NOTHING: 2)
-    Room room;        // the room the original builds for the floor ABOVE the event's (game.bb:2562-2760: Select
-                      // FloorActions(i+1))
-    int fixedFloor;   // the event's own floor in the original (50, 92, 126, 127, 163), or 0: a floor of its range
-    bool secondArea;  // a second-area event (CreateMap 2510-2541)
-};
-
-const EventPreset &EventPresetAt(int k);
-
-// Forces preset `k`: FloorActions / FloorTimer of its floor (and of the neighbours the original sets with it), the
-// rooms, the event's state back to its start, and teleports the player to the event's floor (TeleportToFloor). Returns
-// that floor, or -1 if it was refused (`GAME: debug force NAME refused: why` is logged) or a room is not in the loaded
-// set. `GAME: debug force ...` is logged.
-int DebugForceEvent(GameContext &g, int k);
+// Forces preset `k` (game/debug_rules.h): FloorActions / FloorTimer of its floor (and of the neighbours the original
+// sets with it), the rooms, the event's state back to its start, and teleports the player to the event's floor
+// (TeleportToFloor). Returns that floor, or -1 if it was refused (`GAME: debug force NAME refused: why` is logged) or a
+// room is not in the loaded set; `why` then says which. `GAME: debug force ...` is logged.
+int DebugForceEvent(GameContext &g, int k, DebugRefusal *why = nullptr);
 
 // The run's progress through a milestone chain: a milestone may need steps before it (the monsters must exist, the
 // escape must have run), each waits for what the event does in the tick in between.
@@ -51,8 +38,9 @@ struct AdvanceState {
 // Selects the next milestone of the event that runs (the player's floor first, then the lowest floor with a running
 // timer) after its current FloorTimer and starts it; `noKill` is set for the milestones that land in the middle of a
 // chase (the player cannot be killed until the event's last step: the owner looks at the white-out and the credits, the
-// chase itself is what the normal run tests). Returns the milestone's FloorTimer, or 0 if nothing was done.
-int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill);
+// chase itself is what the normal run tests). Returns the milestone's FloorTimer, or 0 if nothing was done; `why` then
+// says why.
+int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill, DebugRefusal *why = nullptr);
 
 // Once per tick after UpdateFloors: carries a started milestone chain on. Clears `noKill` when the event is over.
 void DebugAdvanceTick(GameContext &g, AdvanceState &st, bool &noKill);

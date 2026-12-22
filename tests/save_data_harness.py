@@ -12,6 +12,9 @@ Commands (one per line; every answer is one line):
   load <A> <B>                           -> outcome=.. slot=.. seq=.. then the 22 fields (A, B: hex, '-' missing, '!' failed)
   slots <A> <B> <w1,w2,..>               -> load, then one writes: each w is ok or fail; prints "write n slot=S ok=0|1
                                             seq=N" per write (deaths of the payload = n) and the final A= / B= hex
+  repair <A> <B>                         -> load, write back if repaired (as platform::SaveData::Load), load again:
+                                            "repaired=R lower=L second=S" for each of the two loads
+  second                                 -> MarkReachedSecondArea on a fresh state, then on one already there
   state                                  -> the scripted SaveState run (dirty flag and Commit counts), see main()
 """
 
@@ -157,6 +160,23 @@ int main() {
                 for (int s = 0; s < 2; ++s)
                     std::printf("%c=%s\n", s == 0 ? 'A' : 'B', fake.status[s] == ReadStatus::Ok ? Hex(fake.file[s].data(), fake.file[s].size()).c_str() : "-");
             }
+        } else if (cmd == "repair") {
+            std::string a, b; in >> a >> b;
+            Fake fake; fake.Set(0, a); fake.Set(1, b);
+            for (int boot = 0; boot < 2; ++boot) {
+                SaveSlots slots; SavePayload p;
+                const LoadResult r = slots.Load(fake, p);
+                std::printf("repaired=%d slot=%d lower=%d second=%d%c", r.repaired ? 1 : 0, r.slot,
+                            p.progress.reachedLowerSector, p.progress.reachedSecondArea, boot == 0 ? ' ' : '\n');
+                if (boot == 0 && r.repaired) { fake.writeOk.push_back(true); slots.Write(fake, p); }
+            }
+        } else if (cmd == "second") {
+            SaveState st; CountSink sink; st.SetSink(&sink);
+            st.MarkReachedSecondArea();
+            std::printf("lower=%d second=%d commit=%d ", st.Progress().reachedLowerSector, st.Progress().reachedSecondArea,
+                        st.Commit() ? 1 : 0);
+            st.MarkReachedSecondArea();
+            std::printf("again=%d\n", st.Commit() ? 1 : 0);
         } else if (cmd == "state") {
             // A scripted run: every line is "<step> dirty=<0|1> commit=<0|1> submits=<n>".
             SaveState st; CountSink sink;

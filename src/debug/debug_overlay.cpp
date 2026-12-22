@@ -50,6 +50,7 @@ void DrawDebugOverlay(const render::Font &font, const DebugHud &hud, const Debug
         return;
     }
     painter::Begin2d();
+    const painter::TextBatch batch; // D-189
     const int step = font.Height() + 2;
     const painter::Color white{1.0f, 1.0f, 1.0f, 1.0f};
     const painter::Color yellow{1.0f, 0.9f, 0.3f, 1.0f};
@@ -85,8 +86,8 @@ void DrawDebugOverlay(const render::Font &font, const DebugHud &hud, const Debug
                           static_cast<double>(hud.tickUsAvg) / 1000.0, static_cast<double>(hud.tickUsMax) / 1000.0,
                           hud.ticksPerSecond);
             add(green);
-            std::snprintf(line, sizeof line, "draws %.0f  triangles %.0f | floors active %.1f drawn %.1f", numbers.draws,
-                          numbers.triangles, numbers.floorsActive, numbers.floorsDrawn);
+            std::snprintf(line, sizeof line, "draws %.0f  2d %.0f  triangles %.0f | floors active %.1f drawn %.1f",
+                          numbers.draws, numbers.draws2d, numbers.triangles, numbers.floorsActive, numbers.floorsDrawn);
             add(green);
         } else {
             std::snprintf(line, sizeof line, "stats: measuring ...");

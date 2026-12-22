@@ -179,7 +179,7 @@ class TestSyntheticBuild(unittest.TestCase):
             self.assertEqual((wall['kind'], wall['width'], wall['height'], wall['format'],
                               wall['mips'], wall['flags']), ('texture', 8, 8, 'dxt1', 4, 9))
             self.assertEqual(wall['uses'], ['game.bb:2 LoadTexture'])
-            self.assertEqual(m['tools']['pipeline'], 7)
+            self.assertEqual(m['tools']['pipeline'], 8)
             self.assertIn('pillow', m['tools'])
             self.assertNotIn('gfx/gone.ogg', {e['path'] for e in m['entries']})
 

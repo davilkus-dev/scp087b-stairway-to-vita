@@ -71,6 +71,14 @@ SavePayload DefaultPayload() {
     return SavePayload{}; // the member initialisers of the structs are the defaults
 }
 
+bool RepairProgress(SaveProgress &progress) {
+    if (progress.reachedSecondArea != 0 && progress.reachedLowerSector == 0) {
+        progress.reachedLowerSector = 1;
+        return true;
+    }
+    return false;
+}
+
 void Sanitize(SavePayload &payload) {
     SaveSettings &s = payload.settings;
     if (s.language > static_cast<std::uint8_t>(Language::Russian)) {
@@ -100,6 +108,7 @@ void Sanitize(SavePayload &payload) {
     p.lastSection = p.lastSection > 2 ? 0 : p.lastSection;
     p.introSeen = p.introSeen != 0;
     p.endingsSeen &= 3u;
+    RepairProgress(p);
 }
 
 std::uint32_t Crc32(const std::uint8_t *data, std::size_t size) {
@@ -171,7 +180,8 @@ const char *DecodeStatusText(DecodeStatus status) {
     return "?";
 }
 
-DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload &payload, std::uint32_t &sequence) {
+DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload &payload, std::uint32_t &sequence,
+                        bool *repaired) {
     if (size < kHeaderSize) {
         return DecodeStatus::TooShort;
     }
@@ -220,6 +230,9 @@ DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload 
     pr.deaths = Get32(p + kPDeaths);
     pr.runsStarted = Get32(p + kPRuns);
     pr.deepestFloor = Get32(p + kPDeepest);
+    if (repaired != nullptr) {
+        *repaired = pr.reachedSecondArea != 0 && pr.reachedLowerSector == 0; // as read, before Sanitize repairs it
+    }
     Sanitize(out);
     payload = out;
     sequence = Get32(data + kOffSequence);
@@ -245,7 +258,7 @@ LoadResult SaveSlots::Load(SaveStorage &storage, SavePayload &payload) {
         if (report.read != ReadStatus::Ok) {
             continue;
         }
-        report.decode = DecodeSave(buffer, got, decoded[slot], report.sequence);
+        report.decode = DecodeSave(buffer, got, decoded[slot], report.sequence, &report.repaired);
     }
     int best = -1;
     for (int slot = 0; slot < kSlotCount; ++slot) {
@@ -261,6 +274,7 @@ LoadResult SaveSlots::Load(SaveStorage &storage, SavePayload &payload) {
         result.outcome = LoadOutcome::Loaded;
         result.slot = best;
         result.sequence = result.slots[best].sequence;
+        result.repaired = result.slots[best].repaired;
         payload = decoded[best];
         current_ = best;
         sequence_ = result.sequence;
@@ -312,8 +326,10 @@ void SaveState::MarkReachedLowerSector() {
 }
 
 void SaveState::MarkReachedSecondArea() {
-    if (payload_.progress.reachedSecondArea == 0) {
+    // D-186: the lower sector comes with it (game.bb:4041 writes the area only; the original has no locks)
+    if (payload_.progress.reachedSecondArea == 0 || payload_.progress.reachedLowerSector == 0) {
         payload_.progress.reachedSecondArea = 1;
+        payload_.progress.reachedLowerSector = 1;
         Touch();
     }
 }

@@ -90,6 +90,8 @@ struct Run::Impl {
     // D-171 (post-port, presentation only): the pause screen's blur build-up with a cap and the fast recovery after the
     // resume; the game's own BlurTimer is untouched (game/pause_blur.h).
     PauseBlur pauseBlur;
+    // A16 (D-186, debug only): the pause put away while the debug menu is up (game/debug_rules.h)
+    HeldPause heldPause;
     bool quitRequested = false;
     bool suspended = false;
     bool cantPauseShown = false;
@@ -237,6 +239,11 @@ struct Run::Impl {
     bool BuildFloors();
     void PublishFrame();
     void PauseStep(const GameInput &in);
+    void EndPauseBlur();
+    // --- the debug tools (D-186)
+    DebugFacts Facts() const;
+    DebugReply Allowed(DebugAction action, const char *what);
+    void DropHeldPause();
     void Tick(const GameInput &in);
     void StartRun(Section sec, std::int32_t sd, bool forced);
     void LogActs();
@@ -414,8 +421,12 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     seed = sd;
     seedForced = forced;
     ticks = 0;
+    // D-186 (port only): the blur history still holds the picture of the run before; the original starts a run in a new
+    // program, with a black one
+    scene->DropBlurHistory();
     pauseAccum = 0;
     pauseBlur.Reset();
+    heldPause.Reset();
     scene->SetBlurTexelOffset(0.0f);
     deathAccum = 0;
     deathQuitArmed = false;
@@ -542,11 +553,16 @@ void Run::Impl::PauseStep(const GameInput &in) {
     // D-171: the loop ends (a resume, or the quit): exact sampling again, and the 250-tick tail of the blur that
     // `BlurTimer = 250` leaves is recovered in `PauseBlur::kRecoveryTicks` ticks instead (AfterKill).
     if (!s.IsPaused) {
-        log.Write("GAME: pause blur: the pause ended after %d build-up passes; the blur recovers in %d ticks (BlurTimer stays %.0f)",
-                  pauseBlur.Passes(), PauseBlur::kRecoveryTicks, static_cast<double>(s.BlurTimer));
-        scene->SetBlurTexelOffset(0.0f);
-        pauseBlur.EndPause();
+        EndPauseBlur();
     }
+}
+
+void Run::Impl::EndPauseBlur() {
+    log.Write("GAME: pause blur: the pause ended after %d build-up passes; the blur recovers in %d ticks (BlurTimer "
+              "stays %.0f)",
+              pauseBlur.Passes(), PauseBlur::kRecoveryTicks, static_cast<double>(state.BlurTimer));
+    scene->SetBlurTexelOffset(0.0f);
+    pauseBlur.EndPause();
 }
 
 // --- one pass of `While QUIT`, game.bb:852-1865 (solo)
@@ -1160,8 +1176,9 @@ bool Run::Russian() const {
 void Run::SetSuspended(bool suspended) {
     Impl &d = *impl_;
     d.suspended = suspended;
-    // while the render test is up the voices are held; the pause screen's own state is kept
-    d.audio.SetGamePaused(suspended || d.state.IsPaused);
+    // while the render test is up the voices are held; the pause screen's own state is kept, also while the debug menu
+    // has it put away (D-186)
+    d.audio.SetGamePaused(suspended || d.state.IsPaused || d.heldPause.Held());
 }
 
 bool Run::QuitRequested() const {
@@ -1188,6 +1205,7 @@ void Run::EndRun() {
     d.audio.EndTick(); // no tick follows in the menu: the run's queued commands are consumed now, not in the next run
     d.quitRequested = false;
     d.state.QUIT = true;
+    d.heldPause.Reset();
     d.idle = true;
     d.log.Write("GAME: run ended: the entities are freed and every sound of the run is stopped; the host decides what follows");
 }
@@ -1278,20 +1296,85 @@ void Run::SetUpdateWorldEveryNthTick(int n) {
     impl_->everyNth = n < 1 ? 1 : n;
 }
 
-void Run::DebugJumpToFloor(int floor) {
-    Impl &d = *impl_;
-    if (!d.ready) {
+// --- the debug tools and their answers (D-186): nothing refuses without saying why
+
+DebugFacts Run::Impl::Facts() const {
+    DebugFacts f;
+    f.ready = ready && !idle;
+    f.intro = introActive;
+    f.sequence = seqActive;
+    f.deathScreen = state.DeathScreen;
+    f.dying = state.KillTimer > 0;
+    f.noclip = noclip;
+    f.noKill = debugNoKill;
+    return f;
+}
+
+DebugReply Run::Impl::Allowed(DebugAction action, const char *what) {
+    DebugReply reply;
+    reply.refusal = PhaseRefusal(action, Facts());
+    if (!reply.Ok()) {
+        log.Write("GAME: debug %s refused: %s", what, DebugRefusalKey(reply.refusal));
+    }
+    return reply;
+}
+
+// A tool moved the player or changed the world while the pause was put away: the pause does not come back. It ends as a
+// resume ends it (game.bb:952-956), and the frozen picture of the old place is not drawn over the new one.
+void Run::Impl::DropHeldPause() {
+    if (!heldPause.Drop()) {
         return;
     }
-    if (floor < 0) {
-        floor = 0;
+    state.PauseTimer = 0;
+    pauseLoopEntered = false;
+    EndPauseBlur();
+    scene->DropBlurHistory();
+    log.Write("GAME: debug: the game goes on after this; the pause screen does not come back");
+}
+
+bool Run::DebugHoldPause() {
+    Impl &d = *impl_;
+    if (!d.ready || d.idle || d.pauseQuitFromMenu || !d.heldPause.Hold(d.state.IsPaused)) {
+        return false;
     }
-    if (floor > kEndingSceneFloor) {
-        floor = kEndingSceneFloor;
+    d.log.Write("GAME: debug: the pause is put away (%d blur passes); the debug menu holds the run",
+                d.pauseBlur.Passes());
+    return true;
+}
+
+bool Run::DebugReturnPause() {
+    Impl &d = *impl_;
+    if (!d.ready || d.idle || !d.heldPause.Return(d.state.IsPaused)) {
+        return false;
     }
+    d.pauseTitleShown = true;
+    d.startHit = false; // a Start press from before must not close the screen at once
+    d.audio.SetGamePaused(true);
+    d.log.Write("GAME: debug: the pause screen is back, as it was");
+    return true;
+}
+
+DebugReply Run::DebugJumpToFloor(int floor) {
+    Impl &d = *impl_;
+    DebugReply reply = d.Allowed(DebugAction::JumpToFloor, "floor jump");
+    if (!reply.Ok()) {
+        return reply;
+    }
+    const int to = floor < 0 ? 0 : (floor > kEndingSceneFloor ? kEndingSceneFloor : floor);
+    reply = CheckFloorJump(d.state.section, d.state.PlayerFloor, floor, d.state.plan.floors[to].room != Room::None);
+    if (!reply.Ok()) {
+        d.log.Write("GAME: debug jump to floor %d refused: %s (from floor %d, section %s)", floor,
+                    DebugRefusalKey(reply.refusal), d.state.PlayerFloor, SectionName(d.state.section));
+        return reply;
+    }
+    d.DropHeldPause();
     GameContext g = d.Context();
-    TeleportToFloor(g, floor);
-    d.log.Write("GAME: debug jump to floor %d (TeleportToFloor, game.bb:5537)", floor);
+    TeleportToFloor(g, to);
+    // TeleportToFloor leaves PlayerFloor = num / 2 until the next tick measures the collider (game.bb:5540); the menu
+    // holds the ticks, and its next step or force counts from here
+    d.state.PlayerFloor = to;
+    d.log.Write("GAME: debug jump to floor %d (TeleportToFloor, game.bb:5537)", to);
+    return reply;
 }
 
 // --- the debug tools of step 5.2 (simulation thread). The presets are the enemies of the original's events: texture
@@ -1341,10 +1424,11 @@ void Run::DebugSetEnemyPreset(int index) {
 // The spawner (debug menu): makes the enemy of the preset 2.5 units in front of the player at the level of the player's feet (the
 // events place theirs at FloorY - 0.5, CreateEnemy adds 0.2), or removes them all. It goes through CreateEnemy, so the
 // enemy is the original's in every respect, including the first-tick animation quirk.
-void Run::DebugSpawnEnemy() {
+DebugReply Run::DebugSpawnEnemy() {
     Impl &d = *impl_;
-    if (!d.ready) {
-        return;
+    DebugReply reply = d.Allowed(DebugAction::SpawnEnemy, "spawn");
+    if (!reply.Ok()) {
+        return reply;
     }
     GameContext g = d.Context();
     const EnemyPreset &preset = kEnemyPresets[d.enemyPreset];
@@ -1357,13 +1441,19 @@ void Run::DebugSpawnEnemy() {
             h = next;
         }
         d.log.Write("GAME: debug: %d enemies removed", n);
-        return;
+        if (n == 0) {
+            reply.refusal = DebugRefusal::NoEnemy;
+        } else {
+            d.DropHeldPause();
+        }
+        return reply;
     }
     // a pivot 2.5 units ahead of the collider along its yaw (MoveEntity is along the entity's own axes)
     const scene::EntityId probe = d.scene->CreatePivot();
     if (probe == scene::kNoEntity) {
         d.log.Write("GAME: debug spawn: no entity left");
-        return;
+        reply.refusal = DebugRefusal::NoRoomForEnemy;
+        return reply;
     }
     d.scene->PositionEntity(probe, d.scene->EntityX(d.state.collider), d.scene->EntityY(d.state.collider),
                             d.scene->EntityZ(d.state.collider));
@@ -1396,18 +1486,25 @@ void Run::DebugSpawnEnemy() {
                     preset.name, static_cast<double>(x), static_cast<double>(y), static_cast<double>(z),
                     static_cast<double>(d.scene->EntityY(e->collider)), how, static_cast<double>(floorY),
                     d.state.enemies.Size(), HandlePool<Enemy, kMaxEnemies>::Capacity());
+        d.DropHeldPause();
+    } else {
+        reply.refusal = DebugRefusal::NoRoomForEnemy; // CreateEnemy logged why
     }
+    return reply;
 }
 
 // The kill (debug menu): the fall death's own line, `KillTimer = max(1, KillTimer)` (game.bb:1238), so the whole death
 // follows: the camera falls, the red fade, YOU DIED, the restart.
-void Run::DebugKill() {
+DebugReply Run::DebugKill() {
     Impl &d = *impl_;
-    if (!d.ready || d.state.KillTimer > 0) {
-        return;
+    const DebugReply reply = d.Allowed(DebugAction::Kill, "kill");
+    if (!reply.Ok()) {
+        return reply;
     }
+    d.DropHeldPause();
     d.state.KillTimer = core::blitz::ToInt(core::blitz::Max(1.0f, static_cast<float>(d.state.KillTimer)));
     d.log.Write("GAME: debug kill (KillTimer = max(1, KillTimer), game.bb:1238)");
+    return reply;
 }
 
 // --- the debug tools of step 5.4 (simulation thread)
@@ -1422,50 +1519,79 @@ void Run::DebugSetEventPreset(int index) {
     d.log.Write("GAME: debug event preset: %s", EventPresetAt(d.eventPreset).name);
 }
 
-void Run::DebugForceSetPiece() {
+namespace {
+// ForceSetPiece and JumpToEnding: preset `preset` in `state`, with the retry of another section when the place is
+// wrong.
+DebugReply ForcePreset(GameContext &g, int preset) {
+    DebugRefusal why = DebugRefusal::Failed;
+    if (game::DebugForceEvent(g, preset, &why) >= 0) {
+        return DebugReply{};
+    }
+    return WithRetry(why, SetPieceRetrySection(preset, g.s.section), g.s.section);
+}
+} // namespace
+
+DebugReply Run::DebugForceSetPiece() {
     Impl &d = *impl_;
-    if (!d.ready || d.introActive || d.seqActive) {
-        return;
+    DebugReply reply = d.Allowed(DebugAction::ForceSetPiece, "force set piece");
+    if (!reply.Ok()) {
+        return reply;
     }
     GameContext g = d.Context();
-    d.advance = AdvanceState{};
-    d.debugNoKill = false;
-    game::DebugForceEvent(g, d.eventPreset);
+    reply = ForcePreset(g, d.eventPreset);
+    if (reply.Ok()) {
+        d.DropHeldPause();
+        d.advance = AdvanceState{};
+        d.debugNoKill = false;
+    }
+    return reply;
 }
 
-void Run::DebugJumpToEnding(int which) {
+DebugReply Run::DebugJumpToEnding(int which) {
     Impl &d = *impl_;
-    if (!d.ready || d.introActive || d.seqActive) {
-        return;
+    const DebugReply reply = d.Allowed(DebugAction::JumpToEnding, "ending jump");
+    if (!reply.Ok()) {
+        return reply;
     }
     d.eventPreset = which == 2 ? 9 : 8; // ENDING, ENDING_2 of the presets
-    GameContext g = d.Context();
-    d.advance = AdvanceState{};
-    d.debugNoKill = false;
-    game::DebugForceEvent(g, d.eventPreset);
+    return DebugForceSetPiece();
 }
 
-void Run::DebugAdvanceEvent() {
+DebugReply Run::DebugAdvanceEvent() {
     Impl &d = *impl_;
-    if (!d.ready || d.introActive || d.seqActive) {
-        return;
+    DebugReply reply = d.Allowed(DebugAction::Advance, "milestone");
+    if (!reply.Ok()) {
+        return reply;
     }
     GameContext g = d.Context();
-    game::DebugAdvanceEvent(g, d.advance, d.debugNoKill);
+    DebugRefusal why = DebugRefusal::Failed;
+    if (game::DebugAdvanceEvent(g, d.advance, d.debugNoKill, &why) == 0) {
+        reply.refusal = why;
+        return reply;
+    }
+    d.DropHeldPause();
+    return reply;
 }
 
-void Run::DebugPlayIntro() {
+DebugReply Run::DebugPlayIntro() {
     Impl &d = *impl_;
-    if (!d.ready || d.seqActive) {
-        return;
+    const DebugReply reply = d.Allowed(DebugAction::PlayIntro, "intro");
+    if (!reply.Ok()) {
+        return reply;
     }
+    d.DropHeldPause();
     d.BeginIntro(true);
+    return reply;
 }
 
 // Skip what blocks (debug menu). The intro ends at once (its last state), the white-out has one pass left,
 // the credits end in two passes (FloorTimer 9259 -> QUIT = False at 9260).
-void Run::DebugSkipSequence() {
+DebugReply Run::DebugSkipSequence() {
     Impl &d = *impl_;
+    DebugReply reply = d.Allowed(DebugAction::Skip, "skip");
+    if (!reply.Ok()) {
+        return reply;
+    }
     if (d.introActive) {
         d.intro.pc = 99;
         d.log.Write("GAME: debug: the intro is skipped");
@@ -1475,7 +1601,11 @@ void Run::DebugSkipSequence() {
     } else if (d.seqActive && d.state.events.ending_2.credits) {
         d.state.FloorTimer(d.state.events.ending_2.floor) = 9259;
         d.log.Write("GAME: debug: the credits end in two passes");
+    } else {
+        reply.refusal = DebugRefusal::NothingToSkip;
+        d.log.Write("GAME: debug skip refused: no intro and no ending is running");
     }
+    return reply;
 }
 
 Section Run::CurrentSection() const {
@@ -1509,17 +1639,22 @@ void Run::DebugSetEvent(int index) {
                 kDebugEventCount);
 }
 
-void Run::DebugForceEvent() {
+DebugReply Run::DebugForceEvent() {
     Impl &d = *impl_;
-    if (!d.ready || d.state.DeathScreen || d.state.KillTimer > 0) {
-        return;
+    DebugReply reply = d.Allowed(DebugAction::ForceEvent, "force event");
+    if (!reply.Ok()) {
+        return reply;
     }
     const DebugEvent &ev = DebugEventAt(d.forcedEvent);
     const ForcedEvent f = ForceEventOnPlan(d.state.plan, d.state.PlayerFloor, d.forcedEvent);
     if (!f.ok) {
         d.log.Write("GAME: debug force %s refused: %s (player floor %d)", ev.name, f.why, d.state.PlayerFloor);
-        return;
+        const DebugRefusal why =
+            !f.wrongArea ? DebugRefusal::NoFloorBelow
+                         : (RuleOf(ev.act).secondArea ? DebugRefusal::NeedsSecondArea : DebugRefusal::NeedsFirstArea);
+        return WithRetry(why, SmallEventRetrySection(d.forcedEvent, d.state.section), d.state.section);
     }
+    d.DropHeldPause();
     const std::uint64_t t0 = platform::MonotonicMicros();
     if (f.roomChanged) {
         d.FreeFloorsOnly();
@@ -1533,6 +1668,7 @@ void Run::DebugForceEvent() {
                 ev.name, ActName(ev.act), ev.act, f.eventFloor, ev.timer, f.landingFloor, RoomName(f.oldRoom),
                 RoomName(f.newRoom), f.roomChanged ? " (floors rebuilt)" : " (same room)", f.landingFloor,
                 static_cast<double>(platform::MonotonicMicros() - t0) / 1000.0);
+    return reply;
 }
 
 // --- M6 step 6.3 (D-153): noclip, a debug tool. NOT original logic: the original has no free flight in the solo game
@@ -1595,8 +1731,20 @@ void Run::Impl::SetNoclip(bool on) {
               static_cast<double>(noclipHomeY), static_cast<double>(noclipHomeZ), state.PlayerFloor);
 }
 
-void Run::DebugSetNoclip(bool on) {
-    impl_->SetNoclip(on);
+DebugReply Run::DebugSetNoclip(bool on) {
+    Impl &d = *impl_;
+    DebugReply reply;
+    if (on && !d.noclip) {
+        reply = d.Allowed(DebugAction::Noclip, "noclip");
+        if (!reply.Ok()) {
+            return reply;
+        }
+    }
+    d.SetNoclip(on);
+    if (d.noclip != on) {
+        reply.refusal = d.ready && !d.idle ? DebugRefusal::Failed : DebugRefusal::NotReady;
+    }
+    return reply;
 }
 
 bool Run::DebugNoclip() const {

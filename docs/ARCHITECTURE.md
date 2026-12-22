@@ -84,6 +84,11 @@ with no desktop build (D-110).
 - Logs are buffered. `platform.log` appends a launch header and flushes at startup,
   transitions, the first tick batch after a resume and every five seconds of active
   sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
+  From the first picture on, both logs are **deferred** (D-187): `Write` and `Flush` only copy into RAM and the
+  `log_writer` thread writes the file.
+- **The return from the system (D-187).** The clocks are set at once and read back 100 ms later while the
+  loop and the render thread go on (`platform::ClockApply`); the voices are held until the readback.
+  `app::ReturnReport` writes `RETURN n:`, `SLOW:` and `STALL:` lines to `platform.log`.
 
 ## The boot sequence (M6 step 6.6, D-154 proposed)
 
@@ -309,11 +314,12 @@ then the swap. `FrameHooks::afterWorld` is called with the scene target still bo
 blur and the fades there. Only the 8 baked programs are used for the world: `world_ffp` for a surface with one
 texture, `world_ffp_lm` for two, and `post_final`.
 
-**Wall relief (OB-002, D-183).** A surface whose only texture has a normal map (`Texture::normalMap`, set from
+**Wall relief (OB-002, D-183, D-188).** A surface whose only texture has a normal map (`Texture::normalMap`, set from
 `game/bump_maps.h` after the load; the two brick walls) is drawn with `world_ffp_bump` instead of `world_ffp`,
 whether the texture is the mesh's own or an `EntityTexture`. Not lightmapped, skinned or full-bright surfaces. The
-light is a point 0.3 above the camera; the tangent vectors are appended to the vertex block at load
-(`core/tangent_basis.h`, 8 bytes per vertex).
+light is fixed: from above, on the first wall also from one side, lying along the walls (`core/bump_light.h`: a point
+far above the camera and a sheared world matrix for the light only). The tangent vectors are appended to the vertex
+block at load (`core/tangent_basis.h`, 8 bytes per vertex).
 
 **Render order (world.cpp:599-677).** Cameras: highest `EntityOrder` first. Per camera: clear (its `CameraClsColor`,
 packed like the ambient), then (1) models with order > 0, highest first, depth test and writes off, each followed by
@@ -471,7 +477,7 @@ Deviation from the literal step order: the 2D layer follows `post_final` (D-137 
 |---|---|
 | `engine/draw2d/layout.h` | Plain C++: 960 x 544, `TextOrigin`, `ImageOrigin`, `MidHandle`, `PackColor`, `InverseGamma`, `BlurShaderPower`, vignette constants. Tested. |
 | `engine/render/draw2d.*` | The Blitz 2D API over the painter: `Color`, `ClsColor`, `Cls`, `SetFont`, `Text`, `StringWidth/Height`, `FontHeight`, `DrawImage`, `Rect`, `Fade`. |
-| `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
+| `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. Text is drawn in runs: one call per string, or per run of equal font and colour inside a `TextBatch` (D-189). |
 | `engine/render/loading_screen.*` | The shared logo `gfx/scp.jpg.img` (`game.pak`, M4 step 4.2, D-140) centred, its label `loading.creating` as HUD-font text at y = 412, and a thin bar, before the packs are loaded. |
 | `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
 | `engine/scene/vignette.h` | `CreateVignette` (OB-003 repaired, D-184; Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
@@ -508,6 +514,9 @@ offset), which makes a still picture a fixed point; while the game is paused `Sn
 sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the
 feedback blurs and drifts the picture. The pause loop caps it (`game/pause_blur.h`: 100 passes, then no more `UpdateBlur`)
 and the resume recovers in 9 ticks by replacing the POWER of the 250-tick tail (`BlurTimer` itself is untouched).
+**A new run (D-186, A18):** the history outlives a run, so `Run::Impl::StartRun` calls `Scene::DropBlurHistory`
+(`Snapshot::blurDrops`): the renderer draws nothing of it until a copy has replaced it (`engine/scene/blur_history.h`);
+without this the last run's picture was drawn over the black start.
 
 **Display gamma.** `post_final` `invGamma` = `InverseGamma(gamma)`; default 1.0 identity; clamp 0.5..2.5; render thread
 only; the setting is saved by the Settings row. The 2D layer is drawn after it and is not affected, except a picture that is
@@ -675,7 +684,8 @@ Threads (D-116):
 |---|---|---|
 | simulation | 1 | Calls the Blitz commands; never SoLoud, never blocks. Each command is a slot of the ring; `EndTick()` publishes the tick. `ChannelPlaying` reads the simulation's own channel table plus the mirror. |
 | audio control (`audio_control`) | 2 | Every 4 ms: if a tick is published, applies its commands (play, stop, volume, positions, listener), recomputes the gains of every positioned channel (`setVolume`, `setPanAbsolute`), and every 16 ms ends the voices SoLoud has finished (writes their serial into the mirror), applies pause and master volume. Pins SoLoud's mixer thread to core 2 once it is known. |
-| SoLoud mixer | 2 (pinned) | SoLoud's own thread: mixes 32 voices, decodes Ogg (`WavStream`), reads the int16 sources, outputs through the Vita backend. |
+| SoLoud mixer | 2 (pinned) | SoLoud's own thread: mixes 32 voices, decodes Ogg (`WavStream`), reads the int16 sources, outputs through the Vita backend. It never reads the card (D-187). |
+| stream reader (`audio_reader`) | 2 | Reads the streamed sounds ahead into RAM (`engine/audio/stream_cache.*`), one 32 KiB block at a time, playing voices first; sleeps 20 ms when nothing is missing. |
 
 Main-thread start-up (`main.cpp`): `Engine::Start` (SoLoud, control thread) before the simulation thread, the sounds on the loading
 screen by the loader thread (core 1, M7 step 7.4: `BeginSoundLoad` / `AddSound` / `EndSoundLoad`), `RenderTest::SetAudio`. The lifecycle in `RunSimulation` calls `SetSystemPaused(true)` on every pause
@@ -691,7 +701,7 @@ music and the video stream are not channels.
 
 Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
 result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
-`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.67 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
+`RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.66 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
 `SOUNDTEST: ready, 112 sounds; circle sound=sfx/radio/radiomusic.ogg.3d music sound=sfx/music/ice_demon.ogg.2d; open with L + R + Square`.
 With the page open, one line per action and every second `SOUNDTEST: t=<n>s voices=<active>/<all> live=<n> queue_hw=<n> overflows=0
 pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drains=<n> paused=0` (about 43 mixer callbacks a second:
@@ -699,11 +709,16 @@ pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drai
 
 **Streamed game music (D-176).** Ten long 2D tracks of `game.pak` are `ogg_stream` entries (type 6): the loader thread hands the bank an empty blob
 (`PackLoader::Run`, nothing read) and `SoundBank::Add` makes the mixer source with `SoundData::stream`. `Mixer` keeps, per streamed source, one or
-more **lanes** (`StreamLane`: an `assets::Pack` handle and a 64 KiB read-ahead block (`PackStreamFile`, the D-159 file) and a `WavStream` over it, parsed and
-primed at the load). `Mixer::Play` takes an idle lane of the source (its last voice is no longer a valid SoLoud handle) or opens another one for an
+more **lanes** (`StreamLane`: a `PackStreamFile` over a `StreamCache`, and a `WavStream` over that). The sound's `StreamEntry` (its own `assets::Pack`
+handle and the entry's first 128 KiB) is shared by the lanes; the first lane parses the Ogg at the load and later ones copy the result, so a new lane
+needs no card access. `Mixer::Play` takes an idle lane of the source (its last voice is no longer a valid SoLoud handle) or makes another one for an
 overlapping voice (the game does that: `ChaseSFX` on the chase channel and the music channel), up to 4 per source; everything above the mixer
-(channels, volume, `LoopSound`, `ChannelPlaying`, the end mark) is the same code as for a sound in RAM. The reads happen on SoLoud's mixer
-thread, one 64 KiB block every 4 s per playing voice. `AUDIO: game streams (...)` counts them.
+(channels, volume, `LoopSound`, `ChannelPlaying`, the end mark) is the same code as for a sound in RAM. `AUDIO: game streams (...)` counts the reads.
+
+**Read-ahead (D-187).** Each lane has a ring of 5 x 32 KiB that the `audio_reader` thread keeps filled with what follows the decoder's position (and,
+past the end, what follows the head, for a loop). The decoder runs behind a gate (`GatedStreamInstance`): it is called only with 16 KiB in RAM,
+otherwise the voice is silent, keeps its place and fades back in once 48 KiB are there. SoLoud's `getAudio` loops for ever on a short read, so it
+must never see one.
 
 ## Animation and skinned drawing (M4 step 4.2, D-140 accepted)
 
@@ -1040,7 +1055,11 @@ Square together; the menus use the D-pad, the stick, Cross / Circle; the overlay
 **Where it lives.** `debug/debug_state.h` (plain C++): `DebugState` (enabled, menu open, overlays) and `Tools`, the interface the menu's screens call; `RenderTest::Impl` implements `Tools` over the run and the test scene;
 `app::Services::DebugApi()` hands both to the screens. `app/app_flow.cpp` (`TickDebug`, first in every tick): watches the combinations, owns a **second `ui::ScreenStack`** for the menu (so it opens over the run, where the main menu's stack is
 empty, and over the main menu), and while the menu is open **does not tick the run** (`Tools::FreezeRun`: its voices pause, as in the test scene); the picture goes through the same triple buffer (`AppView::debugMenu`, the world dimmed behind it).
-The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit draws a text that is no key as it is), so there is no string-table key to translate or check.
+The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit draws a text that is no key as it is); the only string-table keys are the answers `ui.debug.*` (D-186, English and Russian).
+
+**Answers (D-186, A17).** No action is refused without a word: every debug command of `game::Run` returns a `game::DebugReply` (`game/debug_rules.{h,cpp}`, plain C++, `tests/test_debug_rules.py`: the refusals, which section would help, the floors each section builds). `debug_menu::Answer` (`debug_screen_util.h`) shows a one-button notice (`ui::ConfirmScreen` with an empty `no`), or asks and then calls `Tools::RestartThen(section, request)`, which starts the run there and carries the request out after its first tick.
+
+**Over the pause screen (D-186, A16).** `AppFlow::Impl::OpenDebugMenu` freezes the run, then `Run::DebugHoldPause` leaves the run's pause without a tick and the app state goes Pause -> Run (the pause menu closes). `CloseDebugMenu` calls `Run::DebugReturnPause` before it lets the run go. A tool that moves the player or changes the world ends the held pause as a resume does (`game::HeldPause`, `Run::Impl::DropHeldPause`).
 
 | Page | Entries (each calls `debug::Tools`) |
 |---|---|
@@ -1052,7 +1071,7 @@ The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit d
 | **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere) |
 | root | Close the menu, Turn debug mode off |
 
-A button that changes the world closes the menu, so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
+A button that changes the world closes the menu (unless it was refused), so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
 when there is none (the main menu, the test scene); the test views need the world on screen.
 
 **Noclip** (`Run::DebugSetNoclip`, `Run::Impl::NoclipStep`; port only, no `game.bb` line): the player's collider is given type 0 (nothing sweeps it, nothing is blocked by it), the stick or the D-pad
@@ -1127,7 +1146,7 @@ encodes with `sequence + 1` into the slot that is NOT current; on success it bec
 changes, so the current slot stays whole and the next write tries the same slot again.
 
 **The game's API** (`core::Save()`, one `SaveState`; after boot the simulation thread only, no locks): `Settings()`,
-`Progress()`, `SetSettings(...)` (clamped), `MarkReachedLowerSector/SecondArea`, `MarkEnding(bit)`, `MarkIntroSeen`,
+`Progress()`, `SetSettings(...)` (clamped), `MarkReachedLowerSector/SecondArea` (the second area sets both: D-186; `Sanitize` repairs an old save and `platform::SaveData::Load` writes it back once), `MarkEnding(bit)`, `MarkIntroSeen`,
 `SetLastSection`, `CountRunStarted`, `CountDeath`, `NoteFloor`, `Dirty()`, `Commit()`. A setter marks the state dirty
 only if the value changes. **Commit is the only thing that writes**, and it is called at moments, never per frame:
 `game::PutProgress` (the original's `PutINIValue` lines 3647 and 4041), the start of a run, a death screen, the end of
@@ -1270,8 +1289,8 @@ menu's stack, never behind the pause menu). Its brightness is `MenuFlicker::Samp
 plain C++, time-based, never below 0.70), applied as the 2D program's tint; the text is drawn afterwards and does not flicker.
 
 The music: `main.cpp` calls `Engine::LoadMenuMusic` once after the audio engine starts (menu.pak's raw entry
-`music/menu_endless_staircase.ogg.stream`; `Mixer::MusicLoad` gives SoLoud's WavStream a `SoLoud::File` over it with a 64 KiB
-read-ahead buffer, so the track is decoded straight from the card on the mixer thread, never held in RAM). Each tick `AppFlow`
+`music/menu_endless_staircase.ogg.stream`; `Mixer::MusicLoad` gives SoLoud's WavStream a `SoLoud::File` over its read-ahead
+(D-187, above), so the track is streamed, never held in RAM, and the mixer thread never reads the card). Each tick `AppFlow`
 sets `SetMusic(MusicWanted())` (Menu in the main menu, not leaving for Play; Credits during the ending-2 credits; Off otherwise); the
 audio control thread's `MaintainMusic` plays the track pass by pass on two voices (the entry opened twice), starts the next pass
 1.5 s before the end and crossfades (0.75 s in, 1.5 s out), fades in and out of silence over 1 s and applies the Music group volume. Play waits in the menu (no input, at most

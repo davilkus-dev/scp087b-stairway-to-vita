@@ -62,6 +62,7 @@ set(GAME_SOURCES
   # adds the file of each screen it builds with one line here (docs/ARCHITECTURE.md "How to add a screen").
   src/app/app_draw.cpp
   src/app/app_flow.cpp
+  src/app/return_report.cpp
   src/app/menu_flicker.cpp
   # M6 step 6.6 (D-154): the boot sequence, its checks and the game set (loaded at the first Play, language switch)
   src/app/boot_checks.cpp
@@ -133,6 +134,7 @@ set(GAME_SOURCES
   src/game/act.cpp
   src/game/death.cpp
   src/game/debug_events.cpp
+  src/game/debug_rules.cpp
   src/game/event_floors.cpp
   src/game/enemies.cpp
   src/game/generation.cpp
@@ -201,6 +203,7 @@ set(GAME_SOURCES
   src/platform/clock_profile.cpp
   src/platform/data_folder.cpp
   src/platform/file_reader.cpp
+  src/platform/io_watch.cpp
   src/platform/gpu_transfer.cpp
   src/platform/log.cpp
   src/platform/memory_info.cpp
@@ -215,6 +218,8 @@ set(GAME_SOURCES
   src/engine/audio/audio.cpp
   src/engine/audio/mixer_soloud.cpp
   src/engine/audio/sound_bank.cpp
+  # D-187: the streamed sounds' read-ahead (RAM only on the mixer thread)
+  src/engine/audio/stream_cache.cpp
   src/engine/audio/sound_scene.cpp
   src/platform/thread.cpp
 )
@@ -280,12 +285,12 @@ configure_file(cmake/owner.txt.in "${CMAKE_CURRENT_BINARY_DIR}/dg_owner.txt" @ON
 configure_file(cmake/permissions.txt.in "${CMAKE_CURRENT_BINARY_DIR}/dg_permissions.txt" @ONLY)
 
 # Everything under assets/ is packed with its relative path (app0:/assets/...), except hidden
-# files and README.md notes. The VitaSDK macro builds a flag string, so paths must not contain
-# spaces, semicolons or '='.
+# files, README.md notes, assets/sfx/ and assets/music/ (inputs of the asset packs, D-190). The VitaSDK macro
+# builds a flag string, so paths must not contain spaces, semicolons or '='.
 file(GLOB_RECURSE _asset_files CONFIGURE_DEPENDS RELATIVE "${CMAKE_CURRENT_SOURCE_DIR}" "assets/*")
 set(GAME_RESOURCES)
 foreach(path IN LISTS _asset_files)
-  if(path MATCHES "(^|/)\\." OR path MATCHES "(^|/)README\\.md$")
+  if(path MATCHES "(^|/)\\." OR path MATCHES "(^|/)README\\.md$" OR path MATCHES "^assets/(sfx|music)/")
     continue()
   endif()
   if(path MATCHES "[ ;=]")

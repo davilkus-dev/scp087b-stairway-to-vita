@@ -289,6 +289,23 @@ struct AppFlow::Impl : public Services {
         debugStack.ApplyPending(ctx);
         api.state.menuOpen = true;
         api.tools.FreezeRun(true);
+        // A16 (D-186): over the pause screen the pause menu is put away and the run's own pause is left, without a
+        // tick: the debug menu holds the run, and every tool works as from play
+        game::Run *run = host.GameRun();
+        if (state == AppState::Pause && run != nullptr && run->DebugHoldPause()) {
+            core::Save().Commit(); // the pause menu goes away without its Settings page's own leaving
+            ObservePhase("the debug menu opened over the pause menu");
+        }
+    }
+    // The pause that the debug menu put away comes back (with the pause menu), unless one of its tools ended it. Not
+    // while the test scene is up: then the pause waits for the next time the menu closes over the run.
+    bool ReturnHeldPause(debug::DebugAccess &api) {
+        game::Run *run = host.GameRun();
+        if (api.tools.TestMode() || run == nullptr || !run->DebugReturnPause()) {
+            return false;
+        }
+        ObservePhase("the debug menu closed: the pause screen is back");
+        return true;
     }
     void CloseDebugMenu(debug::DebugAccess &api) {
         if (!api.state.menuOpen) {
@@ -298,6 +315,7 @@ struct AppFlow::Impl : public Services {
         debugStack.Clear();
         debugStack.ApplyPending(ctx);
         api.state.menuOpen = false;
+        ReturnHeldPause(api); // before the run is let go: its voices stay paused
         api.tools.FreezeRun(false);
     }
     bool TickDebug(debug::TestInput &in) {
@@ -353,10 +371,15 @@ struct AppFlow::Impl : public Services {
             }
         }
         if (event == debug::ComboEvent::Disable) {
+            const bool wasOpen = dbg.menuOpen;
+            host.DebugDisable(); // first: noclip and the test scene are left while the menu, if open, still holds the
+                                 // run
             CloseDebugMenu(api);
-            host.DebugDisable();
+            const bool back = !wasOpen && ReturnHeldPause(api); // held while the test scene was up with the menu closed
             Logf("DEBUG: debug mode off (%s held)", debug::kDisableComboText);
-            return false;
+            // the tick is not the game's while the menu goes away or the pause comes back: the two buttons of this
+            // press must not reach the pause menu (Start resumes)
+            return wasOpen || back;
         }
         if (event == debug::ComboEvent::Enable && canOpen && !dbg.menuOpen) {
             if (!dbg.enabled) {
@@ -867,7 +890,10 @@ void AppFlow::OnResume() {
     // Plan 15.4: on resume the game opens the pause screen if pausing is allowed on that floor; otherwise it goes on as
     // the original would. Only in the game itself (not the intro, the death screen, the endings: the run says no).
     // M6 step 6.3: not while the debug menu is open (it holds the run; the pause layer never opens under it)
-    if (d.state == AppState::Run && !d.host.DebugApi().state.menuOpen) {
+    // D-186: and not over the test scene (the run is not on screen). A pause that the debug menu has put away comes
+    // back when the menu closes, as before the suspend.
+    if (d.state == AppState::Run && !d.host.DebugApi().state.menuOpen &&
+        d.host.RunPhase() == game::Run::Phase::Playing) {
         game::Run *run = d.host.GameRun();
         if (run != nullptr && run->OpenPauseIfAllowed()) {
             d.ObservePhase("resumed from suspend: the pause screen opens (plan 15.4)");

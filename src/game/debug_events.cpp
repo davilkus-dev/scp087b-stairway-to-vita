@@ -11,22 +11,6 @@
 namespace game {
 namespace {
 
-// game.bb:2459-2537 (the actions, the timers) and 2562-2760 (the rooms). The room is the one the original builds at the
-// floor ABOVE the event's: `Select FloorActions(i+1)` builds floor i.
-const EventPreset kPresets[kEventPresetCount] = {
-    {"ELEVATOR_START", ACT_ELEVATOR_START, 1, Room::MapElevator, 92, false},   // 2487, 2620
-    {"ELEVATOR", ACT_ELEVATOR, 1, Room::Elevator, 0, false},                   // 2464, 2594
-    {"ELEVATOR_END", ACT_ELEVATOR_END, 1, Room::MapElevatorEnd, 126, false},   // 2490, 2622
-    {"173_2", ACT_173_2, 1, Room::Map22, 0, false},                            // 2469, 2576, 2602
-    {"BIGSTAIRSROOM", ACT_BIGSTAIRSROOM, 1, Room::Map16, 0, false},            // 2506, 2600
-    {"TRANSITION", ACT_TRANSITION, 1, Room::MapTransition, 50, false},         // 2484, 2614
-    {"ILLUSIONS", ACT_ILLUSIONS, 1, Room::Map3A2, 0, true},                    // 2518, 2705
-    {"ILLUSIONS_2", ACT_ILLUSIONS_2, 1, Room::Map4A2, 0, true},                // 2526, 2707
-    {"ENDING (first area)", ACT_ENDING, 1, Room::MapEnding, 127, false},       // 2494, 2608
-    {"ENDING_2 (second area)", ACT_ENDING_2, 1, Room::MapEndingA2, 163, true}, // 2530, 2713
-    {"NOTHING", ACT_NOTHING, 2, Room::MapNothing, 0, false},                   // 2496, 2610
-};
-
 // Replaces the room of floor `index` (the mesh and its sign) with `room`, as CreateFloor would have built it.
 bool ReplaceRoom(GameContext &g, int index, Room room) {
     FloorRoom fr;
@@ -149,35 +133,35 @@ void PlaceAtTheDoor(GameContext &g, int floor) {
 
 } // namespace
 
-const EventPreset &EventPresetAt(int k) {
-    return kPresets[(k % kEventPresetCount + kEventPresetCount) % kEventPresetCount];
-}
-
-int DebugForceEvent(GameContext &g, int k) {
+int DebugForceEvent(GameContext &g, int k, DebugRefusal *why) {
     const EventPreset &p = EventPresetAt(k);
     GameState &s = g.s;
-    const bool inSecond = IsSecondArea(s.section);
-    auto refuse = [&](const char *why) {
-        g.log.Write("GAME: debug force %s refused: %s (section %s, player floor %d)", p.name, why,
+    auto refuse = [&](DebugRefusal refusal, const char *text) {
+        g.log.Write("GAME: debug force %s refused: %s (section %s, player floor %d)", p.name, text,
                     SectionName(s.section), s.PlayerFloor);
+        if (why != nullptr) {
+            *why = refusal;
+        }
         return -1;
     };
-    if (p.secondArea && !inSecond) {
-        return refuse("is a second-area event: start the second section first (debug menu, RUN page: Start section, "
-                      "then Restart the run now)");
-    }
-    if (!p.secondArea && inSecond) {
-        return refuse("is a first-area event: it is not forced in the second section (debug menu, RUN page: Start "
-                      "section, then Restart the run now)");
-    }
-    // the floor: the event's own, or the first one below the player that CreateMap could give it
-    int f = p.fixedFloor != 0 ? p.fixedFloor : NextLegalEventFloor(p.action, s.PlayerFloor + 1);
-    if (f < 0 || !EventFloorLegal(p.action, f) || f + 2 > kFloorAmount - 1) {
-        return refuse("has no floor of CreateMap's range below the player (ELEVATOR, 173_2: 52..90, BIGSTAIRSROOM: "
+    const SetPiecePlace place = PlaceSetPiece(k, s.section, s.PlayerFloor);
+    switch (place.refusal) {
+    case DebugRefusal::None:
+        break;
+    case DebugRefusal::NeedsSecondArea:
+        return refuse(place.refusal, "is a second-area event: the run is not in the second area");
+    case DebugRefusal::NeedsFirstArea:
+        return refuse(place.refusal, "is a first-area event: it is not forced in the second area");
+    case DebugRefusal::FloorNotInRun:
+        return refuse(place.refusal, "the floor is not part of this run's map");
+    default:
+        return refuse(place.refusal,
+                      "has no floor of CreateMap's range below the player (ELEVATOR, 173_2: 52..90, BIGSTAIRSROOM: "
                       "even 52..80, ILLUSIONS: 149, 151, 157, 159, 161)");
     }
+    const int f = place.floor;
     if (s.plan.floors[f].room == Room::None) {
-        return refuse("the floor is not part of this run's map");
+        return refuse(DebugRefusal::FloorNotInRun, "the floor is not part of this run's map");
     }
     // The events that ran before: a step-5.4 event of another floor that is still running would read the enemy
     // variables this force resets (`ACT_173_2 3394`): it is over.
@@ -214,15 +198,24 @@ int DebugForceEvent(GameContext &g, int k) {
     TeleportToFloor(g, f);
     g.log.Write("GAME: debug force %s on floor %d (FloorActions %d, FloorTimer %d, room %s at floor %d)%s", p.name, f,
                 p.action, p.timer, RoomName(p.room), f - 1, ok ? "" : " FAIL: a room is not in the loaded set");
+    if (!ok && why != nullptr) {
+        *why = DebugRefusal::Failed;
+    }
     return ok ? f : -1;
 }
 
-int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill) {
+int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill, DebugRefusal *why) {
     GameState &s = g.s;
+    auto nothing = [why](DebugRefusal refusal) {
+        if (why != nullptr) {
+            *why = refusal;
+        }
+        return 0;
+    };
     if (st.active) {
         g.log.Write("GAME: debug advance: the last milestone (%s) is still being reached (FloorTimer %d)",
                     Nth(st.action, st.goal).what, s.FloorTimer(st.floor));
-        return 0;
+        return nothing(DebugRefusal::MilestoneBusy);
     }
     // the event of this step that runs: the player's floor first, then the lowest floor with a running timer
     int floor = -1;
@@ -243,7 +236,7 @@ int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill) {
     }
     if (floor < 0) {
         g.log.Write("GAME: debug advance: no running event of step 5.4 on the player's floor or elsewhere");
-        return 0;
+        return nothing(DebugRefusal::NoRunningEvent);
     }
     const int action = s.FloorActions(floor);
     const int now = s.FloorTimer(floor);
@@ -254,7 +247,7 @@ int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill) {
     if (now < minTimer) {
         g.log.Write("GAME: debug advance: %s on floor %d has not set itself up yet (FloorTimer %d, wait for %d)",
                     ActName(action), floor, now, minTimer);
-        return 0;
+        return nothing(DebugRefusal::EventNotReady);
     }
     const int count = CountOf(action);
     for (int n = 0; n < count; ++n) {
@@ -275,7 +268,7 @@ int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill) {
     }
     g.log.Write("GAME: debug advance: %s on floor %d is past its last milestone (FloorTimer %d)", ActName(action),
                 floor, now);
-    return 0;
+    return nothing(DebugRefusal::EventPastLast);
 }
 
 void DebugAdvanceTick(GameContext &g, AdvanceState &st, bool &noKill) {

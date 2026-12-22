@@ -72,7 +72,7 @@ const DebugEvent &DebugEventAt(int index) {
     return kEvents[n];
 }
 
-ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
+ForcedEvent PlaceForcedEvent(int playerFloor, int index) {
     ForcedEvent out;
     const DebugEvent &ev = DebugEventAt(index);
     const EventRule rule = RuleOf(ev.act);
@@ -90,13 +90,26 @@ ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
     out.landingFloor = landing;
     const bool playerInSecond = playerFloor >= 139;
     if (ev.act != ACT_PROCEED && rule.secondArea != playerInSecond) {
+        out.wrongArea = true;
         out.why = rule.secondArea ? "is a second-area event: start that section first (debug menu, RUN page: Start "
                                     "section, then Restart the run now)"
                                   : "is a first-area event: it is not forced in the second area";
         return out;
     }
+    out.ok = true;
+    return out;
+}
+
+ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
+    ForcedEvent out = PlaceForcedEvent(playerFloor, index);
+    if (!out.ok) {
+        return out;
+    }
+    const DebugEvent &ev = DebugEventAt(index);
+    const int f = out.eventFloor, landing = out.landingFloor;
     if (f < 1 || f > kFloorAmount || landing < 0 || plan.floors[landing].room == Room::None ||
         plan.floors[f].room == Room::None) {
+        out.ok = false;
         out.why = "has no floor of the right parity below the player";
         return out;
     }
@@ -113,7 +126,6 @@ ForcedEvent ForceEventOnPlan(MapPlan &plan, int playerFloor, int index) {
         out.newRoom = ev.room;
         out.roomChanged = true;
     }
-    out.ok = true;
     return out;
 }
 

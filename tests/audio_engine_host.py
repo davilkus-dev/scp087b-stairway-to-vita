@@ -162,6 +162,9 @@ Voice Mixer::MusicPlay(int slot, float volume, bool paused) { return NewVoice(-1
 MusicStats Mixer::MusicStatistics(int) const { return MusicStats{}; }
 double Mixer::MusicLength(int) const { return 232.6; }
 double Mixer::VoiceTime(Voice v) { return static_cast<double>(fake::nowUs - fake::voices[v].startUs) / 1.0e6; }
+bool Mixer::VoiceStarved(Voice) const { return false; }
+void Mixer::NoteResume() {}
+MixerHealth Mixer::TakeHealth() { return MixerHealth{}; }
 GameStreamStats Mixer::GameStreams() const { return GameStreamStats{}; }
 bool Mixer::StreamStart(unsigned, unsigned, float, platform::Log &) { return false; }
 void Mixer::StreamStop() {}

@@ -9,7 +9,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 **May have to come out or be replaced**
 
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
-   with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port: **replace it.**
+   with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
+   MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
 2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. The port ships rendered glyphs; the
    public repository also carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
@@ -133,7 +134,7 @@ The current credits name MacLeod under CC BY **3.0**; the files were downloaded 
 
 | For | Suggestion | Licence |
 |---|---|---|
-| `radioMusic` | MacLeod "Local Forecast - Elevator" (USUAN1300012) or "Airport Lounge" (USUAN1100806) with a radio filter | CC BY 4.0 |
+| `radioMusic` | MacLeod "Local Forecast - Elevator" (USUAN1300012) or "Airport Lounge" (USUAN1100806) with a radio filter. Done with "Your Call" (USUAN1500010), D-190 | CC BY 4.0 |
 | `Elevator` | CB `SFX/General/Elevator/Moving.ogg` | CC BY-SA 3.0 |
 | unknown ambients, `horror6`, `Escape`, `eyekiller`, event sounds | unused files in CB `SFX/Ambient/`, `SFX/Horror/`, `SFX/SCP/` | CC BY-SA 3.0 |
 | `horror1-3` | the 2012 game's `horror1-3.ogg` | CC BY-SA 3.0 |
@@ -202,7 +203,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | Music/Ending | 1 | known | CB `GateB1` = **MacLeod "Satiate" (strings)**, then CB `Ending` |
 | Music/Elevator | 1 | unconfirmed | no match; its tag is from an unrelated recording |
 | Music/Escape | 1 | unconfirmed | no match; tag says Gathering Darkness, audio does not |
-| Radio/radioMusic | 1 | known | **BTS, "Boy With Luv (feat. Halsey)"**, commercial: replace |
+| Radio/radioMusic | 1 | known | **BTS, "Boy With Luv (feat. Halsey)"**, commercial: replaced in the port by MacLeod "Your Call", CC BY 4.0 (D-190) |
 | menu music (port) | 1 | safe | Glenn Leroi, owner-confirmed, CC BY-SA 3.0 |
 | Ambients/ambient1-5, 8, 9 | 7 | known | 2012 game ambient of the same number (w 0.78-0.94), here with a longer tail |
 | Ambients/ambient6, 7 | 2 | known | 2012 ambient 6 / 7 plus a quiet layer of a CB ambient |

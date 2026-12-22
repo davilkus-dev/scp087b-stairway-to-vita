@@ -22,7 +22,7 @@ constexpr std::uint64_t kOtherPoolGrowthTolerance = 1024 * 1024;
     if (log_ != nullptr) {
         log_->Write("SPILL: FATAL: a debug build stops here (Debug build type: a spill out of CDRAM is a bug to fix, plan 11). Release "
                     "builds only log it.\n");
-        log_->Flush();
+        log_->Sync(); // the log may be a deferred one (D-187): in the file before the process ends
     }
     platform::ExitApp();
 }

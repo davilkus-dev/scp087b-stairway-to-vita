@@ -71,7 +71,7 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **D. Technical notes**
 1. **DONE (D-176, PR #90, passed on the Vita 2026-12-22: about 10.3 MiB less C heap, first Play about 0.5 s faster).** Stream the game's own music: ten 2D tracks of `game.pak` (10.99 MiB, not the 20 MiB the first estimate counted: the
-   other Ogg are 3D, voice lines, radio and effects, which stay in RAM) are read from the pack while they play; 53 Ogg (9.67 MiB) stay in RAM (D-141 item 2, D-159).
+   other Ogg are 3D, voice lines, radio and effects, which stay in RAM) are read from the pack while they play; 53 Ogg (9.66 MiB) stay in RAM (D-141 item 2, D-159).
 2. **Built (batch 3, D-176 item 14), Vita test pending.** vitaGL's circular pool 32 -> 24 MiB (the owner's floor; measured peak 854 KiB per
    frame, Performance mode), the RAM pool 56 -> 48 MiB with it, the measurement removed. To test: one Vita run in both modes.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
@@ -80,9 +80,8 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
-   - **Replace `SFX/Radio/radioMusic.ogg` before the next release:** it is BTS, "Boy With Luv (feat. Halsey)" (identified by the owner, 2026-12-22),
-     a commercial song. It plays from the radio in the broken-room event (`game.bb:5175`). Suggestion: a Kevin MacLeod track (CC BY 4.0) with a
-     radio filter; needs a decision entry. Release 1.0.0 contains it.
+   - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
+     broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
 2. The `docs/PENDING_REVIEW.md` batch check.
 3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail from a `\\wsl.localhost\...` working directory (fix parked).
@@ -240,7 +239,7 @@ settings table, §19 `deadZone` field).
   loudness of steps and ambients against the PC game.
 - **If the package still differs from `mixer_soloud.cpp`** (checked by the maintainer against the pinned commit, never built): fix
   that one file; D-141 item 10 lists the calls.
-- **Streamed music: done for the ten long 2D tracks (D-176).** The other Ogg entries (3D ambients, voice lines, radio, effects; 9.67 MiB) stay compressed in RAM
+- **Streamed music: done for the ten long 2D tracks (D-176).** The other Ogg entries (3D ambients, voice lines, radio, effects; 9.66 MiB) stay compressed in RAM
   (D-141 item 2): streaming them needs per-voice lanes for sounds that play many at once, and the mixer-thread read risk grows with every stream.
 - **Russian: done in M6 step 6.6 (D-154).** The boot loads the pack of the set language; a change is carried out at the next Play
   (`SoundBank::ReloadPack`, `ResourceSet::SwitchLanguage`, in place).
@@ -278,6 +277,8 @@ the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only w
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
 
 ## Reported in the PR #102 test (owner, 2026-12-22; OPEN_ITEMS A16 to A20)
+**A16 to A21 are done: fixed in PR #120 and passed on the owner's Vita on 2026-12-22 (D-186 to D-188). Left: the menu background (A19, last lines).** The notes as they
+were reported:
 - **A16, debug menu while paused.** The debug menu draws over the pause menu, and "Noclip" cannot be turned on. Wanted: opening the debug menu leaves the
   pause (the debug menu holds the game itself); closing it brings the pause back.
 - **A17, silent refusals of the debug menu.** Known: "Jump to ending 2" does nothing from another section. `Run::DebugJumpToEnding`, `DebugForceSetPiece`,

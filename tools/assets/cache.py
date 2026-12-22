@@ -20,7 +20,7 @@ import hashlib
 import json
 from pathlib import Path
 
-from . import fonts, manifest, pack, port_images, port_streams
+from . import fonts, manifest, pack, port_images, port_sounds, port_streams
 
 KEY_VERSION = 1                       # bump if the way the key is built changes
 TOOLS_DIR = Path(__file__).resolve().parents[1]
@@ -50,6 +50,8 @@ def input_files(game_dir, overlay_dir):
         found.append((f'port/{Path(spec.source).name}', port_images.ROOT / spec.source))
     for source in sorted({spec.source for spec in port_streams.PORT_STREAMS.values()}):   # M7 (D-159): the streamed menu music
         found.append((f'port/{Path(source).name}', port_streams.ROOT / source))
+    for spec in port_sounds.PORT_SOUNDS.values():   # D-190: the port's sounds that replace an original
+        found.append((f'port/{Path(spec.source).name}', port_sounds.ROOT / spec.source))
     return sorted(found, key=lambda lp: lp[0])
 
 
