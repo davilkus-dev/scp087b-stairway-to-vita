@@ -21,9 +21,12 @@
 
 namespace audio {
 
-constexpr std::uint32_t kStreamHeadBytes = 64 * 1024; // about 3.5 s at 150 kbit/s, the richest track of the game
+// About 7 s at 150 kbit/s, the richest track of the game: a voice whose ring is still empty (a further voice of a sound)
+// outlasts 5 s without the card on the head alone.
+constexpr std::uint32_t kStreamHeadBytes = 128 * 1024;
 constexpr std::uint32_t kStreamBlockBytes = 32 * 1024;
-constexpr unsigned kStreamRingBlocks = 4; // 128 KiB per voice: at least 96 KiB ahead, over 5 s at 150 kbit/s
+// 160 KiB per voice: at least 128 KiB ahead. Less the decode reserve that is over 5 s without the card at 150 kbit/s.
+constexpr unsigned kStreamRingBlocks = 5;
 // The decoder runs only while this much is in RAM ahead of it (one buffer of 512 samples takes a few KiB at most);
 // after running dry it waits for the larger amount, so that it does not start and stop with every block.
 constexpr std::uint32_t kStreamDecodeReserve = 16 * 1024;

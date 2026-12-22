@@ -2,7 +2,8 @@
 SoLoud (tests/fake_soloud/) and a fake memory card that can stall or fail, for tests of the streamed sounds (D-187).
 
 The packs are real ones (tools/assets/pack.py); the streams in them are a made-up format instead of Vorbis: a header,
-then 16-bit words that count upwards, each standing for six samples (about the 118 kbit/s of the menu track). The fake
+then 16-bit words that count upwards, each standing for five samples in the menu track (141 kbit/s; the real one has
+125) and four in the game sound (176 kbit/s; the richest real one has 150). The fake
 decoder checks every word against its place in the file, so a wrong block is "garbage" and a short read is the "hang" the
 package's WavStream would fall into.
 
@@ -31,14 +32,14 @@ MENU = 'music/menu.ogg.stream'
 CHASE = 'sfx/events/chase.ogg.2d'
 
 
-def stream(words):
+def stream(words, per_word):
     body = b''.join(struct.pack('<H', i % 30000 + 1) for i in range(words))
-    return (b'OggS' + struct.pack('<I', words * 6)).ljust(HEADER, b'\0') + body
+    return (b'OggS' + struct.pack('<II', words * per_word, per_word)).ljust(HEADER, b'\0') + body
 
 
 def write_packs(folder):
-    menu = stream(400 * 1024)   # 800 KiB, 56 s
-    chase = stream(100 * 1024)  # 200 KiB, 14 s
+    menu = stream(400 * 1024, 5)   # 800 KiB, 46 s
+    chase = stream(128 * 1024, 4)  # 256 KiB, 12 s
     pack.write_pack(folder / 'menu.pak', 'menu', [(MENU, pack.TYPE_RAW, menu, len(menu), 0, 0)])
     pack.write_pack(folder / 'game.pak', 'game', [(CHASE, pack.TYPE_OGG_STREAM, chase, len(chase), 44100, 1)])
 
@@ -282,12 +283,13 @@ unsigned Soloud::getVoiceCount() { return static_cast<unsigned>(voices.size()); 
 double Soloud::getStreamTime(handle voice) { return voices.count(voice) ? voices[voice].time : 0.0; }
 
 result WavStream::loadFile(File *file) {
-    unsigned char head[8];
+    unsigned char head[12];
     file->seek(0);
-    if (file->read(head, 8) != 8 || std::memcmp(head, "OggS", 4) != 0) {
+    if (file->read(head, 12) != 12 || std::memcmp(head, "OggS", 4) != 0) {
         return 1;
     }
     std::memcpy(&mSampleCount, head + 4, 4);
+    std::memcpy(&mBits, head + 8, 4); // samples per word
     mDataOffset = 4096;
     mChannels = 1;
     mBaseSamplerate = 44100.0f;
@@ -325,7 +327,7 @@ int WavStreamInstance::Next() {
         if (static_cast<unsigned>(held_) != ((at - mParent->mDataOffset) / 2) % 30000 + 1) {
             ++card::garbage;
         }
-        left_ = 6;
+        left_ = mParent->mBits;
     }
     --left_;
     return held_;
@@ -534,7 +536,7 @@ static int tour() {
 
 static void every_failure_point() { // one read fails (the reopened pack works), or the reopening fails too: anywhere
     const int reads = tour();
-    CHECK(reads > 25);
+    CHECK(reads > 15);
     for (int failures = 1; failures <= 2; ++failures) {
         for (int at = 1; at <= reads; ++at) {
             World w; // the reads of its load are not counted
@@ -564,12 +566,12 @@ static void start_during_stall() { // a streamed sound, a second voice of it and
     World w;
     card::stall(true);
     const audio::Voice a = w.sfx(false);
-    const audio::Voice b = w.sfx(false);
+    const audio::Voice b = w.sfx(false); // its lane is new, its ring empty: the head alone
     const audio::Voice m = w.menu();
     CHECK(a != 0 && b != 0 && m != 0);
-    run(seconds(3));
+    run(seconds(4.5));
     card::stall(false);
-    run(seconds(8));
+    run(seconds(5)); // (the sound is 12 s long and does not loop)
     clean();
     CHECK(silent(a) == 0 && silent(b) == 0 && silent(m) == 0);
 }
@@ -626,6 +628,31 @@ static void quick_trips() { // home and back eight times in a row, the card slow
     CHECK(silent(menu) == 0 && silent(chase) == 0);
 }
 
+// The owner's event: the process was frozen, on waking the mixer runs before anything has paused the voices, the handles
+// may have gone stale and the card answers only after 2 to 5 s.
+static void wake() {
+    for (double stall : {2.0, 3.0, 4.0, 5.0}) {
+        for (double at : {3.0, 11.0, 25.0}) {
+            World w;
+            const audio::Voice menu = w.menu(), chase = w.sfx(true);
+            run(seconds(at));
+            card::nowUs += 68000000;
+            card::stall(true);
+            card::failFrom(1, 1);
+            run(seconds(0.3)); // still playing: nothing has seen the sleep yet
+            pauseAll(w.mixer, {menu, chase}, true);
+            run(seconds(0.1));
+            pauseAll(w.mixer, {menu, chase}, false);
+            run(seconds(stall - 0.3));
+            card::stall(false);
+            run(seconds(8));
+            card::failFrom(-1, 0);
+            clean();
+            CHECK(silent(menu) == 0 && silent(chase) == 0);
+        }
+    }
+}
+
 static void stop_and_replay() { // lanes are reused without the card; a run-out sound ends as before
     World w;
     for (int i = 0; i < 6; ++i) {
@@ -651,6 +678,7 @@ int main(int argc, char **argv) {
         {"start_during_stall", start_during_stall},
         {"crossfade_stall", crossfade_stall}, {"loop_stall", loop_stall},
         {"quick_trips", quick_trips},         {"stop_and_replay", stop_and_replay},
+        {"wake", wake},
     };
     CHECK(argc == 3);
     for (const char *name : {"menu.pak", "game.pak"}) {

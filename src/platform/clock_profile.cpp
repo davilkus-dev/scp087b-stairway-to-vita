@@ -82,9 +82,9 @@ ClockApply::State ClockApply::Step(std::uint64_t nowUs, Log &log) {
         actual[i] = kClocks[i].get();
     }
     const bool verified = actual == requested && results == ClockValues{};
-    log.Write("clocks event=%s attempt=%u profile=%s ARM/BUS/GPU/XBAR MHz requested=%d/%d/%d/%d "
-              "readback=%d/%d/%d/%d setters=%d/%d/%d/%d verified=%s\n",
-              event_, attempt_, ClockProfileName(profile_), requested[0], requested[1], requested[2], requested[3],
+    log.Write("clocks event=%s set_us=%" PRIu64 " time_us=%" PRIu64 " attempt=%u profile=%s ARM/BUS/GPU/XBAR MHz "
+              "requested=%d/%d/%d/%d readback=%d/%d/%d/%d setters=%d/%d/%d/%d verified=%s\n",
+              event_, setAtUs_, nowUs, attempt_, ClockProfileName(profile_), requested[0], requested[1], requested[2], requested[3],
               actual[0], actual[1], actual[2], actual[3], results[0], results[1], results[2], results[3],
               verified ? "yes" : "no");
     log.Flush();

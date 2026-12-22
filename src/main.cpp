@@ -369,7 +369,7 @@ void BootLoadFrame(void *user, float fraction) {
 [[noreturn]] void FatalBootFailure(app::BootFailure failure, const char *detail, platform::Log &log) {
     app::ShowBootFailure(failure, detail, log);
     log.Write("BOOT: the game stops: a prerequisite is missing (see the lines above)\n");
-    log.Flush();
+    log.Sync(); // in the file before the process ends
     core::Save().Commit();
     platform::ExitApp();
 }
@@ -409,6 +409,10 @@ int main() {
     bootLog.Write("BOOT: first frame submitted at %" PRIu64 " ms after the process was created (target: under 1000 ms)\n",
                   platform::ProcessMicros() / 1000);
     bootLog.Flush();
+    // D-187: from the first picture on no thread that draws or simulates waits for the card on a log line. Up to here a
+    // line is in its file when Flush returns, so a crash of the graphics start-up keeps all of them.
+    bootLog.Defer();
+    platformLog.Defer();
 
     // --- 2. the save and the clocks (M6 step 6.2): the Mode setting chooses the clock profile, so the save is read first. A damaged save is
     // told to the player after the checks below.
@@ -456,8 +460,6 @@ int main() {
     Simulation simulation{profile, true, platformLog};
     simulation.audio = audioStarted ? audioEngine.get() : nullptr;
     simulation.report.Init(platformLog, simulation.audio);
-    // D-187: from here the simulation thread writes platform.log, and it must not wait for the card
-    platformLog.Defer();
     Simulation *arg = &simulation;
     // Same thread priority and stack size as the VitaSDK power sample, on user core 1. It starts before the
     // loading below so that the app keeps answering the system (pause, resume, quit) while files are read.
@@ -563,8 +565,6 @@ int main() {
     simulation.enterButton = enter.button;
     simulation.scene = &test;
     simulation.flow = &flow;
-    // D-187: the boot is over: from here no thread that draws or plays waits for the card on a line of boot.log
-    bootLog.Defer();
     simulation.sceneReady.store(true, std::memory_order_release);
 
     bool firstFrame = true;
