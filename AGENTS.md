@@ -158,5 +158,8 @@ unzip -l build/vita/game.vpk                 # package contents
   verdict). Ask only for logs and the yes/no on the pass criteria.
 - **Clean up after every block** (a merged step or wave): `tools/ci/prune_branches.sh` (dry run), then `--delete`.
   Workers never delete branches.
+- **Archive finished workers (owner, 2026-12-22).** Archive a worker's session as soon as its job is surely done: the maintainer has reviewed the
+  work, its pull request is merged and nothing of it is left unpushed or running. Not before the merge: a failed Vita test goes back to
+  the same worker. Only sessions the maintainer started itself.
 - Worker steps run in separate sessions you start yourself (`docs/HANDOVER.md`, "Starting a worker"), never as a prompt
   pasted into the chat.
