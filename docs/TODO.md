@@ -79,7 +79,10 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 5. Research Vita hardware anisotropic filtering (running, owner 2026-12-22): the texture words alone do nothing at 2x to 16x on the owner's Vita; the research goes on below that level, see [research/ANISOTROPIC_FILTERING.md](research/ANISOTROPIC_FILTERING.md) and D-172 item 11.
 
 **E. Housekeeping**
-1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`).
+1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
+   - **Replace `SFX/Radio/radioMusic.ogg` before the next release:** it is BTS, "Boy With Luv (feat. Halsey)" (identified by the owner, 2026-12-22),
+     a commercial song. It plays from the radio in the broken-room event (`game.bb:5175`). Suggestion: a Kevin MacLeod track (CC BY 4.0) with a
+     radio filter; needs a decision entry. Release 1.0.0 contains it.
 2. The `docs/PENDING_REVIEW.md` batch check.
 3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail from a `\\wsl.localhost\...` working directory (fix parked).
