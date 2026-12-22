@@ -63,7 +63,7 @@ def extract_package(vpk, stage):
     required = ['eboot.bin', 'sce_sys/param.sfo']
     # These IDs come from declarations under tools/ and in cmake/ProbePackage.cmake.
     # Their app names are registered in build.sh.
-    if identity[0] in ('DAVG00088', 'DAVG00089', 'DAVG00090', 'DAVG00091', 'DAVG00092'):
+    if identity[0] in ('DAVG00088', 'DAVG00089', 'DAVG00090', 'DAVG00091'):
         required.append('dg_permissions.txt')
     else:
         required.extend(('sce_sys/icon0.png', 'sce_sys/pic0.png', 'sce_sys/livearea/contents/template.xml'))

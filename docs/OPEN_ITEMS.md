@@ -60,7 +60,8 @@ the first ending is close to impossible. A setting brings back the original bala
 4. ✅ ~~Stop the blur building up while paused.~~ Done: visible build-up, capped at 2 s, fast recovery (D-171).
 5. ✅ ~~Smoother floor signs (they shimmer at a distance).~~ Done: trilinear mipmaps (D-162).
 6. ✅ ~~Anisotropic filtering.~~ Not possible through GXM on retail firmware (D-172); replaced by a -0.5 texture sharpness bias
-   (D-173). Shader-based anisotropic filtering is proposed for later, maybe a quality mode (D-174).
+   (D-173). Shader-based anisotropic filtering is still proposed (D-174); a cheap version cost
+   73 % more on the test scene and looked bad.
 7. ✅ ~~Add "Davilkus Games" and "Regalis" to the second ending's credits.~~ Done (D-161).
 8. Speed-ups that keep the results identical, in the final optimisation pass.
 9. Later: subtitles, a statistics screen, multiplayer.
@@ -73,17 +74,16 @@ the first ending is close to impossible. A setting brings back the original bala
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.
-5. Research Vita hardware anisotropic filtering: see item 8.
+5. ✅ ~~Research Vita hardware anisotropic filtering.~~ Closed, see item 8.
 6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
 7. ✅ ~~**Batching and GPU instancing.**~~ Answered in [research/BATCHING.md](research/BATCHING.md): possible, but nothing in the 3D world is worth it (about 9
    draw calls on a normal floor; the pixels are the limit). The one candidate, menu text (one draw call per letter), is
    being built (owner, 2026-12-22). Instanced skinned enemies: an idea for Containment Breach.
-8. **Anisotropic filtering, second look** (research running): the first probe run (2026-12-22) shows that the setting in the texture words
-   alone does nothing ([report](research/ANISOTROPIC_FILTERING.md)). The owner wants it followed down to the lowest level until it is clear
-   that no way works. One untested difference is left (vitaGL's texture type 5; Apple's driver uses type 0 on the same chip generation): **the owner
-   runs the second probe** ([steps](../tools/aniso_probe/README.md)). Nothing is built into the game meanwhile; the -0.5 bias (D-173) stays.
+8. ✅ ~~**Anisotropic filtering, second look.**~~ Closed (2026-12-22): two probe runs on your Vita show that a normal app cannot switch it on
+   ([report](research/ANISOTROPIC_FILTERING.md)). The -0.5 bias (D-173) stays. For a separate project after this game, with a kernel plugin:
+   [the starting prompt](research/ANISO_KERNEL_PLUGIN_PROMPT.md).
 
 ## E. Housekeeping
 
