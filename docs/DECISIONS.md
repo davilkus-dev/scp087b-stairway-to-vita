@@ -91,6 +91,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-174](#d-174-anisotropic-filtering-by-shader-several-taps-along-the-major-axis-of-the-footprint-post-port-batch-2-proposal-2026-12-14-not-implemented) | **Proposed:** Anisotropic filtering by shader: several taps along the major axis of the footprint (post-port batch 2 proposal, 2026-12-14; not implemented) |
 | [D-175](#d-175-texture-corruption-a2-wait-for-vitagls-gpu-transfers-and-stop-the-mip-chain-at-4x4-post-port-bug-a2-2026-12-14) | Texture corruption (post-port bug A2): wait for vitaGL's GPU transfers, and stop the mip chain at 4x4 (accepted 2026-12-14) |
 | [D-176](#d-176-stream-the-games-own-music-from-the-pack-and-measure-vitagls-circular-pool-post-port-notes-d1-and-d2-2026-12-14) | Stream the game's own music from the pack (ten tracks, 10.99 MiB) and measure vitaGL's circular pool (the size is not changed): intent accepted 2026-12-14, built, Vita test pending |
+| [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
 
 ## Accepted
 
@@ -1589,6 +1590,13 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 ## Open — owner decides
 
 None at the moment (2026-12-03).
+
+### D-185 The project is named Extended Edition+
+**Accepted 2026-12-22 (owner).** The repository, its documents and the releases use **SCP-087-B Extended Edition+**. The plus stands for: unused
+but intended content restored, and the original's own bugs repaired (the D-127 pass, `docs/ORIGINAL_BUGS.md`). The "+" appears nowhere in the
+game: title, menus, credits, save data, manual, LiveArea and `VITA_APP_NAME` keep "Extended Edition". JackFastGame's original keeps its own
+name wherever it is meant. Release 1.0.0 keeps its name (it still has the original's bugs); the plus starts with the next release.
+(D-177 to D-184 are taken by work in progress.)
 
 ## Inconsistencies to settle
 
