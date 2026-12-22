@@ -76,7 +76,7 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
    frame, Performance mode), the RAM pool 56 -> 48 MiB with it, the measurement removed. To test: one Vita run in both modes.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
-5. ~~Research Vita hardware anisotropic filtering.~~ Done 2026-12-22: the owner's Vita ignores the setting at 2x to 16x, see [research/ANISOTROPIC_FILTERING.md](research/ANISOTROPIC_FILTERING.md) and D-172 item 11.
+5. Research Vita hardware anisotropic filtering (running, owner 2026-12-22): the texture words alone do nothing at 2x to 16x on the owner's Vita; the research goes on below that level, see [research/ANISOTROPIC_FILTERING.md](research/ANISOTROPIC_FILTERING.md) and D-172 item 11.
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`).
