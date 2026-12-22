@@ -20,7 +20,8 @@ maintainer's how-to, not rules.
 | **Worker** | One plan step per separate Claude Code session, own branch, one pull request | Sonnet 5.6; the maintainer picks effort Medium, High or Extra (xhigh) per step, never Low |
 | **Subagent** | An easy, well-defined piece (search, mechanical edit, small test, docs table) launched with the Agent tool by the maintainer or a worker inside its own session; never a new session | Haiku 5.5 (Agent tool `model: haiku`); the launcher picks `effort` low, medium, high or xhigh (Extra) |
 
-**Never effort Max. Never Ultracode or the Workflow tool.** Whoever launches a subagent briefs it fully, keeps it inside
+**Never effort Max.** **Ultracode and the Workflow tool only after asking the owner, each time** (owner, 2026-12-22): the maintainer
+says what it would do, with which models, and waits for a yes for that one run; the yes also covers the agents' models. Workers never use them. Whoever launches a subagent briefs it fully, keeps it inside
 these rules and verifies everything it returns (read the diff, run the checks) before committing; the launcher stays
 responsible.
 
@@ -75,6 +76,10 @@ python3 tools/asset_inventory.py             # after anything touching asset pat
 (cd reference/original && sha256sum -c --quiet SHA256SUMS)   # reference untouched
 unzip -l build/vita/game.vpk                 # package contents
 ```
+- **Temporary (owner, 2026-12-22): CI does not run on pull requests**, only on `main` after a merge and by hand. Nobody waits for it: a
+  worker is done when the tests that cover the change pass locally and every changed C++ file passes a syntax-only compile with the
+  VitaSDK compiler; say so in the pull request. The maintainer starts one run by hand on the combined test branch. Where this file
+  says "CI is green", this note wins until it is removed.
 - **Done** = CI is green (GitHub Actions builds and runs every check), touched docs updated.
 - **No local full build before a push (owner, 2026-12-14).** Do not run `tools/ci/check.sh` or a full `./build.sh` to
   validate a change: CI does it on every push, the maintainer checks CI before handing a test to the owner, and the owner
