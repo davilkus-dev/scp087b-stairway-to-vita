@@ -82,12 +82,24 @@ constexpr float BlurShaderPower(float power) {
 }
 
 // Vignette (game.bb:663-668): ScaleSprite(Vignette, Max(GraphicWidth / 1240.0, 1.0), Max(GraphicHeight / 960.0 * 0.8,
-// 0.8)). GraphicWidth and GraphicHeight are undeclared in the original, so 0 (OB-003): both Max() give the minimum and
-// the scale is 1.0 x 0.8 at any resolution. Ported as it is. The only difference is the widening for the 16:9 screen
-// (DEVIATION D-137): the original's reference screen is the 800 x 600 of options.ini (4:3) and the vignette is meant to
-// reach the screen's edges there, so the horizontal scale is multiplied by (960 / 544) / (800 / 600).
-constexpr float kVignetteBaseX = 1.0f;
-constexpr float kVignetteBaseY = 0.8f;
+// 0.8)).
+// DEVIATION(D-184, OB-003): the original spells GraphicWidth / GraphicHeight, undeclared variables that are 0, so its
+// scale is 1.0 x 0.8 at any resolution; we use the screen's size, GraphicsWidth() / GraphicsHeight(), as the formula
+// was meant. At 960 x 544 both Max() still give the minimum, so nothing changes on the Vita.
+//
+// DEVIATION(D-137): the widening for the 16:9 screen. The original's reference screen is the 800 x 600 of options.ini
+// (4:3) and the vignette is meant to reach the screen's edges there, so the horizontal scale is multiplied by (960 /
+// 544) / (800 / 600).
+constexpr float VignetteBaseX(int graphicsWidth) {
+    const float s = static_cast<float>(graphicsWidth) / 1240.0f;
+    return s > 1.0f ? s : 1.0f; // Max (game.bb:1874)
+}
+constexpr float VignetteBaseY(int graphicsHeight) {
+    const float s = static_cast<float>(graphicsHeight) / 960.0f * 0.8f;
+    return s > 0.8f ? s : 0.8f;
+}
+constexpr float kVignetteBaseX = VignetteBaseX(kGraphicsWidth);
+constexpr float kVignetteBaseY = VignetteBaseY(kGraphicsHeight);
 constexpr float kVignetteWiden = (960.0f / 544.0f) / (800.0f / 600.0f);
 constexpr float kVignetteScaleX = kVignetteBaseX * kVignetteWiden;
 constexpr float kVignetteScaleY = kVignetteBaseY;

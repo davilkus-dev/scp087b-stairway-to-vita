@@ -39,6 +39,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_5  # noqa: E402
 import bb_interp  # noqa: E402
 import hunt_twin  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -106,6 +107,7 @@ def load_source():
         if not lines[first - 1].startswith(expect):
             raise RuntimeError(f"{name}:{first} is not '{expect}...' (the original source changed?)")
         out.extend((name, n, lines[n - 1]) for n in range(first, last + 1))
+    files["game.bb"] = bb_fixes_5.repair("game.bb", files["game.bb"])   # OB-013 (D-184): original plus repair
     intro_lo = len(out)
     out.extend(("game.bb", n, files["game.bb"][n - 1]) for n in range(INTRO_FIRST, INTRO_LAST + 1))
     intro_hi = len(out)

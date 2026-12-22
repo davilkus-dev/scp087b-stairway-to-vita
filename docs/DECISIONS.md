@@ -93,6 +93,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-176](#d-176-stream-the-games-own-music-from-the-pack-and-measure-vitagls-circular-pool-post-port-notes-d1-and-d2-2026-12-14) | Stream the game's own music from the pack (ten tracks, 10.99 MiB) and measure vitaGL's circular pool intent accepted 2026-12-14; the pool set to 24 MiB (item 14); built, Vita test pending |
 | [D-177](#d-177-the-vignette-covers-the-view-below-camerazoom-1-ob-043-post-port-a15) | **Proposed:** the vignette covers the view below CameraZoom 1 (OB-043, post-port A15) |
 | [D-178](#d-178-the-ending-2-credits-music-a-delay-a-fade-in-quiet-under-the-radio-speech-then-a-rise-post-port-c10-changes-d-159) | **Proposed:** the ending-2 credits music: a delay, a fade-in, quiet under the radio speech, then a rise (post-port C10, changes D-159) |
+| [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | **Proposed:** original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
 
 ## Accepted
@@ -1611,6 +1612,14 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 6. **Left early** (debug menu, a quit during the credits is not possible): before the music started, the menu starts it as always; while quiet, the engine moves the level to full at no more than full scale per second (no jump). The engine takes a level from silence at once (`Engine::SetMusicLevel`).
 7. **What the original's credits sound like stays:** bell, lights, `Ending.ogg` and the radio are untouched. `Ending.ogg` still plays under the rise and the first words (its last 4 s are fading); the track at full level is about 15 dB above it.
 8. **Log lines:** `GAME: credits music: start at tick 441 ...`, `... under the speech at tick 681 ...`, `... the rise starts at tick 2644 ...`, `... normal level reached at tick 2913 ...`, `APP: credits -> main_menu music: voice N at T s before, voice N at T s after 0.5 s (the same voice: not restarted)`.
+
+### D-184 Original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5: OB-001, OB-003, OB-007, OB-013, OB-008, OB-009, OB-010)
+**Proposed (worker of group 5, 2026-12-22); the owner approved repairing every OB of the final pass and asked for this group to be fixed even without a visible effect. Host-tested (`tests/test_ob_group5.py`), NOT run on a Vita.** Applies D-127 (the final pass), D-126, D-104, D-014. The `.bb` repairs the host proofs compare against are in `tests/bb_fixes_5.py` (in memory only).
+1. **OB-003, repaired** (`draw2d::VignetteBaseX` / `Y`, `engine/draw2d/layout.h`): `Max(GraphicsWidth() / 1240.0, 1.0)` x `Max(GraphicsHeight() / 960.0 * 0.8, 0.8)` in place of the two undeclared variables (0). At 960 x 544 both give the minimum, 1.0 x 0.8, bit for bit as before; the 16:9 widening (D-137) and the zoom rule of D-177 are unchanged.
+2. **OB-013, repaired** (`game/intro_loop.h`): the second intro loop centres `introimg(i)` by its own size. The port's host reports one size for all five pictures, so every position is the same as before.
+3. **OB-007, nothing to repair:** the port has no `FrameLimit > 0 Or FrameLimit < 255` and no comment that repeats it. Every tick is paced by `core::FixedTick` at 60 Hz (D-010) in `RunSimulation` (`src/main.cpp`); `framelimit` 30 / 45 (`game.bb:986-995`) is the D-108 profile in `Run::Impl::Tick`.
+4. **OB-001, nothing to repair:** there is no window mode and no `options.ini` (D-014); `core::SaveSettings` has no fullscreen field and `opt)ons` appears nowhere in the port. No setting was added.
+5. **OB-008, OB-009, OB-010, documented only:** none of this code, nor its angle wrapping, is in the port (D-104). The repaired Blitz lines are in [PORTING_GUIDE.md](PORTING_GUIDE.md) section 11. Two corrections to what the bug list says about OB-010: the pause flag is `IsPaused` (`game.bb:692`), not `PauseBool`; and the two lines are unreachable, because `RuntimeError` at `server.bb:1737` closes the program.
 
 ## Open — owner decides
 
