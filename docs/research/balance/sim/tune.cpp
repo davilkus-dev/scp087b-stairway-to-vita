@@ -3,8 +3,13 @@
 #include <cstdlib>
 namespace tune {
 std::map<std::string, double> V;
-int hold = 0;
-int cnt = 0, cnt2 = 0;
+game::Balance Column() {
+    game::Balance b = game::BalanceFor(G("rebalanced", 0) == 0);
+#define SIM_OVERRIDE(type, name, classic, rebalanced) b.name = static_cast<type>(G(#name, b.name));
+    GAME_BALANCE_TABLE(SIM_OVERRIDE)
+#undef SIM_OVERRIDE
+    return b;
+}
 void Set(const std::string &kv) {
     auto p = kv.find('=');
     if (p != std::string::npos)

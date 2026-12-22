@@ -139,7 +139,7 @@ EndRes PlayEnding1(host::Core &g, int seed, const EndSkill &sk, unsigned as, boo
                 wp.clear();
             }
         }
-        const float GO = (float)tune::G("go", 1800 - 470 * tune::G("e1_lift", 1));
+        const float GO = (float)tune::G("go", 1800 - 470 * tune::Column().liftDownSteps);
         if (ph == 4) {
             if (sk.rule >= 2 && FT < GO && Y > -254.6f && X < -3.f) {
                 wp = {{-5.5f, 13.7f}};
