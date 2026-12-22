@@ -1,9 +1,36 @@
 # Anisotropic filtering on the PS Vita: second look
 
 Research of 2026-12-22, following D-172 (rejected 2026-12-14), D-173 and D-174; [OPEN_ITEMS.md](../OPEN_ITEMS.md) D5 and D8. The game is
-unchanged. Nothing here was run on a Vita: that is what the [Anisotropy Probe](../../tools/aniso_probe/README.md) is for.
+unchanged. The report was written before anything ran on a Vita; the result of the [Anisotropy Probe](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe) comes first.
 
-## In plain words
+## Result on the Vita (2026-12-22): it does not work
+
+The owner ran the probe on his console. **The Vita's texture unit ignores the anisotropic setting. The question is closed; D-172 stays
+rejected, D-173 (the -0.5 bias) stays as it is.** Everything below this section was written before the run; where it says "probably yes",
+this result replaces it.
+
+| Variant | Finer level for stretched footprints | Taps | Time of 12 layers, ms (1:1 / 2:1 / 4:1 / 8:1) | Verdict |
+|---|---|---|---|---|
+| Trilinear, the reference | 0.00 | 1 | 75.06 / 75.02 / 75.03 / 75.02 | |
+| Bias -0.5 (the game today) | 0.51, square ones 0.49 | 1 | 75.04 / 75.00 / 75.01 / 75.00 | ONLY A LOD BIAS |
+| Min filter 3 alone | 0.00 | 1 | 75.05 / 75.02 / 75.01 / 75.04 | POINT SAMPLING |
+| **Hardware 2x** | 0.00 | 1 | 75.06 / 75.26 / 75.02 / 75.02 | SAME AS TRILINEAR |
+| **Hardware 4x** | 0.00 | 1 | 75.03 / 74.99 / 75.03 / 75.02 | SAME AS TRILINEAR |
+| **Hardware 8x** | 0.00 | 1 | 75.27 / 75.02 / 75.04 / 75.02 | SAME AS TRILINEAR |
+| **Hardware 16x** | 0.00 | 1 | 75.24 / 75.01 / 75.06 / 75.02 | SAME AS TRILINEAR |
+
+- **Why this can be trusted:** the same run saw the bias (0.51 levels for -0.5, 1.02 for -1) and min filter 3 as point sampling, so the changed
+  words did reach the chip and the measurement sees a difference when there is one. The full settings gave the reference's levels, filter
+  shapes and times. A plain lookup (`ui_2d`) at 2x and 4x: the same.
+- `sceGxmTextureValidate` refused every anisotropic word (`0x805b0003`), as before; they were drawn all the same.
+- Clocks of the run: CPU 333, bus 222, GPU 111 MHz (the system's; the probe sets none).
+- **Not measured:** the four shader variants (15 to 18). The app ended in the step `compile-gradient`, while the console's shader compiler
+  built the first of them; the cause was not looked into. So the corridor view never appeared and nothing was judged by eye. The cost of
+  D-174 (several taps in the shader) stays an estimate.
+- The probe is not kept in the tree: its question is answered. Its source is in the history,
+  [commit `888ab79`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe).
+
+## In plain words (before the run)
 
 **Is it possible? Probably yes, and we have never really tried it.** The Vita's graphics chip needs three settings at the same time:
 "anisotropic" for shrinking, "anisotropic" for enlarging, and a strength (2x, 4x, 8x, 16x). Our tests in December drew pictures with only
@@ -59,7 +86,7 @@ Grades: *proven on hardware by someone* / *shown in documents or driver code* / 
 | 2 | The SGX543 generation can do it | **Shown in documents** (Apple), at most 2x there |
 | 3 | The Vita's texture words have the same layout | **Proven on hardware by someone** (SGX543, except the ratio field) |
 | 4 | GXM blocks it in software only, by a check that drawing does not use | **Shown in code**, one part seen on the owner's Vita |
-| 5 | The full setting gives anisotropic filtering **on the Vita** | **Open: the probe decides** |
+| 5 | The full setting gives anisotropic filtering **on the Vita** | **Disproven** (owner's Vita, 2026-12-22, 2x to 16x) |
 | 6 | One of the fields alone is enough | **Disproven** for the min filter (owner's Vita, D-172); ratio alone does nothing on SGX535 and changed nothing visible on SGX543 |
 | 7 | A sampling instruction or shader option switches it on | **No sign of it**; not needed if 5 holds |
 | 8 | It needs the kernel or registers | **No sign of it**; nothing built |
@@ -98,14 +125,14 @@ level mode (none, bias, replace, gradient), result format and gather. Nothing is
 in the texture word. The probe checks the setting on three kinds of lookup: the game's `world_ffp`, a plain lookup, and one with
 explicit gradients.
 
-**9. Plan B, the shader.** Two or four lookups along the long axis with explicit gradients (`tools/aniso_probe/tap_shaders.h`). Counted from
+**9. Plan B, the shader.** Two or four lookups along the long axis with explicit gradients (`tools/aniso_probe/tap_shaders.h` in commit `888ab79`). Counted from
 the source: 2 taps are 2 gradient lookups and roughly a dozen arithmetic steps instead of 1 lookup; 4 taps are 4 lookups and a few steps more. On a game that
 is limited by the GPU (21 % headroom in Performance, D-108) that is likely too much for every surface: **an estimate**; the probe times both
 beside the hardware ratios. These shaders have **never been compiled**: the compiler exists only on the console.
 
 ## What was run
 
-- **Host test** (`tests/test_aniso_probe.py`): the probe's measuring code against simulated texture units. It tells trilinear, point sampling, a
+- **Host test** (`tests/test_aniso_probe.py` in commit `888ab79`): the probe's measuring code against simulated texture units. It tells trilinear, point sampling, a
   bias, "finer level with one tap" and 2x to 16x anisotropy apart.
 - **The probe in Vita3K** (built from source, commit `187b09e`, software Vulkan): all steps ran from start to exit. The read-back levels
   were right to 0.02 at whole steps and 0.04 off at 1.3:1 (0.34 for 0.38). The unmodified emulator gave `SAME AS TRILINEAR` for every ratio, `POINT SAMPLING` for D-172's mode 3 and `ONLY A LOD BIAS` for D-173's
@@ -118,7 +145,7 @@ beside the hardware ratios. These shaders have **never been compiled**: the comp
 - **Not run anywhere:** the four compiled shader variants (15 to 18).
 - **Vita3K proves nothing about the console.** Its source says of these filter values "I don't know what to do with the MIPMAP version of
   SceGxmTextureFilter", and it ignores the ratio bits.
-- **On a Vita: nothing yet.** Not tested anywhere: uncompressed or linear textures (all textures of the game that matter are DXT), cube maps.
+- **On a Vita:** see the result at the top. Not tested anywhere: uncompressed or linear textures (all textures of the game that matter are DXT), cube maps.
 
 Sources left out on purpose: repositories that appear to carry leaked PowerVR driver code, a Vita port of such code, and a leaked game engine
 turned up in code search results, with a few lines of each in the result list. They were not opened, and nothing here relies on them. No
@@ -126,9 +153,9 @@ emulator, firmware or disassembly file is in this repository.
 
 The raw numbers are in [appendix B](#appendix-b-raw-results), the dead ends in [appendix C](#appendix-c-dead-ends).
 
-## What remains
+## What remained before the run
 
-1. **The owner runs the probe** ([steps](../../tools/aniso_probe/README.md)) and sends `E:\data\DAVG00087\aniso_probe.log`.
+1. **The owner runs the probe** ([steps](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe)) and sends `E:\data\DAVG00087\aniso_probe.log`.
 2. Read variants 8 to 11 (hardware 2x to 16x):
    - `REAL ANISOTROPIC`: propose a decision that replaces D-172: the ratio that still gains, for the 19 textures of D-173, with the bias
      tested again (it was chosen as a substitute and may now be too much). Small platform code, no new shader bake.
@@ -278,7 +305,7 @@ count.
 
 ## Appendix D: how to repeat it
 
-- Probe: `./build.sh --target aniso_probe`; host test: `python3 -m unittest tests.test_aniso_probe`.
+- Probe (in commit `888ab79`): `./build.sh --target aniso_probe`; host test: `python3 -m unittest tests.test_aniso_probe`.
 - Vita3K `187b09edef29b162c7d169c7aa3f30a197e218a0`, built with clang 18, the GCC 14 library and Qt 6.11.0. Two small build fixes were needed
   for that library version. Run with `--frontend sdl -B Vulkan -r DAVG00092`, `disable-surface-sync: false` in its configuration (otherwise the
   read-back is empty and the probe stops with a message), Mesa's llvmpipe as the Vulkan device.

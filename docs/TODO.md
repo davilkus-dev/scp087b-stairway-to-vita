@@ -76,7 +76,7 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
    frame, Performance mode), the RAM pool 56 -> 48 MiB with it, the measurement removed. To test: one Vita run in both modes.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
-5. Research Vita hardware anisotropic filtering (owner, outside this project's scope): is there any way to enable the SGX543's 2x anisotropy on retail firmware (e.g. the removed `sceGxmTextureSetAnisoMode` of early firmware, GPU register / control word bits not validated by GXM, how retail games or Sony's own SDK did it); not a task of this port, see D-172 for everything already tried.
+5. ~~Research Vita hardware anisotropic filtering.~~ Done 2026-12-22: the owner's Vita ignores the setting at 2x to 16x, see [research/ANISOTROPIC_FILTERING.md](research/ANISOTROPIC_FILTERING.md) and D-172 item 11.
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`).
@@ -285,8 +285,12 @@ Recommendation when the time comes: try 1, then 2; they keep everything D-141 me
   virtual light, 0.3 above the camera; a flat texel is exactly unchanged. Seen head-on that light is almost straight in front of the wall, so
   the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
   needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
+  **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
+- **A21, return from the home screen** (owner, 2026-12-22, seen once, in the main menu after several trips): the sound broke up "like broken speakers" and
+  the game froze for about 3 s, then went on. The log of that run ends before the event. Suspect: the streamed music is read from the card on the
+  mixer thread (`PackStreamFile::Fill`), so a card that answers late starves the audio. Not proven.
 - **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
 
 ## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)

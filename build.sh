@@ -4,7 +4,7 @@
 #   ./build.sh               RelWithDebInfo (preset "vita", default)
 #   ./build.sh --release     Release        (preset "vita-release")
 #   ./build.sh --debug       Debug, -O0     (preset "vita-debug")
-#   ./build.sh --target APP  game (default), shader_baker, graphics_probe, platform_probe, blitz_probe, or aniso_probe
+#   ./build.sh --target APP  game (default), shader_baker, graphics_probe, platform_probe, or blitz_probe
 #   ./build.sh --clean ...   delete build/<preset> first (this also rebuilds the converted assets)
 #   ./build.sh --verbose ... show full compiler command lines
 #
@@ -63,8 +63,7 @@ case "$target" in
     shader_baker|graphics_probe) package_dir="$dir/tools/graphics_probe" ;;
     platform_probe) package_dir="$dir/tools/platform_probe" ;;
     blitz_probe) package_dir="$dir/tools/blitz_probe" ;;
-    aniso_probe) package_dir="$dir/tools/aniso_probe" ;;
-    *) die "Unknown target '$target'. Choose game, shader_baker, graphics_probe, platform_probe, blitz_probe or aniso_probe." ;;
+    *) die "Unknown target '$target'. Choose game, shader_baker, graphics_probe, platform_probe or blitz_probe." ;;
 esac
 vpk="${vpk_override:-$package_dir/$target.vpk}"
 if ((!build)); then
@@ -103,7 +102,7 @@ if ((clean)); then
     rm -rf -- "$dir"
 fi
 # All targets share the same pinned library and cache. Only the selected VPK is built.
-cmake --preset "$preset" -DVITA_GRAPHICS_PROBE=ON -DVITA_PLATFORM_PROBE=ON -DVITA_BLITZ_PROBE=ON -DVITA_ANISO_PROBE=ON
+cmake --preset "$preset" -DVITA_GRAPHICS_PROBE=ON -DVITA_PLATFORM_PROBE=ON -DVITA_BLITZ_PROBE=ON
 cmake --build --preset "$preset" --target "$target.vpk-vpk" --parallel "$(nproc)" "${verbose[@]}"
 
 unzip -tq "$vpk" >/dev/null || die "$vpk failed the zip integrity check."

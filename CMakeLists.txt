@@ -483,8 +483,3 @@ option(VITA_BLITZ_PROBE "Build the developer-only Blitz primitive self-test VPK"
 if(VITA_BLITZ_PROBE)
   add_subdirectory(tools/blitz_probe)
 endif()
-
-option(VITA_ANISO_PROBE "Build the developer-only anisotropic filtering probe VPK" OFF)
-if(VITA_ANISO_PROBE)
-  add_subdirectory(tools/aniso_probe)
-endif()

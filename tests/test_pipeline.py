@@ -68,7 +68,6 @@ class TestDeployEntryPoint(unittest.TestCase):
             ('graphics_probe', 'DAVG00089', 'tools/graphics_probe'),
             ('platform_probe', 'DAVG00090', 'tools/platform_probe'),
             ('blitz_probe', 'DAVG00091', 'tools/blitz_probe'),
-            ('aniso_probe', 'DAVG00092', 'tools/aniso_probe'),
         )
         for target, title, subdir in packages:
             with self.subTest(target=target):

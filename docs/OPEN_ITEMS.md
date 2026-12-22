@@ -41,6 +41,8 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 18. **Bright flash at the start:** sometimes the picture is bright for a frame or two before the dark start.
 19. **The walls' relief (normal maps) is barely visible.** It must become clearer without darkening a wall you stand close to.
 20. **Section 2 can be unlocked while section 1 is not.** Section 2 must always unlock section 1.
+21. **Broken sound and a freeze of about 3 seconds** once when coming back from the home screen to the main menu. Being worked on; the cause is not
+    proven yet.
 
 ## B. Bugs of the original game
 
@@ -71,14 +73,15 @@ the first ending is close to impossible. A setting brings back the original bala
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.
-5. Research Vita hardware anisotropic filtering (outside this project): any way to enable the SGX543's 2x anisotropy on retail
-   firmware. Everything already tried is in D-172.
+5. ✅ ~~Research Vita hardware anisotropic filtering.~~ Done, see item 8: the console ignores it.
 6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
-7. **Batching and GPU instancing** (research running, 2026-12-22): what could be batched or instanced here, skinned enemies included.
-8. **Anisotropic filtering, second look** (follows D5): research done 2026-12-22, [report](research/ANISOTROPIC_FILTERING.md). December's pictures never
-   had the full setting; whether it works on the Vita is decided by one run of the [Anisotropy Probe](../tools/aniso_probe/README.md).
+7. ✅ ~~**Batching and GPU instancing.**~~ Answered in [research/BATCHING.md](research/BATCHING.md): possible, but nothing in the 3D world is worth it (about 9
+   draw calls on a normal floor; the pixels are the limit). The one candidate, menu text (one draw call per letter), is
+   being built (owner, 2026-12-22). Instanced skinned enemies: an idea for Containment Breach.
+8. ✅ ~~**Anisotropic filtering, second look.**~~ It does not work (2026-12-22). The owner's Vita ignores the hardware setting at
+   every strength ([report](research/ANISOTROPIC_FILTERING.md)). The -0.5 bias (D-173) stays.
 
 ## E. Housekeeping
 
