@@ -131,7 +131,7 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   emblem** (CC BY-SA 3.0, as above) on a darkened render of the game's brick hallway; a second use of the emblem, under the same
   licence and credit. The icon's hallway and the three LiveArea screenshots (`sce_sys/livearea/contents/screenshot_0..4.png`, full
   renders in `tools/art_sources/screenshots/`) are renders of this game's own original assets (textures and models of
-  SCP-087-B Extended Edition, CC BY-SA 3.0 as above) made with the project owner's own WebGL port of the game; no third-party art.
+  SCP-087-B Extended Edition; for its licence see the chain above) made with the project owner's own WebGL port of the game; no third-party art.
 
 ## Trademarks
 

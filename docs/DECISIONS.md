@@ -1773,8 +1773,8 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
    "Your Call"); the credits said 3.0 for two of them. Reason: the licensor's own site now offers the music under 4.0 and gives a 4.0
    credit template ([FAQ](https://incompetech.com/music/royalty-free/faq.html)), so that is the licence a user of these tracks is offered
    today, and one version for one author is clearer. The earlier games probably took their copies when the site said 3.0 (guess: no date
-   of the change was found). **How checked:** the report read the FAQ on 2026-12-22; in this step the site answered 503, and only search
-   excerpts of the FAQ were seen. One mirror page still links the 3.0 text.
+   of the change was found). **How checked:** the FAQ and the licence page of the site were read on 2026-12-22 (the report; again by the
+   maintainer in the review): both say "By Attribution 4.0".
 2. **One line for the five tracks**, "all edited", with the port's own edit of "Your Call" (radio filter and static) named. It replaces
    the two music paragraphs of D-190; the other four edits are the earlier games' (listed in `THIRD_PARTY_NOTICES.md`).
 3. **SCP: Containment Breach** is credited as "Joonas Rikkonen (Regalis) and contributors" with the repository link. Its `Credits.txt`
@@ -1782,7 +1782,7 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 4. **"SCP-087" by Zaeyde**, CC BY-SA 3.0, as the wiki page's "cite this page" box says. **SCP-087-B (2012):** CC BY-SA 3.0, from its page.
 5. **The Russian team** by the names and roles of `INFO_RU.txt`, in Cyrillic in both languages (no transliteration is invented).
 6. **The Extended Edition's credit is unchanged** and no licence is added for it: no statement by its author was found.
-7. **Layout.** Screen: the new lines are under "The original game". E-manual: 14 pages instead of 9 per language; "Credits: more" and
+7. **Layout.** Screen: the new lines are under "The original game". E-manual: 14 pages instead of 12 per language; "Credits: more" and
    "Music licences" are new pages, so that no page needs a smaller font (the page number is on every page, so all pictures changed).
 
 ## Inconsistencies to settle
