@@ -66,6 +66,9 @@ No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not por
 
 ## C. Improvements over the original (your ideas)
 
+**The last big step: rebalance the game** (owner, 2026-12-22), after the bug fixes and the full audit. Some encounters cannot be survived and
+the first ending is close to impossible. A setting brings back the original balance. Details in TODO.md, "Rebalance the game".
+
 1. Saving between floors: a save icon, deleted when you die.
 2. ✅ ~~A gamma calibration screen on first launch.~~ Done (D-170).
 3. ✅ ~~A distance limit for line-of-sight checks (fixes A5).~~ Done: 40 units (D-163).
