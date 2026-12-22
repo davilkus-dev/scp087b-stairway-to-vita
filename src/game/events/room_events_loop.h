@@ -285,7 +285,7 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
             h.MoveEntity(s.btn, 0.0f, -0.003f, 0.0f); // 3640
             // 3641 ChannelVolume MusicChannel,(460-FloorTimer(i))/60. DEVIATION(D-181, OB-040): both operands are Ints
             // in the original, so the integer division gives 0 on every pass and the music is cut; we divide by 60.0,
-            // so it fades from 59/60 to 0 over the 60 ticks.
+            // so it fades from 58/60 to 0 over the 60 ticks.
             h.ChannelVolume(s.MusicChannel, static_cast<float>(460 - FT) / 60.0f);
         }
 
