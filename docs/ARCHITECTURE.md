@@ -471,7 +471,7 @@ Deviation from the literal step order: the 2D layer follows `post_final` (D-137 
 |---|---|
 | `engine/draw2d/layout.h` | Plain C++: 960 x 544, `TextOrigin`, `ImageOrigin`, `MidHandle`, `PackColor`, `InverseGamma`, `BlurShaderPower`, vignette constants. Tested. |
 | `engine/render/draw2d.*` | The Blitz 2D API over the painter: `Color`, `ClsColor`, `Cls`, `SetFont`, `Text`, `StringWidth/Height`, `FontHeight`, `DrawImage`, `Rect`, `Fade`. |
-| `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
+| `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. Text is drawn in runs: one call per string, or per run of equal font and colour inside a `TextBatch` (D-189). |
 | `engine/render/loading_screen.*` | The shared logo `gfx/scp.jpg.img` (`game.pak`, M4 step 4.2, D-140) centred, its label `loading.creating` as HUD-font text at y = 412, and a thin bar, before the packs are loaded. |
 | `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
 | `engine/scene/vignette.h` | `CreateVignette` (OB-003 repaired, D-184; Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |

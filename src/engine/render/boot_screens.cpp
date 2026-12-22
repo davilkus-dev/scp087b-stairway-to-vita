@@ -108,6 +108,7 @@ void PresentCard(const char *line1, const char *line2, const char *line3, float 
         draw2d::SetFont(&g_font);
         draw2d::Color(kTextGrey, kTextGrey, kTextGrey);
         const char *lines[3] = {line1, line2, line3};
+        const painter::TextBatch batch; // D-189; ends with this block, before the fade and the swap
         for (int i = 0; i < 3; ++i) {
             if (lines[i] != nullptr) {
                 draw2d::Text(draw2d::GraphicsWidth() / 2, kLineTop + i * kLineStep, lines[i], true, false);

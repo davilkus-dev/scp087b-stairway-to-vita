@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-189 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -99,6 +99,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | original bugs, graphics and loading (OB-004, OB-002) |
 | [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
+| [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter (Proposed; built, Vita test pending) |
 
 ## Accepted
 
@@ -1659,6 +1660,16 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 6. **OB-022: radius 0.5 instead of 0.25, height unchanged** (ACT_TRICK3, the same trick, is written with 0.5). The trigger is 0.45 in the plane around the middle of a 1-wide side passage (the player's centre can be 0.3 either side of it): walking through cannot miss it. **Consequence:** that passage is a dead end with a 2-unit drop; the 173 appears between the player and the way out, so a player who goes in there now dies (the 173 or the fall). The way to the next floor does not go through it. In the original the trick practically never happened.
 7. **OB-042: ACT_ELEVATOR_START ends at `FloorTimer` 0**, so climbing back to floor 92 does not start it again. The camera shake's three draws of the last tick are kept.
 8. **RNG:** the map and the sequence of a seed are unchanged. In play the draws made can differ where an event or a glimpse now triggers at another moment.
+
+### D-189 2D text is drawn in runs, not one draw call per letter (2026-12-22)
+**Asked for by the owner on 2026-12-22; how it is done is the worker's proposal.** Built, syntax-checked with the pinned VitaSDK, proved on the host; NOT run on a Vita. Background: [research/BATCHING.md](research/BATCHING.md). Applies D-015, D-101 (no new shader), D-176 (circular pool).
+1. **A run is consecutive strings with the same atlas, tint and edge rule.** `painter::DrawText` puts two triangles per glyph into one fixed array; `ui_text` takes the tint and the edge rule as uniforms, so another colour or font ends the run. `painter::TextBatch` (in `ui::Renderer::Draw`, the run HUD, the debug overlay, the boot cards) lets a run go over several strings; outside one, each string is a call of its own.
+2. **Order is never changed.** Every other painter call (picture, rectangle, `Cls`, `Begin2d`) draws the waiting text first, and the outermost `TextBatch` draws what is left. Triangles of one call are blended in the order given, so overlapping strings in a run (shadows of the same colour) look as before.
+3. **Buffer:** 1,024 glyphs (96 KiB of static memory). A full array is drawn and the run goes on; no letter is dropped. vitaGL copies client vertex data into its circular pool at the draw call (read in the pinned source), so the array is reused at once; the D-175 wait is not needed.
+4. **Bytes per frame (computed):** 96 B per glyph in the circular pool (six 16-byte vertices; the old strip was 64 B). The fullest Credits view (about 700 glyphs) is about 66 KiB of the 8 MiB a frame may use; the old path took 44 KiB.
+5. **Same picture (host-proved):** `tests/test_text_batch.py` compiles the real painter, menu toolkit, screens, HUD and debug overlay against a GL stub and compares every triangle (position, UV, atlas, tint, edge, blend, order) with one call per letter, for both languages.
+6. **Counter:** `painter::DrawCalls()`; the debug overlay's stats line shows `2d N`, the `RENDER_TEST: stats` line `draws_2d=N`.
+7. **Not batched:** pictures, rectangles, anything in 3D (the floor signs already draw a sign in one call).
 
 ## Open — owner decides
 
