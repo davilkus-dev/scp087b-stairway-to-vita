@@ -11,9 +11,6 @@ prompt.resume = Нажмите {start}, чтобы продолжить
 prompt.restart = Нажмите {start}, чтобы начать заново
 # M4 step 4.2 (D-140): the Russian overlay's scp.jpg reads "Генерация лестницы ..." (read from the picture).
 loading.creating = Генерация лестницы ...
-# M5 step 5.1 (D-142)
-prompt.sensitivity = Нажмите Влево/Вправо, чтобы изменить чувствительность
-pause.sensitivity = Чувствительность:
 # M6 step 6.1 (D-150): the same keys as in en.txt, in Russian.
 ui.prompt.select = {enter} Выбрать
 ui.prompt.back = {back} Назад
@@ -32,17 +29,8 @@ ui.menu.multiplayer.hint = Недоступно в этой версии.
 ui.menu.settings = Настройки
 ui.menu.credits = Авторы
 ui.menu.manual = Руководство
-ui.stub.empty = Этот экран ещё не готов.
-ui.test.subtitle = Заглушка: настоящие настройки появятся позже. Здесь можно проверить все элементы.
-ui.test.toggle = Пример переключателя
-ui.test.slider = Пример ползунка
-ui.test.choice = Пример выбора
-ui.test.language = Язык
 ui.language.en = English
 ui.language.ru = Русский
-ui.test.dialog = Проверить диалог подтверждения
-ui.test.dialog.title = Подтверждение
-ui.test.dialog.text = Продолжить?
 # M6 step 6.5 (D-152): the same keys as in en.txt, in Russian.
 ui.settings.brightness = Яркость
 ui.settings.brightness.hint = В игре видно при смене света или в новой игре.

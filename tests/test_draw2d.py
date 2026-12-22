@@ -190,7 +190,7 @@ class TestStringTable(unittest.TestCase):
     # save.damaged): this list is a floor, not the whole table. tests/test_strings_check.py checks the
     # rest (the same keys in both languages, placeholders, the baked characters of each font).
     HUD_KEYS = {'prompt.continue', 'prompt.quit', 'prompt.resume', 'prompt.restart', 'loading.creating',
-                'prompt.sensitivity', 'pause.sensitivity', 'save.damaged'}
+                'save.damaged'}
 
     def test_shipped_files(self):
         tables = {}
@@ -198,7 +198,7 @@ class TestStringTable(unittest.TestCase):
             tables[lang] = d2.parse_table((STRINGS / f'{lang}.txt').read_bytes())
         self.assertEqual(set(tables['en']), set(tables['ru']))                        # the same keys in both languages
         self.assertLessEqual(self.HUD_KEYS, set(tables['en']))
-        no_symbol = ('loading.creating', 'prompt.sensitivity', 'pause.sensitivity', 'save.damaged')  # labels without a button symbol
+        no_symbol = ('loading.creating', 'save.damaged')  # labels without a button symbol
         for lang, table in tables.items():
             for key, text in table.items():
                 if key not in self.HUD_KEYS:

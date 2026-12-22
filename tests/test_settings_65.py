@@ -336,8 +336,6 @@ class PauseWiring(unittest.TestCase):
     def test_the_run_reads_the_menus_requests_where_the_original_reads_its_keys(self):
         run = read('src/game/run.cpp')
         step = re.search(r'void Run::Impl::PauseStep\(.*?\n\}\n', run, re.S).group(0)
-        self.assertNotIn('sensitivityDown', step)                 # the D-pad change is the Settings row now
-        self.assertNotIn('sensitivityUp', step)
         self.assertNotIn('quitHeld', step)                        # the enter button is the menu's confirm
         self.assertIn('if (KeyHitStart())', step)                 # Resume = the Esc of game.bb:952
         self.assertIn('if (pauseQuitFromMenu)', step)             # Quit = the Space of game.bb:957
@@ -358,7 +356,7 @@ class PauseWiring(unittest.TestCase):
         overlay = read('src/game/run_overlay.cpp')
         self.assertIn('"PAUSED"', overlay)
         pause = re.search(r'if \(h\.paused\) \{(.*?)\} else if \(h\.deathScreen\)', overlay, re.S).group(1)
-        for gone in ('prompt.resume', 'prompt.quit', 'prompt.sensitivity', 'pause.sensitivity'):
+        for gone in ('prompt.resume', 'prompt.quit'):
             self.assertNotIn(gone, pause)
         self.assertIn('h.pauseTitle', pause)
 

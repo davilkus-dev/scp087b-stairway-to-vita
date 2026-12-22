@@ -8,17 +8,14 @@ save.damaged = Your saved settings and progress could not be read. The game star
 prompt.continue = Press {enter} to continue
 prompt.quit = Press {enter} to quit
 # M3 step 3.6 (D-138): the pause screen's "Press ESC to continue" (game.bb:901-903) and the death screen's
-# "Press ESC to restart" (game.bb:5497-5499). Esc is the pause key, which is Start on the Vita (D-105).
+# "Press ESC to restart" (game.bb:5497-5499). Esc is the pause key, which is Start on the Vita (D-105). The pause menu replaces
+# the pause screen's line (D-152), so only the debug menu's 2D page still draws prompt.resume.
 prompt.resume = Press {start} to continue
 prompt.restart = Press {start} to restart
 # M4 step 4.2 (D-140, DEVIATION(D-123)): the label of the loading screen. The original's scp.jpg has "Creating stairwell . . ." baked
 # into the picture (game.bb:379-387); the converter covers that line and the game draws this text with the HUD font.
 loading.creating = Creating stairwell . . .
-# M5 step 5.1 (D-142): the pause screen's "Press +/- to change mouse sensitivity" (game.bb:910-912) and "Sensitivity: x" (914-918):
-# the Vita has no +/- keys, the D-pad left / right change the look sensitivity while the game is paused.
-prompt.sensitivity = Press Left/Right to change look sensitivity
-pause.sensitivity = Sensitivity:
-# M6 step 6.1 (D-150): the menu toolkit and the placeholder menu. Keys that start with "ui." are drawn with the MENU font
+# M6 step 6.1 (D-150): the menu toolkit. Keys that start with "ui." are drawn with the MENU font
 # (gfx/menu.ttf: ASCII, Cyrillic and every button symbol: {enter} {back} {cross} {circle} {start} {triangle} {square}
 # {select} {l} {r} {dpad} {stick}); {enter} is the system's enter button (Cross or Circle) and {back} the other one. The
 # keys above are drawn with the HUD font, which has only Cross, Circle and Start.
@@ -34,7 +31,7 @@ ui.no = No
 ui.on = On
 ui.off = Off
 ui.back = Back
-# The placeholder main menu (the real one is step 6.4).
+# The main menu (step 6.4).
 ui.menu.title = SCP-087-B Extended Edition
 ui.menu.play = Play
 ui.menu.multiplayer = Multiplayer
@@ -42,22 +39,12 @@ ui.menu.multiplayer.hint = Not available in this version.
 ui.menu.settings = Settings
 ui.menu.credits = Credits
 ui.menu.manual = Manual
-ui.stub.empty = This screen is not built yet.
-# The placeholder Settings page, which tries every widget of the toolkit (the real settings are step 6.5).
-ui.test.subtitle = Placeholder: the real settings come later. This page tries every widget.
-ui.test.toggle = Example toggle
-ui.test.slider = Example slider
-ui.test.choice = Example choice
-ui.test.language = Language
+# The names of the languages.
 ui.language.en = English
 ui.language.ru = Русский
-ui.test.dialog = Try the confirmation dialog
-ui.test.dialog.title = Confirm
-ui.test.dialog.text = Do you want to continue?
 # M6 step 6.5 (D-152): the real Settings page, the pause menu, the Controls page and the intro skip. Keys that start with "ui." are drawn
 # with the MENU font (one line each: a row's label must fit about 20 characters next to a slider, a hint about 58); "intro.skip.*" is
-# drawn by the run with the HUD font (the prompt of plan 15.5). prompt.resume, prompt.sensitivity and pause.sensitivity above are no
-# longer drawn (the pause menu and the Settings row replace the original's three lines); they stay until a cleanup removes them.
+# drawn by the run with the HUD font (the prompt of plan 15.5).
 ui.settings.brightness = Brightness
 ui.settings.brightness.hint = In a run it shows at the next light change or next run.
 ui.settings.gamma = Display gamma
