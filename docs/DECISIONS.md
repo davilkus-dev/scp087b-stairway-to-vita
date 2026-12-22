@@ -6,11 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-189 (Proposed); none Open)
-
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-186 (Proposed); none Open)
-
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-187 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174, D-186, D-187 and D-189 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
