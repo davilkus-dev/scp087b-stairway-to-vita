@@ -285,6 +285,7 @@ Recommendation when the time comes: try 1, then 2; they keep everything D-141 me
   virtual light, 0.3 above the camera; a flat texel is exactly unchanged. Seen head-on that light is almost straight in front of the wall, so
   the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
   needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
+  **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
 - **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
