@@ -99,6 +99,11 @@ void LoadGameSounds(GameAudio &audio, Sounds &out, platform::Log &log) {
     out.ChaseSFX = l.Load2d("SFX\\Events\\chase.ogg");
     out.SoundSFX = l.Load3d("SFX\\Monsters\\dontlook.ogg");
     out.SoundSFXReverb = l.Load3d("SFX\\Monsters\\dontlook_reverb.ogg");
+    // DEVIATION(D-181, OB-011): these two are the red-mist voice now (game.bb:3371-3372, 3417-3418). The game sets
+    // their volume by distance itself (3373-3376, 3419-3422), so they are only panned: no second fade from the 3D
+    // model.
+    audio.SoundNoFalloff(out.SoundSFX);
+    audio.SoundNoFalloff(out.SoundSFXReverb);
     out.RadioMusic = l.Load3d("SFX\\Radio\\radioMusic.ogg");
     out.FireOn = l.Load2d("SFX\\Events\\match.ogg");
     out.FireOff = l.Load2d("SFX\\Events\\fireout.ogg");

@@ -57,15 +57,18 @@ void ActMentalTrapAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
             if (h.EntityVisible(e->obj, s.camera)) { // 3074
                 e->dorotation = 1;                   // 3075
                 e->speed = 0.02f;                    // 3076
-                // 3077 `If (floortimer(i) = 2 And distance# < Distance2(...) < 1.5) Then
-                // PlaySound(HorrorSFX(Rand(0,2)))`. ORIGINAL-BUG(OB-020): `distance# < D < 1.5` compares the Int 0 / 1
-                // of the first test with 1.5, so the second operand of And is always True and the sound plays whenever
-                // FloorTimer(i) = 2 (the author meant `distance# < D And D < 1.5`). Distance2 has no side effect, so it
-                // is not evaluated.
+                // 3077-3078. DEVIATION(D-181, OB-020): the original's `distance# < D < 1.5` is always True, so the
+                // sting plays at the first sight, at any distance. We play it when the enemy is within 1.5. The draw
+                // stays at the first sight (same RNG sequence) and is held in FloorTimer: 3..5 = sting 0..2 waiting, 6
+                // = played. (A test at the first sight alone would lose the sting: the enemy stands still until it is
+                // seen.)
                 if (s.FloorTimer(i) == 2) {
-                    h.PlaySound(snd.HorrorSFX[h.Rand(0, 2)]);
+                    s.FloorTimer(i) = 3 + h.Rand(0, 2);
                 }
-                s.FloorTimer(i) = 3; // 3078
+                if (s.FloorTimer(i) > 2 && s.FloorTimer(i) < 6 && DistanceTo(s, h, *e) < 1.5f) {
+                    h.PlaySound(snd.HorrorSFX[s.FloorTimer(i) - 3]);
+                    s.FloorTimer(i) = 6;
+                }
             } else {
                 e->dorotation = 0; // 3080
                 const float angle =

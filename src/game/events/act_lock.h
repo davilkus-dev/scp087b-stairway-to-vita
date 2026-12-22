@@ -90,18 +90,21 @@ void ActLockPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unus
         if (s.FloorTimer(PlayerFloor) == 410) { // 4861
             h.EmitSound(snd.AmbientSFX[18], s.door);
         }
+        // DEVIATION(D-181, OB-014): the original starts the 3D-loaded sounds of 4863, 4869 and 4872 with PlaySound (no
+        // position); we emit them where the neighbouring lines emit (the door for ambient19 as at 4861, else the
+        // SoundEmitter as at 4866 and 4547).
         if (s.FloorTimer(PlayerFloor) == 510) { // 4862
-            h.PlaySound(snd.AmbientSFX[17]);    // ORIGINAL-BUG(OB-014): a 3D sound started with PlaySound
+            h.EmitSound(snd.AmbientSFX[17], s.SoundEmitter);
         }
         if (s.FloorTimer(PlayerFloor) == 610) { // 4865
             h.EmitSound(snd.AmbientSFX[2], s.SoundEmitter);
         }
         if (s.FloorTimer(PlayerFloor) == 720) { // 4868
-            h.PlaySound(snd.AmbientSFX[18]);    // ORIGINAL-BUG(OB-014)
+            h.EmitSound(snd.AmbientSFX[18], s.door);
         }
         if (s.FloorTimer(PlayerFloor) == 800 || s.FloorTimer(PlayerFloor) == 840 ||
             s.FloorTimer(PlayerFloor) == 880) { // 4871
-            h.PlaySound(snd.loudstepsound);     // ORIGINAL-BUG(OB-014)
+            h.EmitSound(snd.loudstepsound, s.SoundEmitter);
         }
 
         s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1; // 4875

@@ -54,11 +54,13 @@ void Act173AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]]
             const float dist = DistanceTo(s, h, *r); // 3368
 
             if (dist < 13.0f && s.PlayerFloor < i + 1) { // 3370 (And: plain reads)
+                // DEVIATION(D-181, OB-011): the original emits the 2D copies (DontlookSFX, DontlookSFXReverb) and
+                // never plays the 3D ones loaded for this (585-586); we emit the 3D copies.
                 if (!h.ChannelPlaying(s.SoundChannel)) { // 3371
-                    s.SoundChannel = h.EmitSound(snd.DontlookSFX, r->collider);
+                    s.SoundChannel = h.EmitSound(snd.SoundSFX, r->collider);
                 }
                 if (!h.ChannelPlaying(s.SoundChannelReverb)) { // 3372
-                    s.SoundChannelReverb = h.EmitSound(snd.DontlookSFXReverb, r->obj);
+                    s.SoundChannelReverb = h.EmitSound(snd.SoundSFXReverb, r->obj);
                 }
                 h.ChannelVolume(s.SoundChannel, core::blitz::Max(0.0f, 25.0f / (dist * dist)));       // 3373
                 h.ChannelVolume(s.SoundChannelReverb, core::blitz::Max(0.2f, 0.01f * (dist * dist))); // 3374

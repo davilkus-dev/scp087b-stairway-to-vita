@@ -624,8 +624,10 @@ template <class H> void Ending2All(const Ctx<H> &c, const FloorEnv &env) {
 
         if (FT == 260) {                                 // 4163 Button2 end of move
             h.PositionEntity(s.wall, 0.0f, 20.0f, 0.0f); // 4164
-            h.PlaySound(c.snd.AmbientSFX[1]);            // 4165
-            FT = 300;                                    // 4166
+            // DEVIATION(D-181, OB-014): the original starts this 3D-loaded sound with PlaySound (no position); we emit
+            // it at Button2, as 4153 emits there.
+            h.EmitSound(c.snd.AmbientSFX[1], s.btn2); // 4165
+            FT = 300;                                 // 4166
         }
 
         if (FT <= 300) { // 4169
