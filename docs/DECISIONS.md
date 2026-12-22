@@ -1720,8 +1720,8 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 (D-177 to D-184 are taken by work in progress.)
 
 ### D-190 The broken-room radio plays a free track instead of the original's commercial song
-**Proposed (worker, 2026-12-22; the owner decided that the song is replaced, the track and the sound are the worker's choice). Host-tested
-(`tests/test_radio_song.py`); not heard by anyone yet, not run on the Vita.**
+**Proposed (worker, 2026-12-22; the owner decided that the song is replaced, the track and the sound are the worker's choice; the owner listened to the file and keeps it, 2026-12-22). Host-tested
+(`tests/test_radio_song.py`); not run on the Vita yet.**
 1. **Why.** `SFX/Radio/radioMusic.ogg` is BTS, "Boy With Luv (feat. Halsey)" (docs/LICENCE_REPORT.md) and may not be shipped.
 2. **What.** `assets/sfx/radio_music.ogg` goes into `game.pak` under the old name `sfx/radio/radiomusic.ogg.3d` (`tools/assets/port_sounds.py`,
    `DEVIATION(D-190)`). The game code (`game.bb:588`, `5175`), the 3D use and the format (Ogg Vorbis, 22.05 kHz stereo, 5,514,044 frames) stay;
