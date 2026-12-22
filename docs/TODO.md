@@ -274,6 +274,20 @@ Not usable: OpenAL Soft (hard rule 6), FMOD (the original's engine; its Vita bui
 the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only with re-encoded assets, and still no mixer).
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
 
+## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)
+The owner: the original Extended Edition is badly unbalanced. Some encounters cannot be survived, and the owner could never finish some endings,
+the first one above all. After the original-bugs pass and the full audit the game is rebalanced and tested; that is the last step.
+- **Rebalanced is the default. A separate setting brings back the original balance** for players who want it.
+- **First:** a list of every encounter and both endings with the numbers that decide them (speeds, distances, timers, stamina, kill radius, where the
+  player can go), and which cannot be survived or only by luck. From the code, then checked by the owner in play. The owner approves the new
+  numbers before anything is built.
+- **Known candidates:** ending 1; `ACT_TRICK1` / `ACT_TRICK2`, which since the OB-022 repair (D-182, in test) trap the player in a dead end with
+  the 173 behind and a drop ahead.
+- **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
+  **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
+- **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers
+  in one table (D-015). Map generation stays the same for both.
+
 ## Maintenance reminders
 
 - Each released `APP_VER` gets an entry in `sce_sys/changeinfo/changeinfo.xml` and
