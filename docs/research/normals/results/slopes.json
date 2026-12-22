@@ -1,0 +1,16 @@
+{
+ "gfx/bump.jpg.nm": [
+  { "mip": 0, "size": 512, "medianSlope": 0.266, "p90Slope": 0.522, "rmsX": 0.197, "rmsY": 0.268, "meanX": -0.003, "meanY": -0.004, "meanSquare": 0.1107, "brightnessWeightedSlopeX": 0.0087, "brightnessWeightedSlopeY": 0.0229 },
+  { "mip": 1, "size": 256, "medianSlope": 0.216, "p90Slope": 0.434, "rmsX": 0.164, "rmsY": 0.225, "meanX": -0.0054, "meanY": -0.0062, "meanSquare": 0.0773, "brightnessWeightedSlopeX": 0.0028, "brightnessWeightedSlopeY": 0.0141 },
+  { "mip": 2, "size": 128, "medianSlope": 0.155, "p90Slope": 0.305, "rmsX": 0.115, "rmsY": 0.161, "meanX": -0.0084, "meanY": -0.0095, "meanSquare": 0.0394, "brightnessWeightedSlopeX": -0.0048, "brightnessWeightedSlopeY": 0.0008 },
+  { "mip": 3, "size": 64, "medianSlope": 0.093, "p90Slope": 0.178, "rmsX": 0.067, "rmsY": 0.094, "meanX": -0.0113, "meanY": -0.0126, "meanSquare": 0.0133, "brightnessWeightedSlopeX": -0.0103, "brightnessWeightedSlopeY": -0.0095 },
+  { "mip": 4, "size": 32, "medianSlope": 0.051, "p90Slope": 0.092, "rmsX": 0.034, "rmsY": 0.052, "meanX": -0.0139, "meanY": -0.0158, "meanSquare": 0.0039, "brightnessWeightedSlopeX": -0.0138, "brightnessWeightedSlopeY": -0.0151 }
+ ],
+ "gfx/brickwallbump.jpg.nm": [
+  { "mip": 0, "size": 512, "medianSlope": 0.116, "p90Slope": 0.293, "rmsX": 0.103, "rmsY": 0.137, "meanX": -0.0007, "meanY": 0.0019, "meanSquare": 0.0292, "brightnessWeightedSlopeX": -0.0011, "brightnessWeightedSlopeY": 0.0023 },
+  { "mip": 1, "size": 256, "medianSlope": 0.1, "p90Slope": 0.237, "rmsX": 0.079, "rmsY": 0.117, "meanX": -0.0037, "meanY": -0.0016, "meanSquare": 0.0201, "brightnessWeightedSlopeX": -0.0041, "brightnessWeightedSlopeY": -0.0012 },
+  { "mip": 2, "size": 128, "medianSlope": 0.075, "p90Slope": 0.154, "rmsX": 0.054, "rmsY": 0.084, "meanX": -0.0068, "meanY": -0.0046, "meanSquare": 0.01, "brightnessWeightedSlopeX": -0.0069, "brightnessWeightedSlopeY": -0.0045 },
+  { "mip": 3, "size": 64, "medianSlope": 0.058, "p90Slope": 0.119, "rmsX": 0.042, "rmsY": 0.065, "meanX": -0.0096, "meanY": -0.0076, "meanSquare": 0.006, "brightnessWeightedSlopeX": -0.0097, "brightnessWeightedSlopeY": -0.0073 },
+  { "mip": 4, "size": 32, "medianSlope": 0.05, "p90Slope": 0.092, "rmsX": 0.034, "rmsY": 0.05, "meanX": -0.0123, "meanY": -0.0113, "meanSquare": 0.0036, "brightnessWeightedSlopeX": -0.0124, "brightnessWeightedSlopeY": -0.0111 }
+ ]
+}
