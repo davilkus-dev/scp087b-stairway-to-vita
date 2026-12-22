@@ -41,6 +41,8 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 18. **Bright flash at the start:** sometimes the picture is bright for a frame or two before the dark start.
 19. **The walls' relief (normal maps) is barely visible.** It must become clearer without darkening a wall you stand close to.
 20. **Section 2 can be unlocked while section 1 is not.** Section 2 must always unlock section 1.
+21. **Broken sound and a freeze of about 3 seconds** once when coming back from the home screen to the main menu. Being worked on; the cause is not
+    proven yet.
 
 ## B. Bugs of the original game
 

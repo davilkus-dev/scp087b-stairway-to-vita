@@ -288,6 +288,9 @@ Recommendation when the time comes: try 1, then 2; they keep everything D-141 me
   **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
+- **A21, return from the home screen** (owner, 2026-12-22, seen once, in the main menu after several trips): the sound broke up "like broken speakers" and
+  the game froze for about 3 s, then went on. The log of that run ends before the event. Suspect: the streamed music is read from the card on the
+  mixer thread (`PackStreamFile::Fill`), so a card that answers late starves the audio. Not proven.
 - **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
 
 ## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)
