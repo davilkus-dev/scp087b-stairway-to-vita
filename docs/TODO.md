@@ -293,9 +293,8 @@ the first one above all. After the original-bugs pass and the full audit the gam
   numbers before anything is built.
 - **Known candidates:** ending 1; `ACT_TRICK1` / `ACT_TRICK2`, which since the OB-022 repair (D-182, in test) trap the player in a dead end with
   the 173 behind and a drop ahead.
-- **Open questions for the owner:** does the original-balance setting also bring back the original's bugs that change gameplay, or only the numbers (proposal:
-  only the numbers; the repaired bugs stay repaired)? Can it be changed during a run, or only from the main menu (proposal: it applies from the next
-  run)?
+- **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
+  **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
 - **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers
   in one table (D-015). Map generation stays the same for both.
 
