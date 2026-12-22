@@ -254,15 +254,17 @@ Mips: width and height halve (minimum 1) down to 1x1: 1024x1024 has 11 levels, 1
 * **Decoding failures stop the build** (unknown image mode, a shipped image no call site or model
   uses, flags outside RGB/ALPHA/MASK/MIPMAP/CLAMP). No default, no fallback (D-015).
 
-#### Normal maps (OB-002, D-183)
+#### Normal maps (OB-002, D-183, D-188)
 
 `GFX/bump.jpg` (really a PNG, 300x300) and `GFX/brickwallbump.jpg` (JPEG, 512x512) are never loaded by the original
 code; the port's `world_ffp_bump` shader draws them, so `tools/assets/normal_maps.py` ships them in `game.pak` as
 `gfx/bump.jpg.nm` and `gfx/brickwallbump.jpg.nm`. Both are tangent-space normal maps (not height or shade maps):
 red = x along +U, green = y along +V, mortar recessed. Stored 512x512 (next power of two, nearest, as Blitz would) as
-DXT5 with a Blitz mip chain: **x in alpha, y in green**, red and blue 0, so the two values do not share a DXT1 colour
+DXT5: **x in alpha, y in green**, red and blue 0, so the two values do not share a DXT1 colour
 block; the shader rebuilds z (the blue channel of `bump.jpg` is not a normal's z). Header flags 9 (no ALPHA flag).
 349,568 bytes each (computed).
+The mip chain is the converter's own (D-188): a box filter of the slopes of level 0 in floating point, every level
+shifted so that the mean of x and y is zero slope, also after compression (Blitz's rounding down tilts far levels).
 
 #### Measured (M2 step 2, 2026-12-02; Python 3.13, Pillow 13.0.0; glimpse4 re-measured in step 3)
 

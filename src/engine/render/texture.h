@@ -30,10 +30,13 @@ struct Texture {
     std::uint32_t diskBytes = 0; // stored entry bytes
     std::uint32_t gpuBytes = 0;  // estimated payload (gpu_sizes.h)
     bool lodBiased = false;      // D-173: EnableTextureLodBias treated it (a replacement texture of the language switch gets the bias again)
-    // OB-002 (D-183): a surface whose only texture is this one is drawn with world_ffp_bump and this normal map (null: flat),
-    // read at (u, v * bumpScaleV + bumpOffsetV). Set once by ResourceSet::SetNormalMap; points into the same set.
+    // OB-002 (D-183): a surface whose only texture is this one is drawn with world_ffp_bump and this normal map (null:
+    // flat), read at (u, v * bumpScaleV + bumpOffsetV). Set once by ResourceSet::SetNormalMap; points into the same
+    // set. The brush colour of such a surface is scaled by bumpTone, and its light leans by bumpShearX / Z
+    // (core/bump_light.h, D-188).
     const Texture *normalMap = nullptr;
     float bumpScaleV = 1.0f, bumpOffsetV = 0.0f, bumpStrength = 0.0f;
+    float bumpTone = 1.0f, bumpShearX = 0.0f, bumpShearZ = 0.0f;
 
     bool Valid() const { return id != 0; }
     bool Is2dImage() const { return (flags & assets::kTexFlagImage2d) != 0; }

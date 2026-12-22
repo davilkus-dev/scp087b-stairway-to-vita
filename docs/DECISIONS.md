@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-188 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -99,6 +99,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | original bugs, graphics and loading (OB-004, OB-002) |
 | [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
+| [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | **Proposed:** the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 
 ## Accepted
 
@@ -1640,6 +1641,16 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 3. **OB-020, the mental trap's sting (`game.bb:3077-3078`).** It plays once, when the enemy is visible and within 1.5 (the kill is at 0.7). A plain `D < 1.5` at the first sight would nearly always lose it: the enemy stands still until it is seen, and `FloorTimer` moves on whether it played or not. **Host measurement** on the real room (`map28`, a grid of standing positions, both parities): 280 see the enemy's start point, up to 9 units away, and only 56-60 of them are within 1.5. So the sting is held until the enemy is close. **RNG:** `Rand(0,2)` is drawn at the first sight, as in the original, and the choice is kept in `FloorTimer` (3..5 = sting 0..2 waiting, 6 = played; nothing else reads the value beyond `> 1`). The draws and the sequence are the original's in every case, also when the enemy never comes close and no sound plays.
 4. **OB-040, the transition's music (`game.bb:3641`).** `/60.0`: the volume goes from 58/60 to 0 over the passes `FloorTimer` 402 to 460.
 
+### D-188 The walls' relief made clearly visible: Medium (OPEN_ITEMS A19)
+**Proposed (worker). The intent (relief clearly visible) and the value Medium are the owner's (2026-12-22, chosen from the preview, PR #110; "no need for another texture"); the rest is the worker's. Host-tested (`tests/test_bump.py`) and syntax-checked, NOT run on a Vita.** Changes D-183 items 4 and 5. Report and pictures: `docs/research/normals/`.
+1. **Why it was barely visible:** the light 0.3 above the camera is almost straight in front of a wall seen head-on (29 % of a slope counts at 1 unit, 15 % at 2), has no sideways part, and the formula darkened wall 1 by up to 2.8 %.
+2. **A fixed light** from above, on wall 1 also from one side, lying exactly along every vertical wall. The CPU feeds the unchanged `world_ffp_bump` a light 10,000 above the camera and, for the light only, a world matrix sheared `y' = y + shearX x + shearZ z` (`core/bump_light.h`). Walls cannot get darker when approached, and the light does not move as the player does. **No new bake.** The shader's header comment ("just above the camera") is out of date until the next one.
+3. **Values** (`game/bump_maps.h`). Wall 1: strength 0.95, shear 0.7 / 0.7, brush colour x 0.987 (cancels half of the brightening its own picture gives). Wall 2: strength 1.2, light from straight above (its map's upright joints do not lie on the picture's), colour unchanged.
+4. **Mips without tilt** (`tools/assets/normal_maps.py`): the Blitz mip chain rounds down and tilted the far slopes by up to -0.016. Every level is now a float box filter centred on zero slope. Same size and format; pipeline version 8.
+5. **`lightPos.w` is 20,000, twice the rise** (not in the report's port notes). With `w` equal to the rise, the side chosen for the normal of a level brick face (floor in map7, small ledges) depends on the camera's position, and its brightness jumps by about 4 %. Walls do not depend on `w`.
+6. **Measured in the preview copy, not on a Vita:** brightness of a wall against the flat one -0.9 to +1.6 % over 324 views; relief about 2.3 times as visible as before at 1 unit. **Checked on the host:** direction error of the far light 0.000 degrees in 32-bit floats and 0.022 with 16-bit interpolants (the pinned vitaGL compiles at full precision by default); on the game's 49 brick surfaces no corner loses its direction and no wall has more than 0.0024 of the light along its normal. Skewed texture coordinates (0.25 % of the wall area) can turn the in-wall direction by up to 70 degrees; they never darken.
+7. **Cost (estimated):** the GPU's is unchanged; a few multiplications per wall draw on the CPU; no extra memory.
+
 ### D-183 Original bugs, graphics and loading (OB-004, OB-002)
 **Accepted 2026-12-22 (owner; passed on the Vita, PR #102).** **Proposed (worker of the original-bugs pass, group 4; the owner approved repairing every OB on 2026-12-22). Built and host-tested, NOT run on a Vita.** Applies D-127.
 1. **OB-004: the intro's assets and `skipintro`.** `game.bb:730` tests the undeclared `introskip` (always 0), so the two voices and five pictures of the intro are loaded even when the intro is skipped. The port had no such test either: the game set was loaded whole (D-154), so the effect was the same. **Repair (`skipintro` is what was meant):** with Skip intro on at the first Play, the load leaves the seven entries out (`game/intro_assets.h`): not read, no GL texture, no mixer source; their slots and sound ids exist. The first later Play with Skip intro off loads them behind the loading screen; once loaded they stay, as the original loads once. A language switch leaves them out too. Saving: 1.24 MiB of textures (5 x 960 x 540 DXT1) and 0.90 MiB of voice (the two Ogg files), sizes from the files; the load time saved (about 0.2 s at 11.8 MB/s) is an estimate.
@@ -1649,6 +1660,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 5. **The light** (the game has none: ambient colour and linear black fog): a point 0.3 above the camera, the player's own, as the fog already suggests. Per pixel: slopes dot direction to the light, plus (n.z - 1) x L.z, so a flat texel is exactly unchanged and the walls' mean brightness stays; a multiplier 1 + 0.8 x that on the lit, textured colour, before fog. Strength, rise, v scale and offset are CPU-side values: tuning needs no new bake.
 6. **Cost.** Textures 2 x 349,568 bytes (computed). Tangents 8 bytes per vertex of every static (collapsed) mesh and of the cube: 0.36 MiB for the 47,797 vertices of the packed static meshes (computed). One more texture fetch and about a dozen instructions per wall pixel (counted from the source, not compiled). Frame time, **estimated, not measured**: +0.5 to +1.5 ms in Performance (13.1 ms worst 1 % measured, D-108) and +1 to +3 ms in Battery saver (21.2 ms of 33.3).
 7. **Needs one bake:** `world_ffp_bump` is compiled only on the owner's Vita; until its files are committed the game package does not build (`tools/check_shaders.py`, D-015).
+8. **Changed by D-188** (Proposed): the light of item 5 and the strengths of item 4. The bed joints of the second wall do not line up either (measured for D-188: about 0.4 of a course off; kept).
 
 ### D-182 Original-bugs pass, enemies and events (OB-012, 015, 017, 021, 022, 042)
 **Accepted 2026-12-22 (owner; passed on the Vita, PR #102).** **Intent is the owner's (2026-12-22: repair every bug of the D-127 pass); the choices are the worker's and are Proposed. Host-tested (`tests/test_original_bugs_3.py`, and the comparisons with the original with the same repairs made in its text in memory, `tests/bb_fixes_3.py`), NOT run on a Vita.** Gameplay changes (D-126). Code: `DEVIATION(D-182, OB-xxx)`. Replaces D-117's "logic frustum stays 4:3" and the Int `StartX` / `EndX` of the event steps.

@@ -600,7 +600,7 @@ bool ResourceSet::LoadSkipped(platform::Log &log) {
 }
 
 bool ResourceSet::SetNormalMap(platform::Log &log, const char *name, const char *normalMap, float scaleV, float offsetV,
-                               float strength) {
+                               float strength, float tone, float shearX, float shearZ) {
     // The set is sorted by name (EndLoad) and does not grow afterwards, so both pointers stay valid until Unload.
     const Texture *map = FindTexture(normalMap);
     Texture *texture = const_cast<Texture *>(FindTexture(name)); // one of textures_, which this object owns
@@ -613,8 +613,12 @@ bool ResourceSet::SetNormalMap(platform::Log &log, const char *name, const char 
     texture->bumpScaleV = scaleV;
     texture->bumpOffsetV = offsetV;
     texture->bumpStrength = strength;
-    log.Write("RESOURCES: normal map %s on %s (v scale %.4f, offset %.4f, strength %.2f)\n", normalMap, name,
-              static_cast<double>(scaleV), static_cast<double>(offsetV), static_cast<double>(strength));
+    texture->bumpTone = tone;
+    texture->bumpShearX = shearX;
+    texture->bumpShearZ = shearZ;
+    log.Write("RESOURCES: normal map %s on %s (v scale %.4f, offset %.4f, strength %.2f, tone %.3f, shear %.2f %.2f)\n",
+              normalMap, name, static_cast<double>(scaleV), static_cast<double>(offsetV), static_cast<double>(strength),
+              static_cast<double>(tone), static_cast<double>(shearX), static_cast<double>(shearZ));
     return true;
 }
 
