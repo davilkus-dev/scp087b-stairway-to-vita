@@ -49,11 +49,19 @@ A short, plain list of everything still open after release 1.0.0. The full notes
     (164 and 165) are empty shafts in the original too. A normal game never goes there, but the debug menu jumped there without a word and you
     fell to your death. Built, waits for your Vita test (D-194): the menu refuses these, and four more jumps found to kill the same way
     (0, 126, 140, and 49 in the lower sector).
+23. **The first 173 (floors 31-35, every map) cannot be passed. Blocks every run; must be fixed before the next release.** Our own mistake: the OB-015
+    repair (D-182, PR #102) moved it 0.5 units closer to the only way past, inside its 2.3-unit attack radius. Release 1.0.0 does not have this (older than the
+    repair). Found by the simulator of [research/BALANCE.md](research/BALANCE.md) and repeated by the maintainer on other maps: 0 of 144 simulated players pass
+    today; with the original's place, 24 of 24 near-perfect, 40 of 40 experienced, 28 of 40 average and 4 of 40 first-time ones do. Not yet seen on a Vita.
+    Repair: `StartX -/+ 1.8` becomes `1.3` in `src/game/events/act_173.h`.
 
 ## B. Bugs of the original game
 
 ✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
 (OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
+
+**New, you decided to repair it in both balances (2026-12-22; simulated, not yet seen on a Vita, not built):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
+big stairs room two floors below it (floors 52-80). Details and a debug-menu recipe: [research/BALANCE.md](research/BALANCE.md), sections A and B.
 
 ## C. Improvements over the original (your ideas)
 
@@ -100,4 +108,6 @@ the first ending is close to impossible. A setting brings back the original bala
    the sign font is our own, Floor 173 (D-193, PR #125). Open: a licence statement from the Extended Edition's author, and the files whose source is still unknown (the report's list).
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).
-4. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).
+4. **For the next release notes:** "Install the new version over the old one. Deleting the game's bubble deletes your progress." (Seen on your Vita on
+   2026-12-22: bubble deleted, save gone.) Still to check once: a VPK installed over the old version with VitaShell keeps the save.
+5. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).

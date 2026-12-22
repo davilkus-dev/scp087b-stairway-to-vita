@@ -307,10 +307,16 @@ the first one above all. After the original-bugs pass and the full audit the gam
 - **First:** a list of every encounter and both endings with the numbers that decide them (speeds, distances, timers, stamina, kill radius, where the
   player can go), and which cannot be survived or only by luck. From the code, then checked by the owner in play. The owner approves the new
   numbers before anything is built.
+- **Research done (2026-12-22, simulated, nothing built): [research/BALANCE.md](research/BALANCE.md)**: every encounter and both endings with today's numbers, proposed numbers with
+  the alternatives tried, and questions for the owner. It also found that `ACT_173` cannot be passed at all since the OB-015 repair.
 - **Known candidates:** ending 1; `ACT_TRICK1` / `ACT_TRICK2`, which since the OB-022 repair (D-182, in test) trap the player in a dead end with
   the 173 behind and a drop ahead.
 - **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
   **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
+- **Numbers chosen (owner, 2026-12-22): the proposal of [research/BALANCE.md](research/BALANCE.md) section C**, not the harder set. Ending 1 keeps its voice; `GORIGHT` becomes
+  survivable; `SUDDEN_ATTACK` stays a pure scare. Not built yet; the start is the owner's word.
+- **Both balances (owner, 2026-12-22):** a plain room instead of `map12` where it would close the big stairs (floors 52-80, about 3 % of the maps; no random
+  number is drawn, all other maps stay the same); monsters that outlive their event go away once the player is two floors further (approved without naming a mode; read as a bug repair).
 - **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers
   in one table (D-015). Map generation stays the same for both.
 
