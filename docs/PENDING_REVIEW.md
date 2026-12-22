@@ -44,3 +44,4 @@ are tested on the console before they are merged (see AGENTS.md, "Maintainer dut
 | OPEN_ITEMS: A2 done (D-175), z-fighting task added, loading stutter note (docs only) | [PR 88](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/88) | Nothing on the console | 2026-12-14 |
 | AGENTS/HANDOVER: maintainer Opus 5.6, workers Sonnet 5.6 (Haiku 5.5 subagents unchanged) (docs only) | [PR 91](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/91) | Nothing on the console | 2026-12-22 |
 | TODO / OPEN_ITEMS: bug A14, sounds of a run keep playing in the main menu (docs only) | [PR 92](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/92) | Nothing on the console | 2026-12-22 |
+| TODO / OPEN_ITEMS / D-176: black rectangle A15, credits music C10, D1 done, pool result (docs only) | [PR 93](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/93) | Nothing on the console | 2026-12-22 |

@@ -23,7 +23,7 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 5. **DONE with C3 (D-163; owner's Vita test pending).** **Slow `EntityVisible` for far-away enemies** (51-57 ms ticks in step 5.3); fixed by C3.
 6. **DONE (D-160 item 2).** **The debug menu's ending-2 refusal text** named the old "Select + Square" chord (debug only); it now names the debug menu's RUN page.
 7. **First boot frame at about 2.0 s** (target under 1 s; `vglInit` 1.5 s; the system shows the same picture meanwhile).
-8. **First Play to gameplay about 6.4 s** (plan 14 goal 5 s): stream the game's music (item D1: **built, D-176, Vita test pending**, about 1 s less to read, estimated), shorten the sound set-up (1.1 s; D-176 moves 11 MiB of it off the loader's pass).
+8. **First Play to gameplay about 5.4 s** (plan 14 goal 5 s; measured 2026-12-22 with D-176: 5,371 ms, was 5,821-5,938 ms): shorten the sound set-up (1.5 s in that run).
 9. **One 126 ms hitch on the loading screen** while `gfx/npc/mental.b3d` uploads.
 10. **Frame gaps of 144-156 ms when the boot video opens.**
 11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
@@ -41,6 +41,12 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    radio messages (`PlaySound RadioSFX(n)`, `game.bb:4402-4421`), the ending radio, stings and other one-shots, 2D and 3D. Not caused by the music
    streaming of D-176. The fix must stop every channel of the run (streamed ones included), leave the menu music and the menu sounds alone, and
    cover every way out: the pause menu's quit, the death screen, the end of the credits, and the debug menu's restart (same `TearDown`).
+15. **Black rectangle in ending 2** (owner, 2026-12-22, PR #90 test; not fixed). Right after the white fade teleports the player to the
+   entrance door, a black-edged rectangle appears and stays for the cutscene. **It is the vignette.** The sprite is a child of the camera at
+   z = 1 sized to fill the view at zoom 1 (`game.bb:659-668`, `src/engine/scene/vignette.h`); ACT_ENDING_2 sets `CameraZoom camera,0.5` at
+   `FloorTimer` 2020 (`game.bb:4223`), so it covers 50 % x 53 % of the screen (computed); the owner's photo shows about 51 % x 54 %. The
+   original has the same code, so by its source it should show it too (not checked on a PC). Fix idea: scale the sprite by 1 / zoom, for every
+   `CameraZoom` (also `game.bb:1205`, `4368`); needs a decision entry + DEVIATION, or an ORIGINAL_BUGS row.
 
 **B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
 OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
@@ -60,11 +66,23 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 7. **DONE (D-161; Vita test pending).** "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
 8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
+10. **Ending-2 credits music** (owner, 2026-12-22; changes D-159, not built). Now it starts at once with a 1 s fade. Wanted: (a) a delay, then a
+   fade-in; (b) under the final radio speech (`RadioEndingSFX`) barely heard, at a calculated volume; (c) a smooth rise to normal when the
+   speech ends; (d) the song's first sung words landing on a good transition; (e) no restart when the credits end in the main menu.
+   - **Timeline** (`game.bb:4294-4357`, 60 ticks/s, seconds from tick 5500): 0.0 bell; 2.0 lights and logo; 3.7 the speech starts (38.47 s
+     long); **42.1 the speech ends** (tick 8028); 45.3-45.8 the logo flickers out (8220-8250); **48.3 "Created by" card (8400)**; 55.0 "Thank you
+     for playing" (8800); 61.7 the last card is gone (9200); 62.7 main menu (9260).
+   - **Volume, a starting estimate:** the speech measures -13.2 LUFS, the track -10.5 LUFS. 20 dB under the speech is a gain of about **0.07**
+     before the Music / SFX settings; the track's first 40 s are quieter than its average, so up to about 0.10 may be needed. By ear on the Vita.
+   - **First words:** their time in `menu_endless_staircase.ogg` is not known yet (find it first). Candidates to land on: the logo going out
+     (45.8 s) or the "Created by" card (48.3 s). Set by the delay, or by the start position in the track if the delay cannot reach it.
+   - **No restart, checked in the code:** `Credits` and `Menu` are the same "music on" to `Engine::MaintainMusic`, so the voice carries on. The
+     2026-12-22 log agrees (`credits -> main_menu`) but has no line that proves it: add one with the voice's time. The fix of A14 must not break it.
 
 **D. Technical notes**
-1. **BUILT (D-176; the owner's Vita test pending).** Stream the game's own music: ten 2D tracks of `game.pak` (10.99 MiB, not the 20 MiB the first estimate counted: the
+1. **DONE (D-176, PR #90, passed on the Vita 2026-12-22: about 10.3 MiB less C heap, first Play about 0.5 s faster).** Stream the game's own music: ten 2D tracks of `game.pak` (10.99 MiB, not the 20 MiB the first estimate counted: the
    other Ogg are 3D, voice lines, radio and effects, which stay in RAM) are read from the pack while they play; 53 Ogg (9.67 MiB) stay in RAM (D-141 item 2, D-159).
-2. **MEASURING (D-176; the owner's Vita run decides the size, then a follow-up sets it).** vitaGL's 32 MiB circular pool could shrink to 24 / 28 MiB (never below 24): what the pool is, how
+2. **MEASURED (D-176, 2026-12-22): peak 854 KiB in one frame, so the size is 24 MiB (the owner's floor). To do:** set it in `boot_renderer.cpp`, lower the RAM pool 56 -> 48 MiB, remove the measurement, then one Vita run in both modes. vitaGL's 32 MiB circular pool: what the pool is, how
    a frame uses it and the stress run that measures its peak are in D-176 item 6-8; the peak is logged as `MEM: vitaGL circular pool peak ...`.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
