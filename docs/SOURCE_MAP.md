@@ -214,6 +214,13 @@ Original bugs repaired here (D-182): `StartX` / `EndX` are floats in every event
 correct a literal offset by 0.5), ATTENTION, MENTAL_TRAP and WAIT keep the fraction of the last seen position (OB-017), WAIT
 counts its own floor's timer (OB-021), TRICK1 / TRICK2 have radius 0.5 (OB-022).
 
+**Balance numbers (D-195, Proposed).** The speeds, distances and timers that the rebalance changes are not literals in the handlers: they
+are one table, `src/game/balance.h` (classic column = the original, rebalanced = the default), read as `s.balance.<name>`. Events: 173,
+LIGHTS, RUN, RUN_2..4, TRICK1..3, WAIT, MENTAL_TRAP, ATTENTION, GORIGHT, HALLWAYTRAP (M5 5.3), 173_2, BIGSTAIRSROOM, TRANSITION,
+ILLUSIONS(_2), ENDING, ENDING_2 (5.4). Each changed line keeps its `game.bb` number and is marked `DEVIATION(D-195)`. After UpdateFloors
+the port removes left-over monsters (OB-045, `game/leftover_enemies.h`); CreateMap makes a plain room where `map12` would close the big
+stairs (OB-044, `generation.cpp`).
+
 | Event | Files | Part A (all floors) | Part B (player's floor) |
 |---|---|---|---|
 | PROCEED | `events/act_proceed.{h,cpp}` | — | 4396-4404 |

@@ -300,7 +300,7 @@ were reported:
   mixer thread (`PackStreamFile::Fill`), so a card that answers late starves the audio. Not proven.
 - **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
 
-## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)
+## Rebalance the game (owner, 2026-12-22; built in `claude/rebalance`, D-195 Proposed; Vita test pending)
 The owner: the original Extended Edition is badly unbalanced. Some encounters cannot be survived, and the owner could never finish some endings,
 the first one above all. After the original-bugs pass and the full audit the game is rebalanced and tested; that is the last step.
 - **Rebalanced is the default. A separate setting brings back the original balance** for players who want it.
@@ -315,7 +315,9 @@ the first one above all. After the original-bugs pass and the full audit the gam
   **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
 - **The first 173's place (owner, 2026-12-22):** its repair (`ACT_173`, 1.3 instead of 1.8, OPEN_ITEMS A23) is a bug repair and stays in **both** balances.
 - **Numbers chosen (owner, 2026-12-22): the proposal of [research/BALANCE.md](research/BALANCE.md) section C**, not the harder set. Ending 1 keeps its voice; `GORIGHT` becomes
-  survivable; `SUDDEN_ATTACK` stays a pure scare. Not built yet; the start is the owner's word.
+  survivable; `SUDDEN_ATTACK` stays a pure scare.
+- **Built (2026-12-22, D-195), not yet run on a Vita:** the table `src/game/balance.h`, the Settings row "Classic balance" (default off),
+  the two repairs below (OB-044, OB-045) and the first 173's place (PR #128). The owner's test list is in the pull request.
 - **Both balances (owner, 2026-12-22):** a plain room instead of `map12` where it would close the big stairs (floors 52-80, about 3 % of the maps; no random
   number is drawn, all other maps stay the same); monsters that outlive their event go away once the player is two floors further (approved without naming a mode; read as a bug repair).
 - **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers

@@ -54,13 +54,14 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 ✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
 (OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
 
-**New, you decided to repair it in both balances (2026-12-22; simulated, not yet seen on a Vita, not built):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
-big stairs room two floors below it (floors 52-80). Details and a debug-menu recipe: [research/BALANCE.md](research/BALANCE.md), sections A and B.
+**New, repaired in both balances (D-195; in the rebalance pull request, not yet seen on a Vita):** about 3 % of the maps could not be finished, in the original too: the pit of `map12` closes the
+big stairs room two floors below it (floors 52-80, OB-044). Also monsters that outlived their event now go away two floors further (OB-045). Details: [research/BALANCE.md](research/BALANCE.md), sections A and B.
 
 ## C. Improvements over the original (your ideas)
 
-**The last big step: rebalance the game** (owner, 2026-12-22), after the bug fixes and the full audit. Some encounters cannot be survived and
-the first ending is close to impossible. A setting brings back the original balance. Details in TODO.md, "Rebalance the game".
+**The last big step: rebalance the game** (owner, 2026-12-22). Some encounters cannot be survived and the first ending is close to
+impossible. **Built (D-195, Proposed), waiting for your Vita test:** the rebalanced numbers are the default; Settings > Classic balance
+brings the old ones back. Details in TODO.md, "Rebalance the game".
 
 1. Saving between floors: a save icon, deleted when you die.
 2. ✅ ~~A gamma calibration screen on first launch.~~ Done (D-170).
