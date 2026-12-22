@@ -22,7 +22,7 @@ try:
 except ImportError:  # Pillow is missing
     fonts = None
 
-SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
+SIGN_FONT = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
 LIBERATION = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'
 COMPILER = shutil.which('g++')
 DRAW_TEXT = '_ZN7painter8DrawTextERKN6render4FontEPKciiRKNS_5ColorE'

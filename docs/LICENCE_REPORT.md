@@ -11,8 +11,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
    with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
    MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
-2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. **Replaced (D-193, Proposed)** by the port's own font, Stairwell
-   Type, drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 9), and
+2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. **Replaced (D-193)** by the port's own font,
+   Floor 173 (SIL OFL 1.1), drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 9), and
    the public repository carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
    games".
@@ -144,7 +144,7 @@ The credits named MacLeod under CC BY **3.0**; the files were downloaded when th
 | spider model | br-n518 [Spider](https://opengameart.org/content/spider-2) (animated, `.blend`; needs export and re-timing) | CC0 |
 | concrete, marble, plaster, metal door, fabric | [ambientCG](https://docs.ambientcg.com/license/) or [Poly Haven](https://polyhaven.com/license) | CC0 |
 | `Door_1`, `glimpse3`, intro photograph, monster skin photos | a CB door texture; a `glimpse1/2` variant; a render of the game; CC0 fabric and leather | CC BY-SA 3.0 / own / CC0 |
-| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed. Done: drawn as Stairwell Type (D-193) | SIL OFL 1.1 |
+| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed. Done: drawn as Floor 173 (D-193) | SIL OFL 1.1 |
 
 A replaced sound or model changes what the player hears or sees, so each needs the usual decision entry. A
 replacement must also keep the length where the game logic waits on it.

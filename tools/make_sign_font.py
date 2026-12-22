@@ -1,6 +1,6 @@
-"""Draws the port's sign font "Stairwell Type" and writes it as a TrueType file (D-193).
+"""Draws the port's sign font "Floor 173" and writes it as a TrueType file (D-193).
 
-    python3 tools/make_sign_font.py            # writes tools/font_sources/stairwell_type/StairwellType.ttf
+    python3 tools/make_sign_font.py            # writes tools/font_sources/floor_173/Floor173.ttf
 
 Every letter is a skeleton of our own, written below as numbers: pen strokes (x, y, pen radius), nothing is read from another
 font. The script then melts it: the pen wobbles, the ink is blurred and cut at a threshold (corners go soft, crotches fill up),
@@ -22,8 +22,8 @@ from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-OUTPUT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
-FAMILY = 'Stairwell Type'
+OUTPUT = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
+FAMILY = 'Floor 173'
 VERSION = '1.000'
 COPYRIGHT = 'Copyright 2026 Davilkus Games.'
 LICENCE = ('This Font Software is licensed under the SIL Open Font License, Version 1.1. '
@@ -578,8 +578,8 @@ def glyf_entry(contours):
 
 
 def name_table():
-    names = {0: COPYRIGHT, 1: FAMILY, 2: 'Regular', 3: f'{VERSION};DAVG;StairwellType-Regular', 4: FAMILY, 5: f'Version {VERSION}',
-             6: 'StairwellType-Regular', 8: 'Davilkus Games', 9: 'Davilkus Games', 13: LICENCE, 14: LICENCE_URL}
+    names = {0: COPYRIGHT, 1: FAMILY, 2: 'Regular', 3: f'{VERSION};DAVG;Floor173-Regular', 4: FAMILY, 5: f'Version {VERSION}',
+             6: 'Floor173-Regular', 8: 'Davilkus Games', 9: 'Davilkus Games', 13: LICENCE, 14: LICENCE_URL}
     records, store = [], b''
     for platform, encoding, language, codec in ((1, 0, 0, 'mac_roman'), (3, 1, 0x409, 'utf-16-be')):
         for number, text in sorted(names.items()):
@@ -659,7 +659,7 @@ def assemble(tables):
 
 
 def main():
-    parser = argparse.ArgumentParser(description='Draws the sign font "Stairwell Type" (D-193).')
+    parser = argparse.ArgumentParser(description='Draws the sign font "Floor 173" (D-193).')
     parser.add_argument('--output', type=Path, default=OUTPUT)
     args = parser.parse_args()
     data = build_font()

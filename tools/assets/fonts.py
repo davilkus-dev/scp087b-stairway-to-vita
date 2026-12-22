@@ -47,9 +47,9 @@ SUBSTITUTES = {'gfx/courier.ttf': (LIBERATION_MONO, 'Liberation Mono Regular 2.1
 # The sign font. The original's GFX/Pretext.TTF may not be shipped (docs/LICENCE_REPORT.md): the port bakes its own font, drawn by
 # tools/make_sign_font.py with the same metrics, under the original's entry name, so the game code does not know.
 # DEVIATION(D-193): the glyph shapes of the signs, "PAUSED" and "YOU DIED" are the port's own.
-STAIRWELL_TYPE = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
-PORT_REPLACED = {'gfx/pretext.ttf': (STAIRWELL_TYPE, 'port: Stairwell Type 1.000 (Davilkus Games, SIL OFL 1.1), '
-                                     'tools/font_sources/stairwell_type/ (D-193)')}
+FLOOR_173 = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
+PORT_REPLACED = {'gfx/pretext.ttf': (FLOOR_173, 'port: Floor 173 1.000 (Davilkus Games, SIL OFL 1.1), '
+                                     'tools/font_sources/floor_173/ (D-193)')}
 
 # Fonts the game loads with LoadFont that are not baked. game.bb:39 MenuFont2 is used by the
 # launcher only, and the launcher is not ported (D-104). ('verdana' is a system font without a

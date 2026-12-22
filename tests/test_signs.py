@@ -14,7 +14,7 @@ import font_reader  # noqa: E402
 import logo_report  # noqa: E402
 import signs_port as sp  # noqa: E402
 
-SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'   # D-193
+SIGN_FONT = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'   # D-193
 GAME_BB = ROOT / 'reference/original/scp087b-ee-v4.1/source/game.bb'
 GXFONT = ROOT / 'reference/blitz3d/gxruntime/gxfont.cpp'
 BLITZ_CUBE_H = ROOT / 'src/core/blitz_cube.h'

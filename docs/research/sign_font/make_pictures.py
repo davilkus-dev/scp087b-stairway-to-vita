@@ -2,7 +2,8 @@
 
     python3 docs/research/sign_font/make_pictures.py
 
-Writes the pictures and overlap.md next to this file. Needs Pillow, reference/ and git (round 1 of the font is read from its commit). The old
+Writes the pictures and overlap.md next to this file. Needs Pillow, reference/ and a clone whose
+history holds commit 064f297: round 1 of our font is read from there (it was called Stairwell Type then, hence the path). The original's
 font is only read here, to be compared with; nothing of it reaches the new font or a pack.
 """
 import io
@@ -19,7 +20,7 @@ from assets import fonts, ttf  # noqa: E402
 import font_reader  # noqa: E402
 
 GFX = ROOT / 'reference/original/scp087b-ee-v4.1/GFX'
-OLD, NEW = GFX / 'Pretext.TTF', ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
+OLD, NEW = GFX / 'Pretext.TTF', ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
 YARDSTICK = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Bold.ttf'
 KEY = 'gfx/pretext.ttf'
 ROUND_1 = '064f2977c6095453eef299b240eb66a51a781157'      # the commit with the first round's font
@@ -28,7 +29,7 @@ CHARS = ''.join(map(chr, range(32, 123)))
 
 
 def round_1():
-    name = NEW.relative_to(ROOT).as_posix()
+    name = 'tools/font_sources/stairwell_type/StairwellType.ttf'
     return subprocess.run(['git', 'show', f'{ROUND_1}:{name}'], cwd=ROOT, capture_output=True, check=True).stdout
 
 
@@ -207,7 +208,7 @@ def overlap(old, first, new):
     groups = [('A-Z', str.isupper), ('a-z', str.islower), ('0-9', str.isdigit), ('signs', lambda c: not c.isalnum())]
     lines = ['# Overlap of the new sign font with the old one (D-193)', '',
              'Made by `make_pictures.py`. Intersection over union of the 1-bit glyphs at `LoadFont` height 128, both drawn from the same pen position.', '',
-             '* **round 1 / old**, **round 2 / old**: Stairwell Type against the original; **best shift**: round 2 moved up to 4 pixels to fit best.',
+             '* **round 1 / old**, **round 2 / old**: Floor 173 against the original; **best shift**: round 2 moved up to 4 pixels to fit best.',
              "* **yardstick / old**: Liberation Mono Bold, stretched to the old glyph's ink box and thickened to about its ink: what an unrelated",
              '  heavy typewriter letter gives in the same box. **yardstick / new**: the same letter against ours.', '',
              '| Group | round 1 / old | round 2 / old | best shift | yardstick / old | yardstick / new |', '|---|---|---|---|---|---|']

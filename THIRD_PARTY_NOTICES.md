@@ -115,8 +115,8 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   in-game Credits screen and the e-manual (Licences page).
 - The source of the other sounds, textures and models is not known (docs/LICENCE_REPORT.md, "Unconfirmed assets"). The tags
   of "Elevator" ("footsteps on stone patio", Mary Milton) name a recording that is not in the file.
-- **Sign font: Stairwell Type** (D-193), the port's own work, Copyright 2026 Davilkus Games, SIL Open Font License 1.1 (proposed);
-  see [tools/font_sources/stairwell_type/OFL.txt](tools/font_sources/stairwell_type/OFL.txt). It replaces the original's `GFX/Pretext.TTF`
+- **Sign font: Floor 173** (D-193), the port's own work, Copyright 2026 Davilkus Games, SIL Open Font License 1.1;
+  see [tools/font_sources/floor_173/OFL.txt](tools/font_sources/floor_173/OFL.txt). It replaces the original's `GFX/Pretext.TTF`
   (enStep Incorporated, 1997, all rights reserved), which this port does not ship.
 
 - **Boot sequence (M6 step 6.6, D-154).** The credits card shows a small **SCP Foundation emblem**, drawn white from the SVG the project owner

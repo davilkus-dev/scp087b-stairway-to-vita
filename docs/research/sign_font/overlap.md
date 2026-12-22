@@ -2,7 +2,7 @@
 
 Made by `make_pictures.py`. Intersection over union of the 1-bit glyphs at `LoadFont` height 128, both drawn from the same pen position.
 
-* **round 1 / old**, **round 2 / old**: Stairwell Type against the original; **best shift**: round 2 moved up to 4 pixels to fit best.
+* **round 1 / old**, **round 2 / old**: Floor 173 against the original; **best shift**: round 2 moved up to 4 pixels to fit best.
 * **yardstick / old**: Liberation Mono Bold, stretched to the old glyph's ink box and thickened to about its ink: what an unrelated
   heavy typewriter letter gives in the same box. **yardstick / new**: the same letter against ours.
 

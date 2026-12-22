@@ -18,7 +18,7 @@ import font_reader  # noqa: E402
 PRETEXT = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/Pretext.TTF'
 # The original's file is read here for its metrics only: the new font must have the same ones.
 LIBERATION = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'
-SIGN_FONT = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'     # what ships in its place (D-193)
+SIGN_FONT = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'     # what ships in its place (D-193)
 HAVE_REF = PRETEXT.is_file()
 
 

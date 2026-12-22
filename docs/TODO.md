@@ -81,8 +81,8 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
      Edition's licence.
    - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
      broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
-   - **`Pretext.TTF` replaced (D-193, Proposed; the owner judges the pictures first, then a Vita test):** the signs, "PAUSED" and "YOU DIED" use the port's
-     own font, Stairwell Type. Left: the owner's choice of its licence (SIL OFL 1.1 proposed); render the floor-13 screenshot again (LiveArea, README).
+   - **`Pretext.TTF` replaced (D-193; look, name and licence accepted by the owner 2026-12-22, Vita test pending):** the signs, "PAUSED" and "YOU DIED" use the port's
+     own font, Floor 173. Left: render the floor-13 screenshot again (LiveArea, README).
 2. The `docs/PENDING_REVIEW.md` batch check.
 3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail from a `\\wsl.localhost\...` working directory (fix parked).

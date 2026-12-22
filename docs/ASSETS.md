@@ -962,7 +962,7 @@ prints the numbers below and draws test PNGs into `<build>/font_test/`).
 
 | Entry | `LoadFont` | Source font | Used for |
 |---|---|---|---|
-| `gfx/pretext.ttf.f128` | `GFX\pretext.ttf`, 128 (`game.bb:393`, `font`) | **Stairwell Type**, the port's own font (D-193; until then `Pretext.TTF`, D-120) | floor signs, "PAUSED", "YOU DIED" |
+| `gfx/pretext.ttf.f128` | `GFX\pretext.ttf`, 128 (`game.bb:393`, `font`) | **Floor 173**, the port's own font (D-193; until then `Pretext.TTF`, D-120) | floor signs, "PAUSED", "YOU DIED" |
 | `gfx/courier.ttf.f18` | `GFX\Courier.ttf`, 18 (`game.bb:392`, `font1`) | Liberation Mono Regular (D-103, SIL OFL 1.1) | the HUD texts, the credits |
 
 Not baked: `MenuFont1` (`LoadFont("verdana",16)`, `game.bb:38`, a system font without a file) and
@@ -1150,7 +1150,7 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
   glyph. `DrawFloorMarkers` and `WordWrap` (`game.bb:5601`) are never called.
 
 #### The sign font is the port's own since D-193
-`gfx/pretext.ttf.f128` is baked from `tools/font_sources/stairwell_type/StairwellType.ttf` (`fonts.PORT_REPLACED`), drawn by `tools/make_sign_font.py`. The
+`gfx/pretext.ttf.f128` is baked from `tools/font_sources/floor_173/Floor173.ttf` (`fonts.PORT_REPLACED`), drawn by `tools/make_sign_font.py`. The
 sections above describe the original's file, which is now only read by tests as evidence for the GDI rules. **Unchanged:** em 100, 128 = 104 + 24,
 every width Blitz stores, 91 characters, 1-bit, 1024 x 1024 with 11 levels, bleed-free to level 3, 1,399,605 bytes. **Changed:** the glyph shapes; the vertical
 metrics come from `usWinAscent` / `usWinDescent` (the font has no `VDMX`, `hdmx` or `LTSH`; the result is the same); no glyph has ink beyond the Blitz cell; "152"

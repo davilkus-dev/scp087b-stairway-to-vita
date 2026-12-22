@@ -106,7 +106,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
 | [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | **Proposed:** overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
-| [D-193](#d-193-the-signs-use-the-ports-own-font-stairwell-type) | The signs use the port's own font, Stairwell Type (Proposed) |
+| [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 
 ## Accepted
 
@@ -1815,12 +1815,12 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
    vignette, fog. A creature's floor contact line moves by at most the floors' bias (5.5 mm at 2.8 m per floor).
 9. **Left alone, with the reason** (pairs inside one mesh, which share every matrix): `docs/ZFIGHT_SCAN.md`, "Fixed".
 
-### D-193 The signs use the port's own font, Stairwell Type
-**Proposed (worker, 2026-12-22; the owner decided that the font is redrawn: "same feel, just not copyrighted"). Host-tested (`tests/test_sign_font.py`,
-`tests/test_fonts.py`, `tests/test_signs.py`, `tests/test_text_batch.py`); not run on the Vita. The owner saw round 1 and
-asked for a second round (2026-12-22); round 2 is described here. The owner judges the pictures first ([research/sign_font/](research/sign_font/)).**
+### D-193 The signs use the port's own font, Floor 173
+**Look, name and licence accepted 2026-12-22 (owner); Vita test pending.** The owner decided that the font is redrawn ("same feel, just not copyrighted") and chose
+its look in two rounds of pictures ([research/sign_font/](research/sign_font/)); round 2 is what ships. Host-tested (`tests/test_sign_font.py`, `tests/test_fonts.py`,
+`tests/test_signs.py`, `tests/test_text_batch.py`); not run on the Vita.
 1. **Why.** `GFX/Pretext.TTF` (enStep, 1997) says "All Rights Reserved" and no licence was found (docs/LICENCE_REPORT.md).
-2. **What.** `tools/make_sign_font.py` draws **Stairwell Type** and writes `tools/font_sources/stairwell_type/StairwellType.ttf` (characters 32-126). The
+2. **What.** `tools/make_sign_font.py` draws **Floor 173** and writes `tools/font_sources/floor_173/Floor173.ttf` (characters 32-126). The
    pipeline bakes it in place of the original's file under the old entry name `gfx/pretext.ttf.f128` (`fonts.PORT_REPLACED`, `DEVIATION(D-193)`): floor
    signs, "PAUSED", "YOU DIED". Game code and shaders do not change; size 128, 1-bit, atlas 1024 x 1024, bleed-free to mip 3 and the entry's
    1,399,605 bytes stay (D-131, D-162). The original's file stays in `reference/` only.
@@ -1836,9 +1836,9 @@ asked for a second round (2026-12-22); round 2 is described here. The owner judg
    comes loose at both ends as the original's does (asked for in round 2); its lean, its low weight and its tips are ours. The 0 (0.46) and O split at other angles.
 6. **Readability.** All numbers 0-200 were looked at on dark signs at a quarter of the size ([sheet](research/sign_font/floors_0_200.png)). The most alike figures are 6 and 8, with a likeness
    of 0.82 (original 0.78, round 1 0.86). Differences an eye finds side by side: the 3 keeps the stumps of its hooks, the 0 leans, the 6 is whole.
-7. **Licence, for the owner to decide:** SIL Open Font License 1.1, copyright Davilkus Games, no reserved font name; prepared so in the name table and `OFL.txt`.
-   The name was searched on the web (2026-12-22): no font called "Stairwell Type" was found.
-8. **Credits:** "Sign font: Stairwell Type, (c) 2026 Davilkus Games, SIL Open Font License 1.1" is in the Credits screen, the e-manual (page 13), README.md (all EN and RU)
+7. **Name and licence:** "Floor 173" (the owner wanted a name from the game; a web search on 2026-12-22 found no font of that name). SIL Open Font License 1.1,
+   copyright Davilkus Games, no reserved font name (name table and `OFL.txt`).
+8. **Credits:** "Sign font: Floor 173, (c) 2026 Davilkus Games, SIL Open Font License 1.1" is in the Credits screen, the e-manual (page 13), README.md (all EN and RU)
    and THIRD_PARTY_NOTICES.md (`tests/test_credits.py`).
 9. **Left:** two port-made pictures still show the old glyphs ("13"): `sce_sys/livearea/contents/screenshot_3.png` and its source
    `tools/art_sources/screenshots/shot_3_floor13.png` (also in README.md).

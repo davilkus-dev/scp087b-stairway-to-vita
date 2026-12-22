@@ -1,14 +1,14 @@
-# Stairwell Type (the port's sign font)
+# Floor 173 (the port's sign font)
 
 The font of the floor signs, "PAUSED" and "YOU DIED" (D-193). It ships in place of the original's `GFX/Pretext.TTF`, which has no licence
 that allows shipping it ([docs/LICENCE_REPORT.md](../../../docs/LICENCE_REPORT.md)).
 
 | | |
 |---|---|
-| Font | Stairwell Type Regular 1.000, characters 32-126 |
+| Font | Floor 173 Regular 1.000, characters 32-126 |
 | Made by | `python3 tools/make_sign_font.py` (standard library only; the same script writes the same bytes, `tests/test_sign_font.py`) |
 | Copyright | 2026 Davilkus Games |
-| Licence | SIL Open Font License 1.1, full text in `OFL.txt` (**proposed**: the owner decides with D-193) |
+| Licence | SIL Open Font License 1.1, full text in `OFL.txt` (accepted by the owner, D-193) |
 
 **How it is drawn.** Every letter is a skeleton of our own, written in the script as numbers (pen strokes with a radius). The script melts it: the pen
 wobbles, the ink is blurred and cut at a threshold, the outline drifts with a seeded noise; then strokes starve (waste to a hair and vanish) or are

@@ -42,12 +42,12 @@ class TestCredits(unittest.TestCase):
 
     def test_every_place_names_the_sign_font(self):
         # D-193: the port's own font, with its owner and licence; the font it replaced is nobody's credit in the game any more
-        line = r'(?:Sign font|Шрифт табличек): Stairwell Type.{0,60}(?:\(c\)|©|Copyright) 2026 Davilkus Games, SIL Open Font License 1\.1'
+        line = r'(?:Sign font|Шрифт табличек): Floor 173.{0,60}(?:\(c\)|©|Copyright) 2026 Davilkus Games, SIL Open Font License 1\.1'
         for name, text in places().items():
             self.assertRegex(text, line, name)
             if name != 'notices':
                 self.assertNotIn('Pretext', text, name)
-        self.assertIn('SIL OPEN FONT LICENSE Version 1.1', (ROOT / 'tools/font_sources/stairwell_type/OFL.txt').read_text(encoding='utf-8'))
+        self.assertIn('SIL OPEN FONT LICENSE Version 1.1', (ROOT / 'tools/font_sources/floor_173/OFL.txt').read_text(encoding='utf-8'))
 
     def test_the_team_is_spelled_as_the_original_spells_it(self):
         info = ROOT / 'reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt'

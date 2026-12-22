@@ -1,4 +1,5 @@
 """D-193: the signs use the port's own font; nothing of the original's font file is in a pack."""
+import hashlib
 import struct
 import sys
 import tempfile
@@ -12,7 +13,9 @@ from assets import cache, cli, fonts, pack, plan, ttf  # noqa: E402
 
 KEY = 'gfx/pretext.ttf'
 ORIGINAL = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/Pretext.TTF'
-NEW = ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
+NEW = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
+
+GLYPHS_SHA256 = '8c6855c88e6c11b1279157074b0188ee22cb96aaa14a80120faa654fbe7aea76'
 
 
 def bitmaps(path):
@@ -31,6 +34,11 @@ class TestFontFile(unittest.TestCase):
     def test_the_script_writes_the_committed_file(self):
         self.assertEqual(make_sign_font.build_font(), self.data)
 
+    def test_the_glyphs_are_the_ones_the_owner_accepted(self):
+        # round 2, 2026-12-22: outlines and widths; a change needs a new look by the owner
+        shapes = b''.join(self.font.table(t) for t in ('glyf', 'loca', 'hmtx'))
+        self.assertEqual(hashlib.sha256(shapes).hexdigest(), GLYPHS_SHA256)
+
     def test_tables_and_checksums(self):
         for tag, (off, ln) in self.font.tables.items():
             at = next(12 + 16 * i for i in range(len(self.font.tables)) if self.data[12 + 16 * i:16 + 16 * i] == tag.encode())
@@ -42,9 +50,9 @@ class TestFontFile(unittest.TestCase):
 
     def test_names(self):
         names = self.font.table('name').decode('latin-1').replace('\0', '')
-        for text in ('Stairwell Type', 'Copyright 2026 Davilkus Games', 'SIL Open Font License, Version 1.1'):
+        for text in ('Floor 173', 'Floor173-Regular', 'Copyright 2026 Davilkus Games', 'SIL Open Font License, Version 1.1'):
             self.assertIn(text, names)
-        for text in ('Pretext', 'enStep', 'SELLARS'):
+        for text in ('Stairwell', 'Pretext', 'enStep', 'SELLARS'):
             self.assertNotIn(text.lower(), names.lower())
         self.assertIn('SIL OPEN FONT LICENSE Version 1.1', (NEW.parent / 'OFL.txt').read_text(encoding='utf-8'))
 
