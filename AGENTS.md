@@ -1,7 +1,7 @@
-# Agent instructions — SCP-087-B Extended Edition PS Vita port
+# Agent instructions — SCP-087-B Extended Edition+ PS Vita port
 
 Native PS Vita port (VitaSDK, C++17, CMake/Ninja) of the Blitz3D game SCP-087-B Extended Edition v4.1 by
-Davilkus Games. Goal: behave like the original; the engine is to be reused later for SCP – Containment Breach.
+Davilkus Games. Project and release name: **Extended Edition+**; never put the "+" in the game, manual or LiveArea (D-185). Goal: behave like the original; the engine is to be reused later for SCP – Containment Breach.
 PS Vita only; the owner's tests on the console are the acceptance test. Stack ([docs/STACK.md](docs/STACK.md)): vitaGL,
 SoLoud, direct Vita APIs, offline-converted assets (DXT textures, own mesh format, baked bitmap fonts, original Ogg).
 **Stage:** M1-M6 done and passed on the Vita (boot, tick, input, pause/resume, clocks, Blitz primitives; asset pipeline;
