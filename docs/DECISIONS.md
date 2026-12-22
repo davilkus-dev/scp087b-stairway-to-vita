@@ -1458,6 +1458,13 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
     blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
     the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
     (send `boot.log`, `platform.log`).
+13. **The picture with the walls' relief (OPEN_ITEMS A19, 2026-12-22; asked for by the owner, not seen by them yet).** The render of
+    item 1 is kept as `menu_background_flat.png`; `tools/render_menu_relief.py` multiplies its wall pixels by the factor
+    `world_ffp_bump` gives that wall in the game (D-188: the game's tangents, normal map, light and values; the mip level of a
+    960x544 screen) and writes `menu_background.png`. Camera, crop, fog, vignette, ceiling and floor are the old render's; the
+    screenshot had caught a 1 degree head roll and a 1.034 zoom of the web port, measured against the picture. As stored
+    (960x544 DXT1) the mean brightness changes by +0.64 %, behind the menu text by +0.12 % (single 160x136 blocks by up to
+    3.7 %, the bricks' own light and shadow). Entry size, flicker and code unchanged.
 
 ### D-160 Post-port fixes: the entrance facing of every run and the debug refusal texts (batch 1)
 **Accepted (owner request, 2026-12-12)** for the intent; the exact behaviour below is for the owner's Vita test. Built and host-tested, NOT run on a Vita. Post-port list A1 and A6 (`TODO.md`). Applies D-126 (logic exact), D-127 (not an original bug: the original does this right), D-153 (the debug menu).
