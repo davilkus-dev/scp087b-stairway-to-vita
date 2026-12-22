@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, cache, fonts, manifest as mf, mesh, music_streams, normal_maps, pack, paths, plan, port_images, port_streams, textures
+from . import audio, cache, fonts, manifest as mf, mesh, music_streams, normal_maps, pack, paths, plan, port_images, port_sounds, port_streams, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -196,7 +196,8 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                         'frames': e['frames'], 'duration': round(e['frames'] / e['sample_rate'], 6),
                         'source_channels': e['source_channels'],
                         'source_rate': e['source_rate'], 'source_frames': e['source_frames'],
-                        'clipped': e['clipped'], 'uses': wheres})
+                        'clipped': e['clipped'], 'uses': wheres,
+                        **({'replacement': port_sounds.PORT_SOUNDS[it.path].what} if it.path in port_sounds.PORT_SOUNDS else {})})
                 continue
             if (name, it.path) in fonts_done:
                 for e in fonts_done[(name, it.path)]:

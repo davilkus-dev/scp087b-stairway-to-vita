@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174, D-186, D-187 and D-189 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174, D-186, D-187, D-189 and D-190 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -102,6 +102,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-186](#d-186-the-bugs-of-the-pr-102-test-a16-a17-a18-a20) | **Proposed:** The bugs of the PR #102 test: the debug menu over the pause, its answers, the flash at a run's start, the lower sector with the second area (A16, A17, A18, A20) |
 | [D-187](#d-187-the-return-from-the-system-no-thread-that-draws-or-plays-waits-for-the-card-open_items-a21) | **Proposed:** the return from the system: no thread that draws or plays waits for the card (A21) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter (Proposed; built, Vita test pending) |
+| [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song (Proposed) |
 
 ## Accepted
 
@@ -1717,6 +1718,31 @@ but intended content restored, and the original's own bugs repaired (the D-127 p
 game: title, menus, credits, save data, manual, LiveArea and `VITA_APP_NAME` keep "Extended Edition". JackFastGame's original keeps its own
 name wherever it is meant. Release 1.0.0 keeps its name (it still has the original's bugs); the plus starts with the next release.
 (D-177 to D-184 are taken by work in progress.)
+
+### D-190 The broken-room radio plays a free track instead of the original's commercial song
+**Proposed (worker, 2026-12-22; the owner decided that the song is replaced, the track and the sound are the worker's choice). Host-tested
+(`tests/test_radio_song.py`); not heard by anyone yet, not run on the Vita.**
+1. **Why.** `SFX/Radio/radioMusic.ogg` is BTS, "Boy With Luv (feat. Halsey)" (docs/LICENCE_REPORT.md) and may not be shipped.
+2. **What.** `assets/sfx/radio_music.ogg` goes into `game.pak` under the old name `sfx/radio/radiomusic.ogg.3d` (`tools/assets/port_sounds.py`,
+   `DEVIATION(D-190)`). The game code (`game.bb:588`, `5175`), the 3D use and the format (Ogg Vorbis, 22.05 kHz stereo, 5,514,044 frames) stay;
+   1,591,871 bytes instead of 1,595,985. The original stays in `reference/` only. `CMakeLists.txt` keeps `assets/sfx/` out of the VPK, or the
+   file would ship twice; the same for `assets/music/` (the menu track, 3.6 MB, did ship twice: in `menu.pak` and loose, unused).
+3. **The track:** Kevin MacLeod, **"Your Call"** (USUAN1500010, CC BY 4.0), not the suggested "Local Forecast - Elevator". Measured: the
+   original's song part is 224.7 s at 120 BPM, with a quiet start and then an even pop groove. "Your Call" is 224.0 s at 120 BPM (funk / disco, written as
+   on-hold music) with the same course, so it fits without a loop or a cut; "Local Forecast - Elevator" is 189 s at 82 BPM.
+4. **Measured on the original** (spectra and envelopes; nobody listened): steady static 0-17.36 s at -31.8 dBFS (L+R)/2, no fade-in; it dies away in
+   about 0.1 s as the song starts; **no static under the song**, no dropouts, no tuning sweep, no pitch or speed change found (the beat is
+   exactly 120 BPM); the song at -25.5 dBFS until 242.0 s; a loud, almost mono noise burst 242.23-242.77 s at -22.5 dBFS with a 0.7 s decaying tail;
+   static again 243.51-249.79 s; then almost silence to 250.07 s. Band about 300-3400 Hz for both, falling steeply on both sides. The static is
+   noise with a normal distribution, an 8.29 s loop, no crackles. **Guesses:** the static was white noise through the song's own filter;
+   the original's distortion cannot be separated from the mastering of the song (no clipping measured), so the soft clipping here only matches the
+   ratio of peak to average level; no reverb was identified.
+5. **`Radio/squelch`:** the click that starts radio1 to radio4 is **not** in this file (correlation at most 0.26). Its noise burst at 242.2 s does match a
+   passage of `radio4.ogg` (2.14 s, correlation 0.78) and of `radio3.ogg` (6.79 s, 0.74): probably one shared sound. The Containment Breach
+   file itself was not compared. The port's burst is generated noise with the measured spectrum, not a copy.
+6. **Built** by `tools/make_radio_song.py` (ffmpeg and the standard library, fixed random seed: the same bytes on every run with one ffmpeg build).
+   It never opens the original. The static is generated without the original's loop.
+7. **Differences left:** the song has 5 dB more below 200 Hz (still 22 dB under the whole) and its own quieter bridge at about 112-125 s.
 
 ## Inconsistencies to settle
 

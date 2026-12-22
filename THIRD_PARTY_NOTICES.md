@@ -79,6 +79,11 @@ The upstream vitaGL samples come with the `third_party/vitaGL` submodule and hav
   the game that are edits of them. Licensed under Creative Commons Attribution 3.0,
   https://creativecommons.org/licenses/by/3.0/. The credit is in the e-manual (Licences page).
   The music stays under its own licence and is not covered by this project's licence.
+- **Radio song (D-190): "Your Call" by Kevin MacLeod** (incompetech.com), ISRC USUAN1500010. Licensed under Creative Commons:
+  By Attribution 4.0, https://creativecommons.org/licenses/by/4.0/. **Edited:** played 0.25 % slower, compressed, softly clipped,
+  band-limited like a small radio, with generated static before and after it (`assets/sfx/radio_music.ogg`, made by
+  `tools/make_radio_song.py`). It replaces the original's `SFX/Radio/radioMusic.ogg`, which this port does not ship. Credited in
+  the in-game Credits screen and the e-manual (Licences page).
 - **Main menu music (M7, D-159): Glenn Leroi**, "SCP-087-B song (Endless Staircase) (extended version)",
   https://www.youtube.com/@GlennLeroi, licensed under **Creative Commons Attribution-ShareAlike 3.0** (CC BY-SA 3.0), as stated
   by the project owner (2026-12-08); see [licenses/CC-BY-SA-3.0.md](licenses/CC-BY-SA-3.0.md). `assets/music/menu_endless_staircase.ogg`
