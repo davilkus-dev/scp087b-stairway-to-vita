@@ -80,6 +80,23 @@ enum SkinnedUniform {
     kKFogColor = 9,
     kKFogParams = 10
 };
+enum BumpUniform {
+    kNMvp = 0,
+    kNModel = 1,
+    kNLight = 2,
+    kNAmbient = 3,
+    kNBrush = 4,
+    kNUvU0 = 5,
+    kNUvV0 = 6,
+    kNBumpUv = 7,
+    kNTex0 = 8,
+    kNTex1 = 9,
+    kNMode0 = 10,
+    kNAlpha0 = 11,
+    kNStrength = 12,
+    kNFogColor = 13,
+    kNFogParams = 14
+};
 enum SignUniform { kSMvp = 0, kSAmbient = 1, kSBrush = 2, kSTex0 = 3, kSFogColor = 4, kSFogParams = 5 };
 enum PostUniform { kPUvMap = 0, kPTex0 = 1, kPInvGamma = 2 };
 enum BlurUniform { kBUvMap = 0, kBTex0 = 1, kBPower = 2 };
@@ -120,6 +137,21 @@ UNIFORM_IS(Id::WorldSkinned, kKMode0, "stage0Mode");
 UNIFORM_IS(Id::WorldSkinned, kKAlpha0, "stage0Alpha");
 UNIFORM_IS(Id::WorldSkinned, kKFogColor, "fogColor");
 UNIFORM_IS(Id::WorldSkinned, kKFogParams, "fogParams");
+UNIFORM_IS(Id::WorldFfpBump, kNMvp, "mvp");
+UNIFORM_IS(Id::WorldFfpBump, kNModel, "model");
+UNIFORM_IS(Id::WorldFfpBump, kNLight, "lightPos");
+UNIFORM_IS(Id::WorldFfpBump, kNAmbient, "ambient");
+UNIFORM_IS(Id::WorldFfpBump, kNBrush, "brushColor");
+UNIFORM_IS(Id::WorldFfpBump, kNUvU0, "uvU0");
+UNIFORM_IS(Id::WorldFfpBump, kNUvV0, "uvV0");
+UNIFORM_IS(Id::WorldFfpBump, kNBumpUv, "bumpUv");
+UNIFORM_IS(Id::WorldFfpBump, kNTex0, "tex0");
+UNIFORM_IS(Id::WorldFfpBump, kNTex1, "tex1");
+UNIFORM_IS(Id::WorldFfpBump, kNMode0, "stage0Mode");
+UNIFORM_IS(Id::WorldFfpBump, kNAlpha0, "stage0Alpha");
+UNIFORM_IS(Id::WorldFfpBump, kNStrength, "bumpStrength");
+UNIFORM_IS(Id::WorldFfpBump, kNFogColor, "fogColor");
+UNIFORM_IS(Id::WorldFfpBump, kNFogParams, "fogParams");
 UNIFORM_IS(Id::SignText, kSMvp, "mvp");
 UNIFORM_IS(Id::SignText, kSAmbient, "ambient");
 UNIFORM_IS(Id::SignText, kSBrush, "brushColor");
@@ -172,6 +204,10 @@ enum ZMode { kZNormal, kZDisable, kZCmpOnly }; // gxscene.h:53-55
 // the quad towards the camera by about z^2 * 2^-20 / near = 0.001 z^2 world units (1 mm at 1 unit, 6 mm at the default
 // fog end, 10 cm at the far plane of 10).
 constexpr float kSignDepthBias = 2.0f * 9.5367431640625e-07f;
+
+// OB-002 (D-183): the light of the walls' relief sits this far above the camera (world units; the player's eyes are 0.58 above
+// the collider). A little above, so that a wall seen head-on still shows its bed joints lit from the top.
+constexpr float kBumpLightRise = 0.3f;
 
 Mat4 ToMat4(const Transform &t) {
     // Column-major: column 0 is the image of x (matrix column i), then j, k, and the translation.
@@ -308,6 +344,7 @@ struct SceneRenderer::Impl {
     draw2d::GlyphVertex glyphVertices[draw2d::kMaxGlyphVertices]; // the glyph quads of one sign (M3 step 3.6)
     unsigned fxLogged = 0;                                        // fx bits already reported as not implemented
     bool maskLogged = false;
+    bool bumpLogged = false; // the first surface drawn with world_ffp_bump
 
     // --- per camera ---
     const scene::Snapshot *snap = nullptr;
@@ -536,7 +573,7 @@ bool SceneRenderer::Init(int msaaSamples, int vsyncInterval, platform::Log &log)
     d.swapInterval = vsyncInterval >= 2 ? 2 : 1;
 
     if (shader_registry::Get(Id::WorldFfp).handle == 0 || shader_registry::Get(Id::WorldFfpLm).handle == 0 ||
-        shader_registry::Get(Id::PostFinal).handle == 0) {
+        shader_registry::Get(Id::WorldFfpBump).handle == 0 || shader_registry::Get(Id::PostFinal).handle == 0) {
         log.Write("SCENE: FAIL a world or post_final program is missing.\n");
         log.Flush();
         return false;
@@ -800,6 +837,10 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     if (skinned && (lightmap || shader_registry::Get(Id::WorldSkinned).handle == 0)) {
         return false;
     }
+    // OB-002 (D-183): a static surface whose only texture has a normal map gets the relief (not the lightmapped scene, whose
+    // light is baked, and not a full-bright brush, which has none).
+    const bool bump = !skinned && !lightmap && !fullbright && surface != nullptr && surface->tangentOffset != 0 &&
+                      tex0 != nullptr && tex0->gpu->normalMap != nullptr;
     if (skinned) {
         const shader_registry::Program &prog = shader_registry::Get(Id::WorldSkinned);
         UseProgram(prog.handle);
@@ -819,13 +860,36 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
         ++stats->skinnedDraws;
         stats->bonesUploaded += anim::kMaxSkinObjects;
     }
-    const Id id = lightmap ? Id::WorldFfpLm : Id::WorldFfp;
+    const Id id = lightmap ? Id::WorldFfpLm : (bump ? Id::WorldFfpBump : Id::WorldFfp);
     const shader_registry::Program &prog = shader_registry::Get(id);
     if (!skinned) {
         UseProgram(prog.handle);
     }
     if (skinned) {
         // uniforms are already set above
+    } else if (bump) {
+        const Mat4 world = ToMat4(model);
+        glUniformMatrix4fv(prog.uniform[kNMvp], 1, GL_FALSE, mvp.m);
+        glUniformMatrix4fv(prog.uniform[kNModel], 1, GL_FALSE, world.m);
+        glUniform4f(prog.uniform[kNLight], camera.tform.v.x, camera.tform.v.y + kBumpLightRise, camera.tform.v.z,
+                    kBumpLightRise);
+        glUniform3f(prog.uniform[kNAmbient], ambient[0], ambient[1], ambient[2]);
+        glUniform4f(prog.uniform[kNBrush], brush.color[0], brush.color[1], brush.color[2], brush.alpha);
+        glUniform3f(prog.uniform[kNUvU0], u0[0], u0[1], u0[2]);
+        glUniform3f(prog.uniform[kNUvV0], v0[0], v0[1], v0[2]);
+        glUniform2f(prog.uniform[kNBumpUv], tex0->gpu->bumpScaleV, tex0->gpu->bumpOffsetV);
+        glUniform1i(prog.uniform[kNTex0], 0);
+        glUniform1i(prog.uniform[kNTex1], 1);
+        glUniform4f(prog.uniform[kNMode0], mode0[0], mode0[1], mode0[2], mode0[3]);
+        glUniform1f(prog.uniform[kNAlpha0], alpha0);
+        glUniform1f(prog.uniform[kNStrength], tex0->gpu->bumpStrength);
+        glUniform3f(prog.uniform[kNFogColor], fogRgb[0], fogRgb[1], fogRgb[2]);
+        glUniform2f(prog.uniform[kNFogParams], fogP[0], fogP[1]);
+        if (!bumpLogged) {
+            bumpLogged = true;
+            log->Write("SCENE: the walls' relief is drawn (world_ffp_bump, OB-002)\n");
+            log->Flush();
+        }
     } else if (!lightmap) {
         glUniformMatrix4fv(prog.uniform[kWMvp], 1, GL_FALSE, mvp.m);
         glUniform3f(prog.uniform[kWAmbient], ambient[0], ambient[1], ambient[2]);
@@ -864,9 +928,9 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
     if (baseLevelOnly) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
     }
-    if (lightmap) {
+    if (lightmap || bump) {
         glActiveTexture(GL_TEXTURE1);
-        glBindTexture(GL_TEXTURE_2D, tex1->gpu->id);
+        glBindTexture(GL_TEXTURE_2D, lightmap ? tex1->gpu->id : tex0->gpu->normalMap->id);
     }
     SetBlend(blendMode);
     SetCull((brush.fx & scene::kFxDoubleSided) != 0);
@@ -886,6 +950,10 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
             BindSkinnedSurface(*surface);
             DrawSurface(*surface);
             UnbindSkinnedSurface();
+        } else if (bump) {
+            BindBumpSurface(*surface);
+            DrawSurface(*surface);
+            UnbindSkinnedSurface(); // attributes 2 and 3 off again
         } else {
             BindSurface(*surface, lightmap);
             DrawSurface(*surface);

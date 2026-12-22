@@ -133,6 +133,10 @@ class ResourceSet {
     // thread only, while nothing draws them (the loading screen of Play). False (one "RESOURCES: FAIL" line) on any error.
     bool LoadSkipped(platform::Log &log);
 
+    // OB-002 (D-183): gives the texture `name` the normal map `normalMap` (both entry names of the loaded set; Texture::normalMap).
+    // Render thread, after LoadGame. Writes one line to `log`; false (a "RESOURCES: FAIL" line) if either is not in the set.
+    bool SetNormalMap(platform::Log &log, const char *name, const char *normalMap, float scaleV, float offsetV, float strength);
+
     // Post-port batch 2 (D-173): gives every 3D texture of the set that has a mip chain the small negative texture LOD bias
     // (EnableTextureLodBias, kReleaseLodBiasSteps), except the textures named in `except` (entry names; nothing is changed for them). Render
     // thread, once, after LoadGame, before the first frame that draws them. Writes ONE summary line to `log`. A language texture that

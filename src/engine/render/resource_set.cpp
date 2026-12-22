@@ -599,6 +599,25 @@ bool ResourceSet::LoadSkipped(platform::Log &log) {
     return true;
 }
 
+bool ResourceSet::SetNormalMap(platform::Log &log, const char *name, const char *normalMap, float scaleV, float offsetV,
+                               float strength) {
+    // The set is sorted by name (EndLoad) and does not grow afterwards, so both pointers stay valid until Unload.
+    const Texture *map = FindTexture(normalMap);
+    Texture *texture = const_cast<Texture *>(FindTexture(name)); // one of textures_, which this object owns
+    if (map == nullptr || texture == nullptr || !map->Valid()) {
+        log.Write("RESOURCES: FAIL normal map %s for %s: not in the loaded set\n", normalMap, name);
+        log.Flush();
+        return false;
+    }
+    texture->normalMap = map;
+    texture->bumpScaleV = scaleV;
+    texture->bumpOffsetV = offsetV;
+    texture->bumpStrength = strength;
+    log.Write("RESOURCES: normal map %s on %s (v scale %.4f, offset %.4f, strength %.2f)\n", normalMap, name,
+              static_cast<double>(scaleV), static_cast<double>(offsetV), static_cast<double>(strength));
+    return true;
+}
+
 void ResourceSet::EnableLodBias(platform::Log &log, const char *const *except, unsigned exceptCount) {
     unsigned applied = 0, left = 0, notApplicable = 0;
     for (NamedTexture &texture : textures_) {

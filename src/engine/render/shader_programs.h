@@ -25,6 +25,7 @@ enum class Id : unsigned {
     FxFade,
     PostFinal,
     WorldSkinned,
+    WorldFfpBump,
     Count
 };
 
@@ -71,6 +72,10 @@ inline constexpr ProgramInfo kPrograms[] = {
     {"world_skinned", "world_skinned.vert", "world_ffp.frag",
      {"position", "uv0", "boneIds", "boneWeights", nullptr},
      {"mvp", "ambient", "brushColor", "uvU0", "uvV0", "boneRows", "tex0", "stage0Mode", "stage0Alpha", "fogColor", "fogParams", nullptr}},
+    // OB-002 (D-183): world_ffp plus the relief of a normal map (tex1), for the brick walls.
+    {"world_ffp_bump", "world_ffp_bump.vert", "world_ffp_bump.frag",
+     {"position", "uv0", "tangent", "bitangent", nullptr},
+     {"mvp", "model", "lightPos", "ambient", "brushColor", "uvU0", "uvV0", "bumpUv", "tex0", "tex1", "stage0Mode", "stage0Alpha", "bumpStrength", "fogColor", "fogParams", nullptr}},
 };
 // clang-format on
 

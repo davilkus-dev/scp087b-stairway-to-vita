@@ -6,7 +6,7 @@ import time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 
-from . import audio, cache, fonts, manifest as mf, mesh, music_streams, pack, paths, plan, port_images, port_streams, textures
+from . import audio, cache, fonts, manifest as mf, mesh, music_streams, normal_maps, pack, paths, plan, port_images, port_streams, textures
 
 ROOT = plan.ROOT
 DEFAULT_OUT = ROOT / 'build/assets'
@@ -14,6 +14,8 @@ DEFAULT_OUT = ROOT / 'build/assets'
 
 def _texture_job(item, report):
     """Picklable job for ``textures.convert_file``: every distinct use of one source image."""
+    if item.path in normal_maps.NORMAL_MAPS:   # OB-002: the original never loads it
+        return str(item.source), item.path, [('normalmap', 0, None)]
     if item.path in port_images.PORT_IMAGES:   # M6 step 6.6: made for the port, not loaded by game.bb
         return str(item.source), item.path, [('port', 0, None)]
     found = report['uses'].get(item.original)
@@ -163,7 +165,9 @@ def build(game_dir, overlay_dir, out_dir, jobs=1, versions=None, cache_key=None)
                 for e in converted[(name, it.path)]:
                     packed.append((e['path'], pack.TYPE_TEXTURE, e['data'], len(data),
                                    e['width'], e['height']))
-                    if it.path in port_images.PORT_IMAGES:
+                    if it.path in normal_maps.NORMAL_MAPS:
+                        wheres = [normal_maps.NORMAL_MAPS[it.path]]
+                    elif it.path in port_images.PORT_IMAGES:
                         wheres = [port_images.PORT_IMAGES[it.path].what]
                     else:
                         wheres = sorted({u.where for u in report['uses'][it.original]

@@ -22,7 +22,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tools'))
 sys.path.insert(0, str(ROOT / 'tests'))
-from assets import cli, dxt, plan, port_images, textures, uses  # noqa: E402
+from assets import cli, dxt, normal_maps, plan, port_images, textures, uses  # noqa: E402
 import dxt_decode  # noqa: E402
 
 
@@ -51,7 +51,9 @@ def measure(job):
 def measure_all(jobs=None, game_dir=plan.GAME_DIR, overlay_dir=plan.OVERLAY_DIR):
     items, report = plan.build_plan(game_dir, overlay_dir)
     # M6 step 6.6: pictures made for the port (port_images.py) are not conversions of a file: tests/test_port_images.py checks them
-    todo = [it for it in items if plan.pack_type(it.path) == 'texture' and it.path not in port_images.PORT_IMAGES]
+    # ... and the normal maps of OB-002 are not stored as the picture (x in alpha, y in green): tests/test_bump.py checks them
+    todo = [it for it in items if plan.pack_type(it.path) == 'texture' and it.path not in port_images.PORT_IMAGES
+            and it.path not in normal_maps.NORMAL_MAPS]
     work = [cli._texture_job(it, report) for it in todo]
     jobs = jobs or os.cpu_count() or 1
     if jobs > 1:

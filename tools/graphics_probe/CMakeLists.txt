@@ -29,6 +29,8 @@ set(GAME_SHADER_SOURCES
   ui_text.frag
   world_ffp.frag
   world_ffp.vert
+  world_ffp_bump.frag
+  world_ffp_bump.vert
   world_ffp_lm.frag
   world_ffp_lm.vert
   world_skinned.vert

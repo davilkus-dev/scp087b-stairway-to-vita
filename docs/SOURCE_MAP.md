@@ -22,7 +22,7 @@ tr -d '\r' < reference/original/scp087b-ee-v4.1/source/game.bb \
 | `game.bb` | 5949 | Entry point: launcher, init, asset loading, intro, main loop, all gameplay functions. Includes the three files below. |
 | `server.bb` | 2177 | Included at `game.bb:26`. Multiplayer, **plus** globals the solo game needs (see below). |
 | `dreamfilter.bb` | 40 | Included at `game.bb:479`. Feedback motion blur (`CreateBlurImage`, `UpdateBlur`). |
-| `bumpmapping.bb` | 166 | Included at `game.bb:480`. Never called — dead. |
+| `bumpmapping.bb` | 166 | Included at `game.bb:480`. Never called — dead. Its two unused normal maps (`bump.jpg`, `brickwallbump.jpg`) are drawn by the port's `world_ffp_bump` (OB-002, D-183; `game/bump_maps.h`). |
 
 ### Things in `server.bb` that single-player depends on
 

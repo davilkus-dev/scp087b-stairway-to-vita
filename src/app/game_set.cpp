@@ -5,6 +5,7 @@
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/memory_monitor.h"
+#include "game/bump_maps.h"
 #include "game/intro_assets.h"
 #include "platform/file_reader.h"
 #include "platform/memory_info.h"
@@ -188,8 +189,16 @@ bool GameSet::Load(bool russian) {
             "gfx/npc/glimpse2.png.t11",
             "gfx/npc/glimpse3.png.t11",
             "gfx/npc/glimpse4.png.t11",
+            "gfx/bump.jpg.nm", // the normal maps (D-183): a finer level would only add shimmer to the relief
+            "gfx/brickwallbump.jpg.nm",
         };
         deps_.resources->EnableLodBias(log, kNoLodBias, sizeof kNoLodBias / sizeof kNoLodBias[0]);
+    }
+    for (const game::BumpMap &bump : game::kBumpMaps) { // OB-002 (D-183): the walls' relief
+        if (!deps_.resources->SetNormalMap(log, bump.texture, bump.normalMap, bump.scaleV, bump.offsetV, bump.strength)) {
+            log.Flush();
+            return false;
+        }
     }
     if (deps_.audio != nullptr) {
         for (const char *name : game::kIntroSoundEntries) {
