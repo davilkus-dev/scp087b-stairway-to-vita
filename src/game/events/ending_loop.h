@@ -344,9 +344,9 @@ template <class H> void EndingAll(const Ctx<H> &c, const FloorEnv &env) {
             const float vol = 1.0f - (static_cast<float>(FT - 3500) / 300.0f);
             h.ChannelVolume(s.ChaseChannel, vol); // 4000
             h.ChannelVolume(s.SoundChannel, vol); // 4001
-            // 4002 ChannelVolume(SoundChannel2, ...): ORIGINAL-BUG(OB-016) `SoundChannel2` is never declared, a fresh
-            // Int (0) inside UpdateFloors; channel 0 is no channel, the call does nothing
-            h.ChannelVolume(0, vol);
+            // 4002 DEVIATION(D-180, OB-016): the original names `SoundChannel2`, never declared (a fresh Int, 0: no
+            // channel); it is the second channel of the SoundChannel pair (585-586), so that one fades
+            h.ChannelVolume(s.SoundChannelReverb, vol);
             // 4003 TurnEntity(camera, Rand(-1,1) x3): yaw, roll, pitch (PORTING_GUIDE 2b)
             {
                 const int yaw = h.Rand(-1, 1);
@@ -429,9 +429,10 @@ template <class H> bool Ending2CreditsPass(const Ctx<H> &c, int i) {
     }
 
     if (FT < 5620) { // 4310
-        h.Cls();     // 4311
-        // 4312 UpdateBlur(camera): ORIGINAL-BUG(OB-006), the entity handle is passed as the blur power
-        h.UpdateBlur(h.EntityHandle(s.camera));
+        // 4312 DEVIATION(D-180, OB-006): the original passes the camera's handle as the power (opaque); the power is
+        // the main loop's (1288, 1297). DEVIATION(D-180, OB-041): its `Cls` of 4311 is left out, so the history holds
+        // the frame before and not black: the last view under the motion blur while the bell rings
+        h.UpdateBlur(0.7f + (s.BlurTimer / 1000.0f));
         h.UpdateWorld(); // 4313
         h.RenderWorld(); // 4314
         h.Flip();        // 4315
@@ -506,13 +507,13 @@ template <class H> void Ending2Fade(const Ctx<H> &c, const FloorEnv &env) {
         }
         // 4368 CameraZoom camera, max(0.5, 1.0+(FloorTimer(i)-1000)/700.0)
         h.CameraZoom(core::blitz::Max(0.5f, 1.0f + static_cast<float>(FT - 1000) / 700.0f));
-        // 4369 TurnEntity(camera, Rand(-0.3,0.3) x3): ORIGINAL-BUG(OB-005), Rand takes Ints, so all six bounds are 0;
-        // the three draws still happen, in the order yaw, roll, pitch (PORTING_GUIDE 2b)
+        // 4369 DEVIATION(D-180, OB-005): the original's `Rand(-0.3,0.3)` takes Ints, so it turns by 0; `Rnd` shakes.
+        // One draw per call as before, in the order yaw, roll, pitch (PORTING_GUIDE 2b)
         {
-            const int yaw = h.Rand(core::blitz::ToInt(-0.3f), core::blitz::ToInt(0.3f));
-            const int roll = h.Rand(core::blitz::ToInt(-0.3f), core::blitz::ToInt(0.3f));
-            const int pitch = h.Rand(core::blitz::ToInt(-0.3f), core::blitz::ToInt(0.3f));
-            h.TurnEntity(s.camera, static_cast<float>(pitch), static_cast<float>(yaw), static_cast<float>(roll));
+            const float yaw = h.Rnd(-0.3f, 0.3f);
+            const float roll = h.Rnd(-0.3f, 0.3f);
+            const float pitch = h.Rnd(-0.3f, 0.3f);
+            h.TurnEntity(s.camera, pitch, yaw, roll);
         }
         FT = FT + 1; // 4370
     }

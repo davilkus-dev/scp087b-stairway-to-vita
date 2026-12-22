@@ -78,13 +78,10 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
 }
 
 // M5 step 5.4: what the last Flip of a blocking loop of the original showed (game.bb:748, 770, 782, 4303-4349): a black
-// screen with a picture or a centred text, drawn over the world; or the world itself under a black history (OB-006).
+// screen with a picture or a centred text, drawn over the world; or nothing over the world itself.
 void RunOverlay::DrawScreen(const RunHud &h) const {
     const ScreenState &sc = h.screen;
     if (sc.kind == ScreenKind::World) {
-        if (sc.blackAlpha > 0.0f) {
-            draw2d::Fade(0, 0, 0, sc.blackAlpha); // the black copy of a cleared back buffer drawn over the frame
-        }
         return;
     }
     draw2d::Fade(0, 0, 0, 1.0f); // Cls

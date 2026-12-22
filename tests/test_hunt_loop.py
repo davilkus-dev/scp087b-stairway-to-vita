@@ -258,6 +258,7 @@ int main(int, char **argv) {
             s.MusicChannel = 11;
             s.SoundChannel = 12;
             s.ChaseChannel = 13;
+            s.SoundChannelReverb = 14;
             h.nextId = 100;
             h.nextChannel = 1;
             h.salt = 0;

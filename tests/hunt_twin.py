@@ -40,6 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_1  # noqa: E402
 import bb_interp  # noqa: E402
 import generation_twin as gt  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -87,6 +88,7 @@ Global viewport_center_x
 Global viewport_center_y
 Global MusicChannel
 Global SoundChannel
+Global SoundChannelReverb
 Global ChaseChannel
 ; harness helpers (not original text): what the events do to an enemy, and objects made with a given entity id
 Function TestDeleteEnemy(n)
@@ -154,7 +156,8 @@ def load_lines():
     segments = list(gt.SEGMENTS) + [s for s in EXTRA_SEGMENTS if s not in gt.SEGMENTS]
     for name, first, last, expect in segments:
         if name not in files:
-            files[name] = (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n")
+            files[name] = bb_fixes_1.apply(
+                name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
         lines = files[name]
         if not lines[first - 1].startswith(expect):
             raise RuntimeError(f"{name}:{first} is not '{expect}...' (the original source changed?)")
@@ -396,6 +399,7 @@ class Twin:
         it.set_global("MusicChannel", 11)
         it.set_global("SoundChannel", 12)
         it.set_global("ChaseChannel", 13)
+        it.set_global("SoundChannelReverb", 14)
         it.rt.next_handle = self.FIRST_NEW_ID
 
     def _live(self, k):

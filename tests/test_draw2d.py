@@ -102,7 +102,7 @@ class TestFxRules(unittest.TestCase):
         for power in (0.4, 0.7, 0.93, 0.97, 0.95, 0.93 + 250 / 5000.0, 0.7 + 250 / 1000.0):
             self.assertEqual(d2.blur_shader_power(power), power)                     # unchanged
         self.assertEqual(d2.blur_shader_power(1.0), 1.0)                             # game.bb:5487 UpdateBlur(1.00)
-        self.assertEqual(d2.blur_shader_power(1234.0), 1.0)                          # OB-006: UpdateBlur(camera handle)
+        self.assertEqual(d2.blur_shader_power(1234.0), 1.0)                          # any power above 1 is opaque
         self.assertEqual(d2.blur_shader_power(-0.5), 0.0)
 
     def test_vignette_ob003(self):

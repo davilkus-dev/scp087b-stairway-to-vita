@@ -18,7 +18,6 @@
 #include "game/state.h"
 #include "game/teleport.h"
 
-#include <algorithm>
 #include <cstring>
 
 namespace game {
@@ -104,8 +103,6 @@ class EventHost : public SceneHost {
     void Cls() {
         pending_ = ScreenState{};
         pending_.kind = ScreenKind::Black;
-        cleared_ = true;
-        blurCover_ = 0.0f;
     }
     void DrawLogo(int, int) { pending_.kind = ScreenKind::Logo; }
     void Color(int r, int, int) { grey_ = r; }
@@ -116,18 +113,10 @@ class EventHost : public SceneHost {
             static_cast<std::uint8_t>(std::strcmp(text, "Thank you for playing") == 0 ? kTextThankYou : kTextCreatedBy);
         pending_.grey = grey_;
     }
-    // dreamfilter.bb:35-38: the power is the alpha of the history sprite and the history is a copy of the back buffer:
-    // after a Cls (game.bb:4311) that copy is black, so the world is covered by black of that alpha (OB-006: alpha 1).
-    void UpdateBlur(float power) {
-        g_.scene.UpdateBlur(power);
-        if (cleared_) {
-            blurCover_ = std::min(1.0f, std::max(0.0f, power));
-        }
-    }
+    void UpdateBlur(float power) { g_.scene.UpdateBlur(power); }
     void RenderWorld() {
         g_.audio.RenderWorld(g_.scene);
         pending_.kind = ScreenKind::World;
-        pending_.blackAlpha = blurCover_;
         if (publisher.publish != nullptr) {
             publisher.publish(publisher.user);
         }
@@ -143,10 +132,6 @@ class EventHost : public SceneHost {
     int GraphicsHeight() const { return draw2d::kGraphicsHeight; }
     int LogoWidth() const { return kLogoWidth; }
     int LogoHeight() const { return kLogoHeight; }
-    // The Blitz handle of an entity is never 0 (game.bb:4312 passes the camera's as a number): the port's ids start at
-    // 0, so the number is the id plus one (DEVIATION(D-145): OB-006 keeps the huge alpha it has in the original).
-    float EntityHandle(scene::EntityId e) const { return static_cast<float>(e) + 1.0f; }
-
     // --- options.ini: the progress hook (docs/ARCHITECTURE.md "Sequences"; saving is M6)
     void PutProgress(const char *what, const char *value) { game::PutProgress(g_.log, what, value); }
 
@@ -156,8 +141,6 @@ class EventHost : public SceneHost {
 
   private:
     ScreenState pending_;
-    bool cleared_ = false;
-    float blurCover_ = 0.0f;
     int grey_ = 255;
 };
 

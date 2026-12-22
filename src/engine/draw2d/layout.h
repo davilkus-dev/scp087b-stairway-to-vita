@@ -75,8 +75,7 @@ constexpr float InverseGamma(float gamma) {
 }
 
 // The feedback blur's power (dreamfilter.bb:36, EntityAlpha): a value of 1 or more draws the history fully opaque and 0
-// or less not at all (model.cpp:81 skips alpha <= 0), so the power the shader gets is clamped to 0..1. OB-006 passes a
-// camera handle (>= 1).
+// or less not at all (model.cpp:81 skips alpha <= 0), so the power the shader gets is clamped to 0..1.
 constexpr float BlurShaderPower(float power) {
     return power < 0.0f ? 0.0f : (power > 1.0f ? 1.0f : power);
 }

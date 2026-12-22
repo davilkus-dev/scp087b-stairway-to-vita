@@ -72,7 +72,7 @@ Global EnemyClothwander4.ENEMIES
 Global spider, Radio
 Global mental, tex173, eyekiller, clothwandertex, unknownTex, brickwalltexture, brickwalltexture_a2
 Global StoneSFX, BreathSFX, RoarSFX, BehindSFX, DontlookSFX, DontlookSFXReverb, EyeKillerSFX, SpiderSFX, FireOn, FireOff
-Global RadioMusic, Music, PDExplosionSFX, MetalSFX, YouAreBraveSFX, SoundChannelReverb, loudstepsound
+Global RadioMusic, Music, PDExplosionSFX, MetalSFX, YouAreBraveSFX, loudstepsound
 Global BEHAVIOUR_HOOK
 Dim HorrorSFX(5), RadioSFX(5), GoRightSFX(3), AmbientSFX(31)
 """
