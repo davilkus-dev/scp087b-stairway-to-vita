@@ -27,9 +27,7 @@
 
 namespace audio {
 
-using ProgressHook = void (*)(void *user, float fraction);
-
-// The list position of the language pack in the bank (menu 0, game 1, language 2: the pack index given to Add): what ReloadPack replaces.
+// The list position of the language pack in the bank (menu 0, game 1, language 2: the pack index given to Add): what a language reload replaces.
 constexpr unsigned kLanguagePackIndex = 2;
 
 struct SoundInfo {
@@ -69,7 +67,7 @@ class SoundBank {
     SoundBank &operator=(const SoundBank &) = delete;
 
     // Empties the bank. Then, one call per sound entry in the order the loader reads them (the pack list position `packIndex`: 0 menu,
-    // 1 game, 2 language, as ReloadPack expects): Add takes the entry's stored bytes (the bank keeps them: the mixer does not copy them),
+    // 1 game, 2 language, as a language reload expects): Add takes the entry's stored bytes (the bank keeps them: the mixer does not copy them),
     // checks and describes them and makes the mixer source. False after the first failure (nothing more is added; Error() says which
     // entry and why; the bank is empty). Add does not log. End sorts the index for Find and logs the one AUDIO: line (or the failure);
     // `readMicros` is the loader's time in the sound reads, for that line.
@@ -87,12 +85,18 @@ class SoundBank {
 
     // M6 step 6.6 (D-154, plan 14: "unload and reload only when the language changes"): replaces the sounds of the language pack
     // (the entries Load read from the pack at list position `packIndex`) with those of another language pack, IN PLACE: every
-    // SoundId, mixer source number and the name order stay valid, so the game's ids and the loop and volume it set remain. The two
-    // packs must hold exactly the same names (checked first: nothing is changed if they differ). Each old entry is freed as its
-    // replacement is made, so the peak is one entry more than the set. Only while no voice and no game command of the language
-    // sounds is in flight (the loading screen of Play): the caller guarantees it. False with one "AUDIO: FAIL" line.
-    bool ReloadPack(assets::Pack &pack, unsigned packIndex, Mixer &mixer, platform::Log &log, ProgressHook hook,
-                    void *hookUser);
+    // SoundId, mixer source number and the name order stay valid, so the game's ids and the loop and volume it set remain. Each old
+    // entry is freed as its replacement is made, so the peak is one entry more than the set. Only while no voice and no game command
+    // of the language sounds is in flight (the loading screen of Play): the caller guarantees it.
+    // Three calls, so that the loader's threads can do the reading and the set-up (D-194):
+    //   BeginReload  the two packs must hold exactly the same names (nothing is changed if they differ; "AUDIO: FAIL" line);
+    //   Reload       once per sound entry of the new pack, with its stored bytes; a deferred sound is left alone (LoadDeferred
+    //                reads it from the new pack when it is needed). One thread. Does not log; false after the first failure.
+    //   EndReload    logs the one line (or the failure).
+    bool BeginReload(assets::Pack &pack, unsigned packIndex, platform::Log &log);
+    bool Reload(unsigned packIndex, const assets::Pack &pack, std::uint32_t entry, std::unique_ptr<std::uint8_t[]> blob,
+                Mixer &mixer);
+    bool EndReload(platform::Log &log, std::uint64_t readMicros);
 
     // `path` is the Blitz string ("SFX\\Button.ogg") or an already normalised one. 0 if there is no such entry (Blitz:
     // the file could not be loaded).
@@ -116,6 +120,12 @@ class SoundBank {
     bool failed_ = false;
     char error_[160] = {};
     std::uint64_t beginUs_ = 0;
+    // the reload in progress
+    bool ReloadFail(const char *name, const char *reason);
+    bool reloadFailed_ = false;
+    unsigned replaced_ = 0, replacedPcm_ = 0, replacedOgg_ = 0;
+    std::uint64_t replacedBytes_ = 0;
+    std::uint64_t reloadUs_ = 0;
 };
 
 } // namespace audio

@@ -89,7 +89,7 @@ class Engine {
     // Starts SoLoud and the control thread (on core 2). False (logged) on failure.
     bool Start(platform::Log &log);
     // Loads every sound entry of the packs (menu, game, language) into RAM and the mixer, before the first Play. M7 step 7.4 (D-156):
-    // the reading is the loader thread's (assets/pack_loader.h, which also calls AddSound for each entry, on ITS thread); the three
+    // the reading is the loader's (assets/pack_loader.h, whose worker thread also calls AddSound for each entry); the three
     // calls bracket it: BeginSoundLoad before the loader starts, EndSoundLoad (render thread) after it has been joined. AddSound does
     // not log; SoundLoadError() says what stopped the load. `packIndex`: 0 menu, 1 game, 2 language (sound_bank.h).
     void BeginSoundLoad() { bank_.Begin(); }
@@ -108,9 +108,16 @@ class Engine {
 
     // --- M6 step 6.6 (D-154)
     // The language switch: replaces the sounds of the language pack (pack index kLanguagePackIndex of the sound load: en.pak or
-    // ru.pak) with those of `languagePack`, in place (sound_bank.h ReloadPack). Call only while the game plays nothing (the loading
-    // screen of Play): not from the audio thread, and with no game command of those sounds in flight.
-    bool ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user);
+    // ru.pak) with those of another language pack, in place (sound_bank.h BeginReload / Reload / EndReload). Call only while the game
+    // plays nothing (the loading screen of Play): not from the audio thread, and with no game command of those sounds in flight.
+    // ReloadLanguageSound is the loader's worker thread's (it does not log).
+    bool BeginLanguageReload(assets::Pack &languagePack, platform::Log &log) {
+        return bank_.BeginReload(languagePack, kLanguagePackIndex, log);
+    }
+    bool ReloadLanguageSound(const assets::Pack &pack, std::uint32_t entry, std::unique_ptr<std::uint8_t[]> blob) {
+        return bank_.Reload(kLanguagePackIndex, pack, entry, std::move(blob), mixer_);
+    }
+    bool EndLanguageReload(platform::Log &log, std::uint64_t readMicros) { return bank_.EndReload(log, readMicros); }
     // The audio of the boot video: sceAvPlayer's decoded PCM (platform/video_player.h) played through this engine's mixer, as one more
     // voice (D-015: no second audio output). It follows the Master volume (SoLoud's global gain) and the EFFECTS group gain (the video
     // is a sound effect, not a music track). Start, Pause, Stop: main thread; Push: the one feeder thread, between Start and Stop.

@@ -43,6 +43,7 @@ enum class DebugRefusal : std::uint8_t {
     NoFloorBelow,  // no floor of CreateMap's range for the event below the player
     FloorNotInRun, // this run's map does not have the floor
     NoSuchFloor,   // no run of any section has it
+    FallsToDeath,  // the jump would land over nothing (OPEN_ITEMS A22)
     IntroNotLoaded,
     NothingToSkip,
     NoRunningEvent,
@@ -94,9 +95,17 @@ int SectionStartFloor(Section section);
 // Does the map of a run of `section` have a room on `floor` (game.bb:2543-2742)?
 bool SectionHasFloor(Section section, int floor);
 
+// Does a jump to `floor` in a run of `section` kill? TeleportToFloor(num) puts the player over the room of floor num - 1
+// (game.bb:5537-5562), and a fall of more than about 1.6 units kills (game.bb:1237-1246). These floors have nothing under
+// that point in the maps of CreateMap: floor 0 (nothing above the top), 49 of the lower sector (floor 48 is not built), 126
+// (the elevator's end room has no floor there), 128, 129, 164, 165 (the empty shafts of `mapnothing`, below both endings)
+// and 140 (floor 139 is not built). tests/test_debug_rules.py drops the player on every floor of real maps to prove it.
+bool FloorJumpFalls(Section section, int floor);
+
 // A jump from floor `from` to floor `to` (not yet clamped to 0..kEndingSceneFloor). `inPlan`: the run's map has the
-// clamped floor. `section`: the run's.
-DebugReply CheckFloorJump(Section section, int from, int to, bool inPlan);
+// clamped floor. `shaftBelow`: the room of the floor above it in the run's map is `mapnothing` (also one that a forced
+// event made). `section`: the run's.
+DebugReply CheckFloorJump(Section section, int from, int to, bool inPlan, bool shaftBelow);
 
 // --- the set pieces (game/debug_events.h forces them)
 constexpr int kEventPresetCount = 11;

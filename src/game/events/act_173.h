@@ -88,12 +88,14 @@ void Act173PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unuse
     [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(PlayerFloor) == 1) { // 4602
+        // DEVIATION(D-182, OB-015): the original writes StartX -/+ 1.8 beside StartX 8 / 0. 1.3 beside 7.5 / 0.5 keeps the
+        // 173 where the original has it; 0.5 further out no player could pass it outside its 2.3 radius (3361).
         if (env.even) {                   // 4603 parillinen
             s.EnemyRedmist =
-                h.CreateEnemy(static_cast<float>(StartX) - 1.8f, FloorY - 0.5f, FloorZ - 6.0f, h.TexTex173()); // 4604
+                h.CreateEnemy(static_cast<float>(StartX) - 1.3f, FloorY - 0.5f, FloorZ - 6.0f, h.TexTex173()); // 4604
         } else {
             s.EnemyRedmist =
-                h.CreateEnemy(static_cast<float>(StartX) + 1.8f, FloorY - 0.5f, FloorZ + 6.0f, h.TexTex173()); // 4606
+                h.CreateEnemy(static_cast<float>(StartX) + 1.3f, FloorY - 0.5f, FloorZ + 6.0f, h.TexTex173()); // 4606
         }
         if (Enemy *r = Obj(s, h, s.EnemyRedmist, 4608)) {
             h.EntityFX(r->obj, 8); // 4608

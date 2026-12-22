@@ -23,6 +23,12 @@ struct SlowFileAccess {
 void NoteFileAccess(const char *operation, const char *path, std::uint32_t bytes, std::uint64_t startUs);
 // The oldest slow access not taken yet; false if none.
 bool TakeSlowFileAccess(SlowFileAccess &out);
+// Every access since the start, of every thread: how many, their bytes and their time. Read twice, the difference says what the card
+// did in between (the counters wrap; the difference stays right).
+struct FileAccessTotals {
+    std::uint32_t count = 0, bytes = 0, micros = 0;
+};
+FileAccessTotals ReadFileAccessTotals();
 // The longest access since the last call, and how many slow ones found no place in the list.
 std::uint32_t TakeLongestFileAccessUs();
 std::uint32_t TakeLostSlowAccesses();

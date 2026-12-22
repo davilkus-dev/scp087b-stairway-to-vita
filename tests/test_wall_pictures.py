@@ -62,7 +62,13 @@ class TestPictures(unittest.TestCase):
         # Fails after a change of brickwall.jpg's values or of the light: run tools/render_wall_relief.py again.
         committed = picture(relief.PICTURES['shot_3_floor13'].out)
         difference = ImageChops.difference(committed, relief.render('shot_3_floor13'))
+        # Pillow's FreeType draws the edges of the "13" a little differently from version to version (10.2.0 on the CI against 13.0.0:
+        # 7 pixels, up to 11 steps): only there a few pixels may differ, everywhere else one step of rounding.
+        digits = difference.crop(SIGN_DIGITS)
+        difference.paste((0, 0, 0), SIGN_DIGITS)
         self.assertLessEqual(max(high for _, high in difference.getextrema()), 1)
+        self.assertLessEqual(max(high for _, high in digits.getextrema()), 16)
+        self.assertLessEqual(sum(max(pixel) > 1 for pixel in zip(*(band.tobytes() for band in digits.split()))), 30)
 
 
 class TestSignDigits(unittest.TestCase):

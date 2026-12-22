@@ -67,6 +67,8 @@ const char *DebugRefusalKey(DebugRefusal refusal) {
         return "ui.debug.why.not_in_run";
     case DebugRefusal::NoSuchFloor:
         return "ui.debug.why.no_floor";
+    case DebugRefusal::FallsToDeath:
+        return "ui.debug.why.falls";
     case DebugRefusal::IntroNotLoaded:
         return "ui.debug.why.intro_assets";
     case DebugRefusal::NothingToSkip:
@@ -167,7 +169,24 @@ bool SectionHasFloor(Section section, int floor) {
     return floor >= (IsLowerSector(section) ? 49 : 0) && floor <= kLastFirstAreaFloor;
 }
 
-DebugReply CheckFloorJump(Section section, int from, int to, bool inPlan) {
+bool FloorJumpFalls(Section section, int floor) {
+    switch (floor) {
+    case 0:
+    case 126:
+    case 128:
+    case 129:
+    case 140:
+    case 164:
+    case 165:
+        return true;
+    case 49:
+        return IsLowerSector(section);
+    default:
+        return false;
+    }
+}
+
+DebugReply CheckFloorJump(Section section, int from, int to, bool inPlan, bool shaftBelow) {
     DebugReply out;
     const int floor = to < 0 ? 0 : (to > kEndingSceneFloor ? kEndingSceneFloor : to);
     if (floor == from && to != from) {
@@ -175,11 +194,16 @@ DebugReply CheckFloorJump(Section section, int from, int to, bool inPlan) {
         return out;
     }
     if (inPlan) {
+        if (shaftBelow || FloorJumpFalls(section, floor)) {
+            out.refusal = DebugRefusal::FallsToDeath;
+        }
         return out;
     }
-    const int retry = FirstSection(section, [floor](Section s) { return SectionHasFloor(s, floor); });
+    // another section is offered only if the jump works there
+    const int retry = FirstSection(section, [floor](Section s) { return SectionHasFloor(s, floor) && !FloorJumpFalls(s, floor); });
     if (retry < 0) {
-        out.refusal = DebugRefusal::NoSuchFloor;
+        const bool anywhere = FirstSection(section, [floor](Section s) { return SectionHasFloor(s, floor); }) >= 0;
+        out.refusal = anywhere ? DebugRefusal::FallsToDeath : DebugRefusal::NoSuchFloor;
         return out;
     }
     return WithRetry(DebugRefusal::FloorNotInRun, retry, section);

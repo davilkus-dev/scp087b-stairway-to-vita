@@ -107,6 +107,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
+| [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 
 ## Accepted
 
@@ -1691,7 +1692,7 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 ### D-182 Original-bugs pass, enemies and events (OB-012, 015, 017, 021, 022, 042)
 **Accepted 2026-12-22 (owner; passed on the Vita, PR #102).** **Intent is the owner's (2026-12-22: repair every bug of the D-127 pass); the choices are the worker's and are Proposed. Host-tested (`tests/test_original_bugs_3.py`, and the comparisons with the original with the same repairs made in its text in memory, `tests/bb_fixes_3.py`), NOT run on a Vita.** Gameplay changes (D-126). Code: `DEVIATION(D-182, OB-xxx)`. Replaces D-117's "logic frustum stays 4:3" and the Int `StartX` / `EndX` of the event steps.
 1. **OB-012: `EntityInView` tests the 16:9 frustum that is drawn** (`scene::RenderFrustum`): 105.9 degrees across instead of 90, up and down unchanged, the same zoom and camera range, the rest-pose box (D-139). Of the 22 calls, 19 can now be true sooner (nearer the screen's edge): 2147 (glimpse sound), 3349 and 3395 (the two 173s stop and scare), 3439 (BROKENROOM counts), 3627, 3882, 3908, 3926, 3947, 3987, 4136, 4152, 4647 (buttons), 3729, 3804, 4197 (scare sounds), 3902 (the ending's 173 seen), 5049 (BEHIND charges), 5204 (MAZE). Three are `Not EntityInView` and happen later (the player must look further away): 4075 (the ending's 173 speeds up), 5247 and 5253 (ELEVATOR moves its wall). D-163's 40-unit limit is on the three `EntityVisible` calls of `UpdateEnemies` only, so it touches none of the 22.
-2. **OB-015: `StartX` = 7.5 / 0.5 and `EndX` = 0.5 / 7.5, as written.** The Ints 8 and 0 were the two end walls of the hallway, so most things move 0.5 out of a wall into the middle (checked on the real rooms): ATTENTION, LIGHTS, RUN, FLASH, CHARGE173 enemies, the SPIDER, the triggers beside `EndX` / `StartX`, the STEPS / BREATH sounds, the RUN_2 / 3 / 4, 173 and BEHIND places. The running enemies of RUN to RUN_4 reach a standing player as before (simulated with the real collision code). Some literal offsets had evidently been placed by eye against 8 / 0; with them unchanged the thing would stand in a wall or stop doing its job, so **the offset is corrected by 0.5 and the thing stays where the original has it**: CELL's 173 behind its barred window (4.5 -> 4.0), LOCK's and TRAP's blocks (-/+0.5 -> 0; else a 0.5 gap the player slips through), WAIT's block and mental (-/+0.5 -> 0), ELEVATOR's odd-floor trigger and mental (+3.5 -> +3.0), TRICK1 / TRICK2 (1.5 -> 1.0, 0.5 -> 1.0). CELL_2's sound and ROAR move 0.5.
+2. **OB-015: `StartX` = 7.5 / 0.5 and `EndX` = 0.5 / 7.5, as written.** The Ints 8 and 0 were the two end walls of the hallway, so most things move 0.5 out of a wall into the middle (checked on the real rooms): ATTENTION, LIGHTS, RUN, FLASH, CHARGE173 enemies, the SPIDER, the triggers beside `EndX` / `StartX`, the STEPS / BREATH sounds, the RUN_2 / 3 / 4 and BEHIND places. The running enemies of RUN to RUN_4 reach a standing player as before (simulated with the real collision code). Some literal offsets had evidently been placed by eye against 8 / 0; with them unchanged the thing would stand in a wall or stop doing its job, so **the offset is corrected by 0.5 and the thing stays where the original has it**: CELL's 173 behind its barred window (4.5 -> 4.0), LOCK's and TRAP's blocks (-/+0.5 -> 0; else a 0.5 gap the player slips through), WAIT's block and mental (-/+0.5 -> 0), ELEVATOR's odd-floor trigger and mental (+3.5 -> +3.0), the first 173 (`ACT_173`, 1.8 -> 1.3; corrected 2026-12-22 on the owner's order: at 5.7 nobody could pass it outside its 2.3 radius, [research/BALANCE.md](research/BALANCE.md)), TRICK1 / TRICK2 (1.5 -> 1.0, 0.5 -> 1.0). CELL_2's sound and ROAR move 0.5.
 3. **Glimpses (OB-015):** `Rand(StartX, EndX)` still takes 8 and 0, so `Floor(Rand(0, 8)) + 0.5` can be 8.5; that x is 7.5 (`min`). The draws and the map of a seed are unchanged; only the 1 glimpse in 9 that stood at 8.5 moves. Their z is the author's own range and many stand behind walls, never seen: not changed.
 4. **OB-017: `oldX`, `oldZ`, `playerlastx`, `playerlastz` are floats.** Enemies walk to the exact last seen position.
 5. **OB-021: ACT_WAIT increments `FloorTimer(i)`, still only with the player on floor `i`.** Part B starts the mental at exactly `FloorTimer` 70 on the player's floor: without the condition, a player who stepped back upstairs would return to a timer past 70 and a mental that never moves. So the event's own timer behaves as before and no other floor's timer is touched.
@@ -1741,6 +1742,41 @@ Owner's report: after several trips home, back in the main menu, the sound broke
 6. **Cost.** RAM: heads 11 x 128 KiB, rings 12 x 160 KiB (3.25 MiB in all, against 768 KiB of read-ahead before), 160 KiB more for each further overlapping voice; two thread stacks of 128 KiB; 128 KiB of log buffers. About 2.9 MiB more (computed), of a 128 MiB C heap with about 26 MiB in use in play (measured, D-176). No allocation per tick; no new work on core 0.
 7. **Not covered.** A further overlapping voice's ring is allocated at its first play (no card access). A card silent for longer than what is ahead: silence until it answers. The boot's own reads and the loading screen still read the card on their threads. vitaGL and the system's own file use are outside this.
 8. **Choices the docs did not settle:** the sizes above; silence with a fade rather than a shorter loop of old audio; the report's 5 s window and thresholds; logs stay synchronous up to the first picture.
+
+### D-194 Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #131). For OPEN_ITEMS A4, A7-A11 and A22. The gains below are still *estimated*: the owner
+reported a pass without a log. Changes D-156 items 1, 6 and 9.** No game logic,
+pack format, save format, clock or vitaGL change (D-108, D-126, D-175 kept).
+
+1. **Where the Play load goes (A8).** `RESOURCES: ... read_ms` counts textures, meshes and fonts only; the sounds (about 22 MB read,
+   *measured* from the built packs: about 2.2 s at D-156's *measured* 10.2 MB/s) are in the `LOADER:` lines. The same one thread then spent the
+   sounds' set-up between two reads (the Ogg parses), with the card idle. **Change:** a second loader thread, the *worker* (core 1, priority
+   below every other thread of the game), does the set-up while the reader reads. **Estimated:** first Play to the first frame about
+   4.0-4.7 s (*measured* before: about 5.4 s).
+2. **The mesh hitch (A9).** The render thread made each mesh whole, and only its `glBufferData` calls need GL: vertex copies, tangents, the
+   collision tree and, for `mental.b3d`, the animation box (610 poses of 36 objects; suspected to be most of its *measured* 126 ms).
+   **Change:** `render::PrepareMesh` runs on the worker, the render thread only calls `UploadMesh`; the same code on the same bytes, so the
+   collision trees are the same (D-126).
+3. **Texture gaps (A9).** An entry of 256 KiB or more is the only one of its slice, so a 1024 x 1024 upload (with D-175's wait after every
+   level, unchanged) does not start behind 6 ms of other work. **Estimated:** no gap over one missed vertical blank (33-34 ms).
+4. **Language switch (A11).** It read and set up both kinds on the render thread with the screen still. It now uses the same loader and frames
+   (textures staged, sounds to the worker), so the bar moves; the names of both kinds are still checked before anything changes. One
+   implementation: the synchronous `ReloadPack` is gone (D-015). **Estimated:** 0.7-1.0 s with a moving bar.
+5. **Boot video (A10).** *Suspected* cause: `RenderTest::InitRenderer` and `AppFlow::Init` run after the video was opened with no frame between
+   them. A frame is now presented between the steps, and a gap over 50 ms is logged with what ran. If one step alone is still long, moving
+   both before the video (which starts it about that much later) is the alternative, for the owner.
+6. **First boot frame (A7): not changed.** Most of it is *suspected* to be `vglInit` mapping vitaGL's pools (D-157: *measured* 1,769 ms with
+   128 MiB of pools, 120 MiB now). Under 1 s would need pools below the measured use. Two new `BOOT:` lines split the rest.
+7. **Single hitches (A4): cause not proven.** *Suspected* for the benchmark runs: log lines written to the card on the measuring threads,
+   which D-187 removed afterwards. A gameplay frame that misses a vertical blank now writes one `SLOWFRAME:` line (deferred log, at most one
+   a second): where the time went, the swap, the file accesses of all threads meanwhile, the scene's counts.
+8. **Debug floor jumps (A22).** Refused with a message in both languages: the floors under whose landing point there is nothing, so that
+   the fall kills: **0, 49 (lower sector only), 126, 128, 129, 140, 164, 165**, and any floor under a `mapnothing` room that a forced event
+   made. The list is proven on the host by dropping the player on every floor of real maps with the real collision code and fall rule
+   (`tests/test_debug_rules.py`). Normal play is unchanged.
+9. **Memory.** *Estimated* transient peak of a load: at most about 2 MiB more (prepared meshes waiting for their upload, bounded by the
+   staging ring) and 128 KiB of stack. A language switch can hold old and new language sounds together if the worker falls behind: at most
+   about 12 MiB with the ring (*estimated*; before: one sound more than the set). `RESOURCES:` now logs the most of the C heap seen.
 
 ## Open — owner decides
 

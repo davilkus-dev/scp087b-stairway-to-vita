@@ -89,9 +89,12 @@ bool PackLoader::Start(const LoaderOptions &options, const std::vector<LoadJob> 
     head_ = 0;
     tail_.store(0);
     published_.store(0);
+    prepared_.store(0);
     released_.store(0);
     publishedByLoader_ = 0;
+    readDone_.store(false);
     finished_.store(false);
+    failing_.store(false);
     failed_.store(false);
     cancel_.store(false);
     bytesRead_.store(0);
@@ -131,9 +134,15 @@ bool PackLoader::Start(const LoaderOptions &options, const std::vector<LoadJob> 
     ring_ = reinterpret_cast<std::uint8_t *>((raw + kAlign - 1) / kAlign * kAlign);
     stats_.ringBytes = capacity_;
 
-    if (!thread_.Start("pack_loader", options_.core, &PackLoader::ThreadMain, this)) {
-        TextBuilder(error_, sizeof(error_)).Add("the loader thread did not start");
+    startUs_ = platform::MonotonicMicros();
+    // The worker first: it only waits until the reader publishes.
+    if (!worker_.StartBackground("pack_worker", options_.core, &PackLoader::WorkerMain, this) ||
+        !thread_.Start("pack_loader", options_.core, &PackLoader::ThreadMain, this)) {
+        TextBuilder(error_, sizeof(error_)).Add("a loader thread did not start");
         failed_.store(true);
+        cancel_.store(true);
+        readDone_.store(true);
+        worker_.Join();
         block_.reset();
         ring_ = nullptr;
         return false;
@@ -145,7 +154,11 @@ bool PackLoader::Start(const LoaderOptions &options, const std::vector<LoadJob> 
 void PackLoader::Join() {
     if (started_) {
         thread_.Join();
+        worker_.Join();
         started_ = false;
+    }
+    for (Slot &slot : slots_) {
+        slot.blob.reset(); // a cancelled load: entries nobody took
     }
     block_.reset();
     ring_ = nullptr;
@@ -155,18 +168,30 @@ void PackLoader::ThreadMain(void *self) {
     static_cast<PackLoader *>(self)->Run();
 }
 
+void PackLoader::WorkerMain(void *self) {
+    static_cast<PackLoader *>(self)->Work();
+}
+
 // --- the render thread's side ----------------------------------------------------------------------------------------------------
 
 bool PackLoader::Poll(Item &item) {
-    const std::uint32_t released = released_.load(std::memory_order_relaxed); // only this thread writes it
-    if (released == published_.load(std::memory_order_acquire)) {
-        return false;
+    for (;;) {
+        const std::uint32_t released = released_.load(std::memory_order_relaxed); // only this thread writes it
+        if (released == prepared_.load(std::memory_order_acquire)) {
+            return false;
+        }
+        const Slot &slot = slots_[released % kQueueSlots];
+        const LoadJob &job = (*jobs_)[slot.job];
+        if (job.kind == JobKind::Direct) { // the worker had it; no ring space of its own
+            Release();
+            continue;
+        }
+        item.job = &job;
+        item.data = ring_ + slot.offset;
+        item.size = slot.size;
+        item.index = slot.job;
+        return true;
     }
-    const Slot &slot = slots_[released % kQueueSlots];
-    item.job = &(*jobs_)[slot.job];
-    item.data = ring_ + slot.offset;
-    item.size = slot.size;
-    return true;
 }
 
 void PackLoader::Release() {
@@ -180,11 +205,11 @@ bool PackLoader::Drained() const {
            released_.load(std::memory_order_acquire) == published_.load(std::memory_order_acquire);
 }
 
-// --- the loader thread ----------------------------------------------------------------------------------------------------------
+// --- the loader's two threads ---------------------------------------------------------------------------------------------------
 
 void PackLoader::Fail(const LoadJob *job, const char *reason) {
-    if (failed_.load(std::memory_order_relaxed)) {
-        return;
+    if (failing_.exchange(true, std::memory_order_acq_rel)) {
+        return; // the other thread failed first
     }
     if (job != nullptr) {
         const Name name = job->pack->PathOf(*job->pack->At(job->entry));
@@ -193,10 +218,11 @@ void PackLoader::Fail(const LoadJob *job, const char *reason) {
         TextBuilder(error_, sizeof(error_)).Add(reason);
     }
     failed_.store(true, std::memory_order_release);
+    cancel_.store(true, std::memory_order_release);
 }
 
 // True to go on; false when the load was cancelled. Waits while the system has the app paused.
-bool PackLoader::Gate() {
+bool PackLoader::Gate(std::uint64_t *pausedMicros) {
     if (cancel_.load(std::memory_order_acquire)) {
         return false;
     }
@@ -208,7 +234,9 @@ bool PackLoader::Gate() {
             }
             platform::SleepMicros(kPausePollUs);
         }
-        stats_.pausedMicros += platform::MonotonicMicros() - from;
+        if (pausedMicros != nullptr) {
+            *pausedMicros += platform::MonotonicMicros() - from;
+        }
     }
     return true;
 }
@@ -220,7 +248,7 @@ bool PackLoader::ReadEntry(const LoadJob &job, std::uint8_t *destination) {
     const unsigned slot = TypeSlot(entry.type);
     std::uint32_t done = 0;
     while (done < entry.dataSize) {
-        if (!Gate()) {
+        if (!Gate(&stats_.pausedMicros)) {
             return false;
         }
         const std::uint32_t chunk = static_cast<std::uint32_t>(
@@ -256,6 +284,7 @@ bool PackLoader::Reserve(std::uint32_t size, std::uint64_t &offset, std::uint64_
         const std::uint64_t need = pad + rounded;
         const std::uint64_t used = head_ - tail;
         const std::uint32_t queued = publishedByLoader_ - released_.load(std::memory_order_acquire);
+        // a slot is free again when the render thread released it, which it does only after the worker was done with it
         if (capacity_ - used >= need && queued < kQueueSlots) {
             offset = pad != 0 ? 0 : position;
             end = head_ + need;
@@ -273,8 +302,38 @@ bool PackLoader::Reserve(std::uint32_t size, std::uint64_t &offset, std::uint64_
     }
 }
 
+// Waits for a free queue slot (a Direct entry needs no ring space). False when the load was cancelled.
+bool PackLoader::WaitForSlot() {
+    bool waited = false;
+    std::uint64_t from = 0;
+    while (publishedByLoader_ - released_.load(std::memory_order_acquire) >= kQueueSlots) {
+        if (cancel_.load(std::memory_order_acquire)) {
+            return false;
+        }
+        if (!waited) {
+            waited = true;
+            from = platform::MonotonicMicros();
+        }
+        platform::SleepMicros(kWaitPollUs);
+    }
+    if (waited) {
+        stats_.ringWaitMicros += platform::MonotonicMicros() - from;
+    }
+    return true;
+}
+
+// The slot the reader publishes next, emptied of what its last use left but with the reader's position (no ring space taken yet).
+PackLoader::Slot &PackLoader::NextSlot(std::uint32_t job) {
+    Slot &slot = slots_[publishedByLoader_ % kQueueSlots];
+    slot.job = job;
+    slot.size = 0;
+    slot.offset = 0;
+    slot.end = head_;
+    slot.blob.reset();
+    return slot;
+}
+
 void PackLoader::Run() {
-    const std::uint64_t startUs = platform::MonotonicMicros();
     const std::vector<LoadJob> &jobs = *jobs_;
     for (std::uint32_t index = 0; index < jobs.size(); ++index) {
         const LoadJob &job = jobs[index];
@@ -284,49 +343,81 @@ void PackLoader::Run() {
             if (!Reserve(entry.dataSize, offset, end) || !ReadEntry(job, ring_ + offset)) {
                 break;
             }
-            Slot &slot = slots_[publishedByLoader_ % kQueueSlots];
-            slot.job = index;
+            Slot &slot = NextSlot(index);
             slot.size = entry.dataSize;
             slot.offset = offset;
             slot.end = end;
             head_ = end;
             stats_.stagedBytes += entry.dataSize;
-            ++publishedByLoader_;
-            published_.store(publishedByLoader_, std::memory_order_release); // the slot and the bytes are complete
-        } else if (entry.type == kTypeOggStream) {
-            // D-176: a streamed sound is not read here; the bank makes its mixer source (the engine opens the entry on its own handle).
-            ++stats_.entries[TypeSlot(entry.type)];
-            if (!Gate()) {
-                break;
-            }
-            const std::uint64_t from = platform::MonotonicMicros();
-            const char *refused = options_.direct(options_.user, job, std::unique_ptr<std::uint8_t[]>());
-            stats_.handlerMicros += platform::MonotonicMicros() - from;
-            if (refused != nullptr) {
-                Fail(&job, refused);
-                break;
-            }
         } else {
-            std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[entry.dataSize == 0 ? 1 : entry.dataSize]);
-            if (!blob) {
-                Fail(&job, "out of memory");
+            std::unique_ptr<std::uint8_t[]> blob;
+            if (entry.type == kTypeOggStream) {
+                // D-176: a streamed sound is not read here; the handler makes its mixer source (the engine opens the entry on its
+                // own handle).
+                ++stats_.entries[TypeSlot(entry.type)];
+            } else {
+                blob.reset(new (std::nothrow) std::uint8_t[entry.dataSize == 0 ? 1 : entry.dataSize]);
+                if (!blob) {
+                    Fail(&job, "out of memory");
+                    break;
+                }
+                if (!ReadEntry(job, blob.get())) {
+                    break;
+                }
+                stats_.directBytes += entry.dataSize;
+                directRead_.fetch_add(entry.dataSize, std::memory_order_relaxed);
+            }
+            if (!WaitForSlot()) {
                 break;
             }
-            if (!ReadEntry(job, blob.get())) {
+            NextSlot(index).blob = std::move(blob);
+        }
+        ++publishedByLoader_;
+        published_.store(publishedByLoader_, std::memory_order_release); // the slot and the bytes are complete
+    }
+    stats_.readerMicros = platform::MonotonicMicros() - startUs_;
+    readDone_.store(true, std::memory_order_release);
+}
+
+void PackLoader::Work() {
+    const std::vector<LoadJob> &jobs = *jobs_;
+    std::uint32_t done = 0;
+    for (;;) {
+        if (cancel_.load(std::memory_order_acquire)) {
+            break;
+        }
+        if (done == published_.load(std::memory_order_acquire)) {
+            // readDone_ is read BEFORE the count is read again: nothing published before it can be missed.
+            if (readDone_.load(std::memory_order_acquire) && done == published_.load(std::memory_order_acquire)) {
                 break;
             }
-            stats_.directBytes += entry.dataSize;
-            directRead_.fetch_add(entry.dataSize, std::memory_order_relaxed);
+            platform::SleepMicros(kWaitPollUs);
+            continue;
+        }
+        Slot &slot = slots_[done % kQueueSlots];
+        const LoadJob &job = jobs[slot.job];
+        const bool direct = job.kind == JobKind::Direct;
+        if (direct || options_.prepare != nullptr) {
+            if (!Gate(nullptr)) {
+                break;
+            }
             const std::uint64_t from = platform::MonotonicMicros();
-            const char *refused = options_.direct(options_.user, job, std::move(blob));
-            stats_.handlerMicros += platform::MonotonicMicros() - from;
+            const char *refused = direct ? options_.direct(options_.user, job, std::move(slot.blob))
+                                         : options_.prepare(options_.prepareUser, slot.job, job, ring_ + slot.offset, slot.size);
+            (direct ? stats_.handlerMicros : stats_.prepareMicros) += platform::MonotonicMicros() - from;
             if (refused != nullptr) {
                 Fail(&job, refused);
                 break;
             }
         }
+        ++done;
+        prepared_.store(done, std::memory_order_release); // what the handler and the prepare step wrote is complete
     }
-    stats_.totalMicros = platform::MonotonicMicros() - startUs;
+    stats_.totalMicros = platform::MonotonicMicros() - startUs_;
+    // The reader may still be writing its statistics after a cancel: finished_ waits for it.
+    while (!readDone_.load(std::memory_order_acquire)) {
+        platform::SleepMicros(kWaitPollUs);
+    }
     finished_.store(true, std::memory_order_release); // the last write: Stats() are final from here
 }
 

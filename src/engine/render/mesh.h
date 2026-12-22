@@ -120,8 +120,25 @@ struct Mesh {
     bool Valid() const { return !surfaces.empty(); }
 };
 
-// Decodes `data` and builds the buffers. False with `error` set on failure; nothing stays created then.
-bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error);
+// A mesh is made in two steps (D-194), so that only the second one costs the render thread anything.
+//
+// PrepareMesh does everything that needs no GL (parse, vertex and index copies, tangents, boxes, collision tree, skin model and its
+// animation box) and may run on any thread. `data` must stay valid and unchanged until UploadMesh: the upload reads from it. False
+// with `error` set on failure.
+struct PreparedMesh {
+    struct Surface {
+        const std::uint8_t *vertices = nullptr; // into the entry's data, unless `widened` holds the block
+        const std::uint8_t *indices = nullptr;  // into the entry's data
+        std::size_t vertexBytes = 0, indexBytes = 0;
+        std::vector<std::uint8_t> widened; // the vertex block with the tangents appended (a collapsed mesh)
+    };
+    Mesh mesh; // complete but for its GL buffers
+    std::vector<Surface> surfaces;
+};
+bool PrepareMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, PreparedMesh &out, const char *&error);
+// Render thread: makes the buffers and hands over the mesh (`prepared` is used up). False with `error` set on failure; nothing
+// stays created then.
+bool UploadMesh(PreparedMesh &prepared, Mesh &out, const char *&error);
 void DestroyMesh(Mesh &mesh);
 
 // Blitz CreateCube (meshutil.cpp:5-35): a cube from -1 to 1, 24 vertices, one surface, no brush (white, no texture).

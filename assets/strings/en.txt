@@ -188,6 +188,7 @@ ui.debug.why.needs_first = This happens only in The First. The run starts again 
 ui.debug.why.below = There is no floor for it below the player. A new run starts above it.
 ui.debug.why.not_in_run = This run does not have that floor. A run of the other section has it.
 ui.debug.why.no_floor = There is no such floor.
+ui.debug.why.falls = The jump would land over an empty shaft and the player would fall to death. Pick another floor.
 ui.debug.why.intro_assets = The intro is not loaded (Skip intro is on). Turn it off and press Play again.
 ui.debug.why.nothing_to_skip = No intro and no ending is running.
 ui.debug.why.no_event = No event with milestones is running. Force or jump to one first.

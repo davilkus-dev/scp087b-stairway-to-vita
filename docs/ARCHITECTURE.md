@@ -101,17 +101,19 @@ system: sce_sys/pic0.png (the original's scplogo, 960x544)
  2  save + clocks -> prerequisite checks (packs, strings, video file, data folder)         failure: system dialog (EN/RU) + exit
  3  audio start (saved volumes), simulation thread, enter button
  4  BootSequence::Start -> splash 1 (video, sceAvPlayer) -> splash 2 (credits card) -> [loading screen if still loading] -> Done
-    meanwhile: the loader thread (core 1) reads the MENU set (menu.pak); this thread makes its GPU objects in slices and calls
-    BootSequence::Frame between them (ResourceSet::LoadMenu, D-156); then RenderTest::InitRenderer, AppFlow::Init
+    meanwhile: the loader (core 1) reads the MENU set (menu.pak); this thread makes its GPU objects in slices and calls
+    BootSequence::Frame between them (ResourceSet::LoadMenu, D-156); then RenderTest::InitRenderer, AppFlow::Init, with a frame between
+    the steps (D-194)
  5  Finish(): video released, vitaGL gets its phycont pool (vglPhycontMemLazyInit), sceneReady -> render loop -> main menu
 
 FIRST PLAY (app/game_set.*): Loading state -> GameSet::Request -> the render thread's poll runs GameSet::RenderStep behind scp.jpg:
-ResourceSet::LoadGame (the loader thread on core 1 reads game.pak, the language pack and the sounds; the render thread makes the graphics and
-presents a frame between slices; the sounds' set-up runs on the loader thread), then RenderTest::InitGame (scene, run, overlays), then the map.
+ResourceSet::LoadGame (the loader on core 1 reads game.pak, the language pack and the sounds; its worker sets the sounds up and prepares the
+meshes; the render thread makes the GL objects and presents a frame between slices), then RenderTest::InitGame (scene, run, overlays), then
+the map.
 The set stays resident; a changed Language setting replaces the language pictures and sounds in place at the next Play.
 ```
 
-- **Frames while loading (M7 step 7.4, D-156).** The files are read by a loader thread on core 1 (see "The loader thread" below); the thread
+- **Frames while loading (M7 step 7.4, D-156).** The files are read by a loader on core 1 (see "The loader thread" below); the thread
   that owns vitaGL only makes GPU objects of what the loader staged, about 6 ms per frame, and presents one frame between the slices
   (`ResourceSet::LoadMenu` / `LoadGame`, the `LoadHooks::frame` hook), so the loading screen keeps the display's rate. At boot the hook is
   `BootSequence::Frame`, which presents one frame per call (the old 30 ms gate belonged to the read pump and is gone; the swap waits for the
@@ -131,30 +133,36 @@ The set stays resident; a changed Language setting replaces the language picture
 - **Game set and language switch.** `app::LanguageIsRussian` (setting + system language) picks the language of the first Play's load. At Play,
   `AppFlow::TickLoading` asks `GameSet::Request` when the set is not loaded or its language differs; the render thread's poll runs `RenderStep`
   (`Load` the first time, else):
-  `ResourceSet::SwitchLanguage` (textures of the language pack replaced in place, flagged `NamedTexture::language`) and
-  `Engine::ReloadLanguageSounds` -> `SoundBank::ReloadPack` (entries replaced in place by name, `Mixer::ReplaceSource`, `SoundInfo::pack`).
+  `ResourceSet::SwitchLanguage` (the language pack read by the loader like a load, D-194; textures replaced in place, flagged
+  `NamedTexture::language`) with `Engine::BeginLanguageReload` / `ReloadLanguageSound` (on the loader's worker) / `EndLanguageReload`
+  -> `SoundBank::Reload` (entries replaced in place by name, `Mixer::ReplaceSource`, `SoundInfo::pack`).
 - **Control hints.** `AppFlow` counts 750 ticks (12.5 s) in the Run state after the first intro (`controlHintsShown` 0), publishes a small top-left
   panel (small menu font, symbol column + action column) in the `AppView` (`hints`), draws it with the menu renderer, then saves the flag.
 - **Debug menu** in the main menu opens only once the game set is loaded (its tools need `InitGame`).
 - **Pictures made for the port.** `tools/assets/port_images.py` draws `gfx/scp_emblem.png.img` (menu pack) from the owner's SVG `tools/art_sources/scp_foundation_emblem.svg`, in white, and (D-170) `gfx/calibration_smiler.png.img` from the original's `glimpse1.png` over black; the system
   boot image comes from `tools/make_boot_image.py`.
 
-## The loader thread (M7 step 7.4, D-156 proposed)
+## The loader thread (M7 step 7.4, D-156; its worker, D-194)
 
-`engine/assets/pack_loader.*`: one thread, core 1, all file reads of a loading phase, in the order of the data in each pack, 1 MiB requests
-(`Pack::ReadPart`), pause hook checked between requests. Graphics (`JobKind::Staged`) land in a 4 MiB staging ring made once and are taken by
-the render thread (`PackLoader::Poll` / `Release`, a 256-slot single-producer single-consumer queue: release store of the published count,
-acquire load by the consumer; ring space returned by a release store of the consumer's byte position). Sounds (`JobKind::Direct`) are read into
-their final storage and handed to `audio::Engine::AddSound` on the loader thread itself (`SoundBank::Begin` / `Add` / `End`; no logging from
-the loader). `ResourceSet::RunLoad` drives it: `Consume` (at most 6 ms or 2 MiB of GPU object creation per frame) then `hooks.frame`.
+`engine/assets/pack_loader.*`: two threads on core 1. The **reader** does all file reads of a loading phase, in the order of the data in each
+pack, 1 MiB requests (`Pack::ReadPart`), pause hook checked between requests. The **worker** (lower priority) takes what was read, in the
+same order, and does the CPU work that needs no GL: `JobKind::Direct` entries (sounds, read into their final storage) go to
+`audio::Engine::AddSound` / `ReloadLanguageSound` (no logging from the loader's threads), and a mesh is prepared
+(`ResourceSet::PrepareThunk` -> `render::PrepareMesh`: vertex copies, tangents, boxes, collision tree, skin model and animation box).
+Graphics (`JobKind::Staged`) land in a 4 MiB staging ring made once. One array of 256 slots used in order by three threads: published
+(reader), prepared (worker), released (render thread, `PackLoader::Poll` / `Release`), each count a release store read with acquire; ring
+space returns by a release store of the consumer's byte position. `ResourceSet::RunFrames` drives it: `Consume` (at most 6 ms or 2 MiB of
+GL objects per frame; an entry of 256 KiB or more is the only one of its slice; a mesh is only `UploadMesh`) then `hooks.frame`.
 
 ```
-core 1  loader:  [read 1 MiB][read][sound set-up][read]...   -> staging ring (4 MiB) -> queue
-core 0  render:  [make objects <= 6 ms][frame][make objects][frame]...                         (vitaGL only here)
+core 1  reader:  [read 1 MiB][read][read]...        -> staging ring (4 MiB) / sound blobs -> slots
+core 1  worker:       [prepare mesh]   [sound set-up]...      (while the reader waits for the card)
+core 0  render:  [GL objects <= 6 ms][frame][GL objects][frame]...                        (vitaGL only here)
 core 2  audio mixer + control thread: untouched by loading
 ```
 
-Logs: `LOADER:` (MB/s per kind, waits, ring, memory), `RESOURCES:`, `GAMESET:`, `APP: Play to the first frame`, `BOOT:` (D-156 item 8).
+Logs: `LOADER:` (MB/s per kind, reader and worker times, waits, ring, memory), `RESOURCES:`, `GAMESET:`, `APP: Play to the first frame`,
+`BOOT:` (D-156 item 8, D-194). A gameplay frame that misses a vertical blank is named by a `SLOWFRAME:` line (at most one a second, D-194).
 
 ## Memory budget, the MEM: log and the spill check (M7 step 7.3, D-157 proposed)
 
