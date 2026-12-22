@@ -219,7 +219,7 @@ class TestTableSourcesAndPackaging(unittest.TestCase):
 
 
 # Programs whose first bake is awaited (see TestStaleCheck.test_committed_bake_is_current). Empty once committed.
-PENDING_BAKE = ('world_ffp_bump',)  # OB-002 (D-183)
+PENDING_BAKE = ()
 
 
 class TestStaleCheck(unittest.TestCase):
