@@ -171,9 +171,10 @@ Run: `python3 tests/blitz_audit/run_audit.py`, `python3 tests/blitz_audit/run_co
 * Blitz: `bbCreateCamera` takes the viewport of the current canvas (`bbblitz3d.cpp:859-865`); `Camera::getFrustum` makes
   `ar = vp_h/vp_w; w = nr*2/zoom; h = w*ar` (`camera.cpp:58-67`). The game's mode comes from `options.ini` (`width = 800`, `height = 600`
   as shipped) or the launcher's list.
-* Port: `scene/camera.cpp:5-9` fixes the viewport at 800 × 600 for `EntityInView` (D-117, OB-012). Host test: 724 cases equal to the real
-  `frustum.cpp` for that viewport.
-* Difference: none for the shipped 800 × 600; for any other mode of the original the visibility results differ.
+* Port: `scene/camera.cpp:5-9` fixes the viewport at 800 × 600 for the height; since D-182 (OB-012) `EntityInView` uses
+  that height widened to the screen's 960 × 544. Host test (`run_collision_audit.py`): 724 cases equal to the real `frustum.cpp`
+  with that width.
+* Difference: deliberate at the sides of the screen (D-182); vertically none for the shipped 800 × 600.
 * Reached: `EntityInView` (22 calls).
 
 ### BA-07 / BA-08 Audio commands — **C**, read (FMOD is not in the repository)

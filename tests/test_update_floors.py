@@ -95,7 +95,9 @@ class Dispatcher(unittest.TestCase):
 
     def test_floor_env_values(self):
         text = (ROOT / 'src/game/events/floor_env.cpp').read_text()
-        for needle in ('-6.75f, -0.25f', '-6.5f, -0.5f', 'ToInt(7.5f)', 'ToInt(0.5f)'):
+        # StartX / EndX: the written floats (D-182, OB-015), not the original's Ints 8 and 0
+        for needle in ('-6.75f, -0.25f', '-6.5f, -0.5f', 'env.startX = 7.5f;', 'env.endX = 0.5f;', 'env.startX = 0.5f;',
+                       'env.endX = 7.5f;'):
             self.assertIn(needle, text)
 
 

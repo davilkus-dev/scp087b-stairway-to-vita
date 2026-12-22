@@ -20,7 +20,7 @@ template <class S, class H>
 void ActTrapAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(i) > 2) {                 // 3502
         s.DO_ANIMATION = true;                 // 3503
@@ -46,16 +46,14 @@ template <class S, class H>
 void ActTrapPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(PlayerFloor) == 1) {              // 4968
         s.CurrObject = h.CreateObject();               // 4969
         h.ScaleEntity(s.CurrObject, 0.5f, 1.0f, 0.5f); // 4970
-        if (env.even) {                                // 4971 parillinen
-            h.PositionEntity(s.CurrObject, static_cast<float>(EndX) + 0.5f, FloorY, FloorZ);
-        } else {
-            h.PositionEntity(s.CurrObject, static_cast<float>(EndX) - 0.5f, FloorY, FloorZ);
-        }
+        // 4971-4975 DEVIATION(D-182, OB-015): the original writes EndX + 0.5 (even) and - 0.5 (odd) beside EndX 0 / 8;
+        // the block stays there, at EndX 0.5 / 7.5 (with the offsets it would leave a gap).
+        h.PositionEntity(s.CurrObject, EndX, FloorY, FloorZ);
         h.EntityTexture(s.CurrObject, h.TexBrickwall());                                                   // 4976
         h.EntityType(s.CurrObject, hit_map);                                                               // 4977
         s.FloorTimer(PlayerFloor) = 2;                                                                     // 4978

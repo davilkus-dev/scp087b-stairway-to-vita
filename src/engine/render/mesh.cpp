@@ -132,7 +132,7 @@ scene::ModelGeometry MeshGeometry(const Mesh &mesh) {
         g.hasRestBox = true;
     } else if (mesh.skinModel != nullptr && mesh.Valid()) {
         // A skinned mesh (mental.b3d) has no collider (the enemy's collision is its pivot, game.bb:2025-2028) but
-        // EntityInView tests its box of vertices as loaded, not the posed model (bbblitz3d.cpp:1009-1019, OB-012, docs/
+        // EntityInView tests its box of vertices as loaded, not the posed model (bbblitz3d.cpp:1009-1019, D-139, docs/
         // HANDOVER.md "Pitfalls"). The animation's larger culling box (cullMin / cullMax) is the renderer's, not logic.
         g.restBox = core::b3d::Box(core::b3d::Vec3(mesh.boundsMin[0], mesh.boundsMin[1], mesh.boundsMin[2]),
                                    core::b3d::Vec3(mesh.boundsMax[0], mesh.boundsMax[1], mesh.boundsMax[2]));

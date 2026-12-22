@@ -6,8 +6,8 @@
 //
 // Three rules, in the order they are tested:
 //  1. FRUSTUM. A box (or the corners of a sprite) that lies entirely outside one plane of the RENDER frustum (D-117,
-//     16:9) is never visible. This is Blitz3D's own test (frustum.cpp:29-42, meshmodel.cpp:213), unchanged. The 4:3
-//     logic frustum of EntityInView (OB-012) is not touched: nothing here reads it.
+//     16:9) is never visible. This is Blitz3D's own test (frustum.cpp:29-42, meshmodel.cpp:213), unchanged.
+//     EntityInView tests the same frustum (D-182) against the rest-pose box, without any of the other two rules.
 //  2. FOG DISTANCE. A fragment at eye depth >= fog end has fog factor 0 and the shader writes exactly the fog colour
 //     (world_ffp.frag: mix(fogColor, lit, f) with f clamped to 0). When the fog colour equals the clear colour (both
 //     black in the game) such a fragment is the pixel that was already there: the clear colour, or geometry that is

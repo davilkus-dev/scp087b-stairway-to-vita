@@ -33,6 +33,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'tests'))
 import bb_fixes_2  # noqa: E402
+import bb_fixes_3  # noqa: E402
 import events_harness_53 as eh  # noqa: E402
 import events_twin_53 as et  # noqa: E402
 import hunt_twin as ht  # noqa: E402
@@ -40,9 +41,9 @@ from bb_interp import f32  # noqa: E402
 
 hx = ht.hx
 SRC = ROOT / 'src'
-# original-plus-repair (D-181), as the twin runs it
-SOURCE = bb_fixes_2.apply(
-    (ROOT / 'reference/original/scp087b-ee-v4.1/source/game.bb').read_bytes().decode('cp1252').replace('\r', '').split('\n'))
+# original-plus-repair (D-181, D-182), as the twin runs it
+SOURCE = bb_fixes_2.apply(bb_fixes_3.apply('game.bb', (
+    ROOT / 'reference/original/scp087b-ee-v4.1/source/game.bb').read_bytes().decode('cp1252').replace('\r', '').split('\n')))
 
 # The 38 events of this step. `floors` are the floors the scenarios put the event on (the opening radio call counts down on
 # floor 1 whatever PlayerFloor is only while the player is there, so PROCEED lives on floor 1).
@@ -120,7 +121,7 @@ def hot_points(name, floor):
     points = set()
     for floorz in ((-6.5, -6.75) if even else (-0.5, -0.25)):
         for offset in (1, -1):
-            env = dict(floorx=4.0, floory=floory, floorz=floorz, startx=8 if even else 0, endx=0 if even else 8,
+            env = dict(floorx=4.0, floory=floory, floorz=floorz, startx=7.5 if even else 0.5, endx=0.5 if even else 7.5,
                        offset=offset, cx=4.0, cy=floory, cz=floorz)
             for m in re.finditer(r'distance2\(', text):
                 args = split_args(text, m.end())

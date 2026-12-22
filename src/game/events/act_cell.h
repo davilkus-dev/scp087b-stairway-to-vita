@@ -20,14 +20,16 @@ template <class S, class H>
 void ActCellPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     s.DO_ANIMATION = false; // first line of the Case
     if (s.FloorTimer(PlayerFloor) == 1) {
+        // DEVIATION(D-182, OB-015): the offsets were 4.5 beside StartX 8 / 0: 4.0 beside 7.5 / 0.5 keeps the 173 where
+        // the original puts it, behind the middle of its barred window (here and at the breathing below).
         if (env.even) {
-            s.CurrEnemy = h.CreateEnemy(static_cast<float>(StartX) - 4.5f, FloorY - 0.5f, FloorZ + 3.2f, h.TexTex173());
+            s.CurrEnemy = h.CreateEnemy(StartX - 4.0f, FloorY - 0.5f, FloorZ + 3.2f, h.TexTex173());
         } else {
-            s.CurrEnemy = h.CreateEnemy(static_cast<float>(StartX) + 4.5f, FloorY - 0.5f, FloorZ - 3.2f, h.TexTex173());
+            s.CurrEnemy = h.CreateEnemy(StartX + 4.0f, FloorY - 0.5f, FloorZ - 3.2f, h.TexTex173());
         }
         if (Enemy *e = Obj(s, h, s.CurrEnemy, 4742)) {
             h.EntityFX(e->obj, 8);
@@ -63,9 +65,9 @@ void ActCellPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unus
         }
         if (s.FloorTimer(PlayerFloor) % 610 == 5) { // (FloorTimer Mod 610) = 5
             if (env.even) {
-                h.PositionEntity(s.SoundEmitter, static_cast<float>(StartX) - 4.5f, FloorY - 0.5f, FloorZ + 3.2f);
+                h.PositionEntity(s.SoundEmitter, StartX - 4.0f, FloorY - 0.5f, FloorZ + 3.2f);
             } else {
-                h.PositionEntity(s.SoundEmitter, static_cast<float>(StartX) + 4.5f, FloorY - 0.5f, FloorZ - 3.2f);
+                h.PositionEntity(s.SoundEmitter, StartX + 4.0f, FloorY - 0.5f, FloorZ - 3.2f);
             }
             h.EmitSound(snd.BreathSFX, s.SoundEmitter);
         }

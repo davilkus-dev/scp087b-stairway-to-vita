@@ -309,17 +309,17 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
             } else {
                 e.dorotation = 0; // 3658
                 // 3659 angle# = ATan2(-(CurrEnemy\playerlastx# - EntityX(CurrEnemy\collider)), CurrEnemy\playerlastz# -
-                // EntityZ(...)) playerlastx / playerlastz are Int fields (ORIGINAL-BUG(OB-017)).
-                const float angle = core::blitz::Atan2(-(static_cast<float>(e.playerlastx) - h.EntityX(e.collider)),
-                                                       static_cast<float>(e.playerlastz) - h.EntityZ(e.collider));
+                // EntityZ(...)) DEVIATION(D-182, OB-017): the original's Int fields held whole units; floats here.
+                const float angle =
+                    core::blitz::Atan2(-(e.playerlastx - h.EntityX(e.collider)), e.playerlastz - h.EntityZ(e.collider));
                 h.RotateEntity(e.collider, 0.0f, angle, 0.0f); // 3660
 
-                const float dx = static_cast<float>(e.playerlastx) - h.EntityX(e.collider); // 3662
-                const float dz = static_cast<float>(e.playerlastz) - h.EntityZ(e.collider); // 3663
-                const float distance = std::sqrt(dx * dx + dz * dz);                        // 3664 Sqr
-                if (distance < 0.1f) {                                                      // 3665
-                    e.playerlastx = core::blitz::ToInt(h.EntityX(s.collider));              // 3666 (OB-017: an Int)
-                    e.playerlastz = core::blitz::ToInt(h.EntityZ(s.collider));              // 3667
+                const float dx = e.playerlastx - h.EntityX(e.collider); // 3662
+                const float dz = e.playerlastz - h.EntityZ(e.collider); // 3663
+                const float distance = std::sqrt(dx * dx + dz * dz);    // 3664 Sqr
+                if (distance < 0.1f) {                                  // 3665
+                    e.playerlastx = h.EntityX(s.collider);              // 3666
+                    e.playerlastz = h.EntityZ(s.collider);              // 3667
                 }
             }
         }
