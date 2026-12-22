@@ -47,7 +47,7 @@ A short, plain list of everything still open after release 1.0.0. The full notes
     repair (D-182, PR #102) moved it 0.5 units closer to the only way past, inside its 2.3-unit attack radius. Release 1.0.0 does not have this (older than the
     repair). Found by the simulator of [research/BALANCE.md](research/BALANCE.md) and repeated by the maintainer on other maps: 0 of 144 simulated players pass
     today; with the original's place, 24 of 24 near-perfect, 40 of 40 experienced, 28 of 40 average and 4 of 40 first-time ones do. Not yet seen on a Vita.
-    Repair: `StartX -/+ 1.8` becomes `1.3` in `src/game/events/act_173.h`.
+    Repair (in test, for both balances): `StartX -/+ 1.8` becomes `1.3` in `src/game/events/act_173.h`.
 
 ## B. Bugs of the original game
 

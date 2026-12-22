@@ -313,6 +313,7 @@ the first one above all. After the original-bugs pass and the full audit the gam
   the 173 behind and a drop ahead.
 - **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
   **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
+- **The first 173's place (owner, 2026-12-22):** its repair (`ACT_173`, 1.3 instead of 1.8, OPEN_ITEMS A23) is a bug repair and stays in **both** balances.
 - **Rules:** this is a deliberate exception to D-126 (logic exact), so it needs its own decision entry. Both balances use one implementation, with the numbers
   in one table (D-015). Map generation stays the same for both.
 
