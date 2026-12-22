@@ -14,6 +14,7 @@ namespace game {
 // 31 passes (EndingWhiteoutStep) and calls the handler again with `resume`, which goes on after the loop
 // (docs/ARCHITECTURE.md "Sequences").
 struct ActEndingState {
+    int liftWaited = 0;    // D-195: ticks the lift has waited at the bottom
     bool whiteout = false; // the loop is running: the tick waits
     bool resume = false;   // the loop is over: the next call of the handler carries on after it (4018)
     int pass = 0;          // passes done (j)

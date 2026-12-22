@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # The balance simulator (docs/research/BALANCE.md, section E). Host tool for research only: not part of the game or its build.
-#   sim.sh build                                          converts the meshes, makes the tunable copies of the event headers, compiles (about 1 minute)
+#   sim.sh build                                          converts the meshes, compiles the game with the sim's players (about 1 minute)
 #   sim.sh enc <ACT> <player:n,...> <first seed> [k=v..]  one encounter alone, e.g. sim.sh enc LIGHTS novice:64,average:64 10000 lights_fair=3
 #   sim.sh run <upper|lower|second> <player> <n> <seed> <stop floor> [k=v..]     whole runs (stop floors 51, 127, 163)
 #   sim.sh learn <section> <n> <seed> <stop floor> [k=v..]                       a newcomer who tries again and remembers
 #   sim.sh any <ACT> <n> <seed> [tries=12]                is there any play that survives, per map
 #   sim.sh tool <conn|dead|bottle|end1|valid|freq|enc|phys|seal|spawn|stuck> [args]          the small tools; the first line of each t_*.cpp says what it does
-# Players: novice (first-time), average, expert (experienced), perfect. k=v: names and defaults in tunables.py; proposal.txt = the proposed set.
+# Players: novice (first-time), average, expert (experienced), perfect. k=v: rebalanced=1 and the field names of the game's
+# table (src/game/balance.h; default: the classic column), see tune.h; proposal.txt = the rebalanced column, harder.txt = the harder set.
 # Output goes to $SIM_OUT (default /tmp/scp-balance-sim), nothing is written to the repository.
 set -euo pipefail
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd); root=$(cd "$here/../../../.." && pwd); out=${SIM_OUT:-/tmp/scp-balance-sim}

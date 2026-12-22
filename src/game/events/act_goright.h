@@ -12,8 +12,10 @@ namespace game {
 
 struct GameContext;
 
-// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
-struct ActGoRightState {};
+// What this event keeps between ticks: the pair of the "right" side, which the rebalanced column takes away (D-195).
+struct ActGoRightState {
+    int mental = -1, redmist = -1;
+};
 
 // part B: game.bb:4673-4733.
 template <class S, class H>
@@ -37,24 +39,26 @@ void ActGoRightPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
         if (Distance2(s, h, 6.4f, h.EntityY(s.collider), -11.5f) < 2.0f && s.FloorTimer(PlayerFloor) < 2000) { // 4681
             s.EnemyRedmist = h.CreateEnemy(6.5f, FloorY - 0.5f, -12.5f, h.TexTex173());                        // 4682
             if (Enemy *r = Obj(s, h, s.EnemyRedmist, 4683)) {
-                r->speed = 0.015f;
+                r->speed = s.balance.goRightSpeed; // DEVIATION(D-195): 0.015 is classic
             }
             s.CurrEnemy = h.CreateEnemy(7.5f, FloorY, -3.5f, h.TexMental()); // 4684
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 4685)) {
-                e->speed = 0.015f;
+                e->speed = s.balance.goRightSpeed; // DEVIATION(D-195): 0.015 is classic
             }
-            h.PlaySound(snd.HorrorSFX[0]);    // 4686
+            h.PlaySound(snd.HorrorSFX[0]); // 4686
+            s.events.goright.mental = s.CurrEnemy;
+            s.events.goright.redmist = s.EnemyRedmist;
             s.FloorTimer(PlayerFloor) = 4000; // 4688
         }
 
         if (s.FloorTimer(PlayerFloor) == 2000) {                                        // 4691
             s.EnemyRedmist = h.CreateEnemy(6.5f, FloorY - 0.5f, -12.5f, h.TexTex173()); // 4692
             if (Enemy *r = Obj(s, h, s.EnemyRedmist, 4693)) {
-                r->speed = 0.015f;
+                r->speed = s.balance.goRightSpeed; // DEVIATION(D-195): 0.015 is classic
             }
             s.CurrEnemy = h.CreateEnemy(7.5f, FloorY, -3.5f, h.TexMental()); // 4694
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 4695)) {
-                e->speed = 0.015f;
+                e->speed = s.balance.goRightSpeed; // DEVIATION(D-195): 0.015 is classic
             }
             h.PlaySound(snd.HorrorSFX[1]); // 4696
         }
@@ -65,6 +69,17 @@ void ActGoRightPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
                 FreeEnemy(s, h, s.EnemyRedmist, 4705); // 4705-4707
             }
             s.FloorTimer(PlayerFloor) = -1; // 4709
+        }
+
+        // DEVIATION(D-195): rebalanced, the pair that the "right" side calls leaves after a while (0, classic: never)
+        if (s.balance.goRightStay > 0 && s.FloorTimer(PlayerFloor) == 4000 + s.balance.goRightStay) {
+            if (s.enemies.Alive(s.events.goright.mental)) {
+                FreeEnemy(s, h, s.events.goright.mental, 4700);
+            }
+            if (s.enemies.Alive(s.events.goright.redmist)) {
+                FreeEnemy(s, h, s.events.goright.redmist, 4705);
+            }
+            s.FloorTimer(PlayerFloor) = -1;
         }
 
         // 4712: `And` chain of plain reads

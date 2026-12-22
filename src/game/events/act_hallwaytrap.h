@@ -27,11 +27,11 @@ void ActHallwayTrapPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[may
         h.PlaySound(snd.HorrorSFX[4]);                                                      // 5305
         s.EnemyClothwander = h.CreateEnemy(7.5f, FloorY - 0.5f, -7.5f, h.TexClothwander()); // 5306
         if (Enemy *c = Obj(s, h, s.EnemyClothwander, 5307)) {
-            c->speed = 0.012f;
+            c->speed = s.balance.hallwayTrapSpeed; // DEVIATION(D-195): 0.012 is classic
         }
         s.EnemyClothwander2 = h.CreateEnemy(0.5f, FloorY - 0.5f, -7.5f, h.TexClothwander()); // 5308
         if (Enemy *c = Obj(s, h, s.EnemyClothwander2, 5309)) {
-            c->speed = 0.012f;
+            c->speed = s.balance.hallwayTrapSpeed; // DEVIATION(D-195): 0.012 is classic
         }
 
         s.FloorTimer(PlayerFloor) = 2; // 5311
@@ -51,7 +51,7 @@ void ActHallwayTrapPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[may
         }
         s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1; // 5322
     }
-    if (s.FloorTimer(PlayerFloor) == 200) { // 5324
+    if (s.FloorTimer(PlayerFloor) == s.balance.hallwayTrapEnd) { // 5324, DEVIATION(D-195): 200 is classic
         // 5325-5331: obj and collider of both enemies are freed first, then both are deleted
         FreeEnemy(s, h, s.EnemyClothwander, 5325, true);
         FreeEnemy(s, h, s.EnemyClothwander2, 5327, true);

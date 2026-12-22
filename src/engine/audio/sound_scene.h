@@ -46,6 +46,10 @@ class SoundScene {
     // Scene::FreeEntity. If the entity is, or holds, the listener's parent the listener returns to its default pose.
     void EntityFreed(scene::Scene &scene, scene::EntityId entity);
 
+    // Not a Blitz command (OB-045): the channels emitted from the entity or its children stop, for something that is
+    // taken out of the game while the player is elsewhere.
+    void StopEmitted(scene::Scene &scene, scene::EntityId entity);
+
     unsigned Tracked() const;
     std::uint32_t Untracked() const {
         return untracked_;

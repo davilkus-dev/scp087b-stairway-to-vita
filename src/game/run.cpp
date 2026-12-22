@@ -412,6 +412,10 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     TearDown();
     ResetState();
     idle = false; // M6 step 6.1: a run is going from here
+    // D-195: the run's balance numbers, by the Settings row as it is now; nothing changes them until the next run (the
+    // row is grayed out during a run, and a death's RestartGame keeps them).
+    const bool classic = core::Save().Settings().classicBalance != 0;
+    state.balance = BalanceFor(classic);
     section = sec;
     state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
     // M6 step 6.2: the run's statistics and the menu's default section, written once per run start (port only).
@@ -483,9 +487,10 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     // 847
     state.MatchTimer = rng.Rand(15600, 30000);
 
-    log.Write("GAME: run start section=%s seed=%d%s floors=%d glimpses=%d entities=%d ambient_timer=%d match_timer=%d "
-              "player_floor=%d%s",
-              SectionName(section), static_cast<int>(seed), forced ? " (forced)" : " (MilliSecs)", floorsBuilt,
+    log.Write("GAME: run start section=%s balance=%s seed=%d%s floors=%d glimpses=%d entities=%d ambient_timer=%d "
+              "match_timer=%d player_floor=%d%s",
+              SectionName(section), BalanceName(classic), static_cast<int>(seed),
+              forced ? " (forced)" : " (MilliSecs)", floorsBuilt,
               state.glimpses.Size(), scene->EntityCount(), state.AmbientTimer, state.MatchTimer, state.PlayerFloor,
               floorsOk ? "" : " FAIL: some floors are missing");
     LogActs();
@@ -704,6 +709,8 @@ void Run::Impl::Tick(const GameInput &in) {
 void Run::Impl::AfterFloors(const GameInput &in) {
     GameState &s = state;
     GameContext g = Context();
+    // DEVIATION(D-195, OB-045; both balances): the monsters no event can reach any more, two floors behind the player
+    PruneLeftoverEnemies(g);
     // 1266-1267
     UpdateGlimpses(g);
     DebugTouchKills();

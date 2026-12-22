@@ -13,10 +13,11 @@ constexpr std::size_t kProgressAt = kHeaderSize + kSettingsSize;
 // Header fields (offset from the start of the file).
 constexpr std::size_t kOffMagic = 0, kOffVersion = 4, kOffHeaderSize = 6, kOffPayloadSize = 8, kOffSequence = 12,
                       kOffCrc = 16, kOffHeaderReserved = 20;
-// Settings fields (offset from kSettingsAt); reserved bytes 19..40.
+// Settings fields (offset from kSettingsAt); reserved bytes 20..40.
 constexpr std::size_t kSLanguage = 0, kSPowerMode = 1, kSInvertLookY = 2, kSSkipIntro = 3, kSBrightness = 4,
                       kSGamma = 6, kSLookSensitivity = 8, kSDeadZoneUnused = 12, kSVolMaster = 13, kSVolMusic = 14,
-                      kSVolEffects = 15, kSUnlockAll = 16, kSControlHints = 17, kSCalibration = 18;
+                      kSVolEffects = 15, kSUnlockAll = 16, kSControlHints = 17, kSCalibration = 18,
+                      kSClassicBalance = 19;
 // Progress fields (offset from kProgressAt); reserved bytes 20..63.
 constexpr std::size_t kPReachedLower = 0, kPReachedSecond = 1, kPLastSection = 2, kPIntroSeen = 3, kPEndings = 4,
                       kPDeaths = 8, kPRuns = 12, kPDeepest = 16;
@@ -58,7 +59,7 @@ bool operator==(const SaveSettings &a, const SaveSettings &b) {
            FloatBits(a.lookSensitivity) == FloatBits(b.lookSensitivity) && a.deadZoneUnused == b.deadZoneUnused &&
            a.volMaster == b.volMaster && a.volMusic == b.volMusic && a.volEffects == b.volEffects &&
            a.unlockAllSections == b.unlockAllSections && a.controlHintsShown == b.controlHintsShown &&
-           a.calibrationDone == b.calibrationDone;
+           a.calibrationDone == b.calibrationDone && a.classicBalance == b.classicBalance;
 }
 
 bool operator==(const SaveProgress &a, const SaveProgress &b) {
@@ -102,6 +103,7 @@ void Sanitize(SavePayload &payload) {
     s.unlockAllSections = s.unlockAllSections != 0;
     s.controlHintsShown = s.controlHintsShown != 0;
     s.calibrationDone = s.calibrationDone != 0;
+    s.classicBalance = s.classicBalance != 0;
     SaveProgress &p = payload.progress;
     p.reachedLowerSector = p.reachedLowerSector != 0;
     p.reachedSecondArea = p.reachedSecondArea != 0;
@@ -140,6 +142,7 @@ void EncodeSave(const SavePayload &payload, std::uint32_t sequence, std::uint8_t
     s[kSUnlockAll] = st.unlockAllSections;
     s[kSControlHints] = st.controlHintsShown;
     s[kSCalibration] = st.calibrationDone;
+    s[kSClassicBalance] = st.classicBalance;
     std::uint8_t *p = out + kProgressAt;
     const SaveProgress &pr = payload.progress;
     p[kPReachedLower] = pr.reachedLowerSector;
@@ -220,6 +223,7 @@ DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload 
     st.unlockAllSections = s[kSUnlockAll];
     st.controlHintsShown = s[kSControlHints];
     st.calibrationDone = s[kSCalibration];
+    st.classicBalance = s[kSClassicBalance];
     const std::uint8_t *p = data + kProgressAt;
     SaveProgress &pr = out.progress;
     pr.reachedLowerSector = p[kPReachedLower];

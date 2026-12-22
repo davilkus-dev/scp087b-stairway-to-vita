@@ -1146,7 +1146,8 @@ Management and in the system's backups). `ux0:data/DAVG00087/` keeps logs only; 
 | 44 | 1 | unused dead zone byte |
 | 45 / 46 / 47 | 1 each | volMaster, volMusic, volEffects (0..100) |
 | 48 / 49 / 50 | 1 each | unlockAllSections, controlHintsShown, calibrationDone (set by the first-launch gamma calibration screen, D-170; 0 in every save written before it, so existing players see the screen once; no version change) |
-| 51..72 | 22 | reserved, zero |
+| 51 | 1 | classicBalance (Settings > Classic balance, D-195; 0 = rebalanced, so every save written before it gives the default; no version change) |
+| 52..72 | 21 | reserved, zero |
 | 73 | 1,1,1,1 | progress: reachedLowerSector, reachedSecondArea, lastSection (0 upper, 1 lower, 2 second), introSeen |
 | 77 | 4 | endingsSeen (bit 0 ENDING, bit 1 ENDING_2) |
 | 81 / 85 / 89 | 4 each | deaths, runsStarted, deepestFloor |

@@ -14,6 +14,7 @@
 
 #include "engine/audio/types.h"
 #include "engine/scene/scene.h"
+#include "game/balance.h"
 #include "game/entities.h"
 #include "game/events/event_state.h"
 #include "game/generation.h"
@@ -106,6 +107,14 @@ struct GameState {
     int DirList[60] = {};
     float DirListAngle[60] = {};
     float MemX[60] = {}, MemY[60] = {}, MemZ[60] = {};
+
+    // --- the balance numbers of this run (D-195, game/balance.h): Run::StartRun picks the column by the Settings row
+    // and nothing changes it until the next run. The default here is the classic column, the original's numbers, which
+    // is what the tests of the ported events compare against the original text.
+    Balance balance = kClassicBalance;
+    // --- D-195 / OB-045 (port only): the floor and FloorActions of the handler that is running (UpdateFloors), -1
+    // outside one; CreateEnemy notes them on the enemy (leftover_enemies.h)
+    int eventFloor = -1, eventAct = 0;
 
     // --- channels (538, 583-587)
     audio::ChannelId BreathChannel = 0, MusicChannel = 0, ChaseChannel = 0, SoundChannel = 0, SoundChannelReverb = 0;

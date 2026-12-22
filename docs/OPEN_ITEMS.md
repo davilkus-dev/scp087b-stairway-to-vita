@@ -42,7 +42,8 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
 22. ✅ ~~**Debug menu, floor jump into empty space.**~~ Fixed (D-194, PR #131): 128, 129, 164, 165, and also 0, 126, 140 and 49 (lower sector) are refused.
-    Left: the debug set pieces `ELEVATOR_END` and `NOTHING` probably drop the player to death the same way (not tried).
+    The debug set pieces `ELEVATOR_END` and `NOTHING` dropped the player to death the same way (proven by the drop test): the menu refuses
+    them too now (PR #133).
 23. ✅ ~~**The first 173 (floors 31-35, every map) could not be passed.**~~ Fixed (D-182, PR #131; both balances). Our own mistake in the OB-015 repair of
     PR #102; release 1.0.0 never had it. Found by the simulator of [research/BALANCE.md](research/BALANCE.md).
 
@@ -51,13 +52,14 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 ✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
 (OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
 
-**New, you decided to repair it in both balances (2026-12-22; simulated, not yet seen on a Vita, not built):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
-big stairs room two floors below it (floors 52-80). Details and a debug-menu recipe: [research/BALANCE.md](research/BALANCE.md), sections A and B.
+✅ **Also repaired, in both balances (D-195, passed on your Vita, PR #133):** about 3 % of the maps could not be finished, in the original too: the pit of `map12` closes the
+big stairs room two floors below it (floors 52-80, OB-044). Also monsters that outlived their event now go away two floors further (OB-045). Details: [research/BALANCE.md](research/BALANCE.md), sections A and B.
 
 ## C. Improvements over the original (your ideas)
 
-**The last big step: rebalance the game** (owner, 2026-12-22), after the bug fixes and the full audit. Some encounters cannot be survived and
-the first ending is close to impossible. A setting brings back the original balance. Details in TODO.md, "Rebalance the game".
+✅ **Rebalance the game** (owner, 2026-12-22). Some encounters cannot be survived and the first ending is close to
+impossible. **Done (D-195, passed on your Vita 2026-12-22, PR #133):** the rebalanced numbers are the default; Settings > Classic balance
+brings the old ones back. Details in TODO.md, "Rebalance the game".
 
 1. Saving between floors: a save icon, deleted when you die.
 2. ✅ ~~A gamma calibration screen on first launch.~~ Done (D-170).

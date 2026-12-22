@@ -56,10 +56,17 @@ void ActRunAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]]
         if (s.FloorTimer(i) == 130) { // 3154
             h.PlaySound(snd.HorrorSFX[0]);
         }
-        if (s.FloorTimer(i) == 100) {                                                // 3157
-            s.CurrEnemy = h.CreateEnemy(EndX, FloorY - 0.5f, FloorZ, h.TexMental()); // 3158
+        if (s.FloorTimer(i) == 100) { // 3157
+            // DEVIATION(D-195): rebalanced, it stands at the other end of the hall when the player is close to EndX
+            // (and faces the other way), and it is slower
+            const bool farEnd =
+                s.balance.runFarEnd > 0.0f && Distance2(s, h, EndX, FloorY - 0.5f, FloorZ) < s.balance.runFarEnd;
+            if (farEnd) {
+                first_angle = -first_angle;
+            }
+            s.CurrEnemy = h.CreateEnemy(farEnd ? StartX : EndX, FloorY - 0.5f, FloorZ, h.TexMental()); // 3158
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 3158)) {
-                e->speed = 0.035f;
+                e->speed = s.balance.runSpeed;
                 e->dorotation = 0;                                                        // 3159
                 h.RotateEntity(e->collider, 0.0f, static_cast<float>(first_angle), 0.0f); // 3160
                 if (DistanceTo(s, h, *e) < 2.0f) {                                        // 3161

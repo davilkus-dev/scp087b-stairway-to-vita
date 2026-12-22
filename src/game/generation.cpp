@@ -77,6 +77,23 @@ struct Builder {
     // game.bb:2042-2119 CreateFloor(mesh, floornum), the part that draws random numbers: the text of the sign
     // (2056-2096). `mapCode` is what CreateMap appends to MapString after the call (nullptr: nothing, second area).
     void CreateFloor(Room room, int floornum, const char *mapCode) {
+        // OB-044 begin (tests/test_bigstairs_pit.py compiles the file without this block and compares the maps)
+        // DEVIATION(D-195, OB-044; both balances): the pit of map12 reaches 4 units down. Two floors above the room of
+        // ACT_BIGSTAIRSROOM (the room of floor n belongs to FloorActions(n + 1), so that one is floor n + 2) it lies in
+        // the raised corridor of the big stairs and closes the way: a plain room (map, "99") is made there instead.
+        // No random number is drawn for it, so everything else of every map is as before. If that map12 was ACT_ATTENTION's
+        // own room, its event never starts (owner, 2026-12-22): in a plain hall its monster would close the way instead. Only
+        // the timer is cleared: CreateGlimpses draws for floors without an action.
+        if (room == Room::Map12 && floornum + 3 < kFloorSlots && Action(floornum + 3) == ACT_BIGSTAIRSROOM) {
+            room = Room::Map;
+            if (mapCode != nullptr) {
+                mapCode = "99";
+            }
+            if (Action(floornum + 1) == ACT_ATTENTION) {
+                Timer(floornum + 1) = 0;
+            }
+        }
+        // OB-044 end
         FloorPlan &floor = plan.floors[floornum];
         floor.room = room;
         if (mapCode != nullptr) {

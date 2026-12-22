@@ -216,6 +216,13 @@ const EventPreset &EventPresetAt(int k) {
 SetPiecePlace PlaceSetPiece(int k, Section section, int playerFloor) {
     const EventPreset &p = EventPresetAt(k);
     SetPiecePlace out;
+    // These two are rooms only, and a forced one puts the player over nothing: the elevator's end room has no floor at
+    // the landing point of floor 126, NOTHING is an empty shaft (OPEN_ITEMS A22, as the floor jumps to 126, 128, 129,
+    // 164 and 165). No run of any section helps, so no restart is offered.
+    if (p.action == ACT_ELEVATOR_END || p.action == ACT_NOTHING) {
+        out.refusal = DebugRefusal::FallsToDeath;
+        return out;
+    }
     if (p.secondArea != IsSecondArea(section)) {
         out.refusal = p.secondArea ? DebugRefusal::NeedsSecondArea : DebugRefusal::NeedsFirstArea;
         return out;

@@ -108,6 +108,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 | [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
+| [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs |
 
 ## Accepted
 
@@ -1888,6 +1889,38 @@ its look in two rounds of pictures ([research/sign_font/](research/sign_font/));
    and THIRD_PARTY_NOTICES.md (`tests/test_credits.py`).
 9. **Left:** two port-made pictures still show the old glyphs ("13"): `sce_sys/livearea/contents/screenshot_3.png` and its source
    `tools/art_sources/screenshots/shot_3_floor13.png` (also in README.md).
+
+### D-195 Rebalanced numbers, the Classic balance setting and two repairs
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #133). The owner chose the numbers, the setting and the repairs (research/BALANCE.md section D; TODO.md "Rebalance
+the game"); the way they are built is the worker's. Host-tested and compared with the balance simulator.** A deliberate
+exception to D-126 (logic exact).
+1. **One table, two columns** (`src/game/balance.h`, D-015): classic = the original's numbers, rebalanced = section C of the report,
+   the default. 37 numbers and small rules; the 38th of the report, the first 173's place (1.3), is a bug repair in both columns (PR #128,
+   D-182). The events read `s.balance.<name>`; there is no second copy of any event. A rule the original does not have is a number where 0 is
+   the original behaviour (gives up, stares, head start, far end, lift waits, stops when seen, pair and trap leave).
+2. **The column is taken when a run starts** (`Run::StartRun`) from the Settings row and stays for the whole run, restarts after a death
+   included. `boot.log` says which (`GAME: run start ... balance=classic|rebalanced`). The row is in Settings, default off ("Classic balance"),
+   stored as byte 19 of the settings, which older saves hold as 0: they load as rebalanced (no version change). In the pause menu it is
+   shown grayed out with the state of the run.
+3. **Choices the report does not settle.** (a) The trap's 173 (`TRICK1` / `TRICK2`), the `ATTENTION` mental and the `GORIGHT` pair that leave
+   after a time are the event's own, remembered when it made them, not whatever `CurrEnemy` names by then (the simulator freed `CurrEnemy`).
+   (b) The give-up counters are kept per event and start at 0 with each monster (the simulator had one counter for all). (c) As simulated: `WAIT`'s slab still
+   drops during ticks 3 to 69 and only the mental waits until 130; when the transition's hunter gives up, the music fades and the altar button
+   sinks as if pressed, without the stone click. (d) The debug menu's "the monster is removed" milestone of the big stairs
+   follows the number (379 rebalanced, 499 classic).
+4. **Repair OB-044 (both columns): the big stairs are never closed.** Where `map12` would be made two floors above their room, a plain room
+   (`map`) is made. No random number is drawn for it: every other floor of every map is as before (`tests/test_bigstairs_pit.py`, 4,500 seeds
+   per section: 127 upper and 125 lower maps changed, all by that one floor). About a fifth of them (60 of 252) are `ACT_ATTENTION`'s own room:
+   in a plain hall its mental is often impassable with the classic numbers (a near-perfect simulated player got past in 12 of 32 such maps; 30 of
+   32 rebalanced), so there the event never starts, in both columns (**owner, 2026-12-22**): only its FloorTimer is cleared, because the
+   glimpses' draws depend on FloorActions.
+5. **Repair OB-045 (both columns): a monster that outlived its event goes** when the player is two floors past the floor that made it, unless
+   its event still runs from any floor and still names it; its sounds stop (`src/game/leftover_enemies.h`, `tests/test_leftover_enemies.py`).
+6. **Random numbers.** Map generation draws the same numbers in the same order in both columns and as before. During play: a monster that is
+   gone (OB-045, or one that leaves or gives up in the rebalanced column) no longer draws its footsteps' `Rand(0,3)` (UpdateEnemies), and no
+   longer takes part in the loops of `ILLUSIONS` and `ENDING_2`, which draw per monster. So the sequence after such a moment, and with it the
+   map that a death's `RestartGame` makes, differs; it already depends on how the player plays.
+7. **The simulator** (`docs/research/balance/sim`) reads the same table: `rebalanced=1` and `name=value` on the command line.
 
 ## Inconsistencies to settle
 

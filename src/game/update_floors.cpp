@@ -24,8 +24,10 @@ void UpdateFloors(GameContext &g, int resumeFloor) {
         }
         if (s.FloorTimer(i) > 0) {
             const FloorEnv env = MakeFloorEnvAll(i); // 2891-2903
-            switch (s.FloorActions(i)) {             // 2905
-            case ACT_ELEVATOR_START:                 // 2906-3001
+            s.eventFloor = i;                        // port only (OB-045): who makes an enemy now
+            s.eventAct = s.FloorActions(i);
+            switch (s.FloorActions(i)) { // 2905
+            case ACT_ELEVATOR_START:     // 2906-3001
                 ActElevatorStartAll(g, env);
                 break;
             case ACT_ATTENTION: // 3002-3045
@@ -91,6 +93,7 @@ void UpdateFloors(GameContext &g, int resumeFloor) {
             default:
                 break;
             }
+            s.eventFloor = -1;
             if (SequencePending(s)) {
                 return; // M5 step 5.4: the handler began a blocking loop; the run owes the rest of this tick
             }
@@ -104,8 +107,10 @@ void UpdateFloors(GameContext &g, int resumeFloor) {
     // compiled without debug, would read garbage).
     if (s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount && s.FloorTimer(s.PlayerFloor) > 0) { // 4381
         const FloorEnv env = MakeFloorEnvPlayer(s.PlayerFloor);                                   // 4382-4394
-        switch (s.FloorActions(s.PlayerFloor)) {                                                  // 4395
-        case ACT_PROCEED:                                                                         // 4396-4404
+        s.eventFloor = s.PlayerFloor;
+        s.eventAct = s.FloorActions(s.PlayerFloor);
+        switch (s.FloorActions(s.PlayerFloor)) { // 4395
+        case ACT_PROCEED:                        // 4396-4404
             ActProceedPlayer(g, env);
             break;
         case ACT_RADIO2: // 4405-4411
@@ -217,6 +222,7 @@ void UpdateFloors(GameContext &g, int resumeFloor) {
         default:
             break;
         }
+        s.eventFloor = -1;
     }
 }
 

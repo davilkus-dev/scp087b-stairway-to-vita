@@ -48,7 +48,6 @@ Trial Encounter(host::Core &g, nav::Graph &G, int act, int seed, const ai::Skill
     Trial t;
     t.seed = seed;
     t.act = act;
-    tune::hold = tune::cnt = tune::cnt2 = 0;
     Section sec;
     if (!Find(act, seed, sec, t.floor)) {
         t.res = -1;
@@ -59,7 +58,7 @@ Trial Encounter(host::Core &g, nav::Graph &G, int act, int seed, const ai::Skill
         auto es = sk.omniscient ? ai::EndPerfect() : sk.mapKnown ? ai::EndExpert() : ai::EndAverage();
         if (!sk.mapKnown)
             es.rule = sk.knows > 0 ? 1 : 0;
-        else if (tune::G("e1_lift", 1) > 1)
+        else if (tune::Column().liftDownSteps > 1)
             es.rule = 1;
                 /* with the faster lift there is no point in waiting on the ledge */ /* everybody knows the buttons
                                                                                         here; first-time: not what the
@@ -161,7 +160,6 @@ RunRes WholeRun(host::Core &g, nav::Graph &G, Section sec, int seed, const ai::S
                 const Mind *mind) {
     RunRes r;
     r.seed = seed;
-    tune::hold = tune::cnt = tune::cnt2 = 0;
     g.Start(sec, seed);
     G.Reset();
     auto &s = g.S();

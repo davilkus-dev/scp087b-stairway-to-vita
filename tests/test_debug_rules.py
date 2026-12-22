@@ -96,7 +96,7 @@ int main() {
     }
 
     // every set piece and small event from every floor of every section: a yes to the offered section must succeed
-    int pieces = 0, pieceRetries = 0, pieceBad = 0, pieceNoAnswer = 0;
+    int pieces = 0, pieceRetries = 0, pieceBad = 0, pieceNoAnswer = 0, pieceFalls = 0;
     int events = 0, eventRetries = 0, eventBad = 0, eventNoAnswer = 0;
     for (int seed = 1; seed <= 12; ++seed) {
         Generate(seed);
@@ -110,6 +110,12 @@ int main() {
                         continue;
                     }
                     const int retry = SetPieceRetrySection(k, sec);
+                    const int action = EventPresetAt(k).action; // the two that drop the player to death (A22)
+                    if (action == ACT_ELEVATOR_END || action == ACT_NOTHING) {
+                        ++pieceFalls;
+                        pieceBad += at.refusal != DebugRefusal::FallsToDeath || retry >= 0;
+                        continue;
+                    }
                     if (retry < 0) { ++pieceNoAnswer; continue; }
                     ++pieceRetries;
                     const SetPiecePlace again = PlaceSetPiece(k, kSections[retry], SectionStartFloor(kSections[retry]));
@@ -131,7 +137,7 @@ int main() {
             }
         }
     }
-    std::printf("PIECES asked=%d retries=%d bad=%d none=%d\n", pieces, pieceRetries, pieceBad, pieceNoAnswer);
+    std::printf("PIECES asked=%d retries=%d bad=%d none=%d falls=%d\n", pieces, pieceRetries, pieceBad, pieceNoAnswer, pieceFalls);
     std::printf("EVENTS asked=%d retries=%d bad=%d none=%d\n", events, eventRetries, eventBad, eventNoAnswer);
 
     // every floor jump of every section
@@ -277,6 +283,8 @@ class TestTheRules(unittest.TestCase):
             values = {k: int(v) for k, v in (p.split('=') for p in row)}
             self.assertGreater(values['retries'], 100, head)
             self.assertEqual((values['bad'], values['none']), (0, 0), head)
+            if head == 'PIECES':  # ELEVATOR_END and NOTHING: refused from every floor of every section of every map
+                self.assertEqual(values['falls'], 12 * 3 * 201 * 2)
 
     def test_floor_jumps(self):
         (row,) = self.lines('JUMPS')
@@ -312,6 +320,7 @@ DROP_HARNESS = r'''
 #include "game/collision_types.h"
 #include "game/death_loop.h"
 #include "game/debug_rules.h"
+#include "game/event_floors.h"
 #include "game/floor_placement.h"
 #include "game/generation.h"
 #include <cstdio>
@@ -365,6 +374,77 @@ static bool Load(const char *list) {
     return !colliders.empty();
 }
 
+// Does TeleportToFloor(num) on the rooms of `plan` kill? -1: a room has no mesh.
+static int Drop(const MapPlan &plan, int num) {
+    auto scene = std::make_unique<scene::Scene>();
+    auto world = std::make_unique<collision::World>(*scene);
+    SetupCollisions(*world);
+    for (int f = num > 6 ? num - 6 : 0; f < num + 10 && f <= kEndingSceneFloor; ++f) {
+        if (plan.floors[f].room == Room::None) continue;
+        const auto found = colliders.find(RoomName(plan.floors[f].room));
+        if (found == colliders.end()) { std::printf("NO MESH %s\n", RoomName(plan.floors[f].room)); return -1; }
+        if (!found->second) continue;
+        const scene::EntityId room = scene->CreatePivot();
+        scene::ModelGeometry geometry;
+        geometry.collider = found->second.get();
+        geometry.restBox = found->second->VertexBox();
+        geometry.hasRestBox = true;
+        scene->SetModelGeometry(room, geometry);
+        scene->EntityType(room, hit_map);
+        const FloorPlacement p = PlaceFloor(f);
+        if (p.turnYaw != 0.0f) scene->TurnEntity(room, 0.0f, p.turnYaw, 0.0f);
+        scene->PositionEntity(room, p.x, p.y, p.z);
+    }
+    static GameState state;
+    state.collider = scene->CreatePivot();
+    scene->EntityRadius(state.collider, state.ColliderXRadius, state.ColliderYRadius);
+    Host host{*scene};
+    TeleportToFloor(state, host, num);
+    float speed = 0.0f;
+    bool dead = false;
+    int onFloor = 0;
+    for (int tick = 0; tick < 600 && !dead && onFloor < 30; ++tick) {
+        speed -= 0.004f;
+        scene->MoveEntity(state.collider, 0.0f, speed, 0.0f);
+        bool floor = false;
+        for (int i = 1; i <= world->CountCollisions(state.collider); ++i)
+            floor |= world->CollisionY(state.collider, i) < scene->EntityY(state.collider) - 0.1f;
+        if (speed < -0.18f) dead = true;
+        if (floor) {
+            if (speed < -0.11f) dead = true;
+            speed = 0.0f;
+            ++onFloor;
+        }
+        world->UpdateWorld();
+    }
+    return dead ? 1 : 0;
+}
+
+// The set pieces (game/debug_events.cpp forces them): every floor a force can choose, with the preset's room swapped in
+// at the floor above as the force does it.
+static void DropSetPieces(const MapPlan &plan, Section section, int &drops) {
+    static MapPlan forced;
+    for (int k = 0; k < kEventPresetCount; ++k) {
+        const EventPreset &p = EventPresetAt(k);
+        if (p.secondArea != IsSecondArea(section)) continue;
+        std::set<int> floors;
+        for (int from = 0; from <= kEndingSceneFloor; ++from) {
+            const int f = p.fixedFloor != 0 ? p.fixedFloor : NextLegalEventFloor(p.action, from + 1);
+            if (f >= 0 && EventFloorLegal(p.action, f) && f + 2 <= kFloorAmount - 1 && SectionHasFloor(section, f))
+                floors.insert(f);
+        }
+        const bool refused = PlaceSetPiece(k, section, SectionStartFloor(section)).refusal == DebugRefusal::FallsToDeath;
+        for (const int f : floors) {
+            if (plan.floors[f].room == Room::None) continue; // the force refuses
+            forced = plan;
+            forced.floors[f - 1].room = p.room;
+            const int dead = Drop(forced, f);
+            ++drops;
+            std::printf("PIECE|%s|%d|%d|%d\n", p.name, f, dead, refused ? 1 : 0);
+        }
+    }
+}
+
 int main(int, char **argv) {
     if (!Load(argv[1])) return 1;
     const Section sections[kSectionCount] = {Section::Upper, Section::Lower, Section::Second};
@@ -378,50 +458,12 @@ int main(int, char **argv) {
             CreateMap(rng, sections[s], plan);
             for (int num = 0; num <= kEndingSceneFloor; ++num) {
                 if (plan.floors[num].room == Room::None) continue;
-                auto scene = std::make_unique<scene::Scene>();
-                auto world = std::make_unique<collision::World>(*scene);
-                SetupCollisions(*world);
-                for (int f = num > 6 ? num - 6 : 0; f < num + 10 && f <= kEndingSceneFloor; ++f) {
-                    if (plan.floors[f].room == Room::None) continue;
-                    const auto found = colliders.find(RoomName(plan.floors[f].room));
-                    if (found == colliders.end()) { std::printf("NO MESH %s\n", RoomName(plan.floors[f].room)); return 1; }
-                    if (!found->second) continue;
-                    const scene::EntityId room = scene->CreatePivot();
-                    scene::ModelGeometry geometry;
-                    geometry.collider = found->second.get();
-                    geometry.restBox = found->second->VertexBox();
-                    geometry.hasRestBox = true;
-                    scene->SetModelGeometry(room, geometry);
-                    scene->EntityType(room, hit_map);
-                    const FloorPlacement p = PlaceFloor(f);
-                    if (p.turnYaw != 0.0f) scene->TurnEntity(room, 0.0f, p.turnYaw, 0.0f);
-                    scene->PositionEntity(room, p.x, p.y, p.z);
-                }
-                static GameState state;
-                state.collider = scene->CreatePivot();
-                scene->EntityRadius(state.collider, state.ColliderXRadius, state.ColliderYRadius);
-                Host host{*scene};
-                TeleportToFloor(state, host, num);
+                const int dead = Drop(plan, num);
+                if (dead < 0) return 1;
                 ++drops;
-                float speed = 0.0f;
-                bool dead = false;
-                int onFloor = 0;
-                for (int tick = 0; tick < 600 && !dead && onFloor < 30; ++tick) {
-                    speed -= 0.004f;
-                    scene->MoveEntity(state.collider, 0.0f, speed, 0.0f);
-                    bool floor = false;
-                    for (int i = 1; i <= world->CountCollisions(state.collider); ++i)
-                        floor |= world->CollisionY(state.collider, i) < scene->EntityY(state.collider) - 0.1f;
-                    if (speed < -0.18f) dead = true;
-                    if (floor) {
-                        if (speed < -0.11f) dead = true;
-                        speed = 0.0f;
-                        ++onFloor;
-                    }
-                    world->UpdateWorld();
-                }
-                if (dead != FloorJumpFalls(sections[s], num)) std::printf("WRONG section %d floor %d seed %d dead %d\n", s, num, seed, dead);
+                if ((dead == 1) != FloorJumpFalls(sections[s], num)) std::printf("WRONG section %d floor %d seed %d dead %d\n", s, num, seed, dead);
             }
+            if (seed <= 2) DropSetPieces(plan, sections[s], drops);
         }
     }
     std::printf("DROPS %d\n", drops);
@@ -475,6 +517,14 @@ class TestTheJumpsThatKill(unittest.TestCase):
         self.assertNotIn('WRONG', out)
         self.assertNotIn('NO MESH', out)
         self.assertRegex(out, r'DROPS \d{3,}')
+        # the set pieces (OPEN_ITEMS A22): ELEVATOR_END and NOTHING drop the player to death on every floor they could be
+        # forced to, and they are exactly the ones the menu refuses
+        pieces = [line.split('|') for line in out.splitlines() if line.startswith('PIECE|')]
+        names_seen = {p[1] for p in pieces}
+        self.assertEqual(len(names_seen), 11, names_seen)
+        deadly = {'ELEVATOR_END', 'NOTHING'}
+        for _, name, floor, dead, refused in pieces:
+            self.assertEqual((dead, refused), ('1', '1') if name in deadly else ('0', '0'), f'{name} on floor {floor}')
 
 
 def read(rel):

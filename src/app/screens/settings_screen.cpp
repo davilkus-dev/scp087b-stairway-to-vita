@@ -109,6 +109,16 @@ class SettingsScreen : public ui::Screen {
                 "ui.settings.skipintro", []() { return core::Save().Settings().skipIntro != 0; },
                 [](bool on) { Edit([on](core::SaveSettings &s) { s.skipIntro = on ? 1 : 0; }); })
             .hint = "ui.settings.skipintro.hint";
+        // Classic balance (D-195): the original's numbers for the events instead of the rebalanced ones. It applies
+        // from the next run; in the pause menu the row is shown disabled with the state of the run, which cannot
+        // change.
+        ui::Item &classic = page_.AddToggle(
+            "ui.settings.classic", []() { return core::Save().Settings().classicBalance != 0; },
+            [](bool on) { Edit([on](core::SaveSettings &s) { s.classicBalance = on ? 1 : 0; }); });
+        classic.hint = inGame_ ? "ui.settings.classic.locked" : "ui.settings.classic.hint";
+        if (inGame_) {
+            classic.enabled = false;
+        }
         page_
             .AddToggle(
                 "ui.settings.unlock", []() { return core::Save().Settings().unlockAllSections != 0; },

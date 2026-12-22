@@ -22,6 +22,7 @@
 #include "core.h"
 #include "game/run.cpp"
 #include "host.h"
+#include "tune.h"
 namespace host {
 static void Sink(void *u, const char *l) {
     Core *c = (Core *)u;
@@ -77,6 +78,7 @@ void Core::Start(game::Section sec, int seed) {
     audio.events.clear();
     ticks = 0;
     run->StartRun(sec, seed, true);
+    run->impl_->state.balance = tune::Column(); // the column and the overrides of this trial
     run->SetUpdateWorldEveryNthTick(everyNth);
 }
 void Core::Tick(const game::GameInput &in) {

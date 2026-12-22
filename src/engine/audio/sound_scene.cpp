@@ -122,6 +122,16 @@ void SoundScene::EntityFreed(scene::Scene &scene, scene::EntityId entity) {
     }
 }
 
+void SoundScene::StopEmitted(scene::Scene &scene, scene::EntityId entity) {
+    for (Emitted &e : emitted_) {
+        if (e.channel == 0 || !IsSelfOrAncestor(scene, entity, e.entity)) {
+            continue;
+        }
+        engine_.StopChannel(e.channel);
+        e = Emitted{};
+    }
+}
+
 unsigned SoundScene::Tracked() const {
     unsigned n = 0;
     for (const Emitted &e : emitted_) {

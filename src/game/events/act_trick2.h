@@ -12,8 +12,10 @@ namespace game {
 
 struct GameContext;
 
-// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
-struct ActTrick2State {};
+// What this event keeps between ticks: the 173 it made, which the rebalanced column takes away again (D-195).
+struct ActTrick2State {
+    int enemy = -1;
+};
 
 // part B: game.bb:4902-4925.
 template <class S, class H>
@@ -30,26 +32,40 @@ void ActTrick2PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
     if (s.FloorTimer(PlayerFloor) == 1) {
         if (env.even) { // parillinen
             if (Distance2(s, h, StartX + 1.0f, FloorY - 0.5f, FloorZ - 5.0f) < 0.5f) {
-                s.CurrEnemy = h.CreateEnemy(StartX + 1.0f, FloorY - 0.5f, FloorZ - 2.0f, h.TexTex173());
+                s.CurrEnemy = h.CreateEnemy(StartX + 1.0f, FloorY - 0.5f, FloorZ - s.balance.trickStart, h.TexTex173());
                 if (Enemy *e = Obj(s, h, s.CurrEnemy, 4907)) {
                     e->speed = 0.01f;
                     h.EntityFX(e->obj, 8);
                 }
+                s.events.trick2.enemy = s.CurrEnemy;
                 s.FloorTimer(PlayerFloor) = 2;
                 h.PlaySound(snd.HorrorSFX[2]);
             }
         } else { // pariton
             if (Distance2(s, h, StartX - 1.0f, FloorY - 0.5f, FloorZ + 5.0f) < 0.5f) {
-                s.CurrEnemy = h.CreateEnemy(StartX - 1.0f, FloorY - 0.5f, FloorZ + 2.0f, h.TexTex173());
+                s.CurrEnemy = h.CreateEnemy(StartX - 1.0f, FloorY - 0.5f, FloorZ + s.balance.trickStart, h.TexTex173());
                 if (Enemy *e = Obj(s, h, s.CurrEnemy, 4915)) {
                     e->speed = 0.01f;
                     h.EntityFX(e->obj, 8);
                 }
+                s.events.trick2.enemy = s.CurrEnemy;
                 s.FloorTimer(PlayerFloor) = 2;
                 h.PlaySound(snd.HorrorSFX[2]);
             }
         }
     } else {
+        // DEVIATION(D-195): rebalanced, the 173 leaves after a while (0, classic: it stays for ever). It is this
+        // trick's own 173 that goes, also when another event has taken CurrEnemy meanwhile.
+        if (s.balance.trickStay > 0) {
+            s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1;
+            if (s.FloorTimer(PlayerFloor) >= s.balance.trickStay) {
+                if (s.enemies.Alive(s.events.trick2.enemy)) {
+                    FreeEnemy(s, h, s.events.trick2.enemy, 4922);
+                }
+                s.FloorTimer(PlayerFloor) = 0;
+                return;
+            }
+        }
         if (Enemy *e = Obj(s, h, s.CurrEnemy, 4922)) {
             if (DistanceTo(s, h, *e) < 0.8f) {
                 KillPlayer(s);

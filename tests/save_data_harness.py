@@ -6,10 +6,10 @@ side checks against its own independent encoder (struct + zlib.crc32). The game 
 Commands (one per line; every answer is one line):
   crc <hex>                              -> the CRC-32 of the bytes
   defaults                               -> the fields of DefaultPayload()
-  encode <seq> <22 field numbers>        -> the 137 bytes as hex (fields in FIELDS order, floats as IEEE bit patterns)
-  decode <hex>                           -> status=<text> seq=<n> then the 22 fields
-  sanitize <22 field numbers>            -> the fields after Sanitize
-  load <A> <B>                           -> outcome=.. slot=.. seq=.. then the 22 fields (A, B: hex, '-' missing, '!' failed)
+  encode <seq> <23 field numbers>        -> the 137 bytes as hex (fields in FIELDS order, floats as IEEE bit patterns)
+  decode <hex>                           -> status=<text> seq=<n> then the 23 fields
+  sanitize <23 field numbers>            -> the fields after Sanitize
+  load <A> <B>                           -> outcome=.. slot=.. seq=.. then the 23 fields (A, B: hex, '-' missing, '!' failed)
   slots <A> <B> <w1,w2,..>               -> load, then one writes: each w is ok or fail; prints "write n slot=S ok=0|1
                                             seq=N" per write (deaths of the payload = n) and the final A= / B= hex
   repair <A> <B>                         -> load, write back if repaired (as platform::SaveData::Load), load again:
@@ -29,7 +29,7 @@ CXX = shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
 # The order of the numbers in encode / decode / sanitize / defaults.
 FIELDS = ["language", "powerMode", "invertLookY", "skipIntro", "brightness", "gammaX100", "lookSensitivityBits",
           "deadZoneUnused", "volMaster", "volMusic", "volEffects", "unlockAllSections", "controlHintsShown",
-          "calibrationDone", "reachedLowerSector", "reachedSecondArea", "lastSection", "introSeen", "endingsSeen",
+          "calibrationDone", "classicBalance", "reachedLowerSector", "reachedSecondArea", "lastSection", "introSeen", "endingsSeen",
           "deaths", "runsStarted", "deepestFloor"]
 
 HARNESS = r'''
@@ -62,14 +62,14 @@ static std::string Fields(const SavePayload &p) {
     o << (int)s.language << ' ' << (int)s.powerMode << ' ' << (int)s.invertLookY << ' ' << (int)s.skipIntro << ' '
       << s.brightness << ' ' << s.gammaX100 << ' ' << Bits(s.lookSensitivity) << ' ' << (int)s.deadZoneUnused << ' '
       << (int)s.volMaster << ' ' << (int)s.volMusic << ' ' << (int)s.volEffects << ' ' << (int)s.unlockAllSections
-      << ' ' << (int)s.controlHintsShown << ' ' << (int)s.calibrationDone << ' ' << (int)g.reachedLowerSector << ' '
+      << ' ' << (int)s.controlHintsShown << ' ' << (int)s.calibrationDone << ' ' << (int)s.classicBalance << ' ' << (int)g.reachedLowerSector << ' '
       << (int)g.reachedSecondArea << ' ' << (int)g.lastSection << ' ' << (int)g.introSeen << ' ' << g.endingsSeen
       << ' ' << g.deaths << ' ' << g.runsStarted << ' ' << g.deepestFloor;
     return o.str();
 }
 static SavePayload ReadFields(std::istream &in) {
-    long long v[22];
-    for (int i = 0; i < 22; ++i) in >> v[i];
+    long long v[23];
+    for (int i = 0; i < 23; ++i) in >> v[i];
     SavePayload p;
     SaveSettings &s = p.settings; SaveProgress &g = p.progress;
     s.language = (std::uint8_t)v[0]; s.powerMode = (std::uint8_t)v[1]; s.invertLookY = (std::uint8_t)v[2];
@@ -77,10 +77,10 @@ static SavePayload ReadFields(std::istream &in) {
     s.lookSensitivity = FromBits((std::uint32_t)v[6]); s.deadZoneUnused = (std::uint8_t)v[7];
     s.volMaster = (std::uint8_t)v[8]; s.volMusic = (std::uint8_t)v[9]; s.volEffects = (std::uint8_t)v[10];
     s.unlockAllSections = (std::uint8_t)v[11]; s.controlHintsShown = (std::uint8_t)v[12];
-    s.calibrationDone = (std::uint8_t)v[13]; g.reachedLowerSector = (std::uint8_t)v[14];
-    g.reachedSecondArea = (std::uint8_t)v[15]; g.lastSection = (std::uint8_t)v[16]; g.introSeen = (std::uint8_t)v[17];
-    g.endingsSeen = (std::uint32_t)v[18]; g.deaths = (std::uint32_t)v[19]; g.runsStarted = (std::uint32_t)v[20];
-    g.deepestFloor = (std::uint32_t)v[21];
+    s.calibrationDone = (std::uint8_t)v[13]; s.classicBalance = (std::uint8_t)v[14]; g.reachedLowerSector = (std::uint8_t)v[15];
+    g.reachedSecondArea = (std::uint8_t)v[16]; g.lastSection = (std::uint8_t)v[17]; g.introSeen = (std::uint8_t)v[18];
+    g.endingsSeen = (std::uint32_t)v[19]; g.deaths = (std::uint32_t)v[20]; g.runsStarted = (std::uint32_t)v[21];
+    g.deepestFloor = (std::uint32_t)v[22];
     return p;
 }
 

@@ -1,5 +1,9 @@
 #pragma once
-// The balance numbers the overlay of the event headers reads (sim/overlay). Defaults = the game as it is in main.
+// What the simulator can be told on its command line (k=v). The balance numbers are the game's own table
+// (src/game/balance.h): the classic column, or the rebalanced one with rebalanced=1, and any field by its name on top,
+// e.g. rebalanced=1 runSpeed=0.030. The other keys steer the simulator itself (tries, neigh, go, everyNth, orig...).
+#include "game/balance.h"
+
 #include <cmath>
 #include <map>
 #include <string>
@@ -11,15 +15,8 @@ inline double G(const char *k, double d) {
     auto it = V.find(k);
     return it == V.end() ? d : it->second;
 }
-inline float F(const char *k, float d) {
-    return (float)G(k, d);
-}
-inline int I(const char *k, int d) {
-    return (int)G(k, d);
-}
+game::Balance Column(); // the numbers of this trial
 void Set(const std::string &kv);
-extern int hold;
-extern int cnt, cnt2;
 inline bool Or(const char *k) {
     return !V.empty() && G(k, G("orig", 0)) != 0;
 }

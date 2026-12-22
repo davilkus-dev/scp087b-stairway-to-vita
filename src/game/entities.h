@@ -147,6 +147,10 @@ struct Enemy {
     scene::EntityId soundemitter = scene::kNoEntity;
     float playerlastx = 0, playerlastz = 0; // game.bb:454-455
     int playerlastseen = 0;
+    // Port only (OB-045, game/leftover_enemies.h): the floor and event that created it; -1: not an event (debug
+    // spawner).
+    int homeFloor = -1;
+    int homeAct = 0;
 };
 
 // game.bb:459-461 Type GLIMPSES.

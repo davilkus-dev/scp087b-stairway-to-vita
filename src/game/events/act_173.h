@@ -42,8 +42,9 @@ void Act173AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]]
                     KillPlayer(s);                 // 3357
                     s.FloorTimer(i) = 0;           // 3359
                 }
-                if (DistanceTo(s, h, *r) < 2.3f) { // 3361
-                    r->speed = 0.1f;               // 3362
+                // DEVIATION(D-195): the original's 2.3 is the classic column
+                if (DistanceTo(s, h, *r) < s.balance.rushDistance173) { // 3361
+                    r->speed = 0.1f;                                    // 3362
                 }
             } else {
                 r->speed = 0.0f; // 3365
@@ -88,9 +89,9 @@ void Act173PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unuse
     [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(PlayerFloor) == 1) { // 4602
-        // DEVIATION(D-182, OB-015): the original writes StartX -/+ 1.8 beside StartX 8 / 0. 1.3 beside 7.5 / 0.5 keeps the
-        // 173 where the original has it; 0.5 further out no player could pass it outside its 2.3 radius (3361).
-        if (env.even) {                   // 4603 parillinen
+        // DEVIATION(D-182, OB-015): the original writes StartX -/+ 1.8 beside StartX 8 / 0. 1.3 beside 7.5 / 0.5 keeps
+        // the 173 where the original has it; 0.5 further out no player could pass it outside its 2.3 radius (3361).
+        if (env.even) { // 4603 parillinen
             s.EnemyRedmist =
                 h.CreateEnemy(static_cast<float>(StartX) - 1.3f, FloorY - 0.5f, FloorZ - 6.0f, h.TexTex173()); // 4604
         } else {

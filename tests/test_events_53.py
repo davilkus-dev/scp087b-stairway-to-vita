@@ -461,7 +461,7 @@ class Mutations53(unittest.TestCase):
         # (event header, old text, new text, scenario)
         ('act_cell.h', 'const bool lucky = h.Rand(300, 1) == 1;\n            if (sameX && lucky) {',
          'if (sameX && h.Rand(300, 1) == 1) {', ('CELL', 12, 'hunted')),                      # And short-circuited
-        ('act_run.h', 'e->speed = 0.035f;', 'e->speed = 0.036f;', ('RUN', 12, 'peaceful')),    # a constant
+        ('act_run.h', 'e->speed = s.balance.runSpeed;', 'e->speed = 0.036f;', ('RUN', 12, 'peaceful')),    # a constant
         ('act_steps.h', '% 150 < h.Rand(50, 1)', '% 150 < 25', ('STEPS', 12, 'peaceful')),    # a draw dropped
         ('act_random_sound.h', 'h.TranslateEntity(s.collider, tx, ty, tz);', 'h.TranslateEntity(s.collider, ty, tz, tx);',
          ('RANDOM_SOUND', 12, 'peaceful')),                                                    # arguments of the draws mixed
@@ -586,11 +586,16 @@ class DebugTable53(unittest.TestCase):
                 self.assertTrue(1 <= int(timer) <= 150, f'{name} timer {timer}')
             elif name == 'FLASH':
                 self.assertTrue(1 <= int(timer) <= 3, f'{name} timer {timer}')
+            elif name == 'ATTENTION' and room == 'gfx/map.x':
+                self.assertEqual(int(timer), 0, f'{name} on floor {floor}: it never starts in a plain room (OB-044)')
             else:
                 self.assertEqual(int(timer), t0, f'{name} timer on floor {floor}')
             if expect_room != '-':
                 if name == 'LIGHT':
                     self.assertIn(room, ('gfx/map2.x', 'gfx/map4.x', 'gfx/map13.x'), name)
+                elif name == 'ATTENTION':
+                    # OB-044: a plain room where map12 would close the big stairs (tests/test_bigstairs_pit.py)
+                    self.assertIn(room, (expect_room, 'gfx/map.x'), name)
                 else:
                     self.assertEqual(room, expect_room, f'{name}: the room of the floor above floor {floor}')
         # CreateMap makes nearly all of them (TRAP is never assigned in solo, the second-area ones need that section)
