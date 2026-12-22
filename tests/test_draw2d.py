@@ -102,12 +102,12 @@ class TestFxRules(unittest.TestCase):
         for power in (0.4, 0.7, 0.93, 0.97, 0.95, 0.93 + 250 / 5000.0, 0.7 + 250 / 1000.0):
             self.assertEqual(d2.blur_shader_power(power), power)                     # unchanged
         self.assertEqual(d2.blur_shader_power(1.0), 1.0)                             # game.bb:5487 UpdateBlur(1.00)
-        self.assertEqual(d2.blur_shader_power(1234.0), 1.0)                          # OB-006: UpdateBlur(camera handle)
+        self.assertEqual(d2.blur_shader_power(1234.0), 1.0)                          # any power above 1 is opaque
         self.assertEqual(d2.blur_shader_power(-0.5), 0.0)
 
     def test_vignette_ob003(self):
-        self.assertEqual(d2.vignette_scale(), (1.0, 0.8))                            # undeclared GraphicWidth = 0
-        self.assertEqual(d2.vignette_scale(960, 544), (1.0, 0.8))                    # the fix would change nothing here
+        self.assertEqual(d2.vignette_scale(0, 0), (1.0, 0.8))                        # the original: undeclared, 0
+        self.assertEqual(d2.vignette_scale(), (1.0, 0.8))                            # repaired (D-184): the same at 960 x 544
         self.assertAlmostEqual(d2.VIGNETTE_WIDEN, 1.3235294, places=6)
 
     @unittest.skipUnless(GAME_BB.is_file(), 'reference/original not present')

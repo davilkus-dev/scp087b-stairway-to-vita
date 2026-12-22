@@ -179,3 +179,50 @@ Touch screen / rear touch / motion are unused by the original; leave them unused
 Multiplayer (`server.bb` networking, chat, spooks), the auto-updater (`Download`), the
 Windows launcher (`game.bb:54–358`, replaced by a Vita start menu) and `bumpmapping.bb`.
 See D-104 in [DECISIONS.md](DECISIONS.md).
+
+## 11. Repairs for a later multiplayer port
+
+Multiplayer is not ported (D-104) and `reference/` is read-only, so three bugs of `server.bb` (OB-008, OB-009, OB-010 in
+[ORIGINAL_BUGS.md](ORIGINAL_BUGS.md)) are repaired **here only** (D-184): a later port starts from these lines, not from
+the original's. All are in `UpdateServer`.
+
+**The angle wrapping (OB-008, OB-009).** `VectorYaw` returns -180..180 (`bbblitz3d.cpp:1651-1653`; `yaw()` is
+`-atan2f(x,z)`, `geom.h:108-110`), so does `EntityYaw` (`bbblitz3d.cpp:1593-1596`), and `DirListAngle` holds an
+`EntityYaw` (`game.bb:1215`). Their difference is in -360..360 and has to be wrapped into [-180, 180) before the
+`Abs(...) < 45` test. The original increments another variable at 1076 (an endless loop below -180) and tests the
+undeclared `vYaw` (0) at 1097, 1853, 1879 and 1917 (no wrap from above, so a difference of 315..360 fails the test).
+
+`server.bb:1075-1080` (the same form, on `vYawa`, at 1850-1855, 1876-1881 and 1914-1919, which only need the second
+condition repaired):
+
+```blitz
+While vYawa<-180.0
+	vYawa=vYawa+360.0
+Wend
+While vYawa>=180.0
+	vYawa=vYawa-360.0
+Wend
+```
+
+`server.bb:1094-1099`:
+
+```blitz
+While vYawb<-180.0
+	vYawb=vYawb+360.0
+Wend
+While vYawb>=180.0
+	vYawb=vYawb-360.0
+Wend
+```
+
+**The pause after a lost connection (OB-010).** `server.bb:1750-1751` sets `Paused` and `KeyHit1`, which nothing reads.
+The game's pause flag is `IsPaused` (`game.bb:692`, `While IsPaused And PLAYSTATE = GAME_SOLO` at 887); `PauseBool`
+(694) is only the direction of the pause text's grey pulse (924-934). The two lines become one:
+
+```blitz
+IsPaused = True
+```
+
+These lines are never reached in the original: line 1737, `RuntimeError("Lost connection to the server")`, closes the
+program first (`bbruntime.cpp:19-25`; help `2d_commands/RuntimeError.htm`). Whether a port goes back to a paused solo game
+instead of closing is that port's design choice, not part of OB-010.

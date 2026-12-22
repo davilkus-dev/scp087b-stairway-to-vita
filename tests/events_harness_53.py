@@ -25,7 +25,7 @@ CXX = shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
 # The names of the sound handles the events use (tests/events_twin_53.py has the same lists and the same formula).
 SOUND_SCALARS = ["StoneSFX", "BreathSFX", "RoarSFX", "BehindSFX", "DontlookSFX", "DontlookSFXReverb", "EyeKillerSFX",
                  "SpiderSFX", "FireOn", "FireOff", "RadioMusic", "Music", "PDExplosionSFX", "MetalSFX", "YouAreBraveSFX",
-                 "loudstepsound"]
+                 "loudstepsound", "SoundSFX", "SoundSFXReverb"]
 SOUND_ARRAYS = {"HorrorSFX": 6, "RadioSFX": 6, "GoRightSFX": 4, "AmbientSFX": 32}
 
 
@@ -222,8 +222,9 @@ static void StateLine(const GameState &s, int rngState) {
     std::printf(" enemies=%d", s.enemies.Size());
     for (int h = s.enemies.First(); h >= 0; h = s.enemies.Next(h)) {
         const Enemy &e = *s.enemies.Get(h);
-        std::printf(" E:%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%08x,%08x,%08x", h, e.obj, e.collider, e.soundemitter, e.oldX, e.oldZ,
-                    e.dorotation, e.playerlastx, e.playerlastz, e.playerlastseen, Bits(e.speed), Bits(e.yspeed), Bits(e.steptimer));
+        std::printf(" E:%d,%d,%d,%d,%08x,%08x,%d,%08x,%08x,%d,%08x,%08x,%08x", h, e.obj, e.collider, e.soundemitter, Bits(e.oldX),
+                    Bits(e.oldZ), e.dorotation, Bits(e.playerlastx), Bits(e.playerlastz), e.playerlastseen, Bits(e.speed),
+                    Bits(e.yspeed), Bits(e.steptimer));
     }
     std::printf(" O:");
     for (int k = 0; k < s.objects.Size(); ++k) std::printf("%s%d", k ? "," : "", s.objects[k].mesh);

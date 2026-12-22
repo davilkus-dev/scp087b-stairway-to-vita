@@ -75,21 +75,40 @@ constexpr float InverseGamma(float gamma) {
 }
 
 // The feedback blur's power (dreamfilter.bb:36, EntityAlpha): a value of 1 or more draws the history fully opaque and 0
-// or less not at all (model.cpp:81 skips alpha <= 0), so the power the shader gets is clamped to 0..1. OB-006 passes a
-// camera handle (>= 1).
+// or less not at all (model.cpp:81 skips alpha <= 0), so the power the shader gets is clamped to 0..1.
 constexpr float BlurShaderPower(float power) {
     return power < 0.0f ? 0.0f : (power > 1.0f ? 1.0f : power);
 }
 
 // Vignette (game.bb:663-668): ScaleSprite(Vignette, Max(GraphicWidth / 1240.0, 1.0), Max(GraphicHeight / 960.0 * 0.8,
-// 0.8)). GraphicWidth and GraphicHeight are undeclared in the original, so 0 (OB-003): both Max() give the minimum and
-// the scale is 1.0 x 0.8 at any resolution. Ported as it is. The only difference is the widening for the 16:9 screen
-// (DEVIATION D-137): the original's reference screen is the 800 x 600 of options.ini (4:3) and the vignette is meant to
-// reach the screen's edges there, so the horizontal scale is multiplied by (960 / 544) / (800 / 600).
-constexpr float kVignetteBaseX = 1.0f;
-constexpr float kVignetteBaseY = 0.8f;
+// 0.8)).
+// DEVIATION(D-184, OB-003): the original spells GraphicWidth / GraphicHeight, undeclared variables that are 0, so its
+// scale is 1.0 x 0.8 at any resolution; we use the screen's size, GraphicsWidth() / GraphicsHeight(), as the formula
+// was meant. At 960 x 544 both Max() still give the minimum, so nothing changes on the Vita.
+//
+// DEVIATION(D-137): the widening for the 16:9 screen. The original's reference screen is the 800 x 600 of options.ini
+// (4:3) and the vignette is meant to reach the screen's edges there, so the horizontal scale is multiplied by (960 /
+// 544) / (800 / 600).
+constexpr float VignetteBaseX(int graphicsWidth) {
+    const float s = static_cast<float>(graphicsWidth) / 1240.0f;
+    return s > 1.0f ? s : 1.0f; // Max (game.bb:1874)
+}
+constexpr float VignetteBaseY(int graphicsHeight) {
+    const float s = static_cast<float>(graphicsHeight) / 960.0f * 0.8f;
+    return s > 0.8f ? s : 0.8f;
+}
+constexpr float kVignetteBaseX = VignetteBaseX(kGraphicsWidth);
+constexpr float kVignetteBaseY = VignetteBaseY(kGraphicsHeight);
 constexpr float kVignetteWiden = (960.0f / 544.0f) / (800.0f / 600.0f);
 constexpr float kVignetteScaleX = kVignetteBaseX * kVignetteWiden;
 constexpr float kVignetteScaleY = kVignetteBaseY;
+
+// ORIGINAL-BUG(OB-043), fixed: the sprite is a child of the camera at z = 1, sized for CameraZoom 1. ACT_ENDING_2 sets
+// CameraZoom 0.5 (game.bb:4223), which halves it on the screen: a black-edged rectangle over half of the view.
+// DEVIATION(D-177): below zoom 1 the sprite is scaled by 1 / zoom, so it covers the view as it does at zoom 1. Zoom 1
+// and above are left as the original draws them (above 1 the vignette is cropped: game.bb:1205, 4368).
+constexpr float VignetteZoomScale(float zoom) {
+    return zoom > 0.0f && zoom < 1.0f ? 1.0f / zoom : 1.0f;
+}
 
 } // namespace draw2d

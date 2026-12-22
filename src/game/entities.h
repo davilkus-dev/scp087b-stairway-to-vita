@@ -132,22 +132,20 @@ template <class T, int N> class HandlePool {
 };
 
 // game.bb:444-457 Type ENEMIES. Entity ids instead of handles. The field types are the ones the original declares: `#`
-// Fields are 32-bit floats, a Field without a suffix is an Int (oldX, oldZ, dorotation, playerlast*): the compiler
-// types `enemy\playerlastx# = EntityX(collider)` by the FIELD, not by the suffix of the access (varnode.cpp:103-110),
-// so it stores a rounded integer there, like `enemy\oldX = EntityX(...)`. ORIGINAL-BUG(OB-017): the author spelled
-// these four with `#` everywhere and declared them without it; the events that read playerlastx / playerlastz
-// (game.bb:3033-3041 and more) get whole units. Ported as it is (D-127); declare them `Field playerlastx#` to fix, at
-// the end.
+// Fields are 32-bit floats, a Field without a suffix is an Int (dorotation, playerlastseen).
+// DEVIATION(D-182, OB-017): the original also declares oldX, oldZ, playerlastx and playerlastz without `#` although
+// every access spells them with it; the compiler types an access by the FIELD (varnode.cpp:103-110), so the player's
+// last seen position was rounded to whole units (game.bb:3033-3041 and more walk to it). Here the four are floats.
 struct Enemy {
     scene::EntityId obj = scene::kNoEntity;      // the animated mesh
     scene::EntityId collider = scene::kNoEntity; // the pivot with radii 0.2 / 0.5 and type hit_player
     float yspeed = 0;
     float speed = 0;
-    int oldX = 0, oldZ = 0; // untyped Fields (game.bb:449-450)
+    float oldX = 0, oldZ = 0; // game.bb:449-450
     int dorotation = 0;
     float steptimer = 0;
     scene::EntityId soundemitter = scene::kNoEntity;
-    int playerlastx = 0, playerlastz = 0;
+    float playerlastx = 0, playerlastz = 0; // game.bb:454-455
     int playerlastseen = 0;
 };
 

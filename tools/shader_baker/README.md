@@ -21,7 +21,7 @@ vitaGL as the game (`third_party/vitaGL`, `NO_DEBUG=1 NO_SPLASHSCREEN=1`; only t
 
 `world_ffp`, `world_ffp_lm`, `sign_text`, `ui_2d`, `ui_text`, `fx_blur`, `fx_fade`, `post_final` and, since M4 step 4.2,
 `world_skinned` (the animated enemy; D-140; its fragment stage is `world_ffp.frag`; **never compiled before the first bake
-of step 4.2**). Why these and why two world variants:
+of step 4.2**) and, for OB-002, `world_ffp_bump` (the walls' relief; D-183; **never compiled before its first bake**). Why these and why two world variants:
 [D-133](../../docs/DECISIONS.md). Run `python3 tools/shader_variants.py build/vita/assets` after
 `./build.sh` to see which variant each converted surface needs.
 
@@ -51,10 +51,10 @@ again with the compiler available (it restores the previous set first).
 
 ### What to send back
 
-Copy from `E:\data\DAVG00087-shaders\` and send to the maintainer: `manifest.json`, the nine game programs
+Copy from `E:\data\DAVG00087-shaders\` and send to the maintainer: `manifest.json`, the ten game programs
 (`world_ffp.bin`, `world_ffp_lm.bin`, `sign_text.bin`, `ui_2d.bin`, `ui_text.bin`, `fx_blur.bin`,
-`fx_fade.bin`, `post_final.bin`, `world_skinned.bin`) and `baker.log`. The maintainer commits them to
-`tools/shader_baker/baked/` (the new `manifest.json` replaces the old one; the eight older binaries come with it, they are
+`fx_fade.bin`, `post_final.bin`, `world_skinned.bin`, `world_ffp_bump.bin`) and `baker.log`. The maintainer commits them to
+`tools/shader_baker/baked/` (the new `manifest.json` replaces the old one; the nine older binaries come with it, they are
 rewritten by the same bake) and empties `PENDING_BAKE` in `tests/test_shaders.py`. Do **not** replace the repository's `probe.bin`: the
 bake also rewrites `probe.bin` and `texture.bin` for the Graphics Probe, but the boot triangle's `probe.bin`
 has its own record ([baked/README.md](baked/README.md)) and a new export would not match `probe.json`.

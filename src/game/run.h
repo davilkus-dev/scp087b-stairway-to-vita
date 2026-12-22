@@ -10,6 +10,7 @@
 // and feeds one GameInput per tick.
 
 #include "engine/scene/snapshot_exchange.h"
+#include "game/credits_music.h"
 #include "game/floor_stack.h"
 #include "game/game_input.h"
 #include "game/game_log.h"
@@ -86,6 +87,9 @@ class Run {
     void EndRun();
     bool Idle() const;
     Phase CurrentPhase() const;
+    // C10 (D-178, game/credits_music.h): what the app's music should do during the ending-2 credits, for the latest tick.
+    // {false, 0} before the music starts and outside the credits.
+    credits_music::Cue CreditsMusicCue() const;
 
     // M6 step 6.5 (docs/DECISIONS.md D-152): what the app's pause menu and Settings ask of the run. The simulation
     // thread, between ticks.

@@ -10,7 +10,7 @@
 namespace game {
 
 enum class ScreenKind : std::uint8_t {
-    World, // the 3D world (RenderWorld); `blackAlpha` of it is covered by a black history (see below)
+    World, // the 3D world (RenderWorld)
     Black, // Cls : Flip
     Logo,  // the scplogo.png picture (game.bb:4302, 4320)
     Text,  // black with one centred text (game.bb:4336, 4348): `textId`, in the grey `grey`
@@ -26,12 +26,8 @@ struct ScreenState {
     std::uint8_t image = 0;  // Intro: the picture 0..4
     std::uint8_t textId = 0; // Text: kTextCreatedBy or kTextThankYou
     int grey = 255;          // Text: the `Color` of the text (r = g = b)
-    // UpdateBlur(power) after a Cls and before RenderWorld copies a BLACK back buffer into the blur history, and the
-    // history is then drawn over the world with alpha `power` (game.bb:4311-4314, dreamfilter.bb:35-38): a black cover
-    // of that alpha (1 for the camera handle of OB-006). 0 = none.
-    float blackAlpha = 0.0f;
     bool operator==(const ScreenState &o) const {
-        return kind == o.kind && image == o.image && textId == o.textId && grey == o.grey && blackAlpha == o.blackAlpha;
+        return kind == o.kind && image == o.image && textId == o.textId && grey == o.grey;
     }
     bool operator!=(const ScreenState &o) const { return !(*this == o); }
 };

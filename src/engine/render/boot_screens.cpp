@@ -1,6 +1,5 @@
 #include "engine/render/boot_screens.h"
 
-#include "engine/render/circular_pool.h"
 #include "engine/render/draw2d.h"
 #include "engine/render/font.h"
 #include "engine/render/painter.h"
@@ -37,7 +36,6 @@ void BeginFrame() {
 }
 
 void EndFrame() {
-    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
 }
 

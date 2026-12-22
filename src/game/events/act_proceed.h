@@ -20,7 +20,7 @@ template <class S, class H>
 void ActProceedPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     // 4397-4400: FloorTimer(1) (the first floor), not PlayerFloor: the opening radio call counts down on floor 1
     if (s.FloorTimer(1) > 0) {

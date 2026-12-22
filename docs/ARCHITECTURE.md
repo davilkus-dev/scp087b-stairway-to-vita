@@ -153,8 +153,8 @@ Logs: `LOADER:` (MB/s per kind, waits, ring, memory), `RESOURCES:`, `GAMESET:`, 
 
 ## Memory budget, the MEM: log and the spill check (M7 step 7.3, D-157 proposed)
 
-Pools (`boot_renderer::Init`, `vglInitWithCustomSizes`): vitaGL CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB (given at the first Play, `GameSet::Load`),
-dialog none. The RAM pool is 32 MiB circular temporary-data pool + about 5 MiB of vitaGL's own tables; the CDRAM pool holds every texture,
+Pools (`boot_renderer::Init`, `vglInitWithCustomSizes`): vitaGL CDRAM 72 MiB, RAM 48 MiB, phycont 4 MiB (given at the first Play, `GameSet::Load`),
+dialog none. (RAM 48 MiB since D-176 item 14.) The RAM pool is the 24 MiB circular temporary-data pool + about 5 MiB of vitaGL's own tables; the CDRAM pool holds every texture,
 render target and vertex / index buffer (about 45 MiB measured at 4x MSAA with the English game set). A texture's data that is not in CDRAM,
 a pool below its margin (CDRAM free 8 MiB, RAM free 6 MiB, any phycont or dialog use, kernel free user 6 MiB) or a load that grew the RAM pool
 is a spill: `SPILL:` in the log; fatal (log, flush, exit) when `NDEBUG` is not defined, i.e. `./build.sh --debug`.
@@ -173,13 +173,11 @@ render thread  RenderTest::Frame -> memory_monitor::Service(playing)
 `vglMemTotal`, `vglGetTexDataPointer`). Logs: `MEM:`, `SPILL:`, `SCENE: target check` (now three windows: creation, first scene frame, other
 loads in between).
 
-**The circular pool and its measurement (D-176).** The 32 MiB "circular pool" of the RAM pool is vitaGL's temporary-data pool (`vgl.c`,
-`vgl_reserve_data_pool`): client-array vertex and index data, uniform-array copies and the staging copies of texture uploads. It is cut into
+**The circular pool (D-176).** The "circular pool" of the RAM pool is vitaGL's temporary-data pool (`vgl.c`, `vgl_reserve_data_pool`):
+client-array vertex and index data, uniform-array copies and the staging copies of texture uploads. It is cut into
 `gxm_display_buffer_count` equal parts, one per frame in flight; a part is reset when its frame is swapped. A full part does not wrap or corrupt:
-the rest of that frame's allocations are ordinary mapped blocks freed a few frames later. `render/circular_pool.*` reads the part's fill pointer
-(vitaGL's own exported variables) right before each of the 8 `vglSwapBuffers` calls (`render::circular_pool::FrameEnd()`), keeps the peak per app state
-(`SetPhase` from `AppFlow::Transition`) and writes `MEM: vitaGL circular pool peak X KiB of Y KiB (frame N)` every minute (`memory_monitor::Service`)
-and at quit (`Summary`); `boot_renderer` sets the size explicitly (`vglSetCircularPoolSize`, 32 MiB, unchanged).
+the rest of that frame's allocations are ordinary mapped blocks freed a few frames later. `boot_renderer` sets the size
+(`vglSetCircularPoolSize`, 24 MiB; measured peak 854 KiB per frame, D-176 item 13-14) and logs it once (`BOOT: vitaGL circular pool:`).
 
 ## Asset packs (M2 step 7)
 
@@ -296,12 +294,11 @@ acquire order. Log lines of the simulation thread go through a 64-slot single-pr
 render thread writes to `boot.log`; a full ring drops the line and counts it. No change to the split of the plan: sim on
 core 1, render on core 0, one frame of latency.
 
-**The two frusta (D-117).** Both are built from the same position, rotation and zoom. Blitz fixes the horizontal field
-of view: the near plane is `nr * 2 / zoom` wide, the height follows from the viewport (camera.cpp:60-62).
-- *Logic frustum*: the original 800 x 600 (options.ini), `h = w * 600 / 800`. Built and exposed
-  (`scene::LogicFrustum`) for `EntityInView` in M4 (OB-012: the original's view test uses the 4:3 frustum).
-- *Render frustum*: the same `h`, `w = h * 960 / 544`. So the vertical angle is the original's and the horizontal
-  angle widens (Hor+). Culling the world uses this one.
+**The view frustum (D-117, D-182).** Blitz fixes the horizontal field of view: the near plane is `nr * 2 / zoom` wide,
+the height follows from the viewport (camera.cpp:60-62). `h` is that height for the original's 800 x 600 (options.ini),
+`w = h * 960 / 544`: the vertical angle is the original's and the horizontal angle widens (Hor+). Drawing, culling and
+`EntityInView` all use it (`scene::RenderFrustum`, the same position, rotation and zoom). D-117 had kept the original's
+4:3 frustum for `EntityInView`; D-182 (OB-012) replaced it, so the game sees what the player sees.
 The projection is `gxscene.cpp:338-351` in OpenGL clip space (`m[0] = 2nr/w`, `m[5] = 2nr/h`, `m[10] = (f+n)/(f-n)`,
 `m[11] = 1`, `m[14] = -2fn/(f-n)`): clip `w` is the eye depth, which the fog needs.
 
@@ -311,6 +308,12 @@ clock profile, D-108 stays Open), then `post_final` (gamma 1.0) draws it to the 
 then the swap. `FrameHooks::afterWorld` is called with the scene target still bound: M3 step 3.5 puts the history
 blur and the fades there. Only the 8 baked programs are used for the world: `world_ffp` for a surface with one
 texture, `world_ffp_lm` for two, and `post_final`.
+
+**Wall relief (OB-002, D-183).** A surface whose only texture has a normal map (`Texture::normalMap`, set from
+`game/bump_maps.h` after the load; the two brick walls) is drawn with `world_ffp_bump` instead of `world_ffp`,
+whether the texture is the mesh's own or an `EntityTexture`. Not lightmapped, skinned or full-bright surfaces. The
+light is a point 0.3 above the camera; the tangent vectors are appended to the vertex block at load
+(`core/tangent_basis.h`, 8 bytes per vertex).
 
 **Render order (world.cpp:599-677).** Cameras: highest `EntityOrder` first. Per camera: clear (its `CameraClsColor`,
 packed like the ambient), then (1) models with order > 0, highest first, depth test and writes off, each followed by
@@ -396,8 +399,8 @@ floor 0 `map0`, floors 1-6 `map` (game.bb:2557-2559), floors 7-60 the other 35 f
 
 **Culling.** Three rules, all in `engine/scene/view_cull.{h,cpp}` (plain C++, no GL), used per entity by the renderer and per
 floor by `game/floor_stack.{h,cpp}`. They only skip work: a skipped item could not have changed a pixel.
-1. *Frustum.* Blitz's own box test (frustum.cpp:29-42) against the **render** frustum (D-117, 16:9). The 4:3 logic frustum
-   (OB-012) is not read by any of this. The far plane is the camera range, so range culling is part of this rule.
+1. *Frustum.* Blitz's own box test (frustum.cpp:29-42) against the **render** frustum (D-117, 16:9). The far plane is the
+   camera range, so range culling is part of this rule.
 2. *Fog distance.* Beyond `fog end + 0.5` the shader writes exactly the fog colour (`f` clamps to 0). If that equals the
    clear colour, the pixel was already that colour. The rule is **off** unless: fog is linear with `end > start`; fog and
    clear colour are the same 8-bit colour (the white ending fails this); there is exactly one camera and it clears colour
@@ -471,7 +474,7 @@ Deviation from the literal step order: the 2D layer follows `post_final` (D-137 
 | `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
 | `engine/render/loading_screen.*` | The shared logo `gfx/scp.jpg.img` (`game.pak`, M4 step 4.2, D-140) centred, its label `loading.creating` as HUD-font text at y = 412, and a thin bar, before the packs are loaded. |
 | `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
-| `engine/scene/vignette.h` | `CreateVignette` (OB-003, Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
+| `engine/scene/vignette.h` | `CreateVignette` (OB-003 repaired, D-184; Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
 | `core/utf8.h`, `core/string_table.*` | UTF-8 decoding; `key=value` string tables with `{enter}`. |
 | `engine/assets/string_file.*` | Reads a table through `platform::FileReader`. |
 | `platform/system_settings.*` | Enter button (the only `<psp2/...>` code of this step). |
@@ -498,9 +501,8 @@ font and picture files are the packs'.
 
 **Feedback blur.** `dreamfilter.bb`: `CreateBlurImage` once (renderer: `CreateBlurImage()`), `UpdateBlur(power)` once
 per game tick while the effect is on. The renderer draws with the power of the previous copy; after the copy it takes
-the new power. Power >= 1 is clamped (fully opaque history); OB-006 `UpdateBlur(camera)` is therefore the original's
-frozen picture. The history is 960 x 544 RGBA8 without MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that
-vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
+the new power. Power >= 1 is clamped (fully opaque history: a frozen picture). The history is 960 x 544 RGBA8 without
+MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
 offset), which makes a still picture a fixed point; while the game is paused `Snapshot::blurTexelOffset` (3/16 texel,
 `PauseBlur::kTexelOffset`; Blitz3D's D3D7 sprite is half a texel off, which smeared the Vita picture) makes the renderer
 sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the
@@ -682,6 +684,11 @@ reason and at the start of a resume, `false` when ticking restarts.
 Game hook-up for M5 (not done here): call `SoundScene::RenderWorld(scene)` wherever the game calls `RenderWorld`, `EndTick()` at the end of
 every tick, `EntityFreed(scene, e)` before `Scene::FreeEntity(e)`, `Engine::SetGamePaused` from the pause screen.
 
+**The end of a run (post-port A14).** `Engine::StopAllChannels` (`Run::Impl::TearDown`) stops every channel, kept or not, 2D, 3D, streamed or
+paused, and drops plays that were requested but not started. It is not a queued command: it counts a stop generation that each `Play` command
+carries, and the control thread applies it before it applies a pause change, so it works without a further `EndTick` and nothing resumes. The menu
+music and the video stream are not channels.
+
 Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
 result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
 `RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.67 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
@@ -795,7 +802,8 @@ line ranges. **The event steps never edit a shared file:**
 - a handler gets `GameContext &g` (the Globals `g.s`, the scene, the collision world, the floors, the RNG `g.rng`, the audio
   `g.audio` with the sound handles `g.snd`, the loaded resources `g.res`) and `const FloorEnv &env`. A handler reads like the
   original: `g.s.FloorTimer(i)`, `g.audio.PlaySound(g.snd.StoneSFX)`, `g.s.collider`, `CreateObject(g)`, `TeleportToFloor(g, n)`.
-  `StartX` and `EndX` are the Ints 8 and 0 (even floors) or 0 and 8 (odd), as in the original (a Blitz trap, `floor_env.h`).
+  `StartX` and `EndX` are the floats 7.5 and 0.5 (even floors) or 0.5 and 7.5 (odd): D-182 (OB-015; the original has Ints,
+  8 and 0).
 - **Before porting a line with two or more calls that draw random numbers, read "Order of evaluation" in
   [PORTING_GUIDE.md](PORTING_GUIDE.md)**: the draws are not in the order they are written.
 
@@ -927,7 +935,7 @@ A template instead of `GameContext &g` in the handler because the same source ha
 `player_loop.h` do); `S` and `H` are template parameters so that the headers, which `state.h` includes through `event_state.h`, need nothing from
 `state.h`. No handler touches a file outside its own pair except through the host.
 
-**Reading an event.** `FloorEnv` carries the locals of 2891-2903 / 4386-4394 (`StartX`, `EndX` Ints, OB-015). `Floor(i/2.0)=Ceil(i/2.0)` is
+**Reading an event.** `FloorEnv` carries the locals of 2891-2903 / 4386-4394 (`StartX`, `EndX` floats, D-182). `Floor(i/2.0)=Ceil(i/2.0)` is
 `env.even`. A handler reads `s.FloorTimer(i)`, `s.CurrEnemy`, `h.CreateEnemy(...)`, `h.PlaySound(snd.HorrorSFX[h.Rand(0, 2)])`; every `Rand` /
 `Rnd` is drawn where the original draws it (the `And` / `Or` that hold a `Rand` evaluate both sides; the three-draw `TranslateEntity` and
 `TurnEntity` sites draw y, z, x / yaw, roll, pitch, PORTING_GUIDE 2b). `r = FloorTimer/10.0` (LOCK 4848) is an Int, so the quotient is rounded to nearest
@@ -995,6 +1003,8 @@ first ending (4012-4017, inside `UpdateFloors` part A) and the credits (4294-435
   (world, black, the logo, a text in a grey) is `RunHud::screen`, drawn over the world by `RunOverlay::DrawScreen` (a black rectangle, then the picture or text: the logo `gfx/scplogo.png.img`, the credits' HUD font, the done
   picture `gfx/scp.jpg.img` with `prompt.continue`, the intro pictures `gfx/intro1-5.jpg.img`, Russian from `ru.pak`).
 * When the credits end (`QUIT = False`), `Run::QuitRequested` is set; the debug host starts a new run.
+* The credits' music (D-159, D-178) is the menu's streamed track: `Run` counts the ticks of the sequence (`CreditsMusicTick`, `game/credits_music.h`),
+  the app flow hands the engine the mode and the level (`Engine::SetMusicLevel`), and the menu takes the same voice over.
 
 **Proof on the host** (`python3 -m unittest tests.test_events_54`; `tests/events_twin_54.py` is the twin): the real templates, the real `update_floors.cpp` and `floor_env.cpp` are compiled with a recording host; the twin interprets the original text of
 `UpdateFloors` (all of it) and the functions it calls with `tests/bb_interp.py`. The scenarios read the twin's state to choose the stimulus (where a button is, which enemy exists) and the script they produce is replayed by the C++ side.

@@ -18,7 +18,7 @@
 namespace audio {
 
 enum class Op : std::uint8_t {
-    Play,      // slot, serial, sound, volume255; flags: kPlayHasPosition + v[0..2] the position
+    Play,      // slot, serial, sound, volume255; flags: kPlayHasPosition + v[0..2] the position, kPlayNoFalloff
     Stop,      // slot, serial
     Volume,    // slot, serial, volume255 (ChannelVolume)
     Position,  // slot, serial, v[0..2] (an emitter that moved)
@@ -28,6 +28,7 @@ enum class Op : std::uint8_t {
 };
 
 constexpr std::uint8_t kPlayHasPosition = 1; // Play: the sound is positioned (EmitSound) at v[0..2]
+constexpr std::uint8_t kPlayNoFalloff = 2;   // Play: pan only, no distance attenuation (Engine::SoundNoFalloff)
 
 struct Command {
     Op op = Op::Stop;
@@ -35,7 +36,7 @@ struct Command {
     std::uint8_t flags = 0;
     std::uint8_t reserved = 0;
     std::uint16_t slot = 0;
-    std::uint16_t reserved2 = 0;
+    std::uint16_t epoch = 0; // Play: the stop generation it was requested in (Engine::StopAllChannels, A14)
     std::uint32_t serial = 0;
     SoundId sound = 0;
     float v[9] = {};

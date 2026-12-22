@@ -20,7 +20,7 @@ template <class S, class H>
 void ActBrokenRoomAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(i) > 1 && (s.PlayerFloor == i || s.PlayerFloor + 1 == i)) { // 3437
         if (Enemy *e = s.enemies.Get(s.CurrEnemy)) {                             // 3438 If CurrEnemy <> Null
@@ -41,7 +41,7 @@ template <class S, class H>
 void ActBrokenRoomPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(PlayerFloor) == 1) {                         // 5173
         s.Radio = h.LoadRadio();                                  // 5174 LoadMesh("GFX\map\radio.x")

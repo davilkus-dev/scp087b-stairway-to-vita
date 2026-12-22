@@ -149,8 +149,9 @@ template <bool kServer = false, class H> void Kill(GameState &s, H &h, const Sou
         const float volume = 1.00f - ((kt + 1.0f) / 90.0f);
         h.ChannelVolume(s.MusicChannel, volume); // 5439
         h.ChannelVolume(s.SoundChannel, volume); // 5440
-        // 5441: ORIGINAL-BUG(OB-016): SoundChannel2 is not declared anywhere, so here it is a fresh local Int, 0
-        h.ChannelVolume(0, volume);
+        // 5441 DEVIATION(D-180, OB-016): the original names `SoundChannel2`, never declared (a fresh local Int, 0: no
+        // channel); it is the second channel of the SoundChannel pair (585-586), so that one fades
+        h.ChannelVolume(s.SoundChannelReverb, volume);
     }
 
     if (s.KillTimer > 90) {                                                // 5444

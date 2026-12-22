@@ -99,6 +99,11 @@ void LoadGameSounds(GameAudio &audio, Sounds &out, platform::Log &log) {
     out.ChaseSFX = l.Load2d("SFX\\Events\\chase.ogg");
     out.SoundSFX = l.Load3d("SFX\\Monsters\\dontlook.ogg");
     out.SoundSFXReverb = l.Load3d("SFX\\Monsters\\dontlook_reverb.ogg");
+    // DEVIATION(D-181, OB-011): these two are the red-mist voice now (game.bb:3371-3372, 3417-3418). The game sets
+    // their volume by distance itself (3373-3376, 3419-3422), so they are only panned: no second fade from the 3D
+    // model.
+    audio.SoundNoFalloff(out.SoundSFX);
+    audio.SoundNoFalloff(out.SoundSFXReverb);
     out.RadioMusic = l.Load3d("SFX\\Radio\\radioMusic.ogg");
     out.FireOn = l.Load2d("SFX\\Events\\match.ogg");
     out.FireOff = l.Load2d("SFX\\Events\\fireout.ogg");
@@ -120,7 +125,9 @@ void LoadGameSounds(GameAudio &audio, Sounds &out, platform::Log &log) {
     out.YouAreBraveSFX = l.Load2d("SFX\\Monsters\\youarebrave.ogg");
     out.AmbientCaveSFX = l.Load2d("SFX\\Events\\ambient_cave.ogg");
 
-    // 733-734: the intro sounds (loaded although the intro is skipped: OB-004)
+    // 732-733: the intro sounds. DEVIATION(D-183, OB-004): game.bb:730 loads them even when the intro is skipped (it tests the
+    // undeclared `introskip`); the port leaves them out with `skipintro` on: the ids exist, the sounds are read by a later Play
+    // that wants the intro (game/intro_assets.h, app/game_set.cpp).
     out.intro1SFX = l.Load2d("SFX\\intro1.ogg");
     out.intro2SFX = l.Load2d("SFX\\intro2.ogg");
 

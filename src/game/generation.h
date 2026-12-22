@@ -16,9 +16,9 @@
 //  * The arguments of CreateGlimpse (2177) are drawn z, texture, x, not left to right: the x86 back end evaluates a
 //  call's
 //    right-nested argument chain right child first when its register need is larger (tile.cpp:92-135).
-//  * `StartX = 7.5` and `EndX = 0.5` in CreateGlimpses are UNDECLARED variables, i.e. integers: 8 and 0 (nearest even,
-//    FISTP), so the sprite's x is Floor(Rand(0, 8)) + 0.5 on every floor. `Rand(FloorZ, FloorZ + 5.0)` takes the
-//    floats as integers: (-7, -2) on even floors, (0, 5) on odd floors.
+//  * `Rand(StartX, EndX)` in CreateGlimpses takes 7.5 and 0.5 as integers, 8 and 0 (nearest even, FISTP), so the
+//    original's x is Floor(Rand(0, 8)) + 0.5, up to 8.5: outside the room. Here 8.5 becomes 7.5 (DEVIATION(D-182,
+//    OB-015)). `Rand(FloorZ, FloorZ + 5.0)` takes the floats as integers too: (-7, -2) on even floors, (0, 5) on odd.
 //  * the lower sector starts at floor 49 and the second area at 140: every floor below is zeroed (2549-2552) but the
 //    glimpses of floors 8..100 are still drawn for FloorActions(i) = 0.
 //  * the second area (floors 140..170) is built for every start, and floor 200 (endingScene) too.

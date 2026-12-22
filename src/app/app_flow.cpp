@@ -10,7 +10,6 @@
 #include "debug/debug_combo.h"
 #include "engine/assets/string_file.h"
 #include "engine/audio/audio.h"
-#include "engine/render/circular_pool.h"
 #include "engine/render/memory_monitor.h"
 #include "engine/scene/snapshot_exchange.h"
 #include "engine/ui/screen.h"
@@ -174,7 +173,6 @@ struct AppFlow::Impl : public Services {
         Logf("APP: state %s -> %s (%s)", StateName(state), StateName(to), reason);
         const AppState from = state;
         state = to;
-        render::circular_pool::SetPhase(StateName(to)); // D-176: the circular pool's peak is kept per app state
         if (from == AppState::Loading && (to == AppState::Intro || to == AppState::Run)) { // M7 step 7.4: plan 14's goal is under 5 s
             Logf("APP: Play to the first frame of the %s: %u ms (goal: under 5000; includes the map generation)", StateName(to),
                  static_cast<unsigned>((platform::MonotonicMicros() - playPressedUs) / 1000));
@@ -184,6 +182,10 @@ struct AppFlow::Impl : public Services {
             Logf("APP: the first run: the control hints are shown for 12.5 s");
         } else if (to == AppState::MainMenu) {
             hintTicks = -1; // left before they were over: not counted as shown
+        }
+        if (to == AppState::MainMenu && from == AppState::Credits && audioEngine != nullptr) {
+            creditsExit = audioEngine->MusicNow();
+            creditsExitTicks = kCreditsExitLogTicks;
         }
         if (to == AppState::MainMenu && from != AppState::Boot) { // M7 step 7.3 (D-157): the render thread writes the MEM: line
             render::memory_monitor::Request("returned to the main menu");
@@ -404,9 +406,9 @@ struct AppFlow::Impl : public Services {
 
     // M7 (D-159): the music plays while the main menu (or a screen of it, or the debug menu opened there) is up, and not while Play is
     // fading it out; and during the ending-2 credits. Never in the loading screen, the intro, the run, the pause menu or death.
-    // DEVIATION(D-159): the original's credits (game.bb:4294-4357) have no music of their own; the port plays the menu's track there
-    // from its start (presentation only: the credits' own sounds and logic are untouched). When the credits end the main menu takes the
-    // same voice over: Credits -> Menu does not restart it.
+    // DEVIATION(D-159), DEVIATION(D-178): the port plays the menu's track under the original's credits (game.bb:4294-4357) too, from its start,
+    // after a delay and under the radio speech (game/credits_music.h; presentation only: the credits' own sounds and logic are
+    // untouched). When the credits end the main menu takes the same voice over: Credits -> Menu does not restart it.
     // Post-port batch 2 (D-170, owner 2026-12-14): the first-launch gamma calibration screen is silent; the menu music starts when it
     // closes into the main menu. The Settings re-open path is not "first launch" (calibrationDone is 1 by then): the music goes on.
     bool FirstLaunchCalibrationUp() const {
@@ -416,7 +418,29 @@ struct AppFlow::Impl : public Services {
         if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested && !FirstLaunchCalibrationUp()) {
             return audio::MusicMode::Menu;
         }
-        return state == AppState::Credits ? audio::MusicMode::Credits : audio::MusicMode::Off;
+        return state == AppState::Credits && CreditsCue().play ? audio::MusicMode::Credits : audio::MusicMode::Off;
+    }
+    game::credits_music::Cue CreditsCue() const {
+        const game::Run *run = state == AppState::Credits ? host.GameRun() : nullptr;
+        return run != nullptr ? run->CreditsMusicCue() : game::credits_music::Cue{};
+    }
+    float MusicLevel() const { return state == AppState::Credits ? CreditsCue().level : 1.0f; }
+
+    // C10 (D-178): the one line that shows the credits' music was not restarted by the return to the menu: its voice and stream
+    // time at the change of state and half a second later.
+    static constexpr int kCreditsExitLogTicks = 30;
+    int creditsExitTicks = 0;
+    audio::Engine::MusicPosition creditsExit;
+    void LogCreditsExit() {
+        if (creditsExitTicks <= 0 || --creditsExitTicks > 0 || audioEngine == nullptr) {
+            return;
+        }
+        const audio::Engine::MusicPosition now = audioEngine->MusicNow();
+        Logf("APP: credits -> main_menu music: voice %u at %.2f s before, voice %u at %.2f s after 0.5 s (%s)",
+             static_cast<unsigned>(creditsExit.voice), creditsExit.seconds, static_cast<unsigned>(now.voice), now.seconds,
+             creditsExit.voice == 0 ? "it had not started: the menu starts it"
+             : creditsExit.voice == now.voice && now.seconds >= creditsExit.seconds ? "the same voice: not restarted"
+                                                                                    : "ANOTHER VOICE: it was restarted");
     }
 
     void TickLoading() {
@@ -428,12 +452,16 @@ struct AppFlow::Impl : public Services {
         // behind the loading screen. Later Plays find the set resident and only regenerate the map.
         if (gameSet != nullptr) {
             const bool needLoad = !gameSet->Loaded();
-            if (needLoad || gameSet->LoadedRussian() != Russian()) {
+            // game.bb:730 loads the intro's sounds and pictures unless the option meant there, `skipintro`, is on (OB-004)
+            const bool wantIntro = core::Save().Settings().skipIntro == 0;
+            const bool needIntro = !needLoad && wantIntro && !gameSet->IntroLoaded();
+            if (needLoad || gameSet->LoadedRussian() != Russian() || needIntro) {
                 if (!gameSetRequested) {
                     gameSetRequested = true;
                     gameSetWaitTicks = 0;
-                    Logf(needLoad ? "APP: the first Play: loading the game set (%s)" : "APP: Play with the language changed to %s: loading its pictures and sounds",
+                    Logf(needLoad ? "APP: the first Play: loading the game set (%s)" : "APP: Play after a setting changed: loading pictures and sounds (%s)",
                          Russian() ? "ru" : "en");
+                    gameSet->SetIntroWanted(wantIntro);
                     gameSet->Request(Russian());
                 }
                 if (!gameSet->Finished() && ++gameSetWaitTicks < kGameSetWaitMaxTicks) {
@@ -795,7 +823,9 @@ void AppFlow::Tick(const debug::TestInput &rawInput) {
     ++d.ticks;
     d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
     if (d.audioEngine != nullptr) {
+        d.audioEngine->SetMusicLevel(d.MusicLevel()); // C10; before SetMusic: a pass from silence starts at this level
         d.audioEngine->SetMusic(d.MusicWanted()); // M7 (D-159); the engine fades it in and out by itself
+        d.LogCreditsExit();
     }
     debug::TestInput input = rawInput; // M6 step 6.3: debug mode may take a button out of it (Select + Start is not the pause)
     if (d.TickDebug(input)) {

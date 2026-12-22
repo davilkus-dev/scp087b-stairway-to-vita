@@ -27,6 +27,12 @@ class GameAudio {
             engine_->SoundVolume(sound, volume);
         }
     }
+    // D-181, not a Blitz command: engine audio.h SoundNoFalloff.
+    void SoundNoFalloff(audio::SoundId sound) {
+        if (engine_ != nullptr) {
+            engine_->SoundNoFalloff(sound);
+        }
+    }
     void LoopSound(audio::SoundId sound) {
         if (engine_ != nullptr) {
             engine_->LoopSound(sound);
@@ -38,6 +44,8 @@ class GameAudio {
             engine_->StopChannel(channel);
         }
     }
+    // A14, not a Blitz command: every channel of the run stops (engine audio.h StopAllChannels).
+    unsigned StopAllChannels() { return engine_ != nullptr ? engine_->StopAllChannels() : 0; }
     bool ChannelPlaying(audio::ChannelId channel) { return engine_ != nullptr && engine_->ChannelPlaying(channel); }
     void ChannelVolume(audio::ChannelId channel, float volume) {
         if (engine_ != nullptr) {

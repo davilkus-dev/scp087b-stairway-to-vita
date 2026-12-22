@@ -20,6 +20,8 @@
     {"name": "post_final", "binary": "post_final.bin", "size": 830, "sha256": "3076cab1ac66797d3069170fd04110e5f1db19ee983fa8c2ebc4baf445b514b2",
      "sources": {"fullscreen.vert": "ec4af5ca1025cf12a17ac82d23787863b984c5fd8b11a1a22ae55eb95c4a9a92", "post_final.frag": "ac35bada7de3df449f932897595b5bc7559f3d24d988db0ced36e1aa8b349611"}},
     {"name": "world_skinned", "binary": "world_skinned.bin", "size": 1758, "sha256": "6744bd162e99bc1717912515c32ac35e10876696828399c7bebc11b759d0f2fa",
-     "sources": {"world_skinned.vert": "aefa363da9c6204c8e246b7f9cc13dff744089fd5441919b779ae9f5fcbbd79f", "world_ffp.frag": "c20c66d203a28b3100a0a27eef3264a49eb7c4d76e52c2cf73d96a6de500f4a0"}}
+     "sources": {"world_skinned.vert": "aefa363da9c6204c8e246b7f9cc13dff744089fd5441919b779ae9f5fcbbd79f", "world_ffp.frag": "c20c66d203a28b3100a0a27eef3264a49eb7c4d76e52c2cf73d96a6de500f4a0"}},
+    {"name": "world_ffp_bump", "binary": "world_ffp_bump.bin", "size": 2050, "sha256": "96d1ef0dea32132d57a79c519766b4de38bf2aaa063c65fb7de38b8b4954f920",
+     "sources": {"world_ffp_bump.vert": "a19813237895ada6754dc997d8f4a64f583f4f0689ff74b7101a77c2f629f142", "world_ffp_bump.frag": "3858f69e795c83c3dca80c873d6b320e22803bbf03138f99b552c599abbab2a5"}}
   ]
 }

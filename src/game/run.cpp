@@ -106,6 +106,10 @@ struct Run::Impl {
     int seqResumeFloor = 0;   // the floor whose handler began it
     SequenceClock seqClock;   // the clock of the loop's passes (game/sequence_clock.h)
     int seqPasses = 0;        // passes run (the HUD)
+    // C10 (D-178): the credits' music, by ticks since the loop's first pass
+    int creditsTick = 0;
+    credits_music::Cue creditsCue;
+    void CreditsMusicTick();
     bool introActive = false; // the "SCP done" screen / the intro (game.bb:742-801)
     bool idle = true;         // M6 step 6.1: no run is going (before the first StartRun, after EndRun): Tick does nothing
     IntroState intro;
@@ -286,6 +290,9 @@ void Run::Impl::FreeDoorAndLabel() {
 
 // What a new run (the debug menu's restart) does with the entities of the old run: everything RestartGame
 // frees, plus the channels. RestartGame itself (a death) is death_loop.h.
+// A14: EVERY channel of the run, not only the five the game keeps (a radio message, a sting or any other `PlaySound` whose
+// channel is not kept, 2D, 3D or streamed): in the original the program ends on each way out, and all sound with it. The
+// port goes on to the menu (whose music is not a channel) or to a new run.
 void Run::Impl::TearDown() {
     if (!ready) {
         return;
@@ -312,11 +319,8 @@ void Run::Impl::TearDown() {
     state.enemies.Clear();
     FreeFloorsOnly();
     FreeDoorAndLabel();
-    audio.StopChannel(state.MusicChannel);
-    audio.StopChannel(state.SoundChannel);
-    audio.StopChannel(state.ChaseChannel);
-    audio.StopChannel(state.BreathChannel);
-    audio.StopChannel(state.StepChannel);
+    const unsigned stopped = audio.StopAllChannels();
+    log.Write("GAME: run torn down: %u sounds stopped (every channel of the run)", stopped);
 }
 
 // game.bb:2271-2288 (the door and the label) and the CreateFloor calls of 2554-2745, from the plan.
@@ -355,6 +359,9 @@ bool Run::Impl::BuildFloors() {
 // render thread. The floor window follows PlayerFloor.
 void Run::Impl::PublishFrame() {
     audio.RenderWorld(*scene);
+    // ORIGINAL-BUG(OB-043) / DEVIATION(D-177): every published frame, so that every CameraZoom (game.bb:1205, 4223, 4368)
+    // is covered
+    scene::FitVignette(*scene, state.vignette, scene->Camera(state.camera)->zoom);
     view.Begin(scene->WorldTransform(state.camera), *scene->Camera(state.camera), scene->CameraCount());
     // The window follows where the collider IS (M5 step 5.4, console finding C): PlayerFloor was computed at the start
     // of the tick, before a teleport of this tick moved the player.
@@ -530,8 +537,7 @@ void Run::Impl::PauseStep(const GameInput &in) {
         pauseQuitFromMenu = false;
         s.QUIT = false;
         s.IsPaused = false;
-        quitRequested = true;
-        audio.SetGamePaused(false);
+        quitRequested = true; // the voices stay paused: EndRun stops them and only then lifts the pause (A14)
     }
     // D-171: the loop ends (a resume, or the quit): exact sampling again, and the 250-tick tail of the blur that
     // `BlurTimer = 250` leaves is recovered in `PauseBlur::kRecoveryTicks` ticks instead (AfterKill).
@@ -565,6 +571,9 @@ void Run::Impl::Tick(const GameInput &in) {
     // The original does nothing else while it runs; when it is over the handler carries on after it, UpdateFloors goes
     // on with the floors after that one and part B, and the rest of the iteration follows.
     if (seqActive) {
+        if (!state.events.ending.whiteout) {
+            CreditsMusicTick();
+        }
         if (!SequenceTick()) {
             audio.EndTick();
             return;
@@ -714,10 +723,39 @@ void Run::Impl::BeginSequence() {
     seqActive = true;
     seqClock.Start();
     seqPasses = 0;
+    creditsTick = 0;
+    creditsCue = {};
     seqResumeFloor = state.events.ending.whiteout ? state.events.ending.floor : state.events.ending_2.floor;
     log.Write("GAME: sequence begins: %s on floor %d (the original's blocking loop of %s)",
               state.events.ending.whiteout ? "white-out" : "credits", seqResumeFloor,
               state.events.ending.whiteout ? "game.bb:4012-4017" : "game.bb:4294-4357");
+}
+
+// C10 (D-178): the envelope of the track under the credits, and its log lines. Counted in ticks, so that a system suspend
+// stops it with the credits. Reads and writes nothing of the game.
+void Run::Impl::CreditsMusicTick() {
+    creditsCue = credits_music::CueAt(creditsTick, russian);
+    const double seconds = static_cast<double>(creditsTick) / credits_music::kTicksPerSecond;
+    switch (credits_music::MarkAt(creditsTick, russian)) {
+    case credits_music::Mark::Start:
+        log.Write("GAME: credits music: start at tick %d (%.2f s), fading in over %d ticks; the first sung words are due at "
+                  "tick %d",
+                  creditsTick, seconds, credits_music::kFadeInTicks, credits_music::kCardTick);
+        break;
+    case credits_music::Mark::Ducked:
+        log.Write("GAME: credits music: under the speech at tick %d (%.2f s): level %.3f (%.1f dB)", creditsTick, seconds,
+                  static_cast<double>(creditsCue.level), static_cast<double>(credits_music::DuckDb(russian)));
+        break;
+    case credits_music::Mark::Rise:
+        log.Write("GAME: credits music: the speech is over, the rise starts at tick %d (%.2f s)", creditsTick, seconds);
+        break;
+    case credits_music::Mark::Normal:
+        log.Write("GAME: credits music: normal level reached at tick %d (%.2f s)", creditsTick, seconds);
+        break;
+    case credits_music::Mark::None:
+        break;
+    }
+    ++creditsTick;
 }
 
 // One tick of a loop's clock: the passes that are due run, each on the original's own times (its Delays, and the
@@ -1147,10 +1185,11 @@ void Run::EndRun() {
     }
     d.TearDown();
     d.audio.SetGamePaused(false); // the pause screen holds the voices; the next run must not inherit that
+    d.audio.EndTick(); // no tick follows in the menu: the run's queued commands are consumed now, not in the next run
     d.quitRequested = false;
     d.state.QUIT = true;
     d.idle = true;
-    d.log.Write("GAME: run ended: the entities are freed and the channels stopped; the host decides what follows");
+    d.log.Write("GAME: run ended: the entities are freed and every sound of the run is stopped; the host decides what follows");
 }
 
 bool Run::Idle() const {
@@ -1228,6 +1267,11 @@ Run::Phase Run::CurrentPhase() const {
         return Phase::Dead;
     }
     return d.state.IsPaused ? Phase::Paused : Phase::Playing;
+}
+
+credits_music::Cue Run::CreditsMusicCue() const {
+    const Impl &d = *impl_;
+    return d.ready && !d.idle && d.seqActive && !d.state.events.ending.whiteout ? d.creditsCue : credits_music::Cue{};
 }
 
 void Run::SetUpdateWorldEveryNthTick(int n) {

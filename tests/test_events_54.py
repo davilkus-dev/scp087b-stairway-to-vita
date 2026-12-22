@@ -161,7 +161,6 @@ struct Fake {
     void UpdateBlur(float p) { std::printf("UpdateBlur %08x\n", Bits(p)); }
     void RenderWorld() { std::printf("RenderWorld\n"); }
     void UpdateWorld() { std::printf("UpdateWorld\n"); }
-    float EntityHandle(int e) const { return static_cast<float>(e); }
     int PlaySound(int snd) { const int ch = snd != 0 ? nextChannel++ : 0; if (snd != 0) pollsLeft[ch] = playingPolls; std::printf("PlaySound %d %d\n", snd, ch); return ch; }
     int EmitSound(int snd, int e) { const int ch = snd != 0 ? nextChannel++ : 0; std::printf("EmitSound %d %d %d\n", snd, e, ch); return ch; }
     void StopChannel(int c) { std::printf("StopChannel %d\n", c); }
@@ -233,8 +232,9 @@ static void StateLine(const GameState &s) {
     std::printf(" enemies=%d", s.enemies.Size());
     for (int h = s.enemies.First(); h >= 0; h = s.enemies.Next(h)) {
         const Enemy &e = *s.enemies.Get(h);
-        std::printf(" E:%d,%d,%d,%d,%d,%d,%d,%d,%d,%08x,%08x,%08x", e.obj, e.collider, e.soundemitter, e.oldX, e.oldZ,
-                    e.dorotation, e.playerlastx, e.playerlastz, e.playerlastseen, Bits(e.speed), Bits(e.yspeed), Bits(e.steptimer));
+        std::printf(" E:%d,%d,%d,%08x,%08x,%d,%08x,%08x,%d,%08x,%08x,%08x", e.obj, e.collider, e.soundemitter, Bits(e.oldX),
+                    Bits(e.oldZ), e.dorotation, Bits(e.playerlastx), Bits(e.playerlastz), e.playerlastseen, Bits(e.speed),
+                    Bits(e.yspeed), Bits(e.steptimer));
     }
     std::printf(" O:");
     for (int k = 0; k < s.objects.Size(); ++k) std::printf("%s%d", k ? "," : "", s.objects[k].mesh);
@@ -328,7 +328,7 @@ static void SetSound(const std::string &n, int id) {
 #define S(x) if (n == #x) { gSnd.x = id; return; }
     S(StoneSFX) S(MusicElevator) S(AmbientCaveSFX) S(RoarSFX) S(TransitionSFX) S(WaitSFX) S(DontlookSFX) S(DontlookSFXReverb)
     S(LightSFX) S(ColumnmoveSFX) S(ChaseSFX) S(Crush1SFX) S(Crush2SFX) S(FireOff) S(FireOn) S(MusicSecondArea) S(EscapeSFX)
-    S(LastSecondsOfLifeSFX) S(BellEndingSFX) S(LightsOnSFX) S(EndingSFX) S(RadioEndingSFX) S(intro1SFX) S(intro2SFX)
+    S(LastSecondsOfLifeSFX) S(BellEndingSFX) S(LightsOnSFX) S(EndingSFX) S(RadioEndingSFX) S(intro1SFX) S(intro2SFX) S(SoundSFX) S(SoundSFXReverb)
 #undef S
     std::fprintf(stderr, "sound %s?\n", n.c_str());
     std::exit(3);
@@ -827,10 +827,10 @@ class SetPiecesProof(unittest.TestCase):
     def test_the_twin_declares_every_global_the_events_read(self):
         # an undeclared name is silently a new local: UpdateFloors may only have the locals the original really has
         locals_ = et.EventsTwin().it.locals_of['updatefloors']
-        for name in ('angle', 'dist', 'light', 'clr', 'distance', 'dx', 'dz', 'brick', 'doortexture', 'soundchannel2'):
+        for name in ('angle', 'dist', 'light', 'clr', 'distance', 'dx', 'dz', 'brick', 'doortexture'):
             self.assertIn(name, locals_, name)
         self.assertEqual(locals_['angle'], 'float')     # its first use in the function is `angle#` (game.bb:3033)
-        self.assertEqual(locals_['soundchannel2'], 'int')   # OB-016: never declared
+        self.assertNotIn('soundchannel2', locals_)      # OB-016 repaired (bb_fixes_1): the twin reads the Global
         for glob in ('door', 'door1', 'door2', 'btn', 'btn1', 'btn2', 'btn3', 'btn4', 'btn5', 'wall', 'platform1', 'platform2',
                      'camshake', 'musicchannel', 'soundchannel', 'soundchannelreverb', 'chasechannel', 'ambienttimer',
                      'matchtimer', 'endingfogrange', 'endingfoglight', 'speedlimit', 'endingscenemod', 'game_end', 'canmove',
@@ -877,7 +877,9 @@ class SetPiecesProof(unittest.TestCase):
             cpp = self.compare(f'transition_{seed}', lines, trace)
             joined = '\n'.join(cpp)
             self.assertIn('PutINIValue sector Lower', joined)  # 3647
-            self.assertIn('ChannelVolume 11 00000000', joined)  # the integer division of 3641 (OB-040): 0 at every pass
+            # 3641 with the float division of D-181 (OB-040): the passes FloorTimer 402 .. 460 fade from 58/60 to 0
+            fade = [x.split()[2] for x in cpp if x.startswith('ChannelVolume 11 ')]
+            self.assertEqual(fade, [et.hx(f32((460 - ft) / 60)) for ft in range(402, 461)])
 
     def test_illusions(self):
         for seed in (1, 2, 3):
@@ -910,8 +912,8 @@ class SetPiecesProof(unittest.TestCase):
             self.assertIn('Text 480 272 Created by JackFastGame 1', joined)
             self.assertIn('Text 480 272 Thank you for playing 1', joined)
             self.assertIn('DrawLogo 0 2', joined)
-            self.assertIn('UpdateBlur 40400000', joined)      # UpdateBlur(camera): the handle 3, OB-006
-            self.assertIn('Rand 0 0 0', joined)               # OB-005: Rand(-0.3,0.3) is Rand(0,0)
+            self.assertIn('UpdateBlur 3f666666', joined)      # OB-006 repaired: 0.7 + BlurTimer 200 / 1000 = 0.9
+            self.assertIn('Rnd be99999a 3e99999a ', joined)   # OB-005 repaired: Rnd(-0.3, 0.3)
 
     # -- the intro ----------------------------------------------------------------------------------------------------
     def test_the_done_screen_and_the_intro(self):

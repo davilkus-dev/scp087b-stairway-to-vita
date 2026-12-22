@@ -54,9 +54,10 @@ def blur_shader_power(power):
     return min(max(power, 0.0), 1.0)
 
 
-def vignette_scale(graphic_width=0, graphic_height=0):
-    """game.bb:664 with GraphicWidth / GraphicHeight undeclared (0): Max(w / 1240.0, 1.0), Max(h / 960.0 * 0.8, 0.8)."""
-    return max(graphic_width / 1240.0, 1.0), max(graphic_height / 960.0 * 0.8, 0.8)
+def vignette_scale(graphics_width=GRAPHICS_WIDTH, graphics_height=GRAPHICS_HEIGHT):
+    """game.bb:664 on the screen's size (OB-003 repaired, D-184): Max(w / 1240.0, 1.0), Max(h / 960.0 * 0.8, 0.8). The
+    original's two undeclared variables are vignette_scale(0, 0)."""
+    return max(graphics_width / 1240.0, 1.0), max(graphics_height / 960.0 * 0.8, 0.8)
 
 
 VIGNETTE_WIDEN = (960.0 / 544.0) / (800.0 / 600.0)

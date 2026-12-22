@@ -39,6 +39,10 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_1  # noqa: E402
+import bb_fixes_2  # noqa: E402
+import bb_fixes_3  # noqa: E402
+import bb_fixes_5  # noqa: E402
 import bb_interp  # noqa: E402
 import hunt_twin  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -60,6 +64,7 @@ SOUND_IDS = {
     "DontlookSFX": 207, "DontlookSFXReverb": 208, "LightSFX": 209, "ColumnmoveSFX": 210, "ChaseSFX": 211, "Crush1SFX": 212,
     "Crush2SFX": 213, "FireOff": 214, "FireOn": 215, "MusicSecondArea": 216, "EscapeSFX": 217, "LastSecondsOfLifeSFX": 218,
     "BellEndingSFX": 219, "LightsOnSFX": 220, "EndingSFX": 221, "RadioEndingSFX": 222, "intro1SFX": 223, "intro2SFX": 224,
+    "SoundSFX": 225, "SoundSFXReverb": 226,
 }
 SOUND_ARRAYS = {"HorrorSFX": (230, 6), "AmbientSFX": (240, 32)}   # base id, length
 TEXTURES = {"mental": 301, "tex173": 302, "clothwandertex": 303, "unknownTex": 304, "brickwalltexture": 305,
@@ -85,7 +90,9 @@ HARNESS_PRELUDE = ""   # nothing: every Global the events read is an original de
 
 
 def _lines(name):
-    return (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n")
+    lines = bb_fixes_1.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
+    lines = bb_fixes_3.apply(name, lines)
+    return bb_fixes_2.apply(lines) if name == "game.bb" else lines  # original-plus-repair (D-180, D-181, D-182)
 
 
 def load_source():
@@ -106,6 +113,7 @@ def load_source():
         if not lines[first - 1].startswith(expect):
             raise RuntimeError(f"{name}:{first} is not '{expect}...' (the original source changed?)")
         out.extend((name, n, lines[n - 1]) for n in range(first, last + 1))
+    files["game.bb"] = bb_fixes_5.repair("game.bb", files["game.bb"])   # OB-013 (D-184): original plus repair
     intro_lo = len(out)
     out.extend(("game.bb", n, files["game.bb"][n - 1]) for n in range(INTRO_FIRST, INTRO_LAST + 1))
     intro_hi = len(out)
@@ -284,8 +292,8 @@ class EventsTwin(hunt_twin.Twin):
         enemies = it.objects("ENEMIES")
         parts.append(f"enemies={len(enemies)}")
         for e in enemies:
-            parts.append("E:" + ",".join([str(e["obj"]), str(e["collider"]), str(e["soundemitter"]), str(e["oldx"]),
-                                          str(e["oldz"]), str(e["dorotation"]), str(e["playerlastx"]), str(e["playerlastz"]),
+            parts.append("E:" + ",".join([str(e["obj"]), str(e["collider"]), str(e["soundemitter"]), hx(e["oldx"]),
+                                          hx(e["oldz"]), str(e["dorotation"]), hx(e["playerlastx"]), hx(e["playerlastz"]),
                                           str(e["playerlastseen"]), hx(e["speed"]), hx(e["yspeed"]), hx(e["steptimer"])]))
         parts.append("O:" + ",".join(str(x["mesh"]) for x in it.objects("OBJECTS")))
         acts, timers = it.get_array("FloorActions"), it.get_array("FloorTimer")

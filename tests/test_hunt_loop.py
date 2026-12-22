@@ -178,8 +178,9 @@ static void StateLine(const GameState &s) {
     std::printf(" enemies=%d", s.enemies.Size());
     for (int h = s.enemies.First(); h >= 0; h = s.enemies.Next(h)) {
         const Enemy &e = *s.enemies.Get(h);
-        std::printf(" E:%d,%d,%d,%d,%d,%d,%d,%d,%d,%08x,%08x,%08x", e.obj, e.collider, e.soundemitter, e.oldX, e.oldZ,
-                    e.dorotation, e.playerlastx, e.playerlastz, e.playerlastseen, Bits(e.speed), Bits(e.yspeed), Bits(e.steptimer));
+        std::printf(" E:%d,%d,%d,%08x,%08x,%d,%08x,%08x,%d,%08x,%08x,%08x", e.obj, e.collider, e.soundemitter, Bits(e.oldX),
+                    Bits(e.oldZ), e.dorotation, Bits(e.playerlastx), Bits(e.playerlastz), e.playerlastseen, Bits(e.speed),
+                    Bits(e.yspeed), Bits(e.steptimer));
     }
     std::printf(" G:");
     for (int k = 0; k < s.glimpses.Size(); ++k) std::printf("%s%d", k ? "," : "", s.glimpses[k].obj);
@@ -258,6 +259,7 @@ int main(int, char **argv) {
             s.MusicChannel = 11;
             s.SoundChannel = 12;
             s.ChaseChannel = 13;
+            s.SoundChannelReverb = 14;
             h.nextId = 100;
             h.nextChannel = 1;
             h.salt = 0;

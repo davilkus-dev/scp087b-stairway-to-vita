@@ -1,5 +1,7 @@
 #include "game/run_overlay.h"
 
+#include "game/intro_assets.h"
+
 #include "core/blitz_primitives.h"
 #include "engine/assets/string_file.h"
 #include "engine/render/draw2d.h"
@@ -48,13 +50,12 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
     strings_.SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle : core::kSymbolCross);
 
     // M5 step 5.4: the pictures of the intro and of the credits
-    static const char *const kIntroNames[5] = {"gfx/intro1.jpg.img", "gfx/intro2.jpg.img", "gfx/intro3.jpg.img",
-                                               "gfx/intro4.jpg.img", "gfx/intro5.jpg.img"};
     bool ok = true;
     for (int i = 0; i < 5; ++i) {
-        intro_[i] = resources.FindTexture(kIntroNames[i]);
+        // With Skip intro on, the entry has a slot without a GL texture until a Play needs the intro (game/intro_assets.h).
+        intro_[i] = resources.FindTexture(kIntroPictureEntries[i]);
         if (intro_[i] == nullptr) {
-            log.Write("GAME: FAIL texture %s is not in the loaded set\n", kIntroNames[i]);
+            log.Write("GAME: FAIL texture %s is not in the loaded set\n", kIntroPictureEntries[i]);
             ok = false;
         }
     }
@@ -78,13 +79,10 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
 }
 
 // M5 step 5.4: what the last Flip of a blocking loop of the original showed (game.bb:748, 770, 782, 4303-4349): a black
-// screen with a picture or a centred text, drawn over the world; or the world itself under a black history (OB-006).
+// screen with a picture or a centred text, drawn over the world; or nothing over the world itself.
 void RunOverlay::DrawScreen(const RunHud &h) const {
     const ScreenState &sc = h.screen;
     if (sc.kind == ScreenKind::World) {
-        if (sc.blackAlpha > 0.0f) {
-            draw2d::Fade(0, 0, 0, sc.blackAlpha); // the black copy of a cleared back buffer drawn over the frame
-        }
         return;
     }
     draw2d::Fade(0, 0, 0, 1.0f); // Cls

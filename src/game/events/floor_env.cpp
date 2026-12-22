@@ -18,12 +18,12 @@ FloorEnv Make(int floor, float evenZ, float oddZ) {
     env.even = IsEven(floor);
     if (env.even) {
         env.floorZ = evenZ;
-        env.startX = core::blitz::ToInt(7.5f); // StartX = 7.5 (an Int variable): 8
-        env.endX = core::blitz::ToInt(0.5f);   // EndX = 0.5: 0
+        env.startX = 7.5f; // StartX = 7.5, DEVIATION(D-182, OB-015): the original stores it in an Int (8)
+        env.endX = 0.5f;   // EndX = 0.5 (0 there)
     } else {
         env.floorZ = oddZ;
-        env.startX = core::blitz::ToInt(0.5f); // 0
-        env.endX = core::blitz::ToInt(7.5f);   // 8
+        env.startX = 0.5f;
+        env.endX = 7.5f;
     }
     return env;
 }

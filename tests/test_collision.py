@@ -10,7 +10,7 @@
     and GOLDEN numbers printed by the real C++ (src/engine/collision, src/engine/scene, src/game) compiled on the build
     machine with `clang++ -std=c++17 -ffp-contract=off` and run with a throwaway harness kept out of the repository (the
     game has no PC build, D-110). The twin must reproduce them bit for bit.
- 4. EntityInView / EntityVisible: the rest-pose box against the 4:3 logic frustum, and the line of sight past obscurers.
+ 4. EntityInView / EntityVisible: the rest-pose box against the 16:9 view frustum (D-182), and the line of sight past obscurers.
 """
 
 import math
@@ -550,9 +550,9 @@ def box_at(cx, cy, cz, half=0.5):
 
 
 class TestInView(unittest.TestCase):
-    """The camera of the game at the origin looking along +z, zoom 1, range 0.001..10: the logic frustum is 4:3 whatever
-    the screen (D-117, OB-012): half angles tan = 1 horizontally and 0.75 vertically, so at distance z the box
-    must reach |x| < z and |y| < 0.75 z."""
+    """The camera of the game at the origin looking along +z, zoom 1, range 0.001..10: the frustum is the 16:9 picture
+    (DEVIATION(D-182, OB-012); the original's is 4:3): half angles tan = 0.75 * 960 / 544 = 1.32 horizontally and 0.75
+    vertically, so at distance z the box must reach |x| < 1.32 z and |y| < 0.75 z."""
 
     def view(self, box, at, cam=FLAT, zoom=1.0, far=10.0):
         ent = translation(*at)
@@ -561,9 +561,9 @@ class TestInView(unittest.TestCase):
     def test_boxes_in_front(self):
         unit = box_at(0, 0, 0)
         self.assertTrue(self.view(unit, (0, 0, 5)))
-        self.assertTrue(self.view(unit, (4.4, 0, 5)))          # inside x < z
-        self.assertTrue(self.view(unit, (5.6, 0, 5)))          # the conservative test: corner (5.1, y, 5.5) is inside x < z
-        self.assertFalse(self.view(unit, (6.6, 0, 5)))         # min x = 6.1 > max z = 5.5: outside the right plane
+        self.assertTrue(self.view(unit, (6.4, 0, 5)))          # inside x < 1.32 z
+        self.assertTrue(self.view(unit, (7.5, 0, 5)))          # the conservative test: corner (7.0, y, 5.5) is inside
+        self.assertFalse(self.view(unit, (8.0, 0, 5)))         # min x = 7.5 > 1.32 * max z = 7.28: outside the right plane
         self.assertFalse(self.view(unit, (0, 5.0, 5)))         # min y = 4.5 > 0.75 * max z = 4.125
         self.assertTrue(self.view(unit, (0, 3.2, 5)))
         self.assertFalse(self.view(unit, (0, 0, -5)))          # behind
@@ -571,16 +571,20 @@ class TestInView(unittest.TestCase):
         self.assertTrue(self.view(unit, (0, 0, 10.2)))         # straddles it
         self.assertTrue(self.view(unit, (0, 0, 0)))            # the camera is inside the box
 
-    def test_the_frustum_is_4_by_3_not_the_screen(self):
-        # A 16:9 render frustum would see an object 6 units to the side at z = 5 (tan 1.33); the logic frustum does not.
+    def test_the_frustum_is_the_screen_not_4_by_3(self):
+        # 6 units to the side at z = 5 (tan 1.2): on the screen, outside the original's 4:3 view (tan 1).
         unit = box_at(0, 0, 0, 0.2)
-        self.assertFalse(self.view(unit, (6.0, 0, 5)))
+        self.assertTrue(self.view(unit, (6.0, 0, 5)))
         self.assertTrue(self.view(unit, (4.0, 0, 5)))
+        self.assertFalse(self.view(unit, (7.3, 0, 5)))         # min x = 7.1 > 1.32 * 5.2
+        self.assertFalse(self.view(unit, (0, 4.2, 5)))         # vertically nothing changed
 
     def test_zoom_narrows_it(self):
         unit = box_at(0, 0, 0, 0.2)
         self.assertTrue(self.view(unit, (4.0, 0, 5), zoom=1.0))
-        self.assertFalse(self.view(unit, (4.0, 0, 5), zoom=2.0))   # tan = 0.5: |x| < 2.5
+        self.assertFalse(self.view(unit, (4.0, 0, 5), zoom=2.0))   # tan = 0.66: |x| < 3.4
+        self.assertFalse(self.view(unit, (12.0, 0, 5), zoom=1.0))
+        self.assertTrue(self.view(unit, (12.0, 0, 5), zoom=0.5))   # the ending's zoom (game.bb:4223) widens it
 
     def test_moved_camera(self):
         cam = translation(10.0, -3.0, 2.0)

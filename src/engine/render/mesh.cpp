@@ -1,6 +1,7 @@
 #include "mesh.h"
 
 #include "core/blitz_cube.h"
+#include "core/tangent_basis.h"
 #include "engine/anim/anim_instance.h"
 #include "engine/assets/bytes.h"
 
@@ -14,6 +15,8 @@ constexpr GLuint kAttrUv0 = 1;
 constexpr GLuint kAttrUv1 = 2;
 constexpr GLuint kAttrBoneIds = 2; // world_skinned (shader_programs.h)
 constexpr GLuint kAttrBoneWeights = 3;
+constexpr GLuint kAttrTangent = 2; // world_ffp_bump
+constexpr GLuint kAttrBitangent = 3;
 
 void FreeSurfaceBuffers(MeshSurface &surface) {
     if (surface.vertexBuffer != 0) {
@@ -77,6 +80,21 @@ void ComputeBounds(Mesh &mesh) {
     }
 }
 
+// The vertex block with core::TangentBasis appended to every vertex (stride + core::kTangentBytes).
+std::vector<std::uint8_t> WithTangents(const std::uint8_t *vertices, std::size_t stride, std::size_t vertexCount,
+                                       const float *positions, const float *uv, const std::uint16_t *indices,
+                                       std::size_t triangleCount) {
+    std::vector<std::uint8_t> tangents(vertexCount * core::kTangentBytes);
+    core::TangentBasis(positions, uv, vertexCount, indices, triangleCount, tangents.data());
+    std::vector<std::uint8_t> out(vertexCount * (stride + core::kTangentBytes));
+    for (std::size_t v = 0; v < vertexCount; ++v) {
+        std::uint8_t *to = out.data() + v * (stride + core::kTangentBytes);
+        std::memcpy(to, vertices + v * stride, stride);
+        std::memcpy(to + stride, tangents.data() + v * core::kTangentBytes, core::kTangentBytes);
+    }
+    return out;
+}
+
 // Builds the collider from the CPU copies and, on success, releases them (the collider keeps the only copy). A mesh
 // with a hierarchy gets none (M4 step 4.2 handles mental.b3d). Returns the bytes now held in RAM for it.
 std::uint32_t BuildCollider(Mesh &mesh) {
@@ -114,7 +132,7 @@ scene::ModelGeometry MeshGeometry(const Mesh &mesh) {
         g.hasRestBox = true;
     } else if (mesh.skinModel != nullptr && mesh.Valid()) {
         // A skinned mesh (mental.b3d) has no collider (the enemy's collision is its pivot, game.bb:2025-2028) but
-        // EntityInView tests its box of vertices as loaded, not the posed model (bbblitz3d.cpp:1009-1019, OB-012, docs/
+        // EntityInView tests its box of vertices as loaded, not the posed model (bbblitz3d.cpp:1009-1019, D-139, docs/
         // HANDOVER.md "Pitfalls"). The animation's larger culling box (cullMin / cullMax) is the renderer's, not logic.
         g.restBox = core::b3d::Box(core::b3d::Vec3(mesh.boundsMin[0], mesh.boundsMin[1], mesh.boundsMin[2]),
                                    core::b3d::Vec3(mesh.boundsMax[0], mesh.boundsMax[1], mesh.boundsMax[2]));
@@ -203,7 +221,27 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
         cpuBytes +=
             static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + s.indices.size() * sizeof(std::uint16_t));
 
-        // GPU buffers: the stored blocks as they are. A surface without triangles gets no buffers.
+        // OB-002 (D-183): a static surface also gets a tangent basis per vertex for the bump shader (a game texture with a normal
+        // map may be put on it at run time, EntityTexture). The stored block is widened by 8 bytes per vertex.
+        std::vector<std::uint8_t> widened;
+        const std::uint8_t *upload = vertices;
+        std::size_t uploadBytes = vertexBytes;
+        if (mesh.loadKind == 0 && r.skinOffset == 0 && r.vertexCount != 0 && r.triangleCount != 0) {
+            std::vector<float> uv(static_cast<std::size_t>(r.vertexCount) * 2);
+            for (std::uint32_t v = 0; v < r.vertexCount; ++v) {
+                for (unsigned c = 0; c < 2; ++c) {
+                    uv[v * 2 + c] = assets::ReadF32(vertices + static_cast<std::size_t>(v) * r.stride + 12 + 4 * c);
+                }
+            }
+            widened = WithTangents(vertices, r.stride, r.vertexCount, s.positions.data(), uv.data(), s.indices.data(),
+                                   r.triangleCount);
+            s.tangentOffset = r.stride;
+            s.stride = static_cast<std::uint16_t>(r.stride + core::kTangentBytes);
+            upload = widened.data();
+            uploadBytes = widened.size();
+        }
+
+        // GPU buffers: the stored blocks as they are (but for the tangents). A surface without triangles gets no buffers.
         if (r.vertexCount != 0 && r.triangleCount != 0) {
             glGenBuffers(1, &s.vertexBuffer);
             glGenBuffers(1, &s.indexBuffer);
@@ -215,10 +253,10 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
                 return false;
             }
             glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
-            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertexBytes), vertices, GL_STATIC_DRAW);
+            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(uploadBytes), upload, GL_STATIC_DRAW);
             glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
             glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indexBytes), indices, GL_STATIC_DRAW);
-            gpuBytes += static_cast<std::uint32_t>(vertexBytes + indexBytes);
+            gpuBytes += static_cast<std::uint32_t>(uploadBytes + indexBytes);
         }
     }
     glBindBuffer(GL_ARRAY_BUFFER, 0);
@@ -317,6 +355,15 @@ void BindSkinnedSurface(const MeshSurface &s) {
     glEnableVertexAttribArray(kAttrBoneWeights);
 }
 
+void BindBumpSurface(const MeshSurface &s) {
+    BindSurface(s, false);
+    const auto at = [](std::size_t offset) { return reinterpret_cast<const void *>(offset); };
+    glVertexAttribPointer(kAttrTangent, 4, GL_UNSIGNED_BYTE, GL_TRUE, s.stride, at(s.tangentOffset));
+    glEnableVertexAttribArray(kAttrTangent);
+    glVertexAttribPointer(kAttrBitangent, 4, GL_UNSIGNED_BYTE, GL_TRUE, s.stride, at(s.tangentOffset + 4u));
+    glEnableVertexAttribArray(kAttrBitangent);
+}
+
 void UnbindSkinnedSurface() {
     glDisableVertexAttribArray(kAttrBoneIds);
     glDisableVertexAttribArray(kAttrBoneWeights);
@@ -370,8 +417,16 @@ bool CreateCubeMesh(Mesh &out, const char *&error) {
         return false;
     }
     glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
-    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(vertices.size() * sizeof(float)), vertices.data(),
-                 GL_STATIC_DRAW);
+    std::vector<float> uv(24 * 2);
+    for (int k = 0; k < 24; ++k) {
+        uv[k * 2 + 0] = vertices[k * 5 + 3];
+        uv[k * 2 + 1] = vertices[k * 5 + 4];
+    }
+    const std::vector<std::uint8_t> block = WithTangents(reinterpret_cast<const std::uint8_t *>(vertices.data()), 20, 24,
+                                                         s.positions.data(), uv.data(), indices.data(), 12);
+    s.tangentOffset = 20;
+    s.stride = static_cast<std::uint16_t>(20 + core::kTangentBytes);
+    glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(block.size()), block.data(), GL_STATIC_DRAW);
     glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
     glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indices.size() * sizeof(std::uint16_t)),
                  indices.data(), GL_STATIC_DRAW);
@@ -381,7 +436,7 @@ bool CreateCubeMesh(Mesh &out, const char *&error) {
     Mesh mesh;
     mesh.vertexCount = 24;
     mesh.triangleCount = 12;
-    mesh.gpuBytes = static_cast<std::uint32_t>(vertices.size() * sizeof(float) + indices.size() * 2);
+    mesh.gpuBytes = static_cast<std::uint32_t>(block.size() + indices.size() * 2);
     mesh.cpuBytes = static_cast<std::uint32_t>(s.positions.size() * sizeof(float) + indices.size() * 2);
     mesh.surfaces.push_back(static_cast<MeshSurface &&>(s));
     ComputeBounds(mesh); // before BuildCollider: it reads the positions

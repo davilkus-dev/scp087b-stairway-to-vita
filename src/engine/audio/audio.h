@@ -89,6 +89,11 @@ class Engine {
         return bank_.Add(packIndex, pack, entry, std::move(blob), mixer_);
     }
     bool EndSoundLoad(platform::Log &log, std::uint64_t readMicros) { return bank_.End(log, readMicros); }
+    // A sound that is left out of the load but keeps its place (sound_bank.h AddDeferred / LoadDeferred).
+    bool AddDeferredSound(unsigned packIndex, const char *name) { return bank_.AddDeferred(packIndex, name); }
+    bool LoadDeferredLanguageSounds(assets::Pack &languagePack, platform::Log &log) {
+        return bank_.LoadDeferred(languagePack, kLanguagePackIndex, mixer_, log);
+    }
     const char *SoundLoadError() const { return bank_.Error(); }
     void Shutdown();
     bool Running() const { return running_.load(std::memory_order_acquire); }
@@ -114,6 +119,9 @@ class Engine {
     SoundId Load3DSound(const char *path) const { return bank_.Find(path, true); }
     // bbaudio.cpp:45-49, gxsound.cpp:41-44: the volume of the NEXT plays of the sound (0..1, truncated to 1/255 steps).
     void SoundVolume(SoundId sound, float volume);
+    // NOT a Blitz command: the later plays of this 3D-loaded sound are panned from their position but not attenuated by
+    // the distance. For a sound whose loudness the game already sets by distance itself (D-181, OB-011).
+    void SoundNoFalloff(SoundId sound);
     // bbaudio.cpp:33-37, gxsound.cpp:32-34: the loop mode of the sample; its later channels loop, and so do the ones
     // playing now (assumption A8: FMOD reads the mode from the sample while mixing).
     void LoopSound(SoundId sound);
@@ -125,6 +133,14 @@ class Engine {
     bool ChannelPlaying(ChannelId channel);
     // bbaudio.cpp:91-94, gxaudio.cpp:24-26: 0..1 (truncated to 1/255, clamped).
     void ChannelVolume(ChannelId channel, float volume);
+
+    // --- A14 (not a Blitz command): a run is over ---------------------------------------------------------------------
+    // Stops EVERY channel (2D, 3D, streamed, paused, looping, kept or fire-and-forget), and drops the PlaySound /
+    // EmitSound calls made before this one that the control thread has not started yet: none of them starts or resumes
+    // afterwards. The music (SetMusic) and the video stream are not channels and go on. Does not need EndTick. Returns how
+    // many channels were live (started or requested, not finished or stopped). Simulation thread only. Where the original
+    // leaves its main loop the program ends and FMOD with it (game.bb:958, 4352, 5527); the port goes on to its menu.
+    unsigned StopAllChannels();
 
     // --- what sound_scene.h builds on (EmitSound, CreateListener) ----------------------------------------------------
     // gxSound::play3d (gxsound.cpp:27-30): starts the sound positioned at `position`. A 2D-loaded sound ignores the
@@ -165,6 +181,19 @@ class Engine {
     // pause pauses it like every voice. MenuMusicSilent: true once every voice has stopped (or none started).
     bool LoadMenuMusic(const char *packPath, std::uint32_t packId, const char *entryName, platform::Log &log);
     void SetMusic(MusicMode mode) { musicMode_.store(static_cast<std::uint8_t>(mode), std::memory_order_release); }
+    // C10 (D-178): a level (0..1) on top of the fades and the Music volume: the credits' envelope (game/credits_music.h), 1
+    // everywhere else. While the music sounds it moves no faster than full scale in kMusicFadeUs (credits left early: no
+    // jump to full); from silence it is taken at once (so a pass can start quietly).
+    void SetMusicLevel(float level) { musicLevel_.store(level, std::memory_order_release); }
+    // The voice of the current pass and the seconds it has played (voice 0: none), as of the control thread's last loop.
+    struct MusicPosition {
+        std::uint32_t voice = 0;
+        double seconds = 0.0;
+    };
+    MusicPosition MusicNow() const {
+        const std::uint64_t packed = musicNow_.load(std::memory_order_acquire);
+        return {static_cast<std::uint32_t>(packed >> 32), static_cast<double>(packed & 0xFFFFFFFFu) / 1000.0};
+    }
     bool MenuMusicSilent() const { return musicSilent_.load(std::memory_order_acquire); }
     MusicStats MenuMusicStats(int slot) const { return mixer_.MusicStatistics(slot); }
     std::uint32_t MenuMusicLoops() const { return musicLoops_.load(std::memory_order_relaxed); } // crossfaded loop points so far
@@ -188,10 +217,12 @@ class Engine {
         Voice voice = 0;
         int source = -1;
         bool is3d = false;
+        bool falloff = true; // false: SoundNoFalloff (panned, not attenuated)
         SoundGroup group = SoundGroup::Effects;
         float volume = 1.0f;    // ChannelVolume as 0..1
         float position[3] = {}; // 3D sounds
         float appliedVolume = -1.0f, appliedLeft = -1.0f, appliedRight = -1.0f;
+        std::uint16_t epoch = 0; // the stop generation of its Play command (A14)
     };
 
     ChannelId StartChannel(SoundId sound, const float *position);
@@ -204,6 +235,7 @@ class Engine {
     void EndChannel(unsigned slot);
     void Reap();
     void MaintainPause();
+    void ApplyStopAll();
     void MaintainPin();
     void MaintainMusic();
 
@@ -216,12 +248,16 @@ class Engine {
     std::atomic<bool> running_{false};
     std::atomic<bool> stop_{false};
     std::atomic<bool> systemPaused_{false}, gamePaused_{false};
+    std::atomic<std::uint32_t> stopEpoch_{0}; // A14: StopAllChannels counts here (written by the simulation thread only)
     std::atomic<float> masterVolume_{1.0f};
     std::atomic<float> groupVolume_[kSoundGroupCount] = {{1.0f}, {1.0f}}; // M6 step 6.5
     // M7 (D-159): the streamed music (the control thread owns everything below `musicLoops_`)
     std::atomic<std::uint8_t> musicMode_{0};
     std::atomic<bool> musicSilent_{true};
     std::atomic<std::uint32_t> musicLoops_{0};
+    std::atomic<float> musicLevel_{1.0f};      // C10: SetMusicLevel
+    std::atomic<std::uint64_t> musicNow_{0};   // C10: (voice << 32) | milliseconds played, one value so it is never torn
+    float musicGain_ = 1.0f;                   // C10: the level in force (control thread)
     struct MusicVoice {
         Voice voice = 0;
         float level = 0.0f;    // 0..1, the fade
@@ -241,6 +277,7 @@ class Engine {
     ListenerPose listener_;
     Model3dOptions options_;
     bool paused_ = false;
+    std::uint16_t appliedEpoch_ = 0; // the stop generation already carried out
     float appliedMaster_ = 1.0f;
     float appliedGroup_[kSoundGroupCount] = {1.0f, 1.0f};
     float GroupGain(SoundGroup group) const;

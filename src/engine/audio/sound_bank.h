@@ -13,8 +13,8 @@
 // THREADING: the bank is built once, before the control thread plays anything: Begin on the render thread, then Add for every sound
 // entry on the LOADER thread (assets/pack_loader.h, core 1: M7 step 7.4, D-156; the reads and this set-up stay off core 0 and off the
 // mixer's core 2), then End on the render thread after the loader has been joined. Afterwards the arrays are
-// read by both threads; the fields marked "simulation thread" (SoundVolume, LoopSound) are written and read by the
-// simulation thread only, the audio thread reads only the immutable ones.
+// read by both threads; the fields marked "simulation thread" (SoundVolume, LoopSound, SoundNoFalloff) are written and
+// read by the simulation thread only, the audio thread reads only the immutable ones.
 
 #include "engine/assets/pack.h"
 #include "engine/audio/mixer.h"
@@ -47,7 +47,9 @@ struct SoundInfo {
     int source = -1;                     // mixer source
     std::uint8_t defaultVolume255 = 255; // SoundVolume, simulation thread (gxsound.cpp:41-44)
     bool loop = false;                   // LoopSound, simulation thread (gxsound.cpp:32-34)
+    bool noFalloff = false;              // SoundNoFalloff, simulation thread (D-181)
     std::uint8_t pack = 0;               // M6 step 6.6: the place of the entry's pack in the list Load was given (0 menu, 1 game, 2 language)
+    bool deferred = false;               // AddDeferred: registered, nothing read, no mixer source yet (plays nothing)
 };
 
 struct BankStats {
@@ -74,6 +76,12 @@ class SoundBank {
     void Begin();
     bool Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t entry, std::unique_ptr<std::uint8_t[]> blob, Mixer &mixer);
     bool End(platform::Log &log, std::uint64_t readMicros);
+    // Between Begin and End: registers `name` (a sound of the pack at `packIndex`) without reading it. It gets its SoundId like
+    // any other and stays silent until LoadDeferred reads it. LoadDeferred reads every deferred sound of that list position from
+    // `pack` and makes its mixer source; the ids do not change. Only while no game command of those sounds is in flight (the
+    // loading screen of Play). False (one "AUDIO: FAIL" line from LoadDeferred) on any error.
+    bool AddDeferred(unsigned packIndex, const char *name);
+    bool LoadDeferred(assets::Pack &pack, unsigned packIndex, Mixer &mixer, platform::Log &log);
     const char *Error() const { return error_; }
     bool Loaded() const { return count_ != 0; }
 

@@ -34,26 +34,23 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    (exactly coplanar, so no depth format fixes it; the original has it too); **Z2-Z6 major** (the `ACT_LOCK` door cube, the big-stairs door, rare patches of
    the tall `_a2` rooms). Each fix is a deliberate improvement over the original (same geometry and depth precision there): a decision entry and
    `// DEVIATION(D-xxx)` each (D-126). The report suggests a per-floor depth bias; ask the owner for the floor and room of the flicker first.
-14. **Sounds of a run keep playing in the main menu (owner, 2026-12-22; not fixed yet).** Quit to the menu while the first radio message
-   plays: it goes on in the menu. Wanted (owner): ALL sounds of the run stop on the way to the main menu. Cause (read in the code):
-   `Run::EndRun` -> `Run::Impl::TearDown` (`src/game/run.cpp`) stops only the five channels the game keeps in variables (`MusicChannel`,
-   `SoundChannel`, `ChaseChannel`, `BreathChannel`, `StepChannel`); a sound started without keeping its channel is never stopped: the
-   radio messages (`PlaySound RadioSFX(n)`, `game.bb:4402-4421`), the ending radio, stings and other one-shots, 2D and 3D. Not caused by the music
-   streaming of D-176. The fix must stop every channel of the run (streamed ones included), leave the menu music and the menu sounds alone, and
-   cover every way out: the pause menu's quit, the death screen, the end of the credits, and the debug menu's restart (same `TearDown`).
-15. **Black rectangle in ending 2** (owner, 2026-12-22, PR #90 test; not fixed). Right after the white fade teleports the player to the
-   entrance door, a black-edged rectangle appears and stays for the cutscene. **It is the vignette.** The sprite is a child of the camera at
-   z = 1 sized to fill the view at zoom 1 (`game.bb:659-668`, `src/engine/scene/vignette.h`); ACT_ENDING_2 sets `CameraZoom camera,0.5` at
-   `FloorTimer` 2020 (`game.bb:4223`), so it covers 50 % x 53 % of the screen (computed); the owner's photo shows about 51 % x 54 %. The
-   original has the same code, so by its source it should show it too (not checked on a PC). Fix idea: scale the sprite by 1 / zoom, for every
-   `CameraZoom` (also `game.bb:1205`, `4368`); logged as OB-043; the fix needs a decision entry (D-177) + DEVIATION.
+14. **Sounds of a run keep playing in the main menu (owner, 2026-12-22). Built (batch 3), Vita test pending.** Quit to the menu while the first
+   radio message plays: it went on in the menu. Two causes (both read in the code, the second shown by a host test of the real `audio.cpp`):
+   `TearDown` stopped only the five channels the game keeps in variables, never a fire-and-forget `PlaySound` (radio `game.bb:4402-4421`, ending
+   radio, stings); and even those five stops were only queued and never published, because no tick follows in the menu. Fix:
+   `Engine::StopAllChannels` in `TearDown` (every channel, paused and queued ones included), on every way out (pause quit, death-screen quit, end
+   of the credits, debug restart); the menu music is not a channel and goes on. Log: `GAME: run torn down: N sounds stopped`. Not a deviation: the
+   original's program ends on each way out (`game.bb:958, 4352, 5527`). The death restart (`RestartGame`, 5423-5425) still stops only its three.
+15. **Black rectangle in ending 2** (owner, 2026-12-22, PR #90 test). **Built (batch 3, D-177, OB-043), Vita test pending.** The vignette, a
+   camera child sized for zoom 1, at `CameraZoom camera,0.5` (`game.bb:4223`); now scaled by 1 / zoom while the zoom is below 1. Zoom above 1
+   is unchanged (the original crops it there).
 
 **B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
 OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
 ending blur gets the camera handle), OB-011 (two sounds loaded twice), OB-012 (4:3 logic frustum on the 16:9 view), OB-014 (3D sounds
 played with `PlaySound`), OB-015 (undeclared `StartX` / `EndX`), OB-016 (undeclared `SoundChannel2`), OB-017 (Int position fields),
 OB-020 (ACT_MENTAL_TRAP comparison), OB-021 (ACT_WAIT timer index), OB-022 (ACT_TRICK trigger radius), OB-040 (integer division in the
-transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 vignette at half zoom: A15, being fixed now). No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only
+transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 vignette at half zoom: fixed, D-177, Vita test pending). No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only
 (not ported): OB-008, OB-009, OB-010.
 
 **C. Improvements over the original (owner's ideas)**
@@ -66,24 +63,17 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 7. **DONE (D-161; Vita test pending).** "Davilkus Games" and "Regalis" in the second ending's credits (item 6 there).
 8. Logic speed-ups with identical results (SIMD etc., D-126), in the final optimisation pass.
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
-10. **Ending-2 credits music** (owner, 2026-12-22; changes D-159, not built). Now it starts at once with a 1 s fade. Wanted: (a) a delay, then a
-   fade-in; (b) under the final radio speech (`RadioEndingSFX`) barely heard, at a calculated volume; (c) a smooth rise to normal when the
-   speech ends; (d) the song's first sung words landing on a good transition; (e) no restart when the credits end in the main menu.
-   - **Timeline** (`game.bb:4294-4357`, 60 ticks/s, seconds from tick 5500): 0.0 bell; 2.0 lights and logo; 3.7 the speech starts (38.47 s
-     long); **42.1 the speech ends** (tick 8028); 45.3-45.8 the logo flickers out (8220-8250); **48.3 "Created by" card (8400)**; 55.0 "Thank you
-     for playing" (8800); 61.7 the last card is gone (9200); 62.7 main menu (9260).
-   - **Volume, a starting estimate:** the speech measures -13.2 LUFS, the track -10.5 LUFS. 20 dB under the speech is a gain of about **0.07**
-     before the Music / SFX settings; the track's first 40 s are quieter than its average, so up to about 0.10 may be needed. By ear on the Vita.
-   - **First words:** their time in `menu_endless_staircase.ogg` is not known yet (find it first). Candidates to land on: the logo going out
-     (45.8 s) or the "Created by" card (48.3 s). Set by the delay, or by the start position in the track if the delay cannot reach it.
-   - **No restart, checked in the code:** `Credits` and `Menu` are the same "music on" to `Engine::MaintainMusic`, so the voice carries on. The
-     2026-12-22 log agrees (`credits -> main_menu`) but has no line that proves it: add one with the voice's time. The fix of A14 must not break it.
+10. **Ending-2 credits music** (owner, 2026-12-22; changes D-159). **Built (batch 3, D-178), Vita test pending.** Starts 7.35 s into the credits
+   with a 4 s fade-in, about 20 dB under the final radio speech, rises when the speech ends (44.1 s) so that the first sung words (41.2 s into the
+   track, measured, **to be confirmed by ear**) land on the "Created by" card (48.55 s); the menu takes the same voice over. Numbers:
+   `src/game/credits_music.h` (louder / quieter: `kUnderSpeechDb`). The first estimate of the timeline was wrong: a pass that `Flip`s takes two
+   ticks, so the credits last 75.6 s, not 62.7 (D-178 item 1).
 
 **D. Technical notes**
 1. **DONE (D-176, PR #90, passed on the Vita 2026-12-22: about 10.3 MiB less C heap, first Play about 0.5 s faster).** Stream the game's own music: ten 2D tracks of `game.pak` (10.99 MiB, not the 20 MiB the first estimate counted: the
    other Ogg are 3D, voice lines, radio and effects, which stay in RAM) are read from the pack while they play; 53 Ogg (9.67 MiB) stay in RAM (D-141 item 2, D-159).
-2. **MEASURED (D-176, 2026-12-22): peak 854 KiB in one frame, so the size is 24 MiB (the owner's floor). To do:** set it in `boot_renderer.cpp`, lower the RAM pool 56 -> 48 MiB, remove the measurement, then one Vita run in both modes. vitaGL's 32 MiB circular pool: what the pool is, how
-   a frame uses it and the stress run that measures its peak are in D-176 item 6-8; the peak is logged as `MEM: vitaGL circular pool peak ...`.
+2. **Built (batch 3, D-176 item 14), Vita test pending.** vitaGL's circular pool 32 -> 24 MiB (the owner's floor; measured peak 854 KiB per
+   frame, Performance mode), the RAM pool 56 -> 48 MiB with it, the measurement removed. To test: one Vita run in both modes.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
 5. Research Vita hardware anisotropic filtering (owner, outside this project's scope): is there any way to enable the SGX543's 2x anisotropy on retail firmware (e.g. the removed `sceGxmTextureSetAnisoMode` of early firmware, GPU register / control word bits not validated by GXM, how retail games or Sony's own SDK did it); not a task of this port, see D-172 for everything already tried.
@@ -283,6 +273,21 @@ least to the most change (each needs its own decision and a console test; hard r
 Not usable: OpenAL Soft (hard rule 6), FMOD (the original's engine; its Vita build is licensed developers only, not homebrew),
 the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only with re-encoded assets, and still no mixer).
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
+
+## Reported in the PR #102 test (owner, 2026-12-22; OPEN_ITEMS A16 to A20)
+- **A16, debug menu while paused.** The debug menu draws over the pause menu, and "Noclip" cannot be turned on. Wanted: opening the debug menu leaves the
+  pause (the debug menu holds the game itself); closing it brings the pause back.
+- **A17, silent refusals of the debug menu.** Known: "Jump to ending 2" does nothing from another section. `Run::DebugJumpToEnding`, `DebugForceSetPiece`,
+  `DebugAdvanceEvent`, `DebugPlayIntro` and others `return` without a word. Wanted: go through ALL of them. Where another section is
+  needed, ask ("This needs section 2. Switch and jump?") and do it on yes; otherwise say on screen why it cannot be done.
+- **A18, bright flash at the start.** Sometimes the first one or two frames are bright, then the dark start with the light coming up plays. Cause not known.
+- **A19, normal maps barely visible.** The shader already works the way the owner describes: ambient light and fog are untouched and only the relief uses a
+  virtual light, 0.3 above the camera; a flat texel is exactly unchanged. Seen head-on that light is almost straight in front of the wall, so
+  the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
+  needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
+- **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
+  `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
+- **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
 
 ## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)
 The owner: the original Extended Edition is badly unbalanced. Some encounters cannot be survived, and the owner could never finish some endings,

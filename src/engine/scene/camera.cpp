@@ -16,14 +16,9 @@ FrustumSize RenderFrustumSize(const CameraSettings &c) {
     return {logic.h * aspect, logic.h};
 }
 
-Frustum LogicFrustum(const CameraSettings &c) {
-    const FrustumSize s = LogicFrustumSize(c);
-    return Frustum(c.nearRange, c.farRange, s.w, s.h); // camera.cpp:63
-}
-
 Frustum RenderFrustum(const CameraSettings &c) {
     const FrustumSize s = RenderFrustumSize(c);
-    return Frustum(c.nearRange, c.farRange, s.w, s.h);
+    return Frustum(c.nearRange, c.farRange, s.w, s.h); // camera.cpp:63
 }
 
 core::Mat4 PerspectiveProjection(float nr, float fr, float w, float h) {

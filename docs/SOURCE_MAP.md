@@ -22,7 +22,7 @@ tr -d '\r' < reference/original/scp087b-ee-v4.1/source/game.bb \
 | `game.bb` | 5949 | Entry point: launcher, init, asset loading, intro, main loop, all gameplay functions. Includes the three files below. |
 | `server.bb` | 2177 | Included at `game.bb:26`. Multiplayer, **plus** globals the solo game needs (see below). |
 | `dreamfilter.bb` | 40 | Included at `game.bb:479`. Feedback motion blur (`CreateBlurImage`, `UpdateBlur`). |
-| `bumpmapping.bb` | 166 | Included at `game.bb:480`. Never called — dead. |
+| `bumpmapping.bb` | 166 | Included at `game.bb:480`. Never called — dead. Its two unused normal maps (`bump.jpg`, `brickwallbump.jpg`) are drawn by the port's `world_ffp_bump` (OB-002, D-183; `game/bump_maps.h`). |
 
 ### Things in `server.bb` that single-player depends on
 
@@ -64,12 +64,12 @@ chat, `UpdateLights`) is MP-only.
 | 507–514 | `ACT_*` constants (see table below) | yes | **Ported (M5 step 5.1)**: `game/act.h` (`ActName` for the debug lines) |
 | 517–615 | **SFX**: every sound, incl. arrays `StepSFX`, `RunSFX`, `AmbientSFX(31)`, `RadioSFX`, music | yes | **Ported (M5 step 5.1)**: `game/sounds.cpp` `LoadGameSounds` fills `game::Sounds` (`game/sound_ids.h`, the original's names) through `Engine::LoadSound` / `Load3DSound` / `SoundVolume` (M4 step 4.3); two files are missing in the original and stay 0 |
 | 619–656 | **GFX**: NPC textures, glimpse textures, enemy instances (`EnemyMental`, `EnemyRedmist`, `EnemyClothwander1–4`) | yes | **Textures ported (M5 step 5.1)**: `game/resources.cpp`; the collision table 644-652 is `SetupCollisions` (M4), set in `Run::Init`; the enemy instances are **ported (M5 step 5.2)**: `GameState::EnemyMental`, `EnemyRedmist`, `EnemyClothwander` .. `EnemyClothwander4`, `CurrEnemy` are int handles of the enemy `HandlePool` (-1 = Null; a deleted enemy reads as Null), `game/entities.h`, `game/enemies.h` |
-| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14); M3 step 3.5: the sprite is built by `scene/vignette.h` `CreateVignette` (ORIGINAL-BUG(OB-003) kept, horizontal Hor+ widening DEVIATION(D-137)) |
+| 659–670 | Vignette sprite (`GFX\fog.jpg`, multiply blend, order -1000) | yes | `engine/fx_vignette` (shader `world_ffp`, entity blend multiply, D-133); the sprite, blend and order commands are ported in M3 step 3.3 and built once in `debug/render_test` (D-135 item 14); M3 step 3.5: the sprite is built by `scene/vignette.h` `CreateVignette` (OB-003 repaired: the scale formula on GraphicsWidth / Height, DEVIATION(D-184); horizontal Hor+ widening DEVIATION(D-137)); **post-port A15:** ORIGINAL-BUG(OB-043) fixed, `scene::FitVignette` in `Run::Impl::PublishFrame` scales it by 1 / zoom below zoom 1 (DEVIATION(D-177)) |
 | 674–680 | Ending fog/light settings, `SpeedLimit`, `EndingSceneMod` | yes | **Ported (M5 step 5.1)**: `GameState` fields (the ending's code is step 5.4) |
 | 685–711 | Runtime state: pause, quit, timers, crouch, music, sensitivity, `DebugMode` | yes | **Ported (M5 step 5.1)**: `game/state.h`; `Sensitivity` starts at the options.ini value 0.75, not saved before M6 |
 | 715–727 | `CreateMap(flooramount)`, `CreateGlimpses()`, MP join | yes | **Ported (M5 step 5.1)**: `game/generation.cpp` (the Rand part, proven) and `Run::StartRun` (the scene part) |
-| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (743-757 as states; the Delays and the key wait go to the run's clock), driven by `Run::BeginIntro`; the picture and the Vita prompt are `game/run_overlay.cpp` `DrawScreen`. Earlier: `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 **M6 step 6.5 (D-152):** the done screen is not skippable by the player's skip (it waits for the enter button as before). |
-| 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (cases 4-11), proven against the original text (`tests/test_events_54.py`); the pictures follow the language of `Run::SetRussian`, the voice is English until M6 **M6 step 6.5 (D-152, plan 15.5):** the player's skip has no `.bb` line (port only): `IntroSkip` (`game/intro_skip.h`: hold 1 s or press three times) and `Run::Impl::SkipIntro` set `pc = 99`, the state `IntroStep` reaches itself at the `EndIf` of 799 (`tests/test_settings_65.py` runs the real `IntroStep` and skips it from every pass: no host call, no `Rand`); offered once `introSeen` is set. |
+| 729–757 | Intro asset load, "SCP done" screen, wait for Space | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (743-757 as states; the Delays and the key wait go to the run's clock), driven by `Run::BeginIntro`; the picture and the Vita prompt are `game/run_overlay.cpp` `DrawScreen`. Earlier: `game/intro`; M3 step 3.5 ports the drawing pieces only: the picture (`DrawImage` 747, covered prompt, D-123) and the prompt `Text(GW/2, GH/2+140, True, True)` with string `prompt.continue`; the wait for the button (755) is M6 **M6 step 6.5 (D-152):** the done screen is not skippable by the player's skip (it waits for the enter button as before). **The load block 730-740 (D-183, OB-004):** with Skip intro on, `app/game_set.cpp` leaves the intro's seven entries (`game/intro_assets.h`) out of the load and a later Play with it off loads them (`tests/test_intro_skip_loads.py`). |
+| 758–801 | **Intro sequence** (images + `intro1/2.ogg`) for upper-sector starts | yes | **Ported (M5 step 5.4, D-145)**: `game/intro_loop.h` `IntroStep` (cases 4-11), proven against the original text (`tests/test_events_54.py`; OB-013 repaired on both sides, DEVIATION(D-184)); the pictures follow the language of `Run::SetRussian`, the voice is English until M6 **M6 step 6.5 (D-152, plan 15.5):** the player's skip has no `.bb` line (port only): `IntroSkip` (`game/intro_skip.h`: hold 1 s or press three times) and `Run::Impl::SkipIntro` set `pc = 99`, the state `IntroStep` reaches itself at the `EndIf` of 799 (`tests/test_settings_65.py` runs the real `IntroStep` and skips it from every pass: no host call, no `Rand`); offered once `introSeen` is set. |
 | 809–849 | Spawn position per area/sector, intro timer, `CreateTimer(60)`, match timer | yes | **Ported (M5 step 5.1)**: `Run::StartRun` (`game/run.cpp`); the timer is `core/fixed_tick` (M1) **Post-port (D-160 item 1):** the start place and facing of 805–823 are `PlaceColliderAtRunStart` (`game/run_start.h`), which resets the collider's rotation before the `TurnEntity` of 806 (the original runs it once per launch on a collider that never turned); `tests/test_run_start.py`. |
 
 ## Main loop `game.bb:852–1865` (`While QUIT`, one iteration = one 1/60 s tick)
@@ -123,7 +123,7 @@ chat, `UpdateLights`) is MP-only.
 | 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files"). **Step 5.4 filled** ELEVATOR_START 2906-3001, 173_2 3390-3435 / 4612-4672, BIGSTAIRSROOM 3451-3500, TRANSITION 3590-3673, ILLUSIONS 3674-3748, ILLUSIONS_2 3749-3823, ENDING 3824-4081, ENDING_2 4082-4375 and ELEVATOR 5230-5301 as templates in `game/events/{elevator,room_events,ending}_loop.h` (D-145); the dispatcher got the resume hook for the endings' loops |
 | 5341–5346 | `Distance2` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` `Distance2` |
 | 5348–5427 | `RestartGame` | `Kill` | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `RestartGame` (template), driven by `Run::Impl::DeathPass` through `Run::Impl::RunHost` (the floors, the door and the label, `CreateMap` / `CreateGlimpses` with `Run::Impl::BuildFloors`). Resets what 5349-5426 resets and nothing else |
-| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`; **M6 step 6.1:** the quit of the loop (5527) leaves the run through `Run::QuitRequested`, the app flow goes to the main menu), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
+| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes; **D-180**, OB-016: 5441) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`; **M6 step 6.1:** the quit of the loop (5527) leaves the run through `Run::QuitRequested`, the app flow goes to the main menu), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
 | 5537–5562 | `TeleportToFloor` | events | yes | **Ported (M5 step 5.1; template since 5.2, proven against the original text)**: `game/death_loop.h` `TeleportToFloor`, `game/teleport.cpp` (also the debug floor jump) |
 | 5564–5598 | `GetINIString/Int/Float` | init | yes | `core/config` |
 | 5601–5633 | `WordWrap` | nowhere | dead | — |
@@ -132,7 +132,7 @@ chat, `UpdateLights`) is MP-only.
 | 5802–5945 | `Download` (auto-update) | only itself | dead | — |
 
 `dreamfilter.bb`: `CreateBlurImage` 3–33, `UpdateBlur` 35–39. Port target (M3 step 3.5, D-137): `Scene::CreateBlurImage`, `Scene::UpdateBlur`
-(power kept raw; OB-006) and the renderer's `DrawBlurAndCopy` (`fx_blur` draw of the history with alpha = power, blit copy of the
+(power kept raw) and the renderer's `DrawBlurAndCopy` (`fx_blur` draw of the history with alpha = power, blit copy of the
 scene into the history per rendered frame).
 
 2D commands of `game.bb` (M3 step 3.5): ported as `render/draw2d` (`Text`, `DrawImage`, `Color`, `Cls`, `ClsColor`, `Rect`, `SetFont`,
@@ -171,9 +171,9 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 22 | WAIT | 2368 | 2590 | 3519 | 5003 | |
 | 23 | BEHIND | 2377 | 2592 | — | 5030 | |
 | 24 | CHARGE173 | 2429 | 2588 | — | 5061 | |
-| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). |
+| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). **D-180** (OB-016): 4002. |
 | 26 | LIGHT | 2327 | 2562 | 3119 | — | |
-| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer`. |
+| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer` (D-182, OB-015). |
 | 28 | BLUR | 2478, 2502 | 2596 | — | 5154 | |
 | 29 | BROKENROOM | 2442 | 2598 | 3436 | 5172 | |
 | 30 | 173_2 | 2469 | 2576, 2602 | 3390 | 4612 | **Ported (5.4)**: `room_events_loop.h` `Act173_2All` / `Act173_2Player`. |
@@ -184,10 +184,10 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+). **Ported (5.4)**: `room_events_loop.h` `IllusionsBody` |
 | 40 | HALLWAYTRAP | 2514 | 2709 | — | 5302 | |
 | 41 | TRICK3 | 2522 | 2711 | — | 4926 | |
-| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. **M7 (D-159):** `DEVIATION(D-159)` the port plays the main menu's track from its start during these credits (app flow `MusicWanted`, presentation only); the original has no music there. **Post-port (D-161):** `DEVIATION(D-161)` the credits screen of 4336 shows two more lines under "Created by JackFastGame" (`RunOverlay::DrawScreen`, strings `credits.end2.*`); the pass, the timers and the colours are the original's. |
+| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (**D-180** repairs OB-005, OB-006, OB-041: 4311-4312, 4369); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. **M7 (D-159):** `DEVIATION(D-159)` the port plays the main menu's track from its start during these credits (app flow `MusicWanted`, presentation only); the original has no music there. **Post-port (D-161):** `DEVIATION(D-161)` the credits screen of 4336 shows two more lines under "Created by JackFastGame" (`RunOverlay::DrawScreen`, strings `credits.end2.*`); the pass, the timers and the colours are the original's. **Post-port C10 (D-178):** `DEVIATION(D-178)` that track now starts after a delay, quiet under the radio speech (`game/credits_music.h`); the original's `SFX\Music\Ending.ogg` (4297) is untouched. |
 | 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector **Ported (5.4)**: `room_events_loop.h` `TransitionAll` (OB-040). |
 | 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
-| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (OB-042). |
+| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (ends at 0: D-182, OB-042). |
 | 46 | ELEVATOR_END | 2490 | 2622 | — | — | Fixed floor 126; room only **5.4: no handler, nothing to port.** |
 | 47 | FLASH_2 | — | — | — | — | MP spook only |
 | 48 | CELL_2 | 2411 | 2580 | — | 4777 | |
@@ -210,6 +210,9 @@ Each event is a template pair `Act<Name>AllT` (part A) / `Act<Name>PlayerT` (par
 the `.cpp` (docs/ARCHITECTURE.md "The small floor events"). The lines are the original's; the Cases of ELEVATOR_START, ELEVATOR, 173_2,
 BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2 (and the multiplayer DARKNESS) are step 5.4's or not played. A dash: the
 event has no code in that part. Ported but not built, not run on a Vita.
+Original bugs repaired here (D-182): `StartX` / `EndX` are floats in every event (OB-015; CELL, LOCK, TRAP and WAIT also
+correct a literal offset by 0.5), ATTENTION, MENTAL_TRAP and WAIT keep the fraction of the last seen position (OB-017), WAIT
+counts its own floor's timer (OB-021), TRICK1 / TRICK2 have radius 0.5 (OB-022).
 
 | Event | Files | Part A (all floors) | Part B (player's floor) |
 |---|---|---|---|
@@ -261,6 +264,7 @@ Every `PutINIValue` of the solo game and where its value lives now. Port targets
 | 3646–3647 | `sector = "Lower"` + `PutINIValue("options.ini","options","sector",...)` | `room_events_loop.h` calls `h.PutProgress("sector","Lower")` → `game::PutProgress` → `core::Save().MarkReachedLowerSector()` and `Commit()` at the same moment |
 | 4040–4041 | `area = "The Second"` + `PutINIValue(... "area" ...)` | `ending_loop.h` calls `h.PutProgress("area","The Second")` → `MarkReachedSecondArea()`, `MarkEnding(0)` (port only: the first area's ending is over) and one `Commit()` |
 | 4352 | the ENDING_2 credits end (`QUIT = False`) | `Run::Impl::SequenceTick`: `MarkEnding(1)` and `Commit()` (port only; the original keeps nothing) |
+| 958, 4352, 5527 | the three ways out of the main loop (the program ends, all sound with it) | `Run::EndRun` -> `TearDown`: `Engine::StopAllChannels` stops every sound of the run before the menu (post-port A14) |
 | 937–949, 1390–1402 | the pause screen's `PutINIValue(... "sensitivity" ...)` | not saved yet: the pause screen changes `GameState::Sensitivity` in memory; step 6.5 stores it in `SaveSettings::lookSensitivity` |
 | 286–287, 339, 350 | the launcher's `brightness`, `skipintro`, `framelimit` | `SaveSettings::brightness`, `skipIntro`, `powerMode`; the settings screen (6.5) writes them, step 6.2 only stores them |
 | — | (port only) | `runsStarted`, `lastSection` at `Run::Impl::StartRun`; `deaths` at the death screen; `introSeen` at the end of the intro; `deepestFloor` from `PlayerFloor` after `MusicAndFog` |
@@ -331,9 +335,9 @@ port has it. Which sound plays when is M5 (`game/`); the engine only offers the 
 - `PlaySound` 107 lines, `StopChannel` 5, `ChannelPlaying` 14 (775, 795, 1008, 1025, 3371-3372, 3417-3418, 3729, 3804, 4064-4065, 4197, 5169),
   `ChannelVolume` 29 lines (713, 1030, 2937, 3098 ...; 3877 is commented out): `Engine::PlaySound` / `StopChannel` / `ChannelPlaying` / `ChannelVolume`.
   `PlaySound(0)` at 539 returns 0. The `While ChannelPlaying(...)` loops at 775 and 795 become sequence states in M5 (plan 5).
-  3D-loaded sounds started with `PlaySound` (4165, 4863, 4869, 4872): OB-014, D-141 A6.
+  3D-loaded sounds started with `PlaySound` (4165, 4863, 4869, 4872): emitted with a position in the port (OB-014, D-181).
 - `EmitSound` 38 lines: `SoundScene::EmitSound(sound, scene, entity)` (follows its entity at each `RenderWorld`). Eight 2D-loaded sounds
-  are emitted (D-128: no positioning). `SoundEmitter` (504) is a plain pivot.
+  are emitted by the original (D-128: no positioning; the port emits the 3D copies of the two `dontlook` files, D-181). `SoundEmitter` (504) is a plain pivot.
 - `CreateListener(camera)` 478: `SoundScene::CreateListener(scene, camera)`; `RenderWorld` sends its pose.
 - Never called (not ported): `FreeSound`, `SoundPitch`, `SoundPan`, `ChannelPitch`, `ChannelPan`, `PauseChannel`, `ResumeChannel`, `PlayMusic`,
   `PlayCDTrack`. There is no master-volume option in `options.ini` (the settings screen of M6 uses `Engine::SetMasterVolume`).

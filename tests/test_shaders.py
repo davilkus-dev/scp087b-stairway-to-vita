@@ -181,10 +181,13 @@ class TestTableSourcesAndPackaging(unittest.TestCase):
     def test_all_programs_share_the_attribute_names_the_renderer_will_use(self):
         # position first (3 floats in the world programs, 2 in the 2D and full-screen ones), then uv0, then uv1.
         # world_skinned (M4 step 4.2, D-140) has no second UV set: attributes 2 and 3 are the bone numbers and weights.
+        # world_ffp_bump (OB-002, D-183) neither: they are the tangent and bitangent.
         order = ['position', 'uv0', 'uv1']
         for name, _, _, attrs, _ in self.table:
             if name == 'world_skinned':
                 self.assertEqual(attrs, ['position', 'uv0', 'boneIds', 'boneWeights'], name)
+            elif name == 'world_ffp_bump':
+                self.assertEqual(attrs, ['position', 'uv0', 'tangent', 'bitangent'], name)
             else:
                 self.assertEqual(attrs, order[:len(attrs)], name)
 

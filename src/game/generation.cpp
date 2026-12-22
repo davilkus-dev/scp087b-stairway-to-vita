@@ -664,16 +664,17 @@ void CreateGlimpses(Random &rng, Section section, MapPlan &plan) {
         }
         const float floorY = static_cast<float>(-(i - 1) * 2) - 1.0f; // FloorY# = -(i-1)*2-1.0
         float floorZ;
-        int startX, endX;
-        // Floor(i/2.0) = Ceil(i/2.0): an even floor. StartX / EndX are undeclared, so integers (nearest even).
+        float startX, endX;
+        // Floor(i/2.0) = Ceil(i/2.0): an even floor. DEVIATION(D-182, OB-015): StartX / EndX are floats here (the
+        // original leaves them undeclared, so integers); Rand still takes them as Ints, 8 and 0 (nearest even).
         if (i % 2 == 0) {
             floorZ = -6.75f;
-            startX = core::blitz::ToInt(7.5f); // 8
-            endX = core::blitz::ToInt(0.5f);   // 0
+            startX = 7.5f;
+            endX = 0.5f;
         } else {
             floorZ = -0.25f;
-            startX = core::blitz::ToInt(0.5f); // 0
-            endX = core::blitz::ToInt(7.5f);   // 8
+            startX = 0.5f;
+            endX = 7.5f;
         }
         // CreateGlimpse(Floor(Rand(StartX,EndX))+0.5, FloorY, Floor(Rand(FloorZ,FloorZ+5.0))+0.5,
         // GlimpseTextures(Rand(0,3))). The arguments are NOT drawn left to right: a call's arguments are a right-nested
@@ -684,8 +685,11 @@ void CreateGlimpses(Random &rng, Section section, MapPlan &plan) {
         GlimpsePlan g;
         const int rz = rng.Rand(core::blitz::ToInt(floorZ), core::blitz::ToInt(floorZ + 5.0f));
         g.texture = static_cast<std::uint8_t>(rng.Rand(0, 3));
-        const int rx = rng.Rand(startX, endX);
-        g.x = core::blitz::Floor(static_cast<float>(rx)) + 0.5f;
+        const int rx = rng.Rand(core::blitz::ToInt(startX), core::blitz::ToInt(endX));
+        // DEVIATION(D-182, OB-015): Rand(0, 8) can give 8, so the original stands a glimpse at x = 8.5, outside the
+        // room (0..8); the last column is 7.5 here. The draw, and with it the sequence and every other glimpse, is the
+        // original's.
+        g.x = core::blitz::Min(core::blitz::Floor(static_cast<float>(rx)) + 0.5f, 7.5f);
         g.y = floorY;
         g.z = core::blitz::Floor(static_cast<float>(rz)) + 0.5f;
         plan.glimpses[plan.glimpseCount++] = g;

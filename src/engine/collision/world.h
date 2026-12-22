@@ -136,8 +136,8 @@ class World {
     // -------------------------------------------------------- True if no enabled entity with a pick mode and the
     // obscurer flag (other than the two) lies between the two entities' positions.
     bool EntityVisible(scene::EntityId src, scene::EntityId dest);
-    // True if the entity (its rest-pose box for a mesh, else its position) is not outside the 4:3 LOGIC frustum of the
-    // camera (D-117, OB-012).
+    // True if the entity (its rest-pose box for a mesh, else its position) is not outside the frustum of the camera as
+    // it is drawn, 16:9 (DEVIATION(D-182, OB-012); the original's is 4:3).
     bool EntityInView(scene::EntityId e, scene::EntityId camera);
 
     // The counters since the last call; resets them.
