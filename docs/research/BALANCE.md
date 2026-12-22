@@ -260,6 +260,9 @@ One table of numbers with two columns (original, rebalanced), read by the event 
 behaviour. The repairs of bugs stay in both columns, so the 173's place (first row) belongs in both.
 
 ## D. Questions only you can decide
+**Answered by the owner, 2026-12-22:** 1 yes, on its own and in both balances (PR #128). 2 repair, in both balances. 3 keep the voice. 4 the voice may lie, going right becomes
+survivable. 5 let the leftover monsters go. 6 stays a pure scare. 7 **the proposal of section C**, not the harder set. The questions as they were asked:
+
 1. **The first 173 now, on its own?** It blocks every run. *I recommend a small repair before anything else, in both balances.*
 2. **The closed stairs (3 % of the maps):** draw a plain room instead of `map12` when it is two floors above the big stairs. It takes no random number, so all other maps stay the same, but it does change those maps. *I recommend it, in both balances, as a bug repair.*
 3. **The voice in ending 1 says the opposite of the rule.** Keep it as a trick? *I recommend yes: by then the player has met two 173s, and with the new numbers a mistake is no longer final.*
