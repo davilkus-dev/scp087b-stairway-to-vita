@@ -39,7 +39,7 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 16. ✅ ~~**Debug menu over the pause menu.**~~ Fixed (D-186, PR #120).
 17. ✅ ~~**The debug menu refuses silently.**~~ Fixed (D-186, PR #120).
 18. ✅ ~~**Bright flash at the start.**~~ Fixed (D-186, PR #120).
-19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the main menu's background picture is rendered again with the new walls; still to do: your look at it.
+19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the main menu's background picture is rendered again with the new walls (approved); the icon, LiveArea screenshots and README pictures too, still to do: your look at them.
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
 

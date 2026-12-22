@@ -291,7 +291,8 @@ were reported:
   the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
   needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
   **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
-  **Rendered again (D-159 item 13, `tools/render_menu_relief.py`): open until the owner has seen it.**
+  **Rendered again (`tools/render_wall_relief.py`): the menu's picture approved by the owner (D-159 item 13); the icon, the
+  LiveArea screenshots and the README pictures (D-158 item 7) are open until the owner has seen them.**
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
 - **A21, return from the home screen** (owner, 2026-12-22, seen once, in the main menu after several trips): the sound broke up "like broken speakers" and

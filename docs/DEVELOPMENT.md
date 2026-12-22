@@ -53,6 +53,7 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `python3 tests/mesh_report.py` | Re-reads a finished build: every `mesh` entry through the independent reader, texture links, one row per mesh |
 | `python3 tools/make_art.py` | Regenerate the LiveArea logo rows (needs Pillow) |
 | `python3 tools/make_icon.py` / `make_screenshots.py` | Icon and LiveArea screenshots from `tools/art_sources/` (D-158) |
+| `python3 tools/render_wall_relief.py` | The walls' relief on the port's own pictures, from their flat renders (D-188) |
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
 
