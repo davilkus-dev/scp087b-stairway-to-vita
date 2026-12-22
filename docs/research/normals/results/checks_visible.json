@@ -1,0 +1,72 @@
+{
+ "wall 1 head-on 0.4": {
+  "meanLevel": 13.1,
+  "textureContrastRMS": 11.48,
+  "was": { "reliefRMS": 2.11, "pixelsChangedBy4OrMore": 8.2 },
+  "subtle": { "reliefRMS": 2.26, "pixelsChangedBy4OrMore": 9.6 },
+  "medium": { "reliefRMS": 3.83, "pixelsChangedBy4OrMore": 19.5 },
+  "strong": { "reliefRMS": 5.54, "pixelsChangedBy4OrMore": 28.6 },
+  "more_strength": { "reliefRMS": 6.06, "pixelsChangedBy4OrMore": 31.4 },
+  "higher": { "reliefRMS": 6.21, "pixelsChangedBy4OrMore": 31.2 },
+  "side": { "reliefRMS": 4.43, "pixelsChangedBy4OrMore": 23.3 },
+  "medium_old_maps": { "reliefRMS": 3.81, "pixelsChangedBy4OrMore": 19.4 },
+  "top_only": { "reliefRMS": 5.18, "pixelsChangedBy4OrMore": 25.8 },
+  "bent_bake": { "reliefRMS": 4.34, "pixelsChangedBy4OrMore": 21.9 }
+ },
+ "wall 1 head-on 1": {
+  "meanLevel": 12.5,
+  "textureContrastRMS": 11.45,
+  "was": { "reliefRMS": 1.61, "pixelsChangedBy4OrMore": 4.7 },
+  "subtle": { "reliefRMS": 2.22, "pixelsChangedBy4OrMore": 8.7 },
+  "medium": { "reliefRMS": 3.76, "pixelsChangedBy4OrMore": 18.3 },
+  "strong": { "reliefRMS": 5.45, "pixelsChangedBy4OrMore": 27.2 },
+  "more_strength": { "reliefRMS": 4.61, "pixelsChangedBy4OrMore": 23.3 },
+  "higher": { "reliefRMS": 5.45, "pixelsChangedBy4OrMore": 27.1 },
+  "side": { "reliefRMS": 4.51, "pixelsChangedBy4OrMore": 22.2 },
+  "medium_old_maps": { "reliefRMS": 3.75, "pixelsChangedBy4OrMore": 18.2 },
+  "top_only": { "reliefRMS": 5.13, "pixelsChangedBy4OrMore": 24.7 },
+  "bent_bake": { "reliefRMS": 3.75, "pixelsChangedBy4OrMore": 17.4 }
+ },
+ "wall 1 head-on 2": {
+  "meanLevel": 5.6,
+  "textureContrastRMS": 4.76,
+  "was": { "reliefRMS": 0.65, "pixelsChangedBy4OrMore": 0.2 },
+  "subtle": { "reliefRMS": 0.9, "pixelsChangedBy4OrMore": 0.8 },
+  "medium": { "reliefRMS": 1.46, "pixelsChangedBy4OrMore": 3.8 },
+  "strong": { "reliefRMS": 2.07, "pixelsChangedBy4OrMore": 8.2 },
+  "more_strength": { "reliefRMS": 1.67, "pixelsChangedBy4OrMore": 5 },
+  "higher": { "reliefRMS": 1.66, "pixelsChangedBy4OrMore": 5.4 },
+  "side": { "reliefRMS": 1.3, "pixelsChangedBy4OrMore": 3 },
+  "medium_old_maps": { "reliefRMS": 1.45, "pixelsChangedBy4OrMore": 3.8 },
+  "top_only": { "reliefRMS": 1.97, "pixelsChangedBy4OrMore": 7.3 },
+  "bent_bake": { "reliefRMS": 1.36, "pixelsChangedBy4OrMore": 3.3 }
+ },
+ "wall 1 grazing 1": {
+  "meanLevel": 3.8,
+  "textureContrastRMS": 6.19,
+  "was": { "reliefRMS": 0.78, "pixelsChangedBy4OrMore": 0.9 },
+  "subtle": { "reliefRMS": 0.89, "pixelsChangedBy4OrMore": 1.4 },
+  "medium": { "reliefRMS": 1.48, "pixelsChangedBy4OrMore": 3.9 },
+  "strong": { "reliefRMS": 2.13, "pixelsChangedBy4OrMore": 6.9 },
+  "more_strength": { "reliefRMS": 2.18, "pixelsChangedBy4OrMore": 7.1 },
+  "higher": { "reliefRMS": 2.09, "pixelsChangedBy4OrMore": 6.8 },
+  "side": { "reliefRMS": 1.61, "pixelsChangedBy4OrMore": 4.4 },
+  "medium_old_maps": { "reliefRMS": 1.47, "pixelsChangedBy4OrMore": 3.9 },
+  "top_only": { "reliefRMS": 2.01, "pixelsChangedBy4OrMore": 6 },
+  "bent_bake": { "reliefRMS": 1.61, "pixelsChangedBy4OrMore": 4.4 }
+ },
+ "wall 2 head-on 1": {
+  "meanLevel": 13.5,
+  "textureContrastRMS": 12,
+  "was": { "reliefRMS": 0.81, "pixelsChangedBy4OrMore": 0.5 },
+  "subtle": { "reliefRMS": 1.41, "pixelsChangedBy4OrMore": 3.5 },
+  "medium": { "reliefRMS": 2.35, "pixelsChangedBy4OrMore": 10.4 },
+  "strong": { "reliefRMS": 3.49, "pixelsChangedBy4OrMore": 18.5 },
+  "more_strength": { "reliefRMS": 2.18, "pixelsChangedBy4OrMore": 8.3 },
+  "higher": { "reliefRMS": 2.59, "pixelsChangedBy4OrMore": 12 },
+  "side": { "reliefRMS": 2.48, "pixelsChangedBy4OrMore": 11 },
+  "medium_old_maps": { "reliefRMS": 2.35, "pixelsChangedBy4OrMore": 10.4 },
+  "top_only": { "reliefRMS": 2.35, "pixelsChangedBy4OrMore": 10.4 },
+  "bent_bake": { "reliefRMS": 2.21, "pixelsChangedBy4OrMore": 9.3 }
+ }
+}
