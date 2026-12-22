@@ -373,6 +373,13 @@ void DrawSurface(const MeshSurface &s) {
     glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(s.triangleCount * 3), GL_UNSIGNED_SHORT, nullptr);
 }
 
+void DrawSurfaceRange(unsigned first, unsigned count) {
+    // The bound index buffer holds 16-bit indices: the offset is in bytes.
+    const auto offset = static_cast<std::uintptr_t>(first) * 3 * sizeof(std::uint16_t);
+    glDrawElements(GL_TRIANGLES, static_cast<GLsizei>(count * 3), GL_UNSIGNED_SHORT,
+                   reinterpret_cast<const void *>(offset));
+}
+
 } // namespace render
 
 namespace render {

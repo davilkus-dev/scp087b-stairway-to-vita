@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174, D-191 and D-192 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -104,6 +104,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
+| [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | **Proposed:** overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-stairwell-type) | The signs use the port's own font, Stairwell Type (Proposed) |
 
@@ -1785,6 +1786,34 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 6. **The Extended Edition's credit is unchanged** and no licence is added for it: no statement by its author was found.
 7. **Layout.** Screen: the new lines are under "The original game". E-manual: 14 pages instead of 12 per language; "Credits: more" and
    "Music licences" are new pages, so that no page needs a smaller font (the page number is on every page, so all pictures changed).
+
+### D-191 Overlapping surfaces: depth layers and camera-relative matrices
+**Proposed (worker, 2026-12-22; the owner wishes every z-fight of `docs/ZFIGHT_SCAN.md` gone, the way is the worker's). Host-tested
+(`tests/test_zfight_fix.py`); not run on the Vita.** A deliberate improvement: the original has the same overlaps and the same kind of depth buffer.
+1. **Camera-relative matrices** (`core::RotationOnly`, `RelativeToEye`): the view's translation is subtracted from each model (and sprite
+   vertex) instead of being part of the view matrix. The same product, the same shaders, the same number of multiplications. Found while
+   proving the fix (the scan assumed exact matrices): with world-space matrices the z and w rows round apart, and the error grows with the depth
+   down the stairwell (host model, the coplanar room pairs on floors 100 and deeper: 97 depth steps rms between the two meshes, which is of
+   the order of 1 cm at 1 m). Camera-relative: 4.6 steps. So on deep floors the floor signs (10 mm in front of the wall) could flicker too.
+2. **Depth layers** (`src/core/depth_layers.h`, applied as `core::DepthPull` in `scene_renderer.cpp`): the matrix's clip z loses a constant, so
+   a surface passes the depth test as if a **fraction of its eye distance** nearer or farther; x, y, w and the fog are unchanged. A fraction and
+   not a number of depth steps, because the noise between two meshes grows with the distance too. One unit is 1/4096 (0.24 mm at 1 m).
+3. **Floors:** 8 units (2 mm at 1 m, 5.5 mm at 2.8 m) per floor number, measured from the camera's floor, the deeper room nearer. So a ceiling
+   seen from the storey below is the lower room's own (Z1). Room and floor sign alike; not the ending scene (floor 200, nothing is near it).
+4. **On a wall:** floor signs, the entrance's door and label (floor 0's layer): 4 units more; their 10 mm hold up to the far plane.
+5. **Event cubes** (`CreateObject`): 20 units (13.7 mm at 2.8 m) farther than the camera's floor. Where a door or block lies in the plane of a
+   wall, floor or ceiling, **the room wins** (a door behind a wall's edge, a sliding door going into its pocket), not the cube as the scan
+   suggested. It also puts the trick3 door, which is 1 mm BEHIND the wall (the scan said in front), behind it at every distance.
+6. **map7's brick cap** (surface 1, triangles 251-252): the one pair where the upper room has to win (map3's floor two floors above it); those
+   two triangles are drawn 3 floors farther (up to 2 more draw calls per visible map7). Nothing else costs a draw.
+7. **Numbers** (host model): every coplanar pair the scan finds has one winner, and the right one, from every eye tried (48 per place, within
+   three storeys, up to 10 away); no surface hidden behind another comes through closer than 2.93 m (the raised 173_2 door's face, 20 mm in
+   front of a floor, seen from a storey up), beyond the normal fog. **Limits:** during the long fog of ACT_LOCK and ACT_RUN (up to 5.8 / 15)
+   gaps under 2 to 3 cm per floor can show through from far away (none is in the scan's list). A lock event that the debug menu forces onto a
+   floor of the other parity can still tie beyond 5 m against the room above. The Vita's GPU may round differently by a step or two.
+8. **Not changed:** meshes, colliders, picks, sight lines, random numbers (D-126); no shader, no bake; draw order; NPCs, sprites, blur,
+   vignette, fog. A creature's floor contact line moves by at most the floors' bias (5.5 mm at 2.8 m per floor).
+9. **Left alone, with the reason** (pairs inside one mesh, which share every matrix): `docs/ZFIGHT_SCAN.md`, "Fixed".
 
 ### D-193 The signs use the port's own font, Stairwell Type
 **Proposed (worker, 2026-12-22; the owner decided that the font is redrawn: "same feel, just not copyrighted"). Host-tested (`tests/test_sign_font.py`,

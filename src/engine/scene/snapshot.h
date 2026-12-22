@@ -5,6 +5,7 @@
 // in place, never allocated per frame. Plain C++ with no GL.
 
 #include "core/b3d_geom.h"
+#include "core/depth_layers.h"
 #include "engine/anim/anim_instance.h"
 #include "engine/draw2d/canvas_text.h"
 #include "engine/scene/brush.h"
@@ -49,6 +50,8 @@ struct DrawItem {
     // Index into Snapshot::skins: the bone palette of this skinned model (LoadAnimMesh of mental.b3d), or -1 for every
     // other model. The renderer draws such an item with world_skinned (M4 step 4.2, D-140).
     std::int16_t skin = -1;
+    // D-191: which surface wins where two share a plane; drawing only.
+    core::DepthLayer depth;
 };
 
 struct CameraItem {

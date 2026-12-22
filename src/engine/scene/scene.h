@@ -21,6 +21,7 @@
 // CameraClsMode, PositionTexture, RotateTexture, RotateSprite, HandleSprite, SpriteViewMode.
 
 #include "core/b3d_geom.h"
+#include "core/depth_layers.h"
 #include "engine/anim/anim_instance.h"
 #include "engine/scene/brush.h"
 #include "engine/scene/camera.h"
@@ -85,6 +86,9 @@ class Scene {
     // layer's way to say "not drawn this frame". Set it only on an entity whose whole subtree lies inside the bounds
     // that were tested.
     void SetRenderCulled(EntityId e, bool culled);
+    // D-191: the depth bias the entity is drawn with (core/depth_layers.h), a mesh model only. Not a Blitz command and
+    // drawing only: transforms, collisions and picks do not see it. A copy of an entity keeps it.
+    void SetDepthLayer(EntityId e, const core::DepthLayer &layer);
     // Text drawn as glyph quads on the faces of a CreateCube model (the floor sign, M3 step 3.6, D-138): `text` is kept
     // by pointer, owned by the caller (the game), and copied into the snapshot at every Publish(), so the caller
     // changes it on the simulation thread only, like the scene itself. nullptr removes it. Not a Blitz command: it
@@ -221,6 +225,7 @@ class Scene {
         const draw2d::CanvasText *canvasText = nullptr;
         std::int16_t anim = -1; // index into animPool_ (LoadAnimMesh with a skin model), or -1
         SpriteData sprite;
+        core::DepthLayer depth; // D-191
         CameraSettings camera;
         ObjectData object; // collision fields (M4 step 4.1)
     };
