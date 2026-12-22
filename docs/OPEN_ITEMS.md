@@ -73,20 +73,23 @@ the first ending is close to impossible. A setting brings back the original bala
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.
-5. Research Vita hardware anisotropic filtering (outside this project): any way to enable the SGX543's 2x anisotropy on retail
-   firmware. Everything already tried is in D-172.
+5. ✅ ~~Research Vita hardware anisotropic filtering.~~ Done, see item 8: the console ignores it.
 6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
 7. ✅ ~~**Batching and GPU instancing.**~~ Answered in [research/BATCHING.md](research/BATCHING.md): possible, but nothing in the 3D world is worth it (about 9
    draw calls on a normal floor; the pixels are the limit). The one candidate, menu text (one draw call per letter), is
    being built (owner, 2026-12-22). Instanced skinned enemies: an idea for Containment Breach.
-8. **Anisotropic filtering, second look** (research running, 2026-12-22): free experiments with the emulator, vitaGL and GXM (follows D5).
+8. ✅ ~~**Anisotropic filtering, second look.**~~ It does not work (2026-12-22). The owner's Vita ignores the hardware setting at
+   every strength ([report](research/ANISOTROPIC_FILTERING.md)). The -0.5 bias (D-173) stays.
 
 ## E. Housekeeping
 
 1. **Licensing:** the exact Creative Commons variants of the original and the Extended Edition, two music tracks, the origin of
    textures, models and sounds, the `Pretext.TTF` font; also the SoLoud copyright line and a few small vitaGL library licences.
+   **Report done (2026-12-22): [LICENCE_REPORT.md](LICENCE_REPORT.md).** Open before the next release: identify or replace
+   `radioMusic.ogg`, add the missing credits (two Kevin MacLeod tracks, SCP: Containment Breach, the Russian voice team), decide
+   about the font, ask the Extended Edition's author for a licence statement.
 2. **Your review list** in [PENDING_REVIEW.md](PENDING_REVIEW.md): docs-only changes merged that you have not confirmed yet.
 3. **Branch clean-up on your PC:** run `tools/ci/prune_branches.sh --delete` in WSL (the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail when started from a `\\wsl.localhost\...` folder (fix parked).
