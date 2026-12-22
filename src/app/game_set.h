@@ -57,9 +57,13 @@ class GameSet {
 
     bool Loaded() const { return loaded_.load(std::memory_order_acquire); }
     bool LoadedRussian() const { return loadedRussian_.load(std::memory_order_acquire); }
+    // False while the intro's pictures and voices have been left out (game/intro_assets.h).
+    bool IntroLoaded() const { return introLoaded_.load(std::memory_order_acquire); }
 
     // Simulation thread: loads the game set in `russian` if it is not loaded, or replaces its language if it differs. Returns at once.
     void Request(bool russian);
+    // Simulation thread, before Request: whether the intro's assets are wanted too (the Skip intro setting is off).
+    void SetIntroWanted(bool intro) { introWanted_.store(intro, std::memory_order_release); }
     bool Pending() const { return pending_.load(std::memory_order_acquire); }
     // True after a request has been carried out (successfully or not); cleared by Request.
     bool Finished() const { return finished_.load(std::memory_order_acquire); }
@@ -71,6 +75,7 @@ class GameSet {
   private:
     bool Load(bool russian);
     bool SwitchLanguage(bool russian);
+    bool LoadIntro();
     static void FrameThunk(void *self, float fraction);
     static bool PausedThunk(void *self);
     static const char *SoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob);
@@ -79,7 +84,8 @@ class GameSet {
 
     Dependencies deps_;
     std::atomic<bool> loaded_{false}, loadedRussian_{false};
-    std::atomic<bool> target_{false};
+    std::atomic<bool> target_{false}, introWanted_{true};
+    std::atomic<bool> introLoaded_{false};
     std::atomic<bool> pending_{false}, finished_{false}, succeeded_{false};
 
     // the load in progress (render thread, except where marked)

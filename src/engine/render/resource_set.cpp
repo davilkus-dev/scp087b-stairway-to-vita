@@ -279,6 +279,9 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
             continue;
         }
         NamedTexture &slot = *slots[next++];
+        if (slot.skipped) { // still left out: LoadSkipped reads it from the new language's pack when it is needed
+            continue;
+        }
         const assets::Status status = pack.Read(i, buffer.data(), buffer.size());
         if (status != assets::Status::Ok) {
             return fail(slot.name.c_str(), assets::StatusText(status));
@@ -389,6 +392,26 @@ bool ResourceSet::RunLoad(bool game, Language language, platform::Log &log, cons
         }
         log.Write("RESOURCES: pack %s entries=%" PRIu32 " size=%" PRIu32 "\n", slot.file, slot.pack.EntryCount(), slot.pack.FileSize());
         assets::AppendJobs(jobs, slot.pack, slot.id, slot.staged, slot.direct);
+    }
+    if (hooks.skip != nullptr) {
+        const auto leftOut = [&](const assets::LoadJob &job) {
+            const assets::Entry &entry = *job.pack->At(job.entry);
+            const assets::Name nameView = job.pack->PathOf(entry);
+            const std::string name(nameView.data, nameView.length);
+            if (!hooks.skip(name.c_str())) {
+                return false;
+            }
+            if (entry.type == kEntryTexture && job.set == languageId_) {
+                NamedTexture slot;
+                slot.name = name;
+                slot.language = true;
+                slot.skipped = true;
+                textures_.push_back(static_cast<NamedTexture &&>(slot));
+            }
+            log.Write("RESOURCES: not loaded now: %s\n", name.c_str());
+            return true;
+        };
+        jobs.erase(std::remove_if(jobs.begin(), jobs.end(), leftOut), jobs.end());
     }
 
     // --- The sizes: what the render thread will make, what the loader hands to the handler, the largest staged entry
@@ -550,6 +573,30 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
         }
     }
     return drainedBefore && loader.Drained() ? LoadStatus::Done : LoadStatus::Working;
+}
+
+bool ResourceSet::LoadSkipped(platform::Log &log) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    unsigned made = 0;
+    std::uint64_t gpuBytes = 0;
+    for (NamedTexture &slot : textures_) {
+        if (!slot.skipped) {
+            continue;
+        }
+        const char *error = nullptr;
+        if (!LoadLanguageTexture(language_, slot.name.c_str(), slot.value, error)) { // same address: the overlay's pointer stays
+            log.Write("RESOURCES: FAIL late load %s: %s\n", slot.name.c_str(), error != nullptr ? error : "no texture");
+            log.Flush();
+            return false;
+        }
+        slot.skipped = false;
+        ++made;
+        gpuBytes += slot.value.gpuBytes;
+    }
+    log.Write("RESOURCES: %u skipped pictures loaded, %.2f MiB, %lu ms\n", made, static_cast<double>(gpuBytes) / 1048576.0,
+              Ms(platform::MonotonicMicros() - startUs));
+    log.Flush();
+    return true;
 }
 
 void ResourceSet::EnableLodBias(platform::Log &log, const char *const *except, unsigned exceptCount) {

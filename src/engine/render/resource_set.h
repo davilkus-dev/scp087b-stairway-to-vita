@@ -46,6 +46,10 @@ struct LoadHooks {
     bool (*paused)(void *user) = nullptr;
     // Loader thread: takes a sound entry's bytes (assets::DirectHandler). Without it the packs' sound entries are not read at all.
     assets::DirectHandler direct = nullptr;
+    // LoadGame: true leaves this entry out of the load, neither read nor made (null: everything is loaded). A skipped picture of
+    // the language pack keeps a slot, so FindTexture gives its (not Valid) texture and LoadSkipped can fill it later; any other
+    // entry is just not there (the caller's business, e.g. the sounds).
+    bool (*skip)(const char *name) = nullptr;
     void *user = nullptr;
 };
 
@@ -64,6 +68,7 @@ struct NamedTexture {
     std::string name;
     Texture value;
     bool language = false; // M6 step 6.6: from the language pack (en.pak / ru.pak): SwitchLanguage replaces it in place
+    bool skipped = false;  // left out by LoadHooks::skip: a slot with its name and no GL texture until LoadSkipped
 };
 struct NamedMesh {
     std::string name;
@@ -123,6 +128,10 @@ class ResourceSet {
     // (the loading screen of Play). `hook` as in Load. False (one "RESOURCES: FAIL" line) on any error.
     bool SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser);
     Language CurrentLanguage() const { return language_; }
+
+    // Makes the GL textures of the pictures LoadHooks::skip left out, from the pack of the current language, in place. Render
+    // thread only, while nothing draws them (the loading screen of Play). False (one "RESOURCES: FAIL" line) on any error.
+    bool LoadSkipped(platform::Log &log);
 
     // Post-port batch 2 (D-173): gives every 3D texture of the set that has a mip chain the small negative texture LOD bias
     // (EnableTextureLodBias, kReleaseLodBiasSteps), except the textures named in `except` (entry names; nothing is changed for them). Render

@@ -1,5 +1,7 @@
 #include "game/run_overlay.h"
 
+#include "game/intro_assets.h"
+
 #include "core/blitz_primitives.h"
 #include "engine/assets/string_file.h"
 #include "engine/render/draw2d.h"
@@ -48,13 +50,12 @@ bool RunOverlay::Init(const render::ResourceSet &resources, platform::EnterButto
     strings_.SetEnterSymbol(enterButton == platform::EnterButton::Circle ? core::kSymbolCircle : core::kSymbolCross);
 
     // M5 step 5.4: the pictures of the intro and of the credits
-    static const char *const kIntroNames[5] = {"gfx/intro1.jpg.img", "gfx/intro2.jpg.img", "gfx/intro3.jpg.img",
-                                               "gfx/intro4.jpg.img", "gfx/intro5.jpg.img"};
     bool ok = true;
     for (int i = 0; i < 5; ++i) {
-        intro_[i] = resources.FindTexture(kIntroNames[i]);
+        // With Skip intro on, the entry has a slot without a GL texture until a Play needs the intro (game/intro_assets.h).
+        intro_[i] = resources.FindTexture(kIntroPictureEntries[i]);
         if (intro_[i] == nullptr) {
-            log.Write("GAME: FAIL texture %s is not in the loaded set\n", kIntroNames[i]);
+            log.Write("GAME: FAIL texture %s is not in the loaded set\n", kIntroPictureEntries[i]);
             ok = false;
         }
     }

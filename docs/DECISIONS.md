@@ -93,6 +93,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-176](#d-176-stream-the-games-own-music-from-the-pack-and-measure-vitagls-circular-pool-post-port-notes-d1-and-d2-2026-12-14) | Stream the game's own music from the pack (ten tracks, 10.99 MiB) and measure vitaGL's circular pool intent accepted 2026-12-14; the pool set to 24 MiB (item 14); built, Vita test pending |
 | [D-177](#d-177-the-vignette-covers-the-view-below-camerazoom-1-ob-043-post-port-a15) | **Proposed:** the vignette covers the view below CameraZoom 1 (OB-043, post-port A15) |
 | [D-178](#d-178-the-ending-2-credits-music-a-delay-a-fade-in-quiet-under-the-radio-speech-then-a-rise-post-port-c10-changes-d-159) | **Proposed:** the ending-2 credits music: a delay, a fade-in, quiet under the radio speech, then a rise (post-port C10, changes D-159) |
+| [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | **Proposed:** original bugs, graphics and loading (OB-004, OB-002) |
 
 ## Accepted
 
@@ -1610,6 +1611,11 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 6. **Left early** (debug menu, a quit during the credits is not possible): before the music started, the menu starts it as always; while quiet, the engine moves the level to full at no more than full scale per second (no jump). The engine takes a level from silence at once (`Engine::SetMusicLevel`).
 7. **What the original's credits sound like stays:** bell, lights, `Ending.ogg` and the radio are untouched. `Ending.ogg` still plays under the rise and the first words (its last 4 s are fading); the track at full level is about 15 dB above it.
 8. **Log lines:** `GAME: credits music: start at tick 441 ...`, `... under the speech at tick 681 ...`, `... the rise starts at tick 2644 ...`, `... normal level reached at tick 2913 ...`, `APP: credits -> main_menu music: voice N at T s before, voice N at T s after 0.5 s (the same voice: not restarted)`.
+
+### D-183 Original bugs, graphics and loading (OB-004, OB-002)
+**Proposed (worker of the original-bugs pass, group 4; the owner approved repairing every OB on 2026-12-22). Built and host-tested, NOT run on a Vita.** Applies D-127.
+1. **OB-004: the intro's assets and `skipintro`.** `game.bb:730` tests the undeclared `introskip` (always 0), so the two voices and five pictures of the intro are loaded even when the intro is skipped. The port had no such test either: the game set was loaded whole (D-154), so the effect was the same. **Repair (`skipintro` is what was meant):** with Skip intro on at the first Play, the load leaves the seven entries out (`game/intro_assets.h`): not read, no GL texture, no mixer source; their slots and sound ids exist. The first later Play with Skip intro off loads them behind the loading screen; once loaded they stay, as the original loads once. A language switch leaves them out too. Saving: 1.24 MiB of textures (5 x 960 x 540 DXT1) and 0.90 MiB of voice (the two Ogg files), sizes from the files; the load time saved (about 0.2 s at 11.8 MB/s) is an estimate.
+2. **The one debug-menu consequence:** "Play the done screen and the intro" does nothing (one log line) while the intro is left out.
 
 ## Open — owner decides
 

@@ -5,6 +5,7 @@
 #include "engine/render/boot_renderer.h"
 #include "engine/render/loading_screen.h"
 #include "engine/render/memory_monitor.h"
+#include "game/intro_assets.h"
 #include "platform/file_reader.h"
 #include "platform/memory_info.h"
 #include "platform/runtime.h"
@@ -38,7 +39,12 @@ void GameSet::RenderStep() {
         return;
     }
     const bool russian = target_.load(std::memory_order_acquire);
-    const bool ok = loaded_.load(std::memory_order_acquire) ? SwitchLanguage(russian) : Load(russian);
+    bool ok = loaded_.load(std::memory_order_acquire) ? SwitchLanguage(russian) : Load(russian);
+    // A Play that wants the intro after it was left out (OB-004): after the language, so the right pack is read.
+    if (loaded_.load(std::memory_order_acquire) && introWanted_.load(std::memory_order_acquire) &&
+        !introLoaded_.load(std::memory_order_acquire)) {
+        ok = LoadIntro() && ok;
+    }
     succeeded_.store(ok, std::memory_order_release);
     finished_.store(true, std::memory_order_release);
     pending_.store(false, std::memory_order_release);
@@ -149,6 +155,9 @@ bool GameSet::Load(bool russian) {
     hooks.frame = &GameSet::FrameThunk;
     hooks.paused = &GameSet::PausedThunk;
     hooks.direct = deps_.audio != nullptr ? &GameSet::SoundThunk : nullptr;
+    // game.bb:730 with the option that was meant, `skipintro` (DEVIATION(D-183, OB-004), game/intro_assets.h)
+    const bool intro = introWanted_.load(std::memory_order_acquire);
+    hooks.skip = intro ? nullptr : &game::IsIntroEntry;
     hooks.user = this;
     const bool graphics = deps_.resources->LoadGame(russian ? render::Language::Russian : render::Language::English, log, hooks);
     log.Write("GAMESET: files read and graphics made at %" PRIu64 " ms (%" PRIu64 " ms since the request): %u loading frames, longest "
@@ -183,6 +192,11 @@ bool GameSet::Load(bool russian) {
         deps_.resources->EnableLodBias(log, kNoLodBias, sizeof kNoLodBias / sizeof kNoLodBias[0]);
     }
     if (deps_.audio != nullptr) {
+        for (const char *name : game::kIntroSoundEntries) {
+            if (!intro && soundsOk_) { // their ids exist; nothing of them is read until a Play wants the intro
+                soundsOk_ = deps_.audio->AddDeferredSound(audio::kLanguagePackIndex, name);
+            }
+        }
         const assets::LoaderStats &read = deps_.resources->LoaderStats();
         const bool bankOk = deps_.audio->EndSoundLoad(log, read.readMicros[2] + read.readMicros[3]);
         soundsOk_ = soundsOk_ && bankOk;
@@ -198,6 +212,7 @@ bool GameSet::Load(bool russian) {
         return false;
     }
     loadedRussian_.store(russian, std::memory_order_release);
+    introLoaded_.store(intro, std::memory_order_release);
     loaded_.store(true, std::memory_order_release);
     const platform::FreeMemory free = platform::QueryFreeMemory();
     log.Write("GAMESET: game set resident after %" PRIu64 " ms: %u loading frames, longest gap %" PRIu64
@@ -207,6 +222,31 @@ bool GameSet::Load(bool russian) {
     log.Flush();
     render::memory_monitor::Point(russian ? "after the game set loads (ru)" : "after the game set loads (en)"); // M7 step 7.3 (D-157)
     return true;
+}
+
+// --- a later Play that wants the intro, when the first one left it out ------------------------------------------------------------
+
+bool GameSet::LoadIntro() {
+    platform::Log &log = *deps_.log;
+    const bool russian = loadedRussian_.load(std::memory_order_acquire);
+    PresentLoading(); // the loading screen covers the short read
+    bool ok = deps_.resources->LoadSkipped(log);
+    if (ok && deps_.audio != nullptr) {
+        assets::Pack pack;
+        const assets::Status status = pack.Open(russian ? "app0:assets/ru.pak" : "app0:assets/en.pak", russian ? 3u : 2u);
+        if (status != assets::Status::Ok) {
+            log.Write("GAMESET: FAIL language pack: %s\n", assets::StatusText(status));
+            ok = false;
+        } else {
+            ok = deps_.audio->LoadDeferredLanguageSounds(pack, log);
+        }
+    }
+    if (ok) {
+        introLoaded_.store(true, std::memory_order_release);
+    }
+    log.Write("GAMESET: the intro's pictures and voices %s\n", ok ? "loaded" : "FAILED (see the lines above)");
+    log.Flush();
+    return ok;
 }
 
 // --- a later Play after a language change: replace the language assets in place ---------------------------------------------------
