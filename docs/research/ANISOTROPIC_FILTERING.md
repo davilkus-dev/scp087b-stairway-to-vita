@@ -3,11 +3,12 @@
 Research of 2026-12-22, following D-172 (rejected 2026-12-14), D-173 and D-174; [OPEN_ITEMS.md](../OPEN_ITEMS.md) D5 and D8. The game is
 unchanged. The report was written before anything ran on a Vita; the result of the [Anisotropy Probe](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe) comes first.
 
-## Result on the Vita (2026-12-22): it does not work
+## Run 1 on the Vita (2026-12-22): the texture words alone do nothing
 
-The owner ran the probe on his console. **The Vita's texture unit ignores the anisotropic setting. The question is closed; D-172 stays
-rejected, D-173 (the -0.5 bias) stays as it is.** Everything below this section was written before the run; where it says "probably yes",
-this result replaces it.
+The owner ran the probe on his console. **Setting the three fields in the texture words, through the normal drawing path, changes nothing. The question
+stays OPEN (owner, 2026-12-22): the research goes on below that level until it is clear that no way works.** Nothing is built into the game
+meanwhile (D-172, D-173 unchanged). Everything below this section was written before the run. Raw log:
+[aniso_probe_run1.log](data/aniso_probe_run1.log).
 
 | Variant | Finer level for stretched footprints | Taps | Time of 12 layers, ms (1:1 / 2:1 / 4:1 / 8:1) | Verdict |
 |---|---|---|---|---|
@@ -27,7 +28,7 @@ this result replaces it.
 - **Not measured:** the four shader variants (15 to 18). The app ended in the step `compile-gradient`, while the console's shader compiler
   built the first of them; the cause was not looked into. So the corridor view never appeared and nothing was judged by eye. The cost of
   D-174 (several taps in the shader) stays an estimate.
-- The probe is not kept in the tree: its question is answered. Its source is in the history,
+- The probe was taken out of the tree too early; the follow-up brings it back. Its source is in the history,
   [commit `888ab79`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe).
 
 ## In plain words (before the run)
@@ -86,7 +87,7 @@ Grades: *proven on hardware by someone* / *shown in documents or driver code* / 
 | 2 | The SGX543 generation can do it | **Shown in documents** (Apple), at most 2x there |
 | 3 | The Vita's texture words have the same layout | **Proven on hardware by someone** (SGX543, except the ratio field) |
 | 4 | GXM blocks it in software only, by a check that drawing does not use | **Shown in code**, one part seen on the owner's Vita |
-| 5 | The full setting gives anisotropic filtering **on the Vita** | **Disproven** (owner's Vita, 2026-12-22, 2x to 16x) |
+| 5 | The full setting gives anisotropic filtering **on the Vita** | **Disproven for the texture words alone** (owner's Vita, 2026-12-22, 2x to 16x) |
 | 6 | One of the fields alone is enough | **Disproven** for the min filter (owner's Vita, D-172); ratio alone does nothing on SGX535 and changed nothing visible on SGX543 |
 | 7 | A sampling instruction or shader option switches it on | **No sign of it**; not needed if 5 holds |
 | 8 | It needs the kernel or registers | **No sign of it**; nothing built |

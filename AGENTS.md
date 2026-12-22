@@ -158,5 +158,11 @@ unzip -l build/vita/game.vpk                 # package contents
   verdict). Ask only for logs and the yes/no on the pass criteria.
 - **Clean up after every block** (a merged step or wave): `tools/ci/prune_branches.sh` (dry run), then `--delete`.
   Workers never delete branches.
+- **Archive finished workers (owner, 2026-12-22).** Archive a worker's session as soon as its job is surely done: the maintainer has reviewed the
+  work, its pull request is merged and nothing of it is left unpushed or running. Not before the merge: a failed Vita test goes back to
+  the same worker. Only sessions the maintainer started itself.
+- **Research goes into `main` before its session is archived (owner, 2026-12-22).** Every research session delivers its full report as an `.md` file
+  (`docs/research/`) in a pull request; the maintainer reviews and merges it, with the owner's choice and any test result added. If a session
+  ended without that, get the report out of it first (reopen it if needed). Say so in every research prompt.
 - Worker steps run in separate sessions you start yourself (`docs/HANDOVER.md`, "Starting a worker"), never as a prompt
   pasted into the chat.
