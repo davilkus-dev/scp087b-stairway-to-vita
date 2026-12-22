@@ -32,6 +32,7 @@ being tested now; version 1.0.0 still copies the original's bugs. Inside the gam
   Extended Edition v4.1.
 - **Made for the Vita:** analog-stick movement and looking, 60 fps in Performance mode, or 30 fps in
   Battery saver mode for longer play.
+- **Monsters animated by the GPU** (GPU skinning). The original did this work on the processor.
 - **English and Russian**, including the Russian edition's texts, pictures and voice lines. The language follows your
   console, or you can pick one in the menu.
 - **Sections and progress:** start in any section you have already reached. Your settings,

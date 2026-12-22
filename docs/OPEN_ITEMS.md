@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (A14, A15, C10, D2 built, Vita test pending). Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (PR #102 merged; A16 to A20, D7, D8). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -34,34 +34,18 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 13. **Z-fighting and overlapping geometry** (later): fix every coplanar / overlapping place listed in
     [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (Z1 critical: the `map3.x` alcove ceiling; Z2-Z6 major). The original has the same
     overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
-14. **Sounds keep playing after quitting to the main menu.** **Built, Vita test pending** (TODO.md A14): every sound of the run now stops on the
-    way to the menu.
-15. **Black rectangle in ending 2** (the vignette at half zoom). **Built, Vita test pending** (TODO.md A15, D-177).
+14. ✅ ~~**Sounds keep playing after quitting to the main menu.**~~ Fixed (PR #102).
+15. ✅ ~~**Black rectangle in ending 2.**~~ Fixed (D-177, PR #102).
+16. **Debug menu over the pause menu:** the two overlap, and noclip cannot be turned on while the game is paused.
+17. **The debug menu refuses silently**, for example "Jump to ending 2" from the wrong section. It should offer to switch, or say why not.
+18. **Bright flash at the start:** sometimes the picture is bright for a frame or two before the dark start.
+19. **The walls' relief (normal maps) is barely visible.** It must become clearer without darkening a wall you stand close to.
+20. **Section 2 can be unlocked while section 1 is not.** Section 2 must always unlock section 1.
 
 ## B. Bugs of the original game
 
-Copied on purpose; fixed in one pass at the end, each tested by you.
-
-| Bug | What happens |
-|---|---|
-| OB-002 | Bump mapping is in the code but never switched on; you said it was meant to be on |
-| OB-004 | Intro files load even when the intro is skipped (typo) |
-| OB-005 | The ending's camera shake never moves (integer random) |
-| OB-006, OB-041 | The ending blur gets a wrong value, which may give a fully opaque or black frame in the credits |
-| OB-011 | The red-mist voice is not placed in 3D |
-| OB-012 | Game logic "sees" a 4:3 view while the screen shows 16:9, so things at the screen edges count as out of view |
-| OB-014 | Four 3D sounds are played without a position |
-| OB-015 | Some enemies and objects spawn 0.5 units off; glimpses can stand in the wall |
-| OB-016 | One sound fade at death and in the ending never happens |
-| OB-017 | Enemies remember your position rounded to whole units |
-| OB-020 | A scare sound plays regardless of distance |
-| OB-021 | One event's timer counts on the wrong floor |
-| OB-022 | The SCP-173 "trick" events almost never trigger (trigger area too small) |
-| OB-040 | The transition music cuts off instead of fading |
-| OB-042 | The elevator event can restart if you climb back up |
-| OB-043 | Black rectangle (the vignette) in ending 2; fix built, Vita test pending, see A15 |
-
-No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not ported: OB-008, OB-009, OB-010.
+✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
+(OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
 
 ## C. Improvements over the original (your ideas)
 
@@ -78,13 +62,12 @@ the first ending is close to impossible. A setting brings back the original bala
 7. ✅ ~~Add "Davilkus Games" and "Regalis" to the second ending's credits.~~ Done (D-161).
 8. Speed-ups that keep the results identical, in the final optimisation pass.
 9. Later: subtitles, a statistics screen, multiplayer.
-10. **Ending-2 credits music:** a delay and a fade-in, barely heard under the final radio speech, a rise when it ends, the song's first words on
-    the "Created by" card. **Built, Vita test pending** (TODO.md C10, D-178). Please confirm by ear that the singing starts at 41.2 s of the song.
+10. ✅ ~~**Ending-2 credits music.**~~ Done (D-178, PR #102).
 
 ## D. Technical notes
 
 1. ✅ ~~Stream the game's own music.~~ Done (D-176, PR #90): about 10 MiB less RAM and the first Play about 0.5 s faster, measured.
-2. **The renderer's memory pool shrinks from 32 to 24 MiB** (your floor). **Built, Vita test pending** (D-176 item 14).
+2. ✅ ~~**The renderer's memory pool, 32 to 24 MiB.**~~ Done (D-176 item 14, PR #102).
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.
@@ -93,6 +76,8 @@ the first ending is close to impossible. A setting brings back the original bala
 6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
+7. **Batching and GPU instancing** (research running, 2026-12-22): what could be batched or instanced here, skinned enemies included.
+8. **Anisotropic filtering, second look** (research running, 2026-12-22): free experiments with the emulator, vitaGL and GXM (follows D5).
 
 ## E. Housekeeping
 

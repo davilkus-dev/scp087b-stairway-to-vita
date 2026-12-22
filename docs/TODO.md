@@ -274,6 +274,21 @@ Not usable: OpenAL Soft (hard rule 6), FMOD (the original's engine; its Vita bui
 the Vita's hardware decoder `sceAudiodec` (MP3 / AAC / ATRAC9, no Vorbis: only with re-encoded assets, and still no mixer).
 Recommendation when the time comes: try 1, then 2; they keep everything D-141 measured and tested.
 
+## Reported in the PR #102 test (owner, 2026-12-22; OPEN_ITEMS A16 to A20)
+- **A16, debug menu while paused.** The debug menu draws over the pause menu, and "Noclip" cannot be turned on. Wanted: opening the debug menu leaves the
+  pause (the debug menu holds the game itself); closing it brings the pause back.
+- **A17, silent refusals of the debug menu.** Known: "Jump to ending 2" does nothing from another section. `Run::DebugJumpToEnding`, `DebugForceSetPiece`,
+  `DebugAdvanceEvent`, `DebugPlayIntro` and others `return` without a word. Wanted: go through ALL of them. Where another section is
+  needed, ask ("This needs section 2. Switch and jump?") and do it on yes; otherwise say on screen why it cannot be done.
+- **A18, bright flash at the start.** Sometimes the first one or two frames are bright, then the dark start with the light coming up plays. Cause not known.
+- **A19, normal maps barely visible.** The shader already works the way the owner describes: ambient light and fog are untouched and only the relief uses a
+  virtual light, 0.3 above the camera; a flat texel is exactly unchanged. Seen head-on that light is almost straight in front of the wall, so
+  the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
+  needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
+- **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
+  `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
+- **Already there:** the hint for the debug menu's four buttons is the dim last line of Settings (`ui.settings.debug`).
+
 ## Rebalance the game (owner, 2026-12-22; after everything else, NOT started)
 The owner: the original Extended Edition is badly unbalanced. Some encounters cannot be survived, and the owner could never finish some endings,
 the first one above all. After the original-bugs pass and the full audit the game is rebalanced and tested; that is the last step.
