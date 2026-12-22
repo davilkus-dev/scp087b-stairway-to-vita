@@ -517,6 +517,7 @@ Unchanged, needs a decision when the engine is written: Blitz culls the skinned 
 
 ### D-010 Fixed 60 Hz simulation
 **Accepted 2026-12-02 (owner; implemented and tested in M1).** Original: all state advances once per loop at 60 loops/s (`CreateTimer(60)`), no delta time. Fixed 60 Hz tick; never scale per-tick constants. Rendering may skip frames under load; simulation never slows (the original's did).
+**Confirmed 2026-12-22 (owner) after audit finding [BA-01](BLITZ_RUNTIME_AUDIT.md):** keep 60 ticks/s. Blitz's timer period is `1000/60` = 16 ms, so a timer-bound original runs at 62.5 ticks/s and a display-bound one at the monitor's rate; which applied on real PCs is not measured.
 
 ### D-011 Behaviour fidelity over code fidelity
 **Accepted 2026-12-02 (owner; refined by D-126).** Reproduce what the player sees and hears, incl. gameplay-relevant quirks (RNG call order, float rounding, collision response); restructure code freely.
