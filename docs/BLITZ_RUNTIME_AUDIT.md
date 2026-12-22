@@ -120,6 +120,7 @@ Run: `python3 tests/blitz_audit/run_audit.py`, `python3 tests/blitz_audit/run_co
 * Difference: a timer-bound original runs at 62.5 ticks/s (3750 per minute against the port's 3600); a display-bound original
   runs at the refresh rate of the player's mode (a 60 Hz mode: 3600). Which of the two limited the original is not known;
   nothing in `reference/` measures it. A late iteration of the original is lost time (it slows down); the port catches up.
+* **Settled (owner, 2026-12-22): the port stays at 60 ticks/s** (D-010). No code change.
 * Reached: every `FloorTimer`, `KillTimer`, `BlurTimer`, `StaminaTimer`, event timer and every per-tick constant
   (`game.bb:852-1865`).
 
