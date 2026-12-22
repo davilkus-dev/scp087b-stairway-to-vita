@@ -89,8 +89,6 @@ game::GameInput MakeGameInput(const platform::PadState &pad, std::uint32_t previ
     g.sprint = (b & (SCE_CTRL_LTRIGGER | SCE_CTRL_L3)) != 0;
     g.interact = (b & (SCE_CTRL_RTRIGGER | SCE_CTRL_CROSS)) != 0;
     g.pauseHit = ((b & ~previousButtons) & SCE_CTRL_START) != 0;
-    g.sensitivityDown = (b & SCE_CTRL_LEFT) != 0;
-    g.sensitivityUp = (b & SCE_CTRL_RIGHT) != 0;
     g.quitHeld = (b & (enter == platform::EnterButton::Circle ? SCE_CTRL_CIRCLE : SCE_CTRL_CROSS)) != 0;
     g.lookX = right.x;
     g.lookY = right.y;

@@ -528,7 +528,6 @@ struct AppFlow::Impl : public Services {
             // / RequestQuit).
             runInput.game.pauseHit = false;
             runInput.game.quitHeld = false;
-            runInput.game.sensitivityDown = runInput.game.sensitivityUp = false;
             crossMask = true;
         }
         if (crossMask && state != AppState::Pause && (in.held & debug::kButtonCross) == 0) {

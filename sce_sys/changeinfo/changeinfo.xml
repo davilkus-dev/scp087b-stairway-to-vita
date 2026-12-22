@@ -1,5 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
 <changeinfo>
+  <changes app_ver="01.10">
+    <![CDATA[
+    <li>New balance: monsters give you a chance to react, and both endings can be won. It is still hard. "Classic balance" in the settings brings the old numbers back.</li>
+    <li>More than a dozen bugs of the original game are repaired, among them stairs that were closed in some runs.</li>
+    <li>Better picture: walls with relief, clean signs, no flickering surfaces, a screen to set the display gamma.</li>
+    <li>Loading is smoother, and the sound no longer breaks up when you return from the home screen.</li>
+    <li>New radio song, new sign font, complete credits, and new menu, icon and LiveArea pictures.</li>
+    ]]>
+  </changes>
   <changes app_ver="01.00">
     <![CDATA[
     <li>The whole game: the endless stairwell, every event and monster, both areas and both endings, as in SCP-087-B Extended Edition v4.1.</li>

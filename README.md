@@ -3,7 +3,7 @@
 **An unlit stairwell that goes down further than it should. Go down. There is no way back up.**
 
 A native PS Vita port of **SCP-087-B Extended Edition v4.1**, the fan-made horror game based on
-[SCP-087](https://scp-wiki.wikidot.com/scp-087). It plays like the PC original: the same
+[SCP-087](https://scp-wiki.wikidot.com/scp-087). It keeps the PC original's
 randomly generated stairwell, events, monsters, sounds and both endings. The controls, menus and
 performance are made for the Vita.
 
@@ -13,9 +13,11 @@ performance are made for the Vita.
 
 - **Restored:** things that were made for the original but never worked or were never switched on.
 - **Cleaned up:** more than a dozen bugs of the original game itself, in its endings, sounds, enemies and events.
+- **Rebalanced:** monsters give you a chance to react, and both endings can be won. It is still a hard game, and *Classic balance* in
+  the settings brings the original's numbers back.
 
-It is still the same game: the same stairwell, events, monsters and endings. The plus arrives with the next release and is
-being tested now; version 1.0.0 still copies the original's bugs. Inside the game the title stays *Extended Edition*.
+It is still the same game: the same stairwell, events, monsters and endings. The plus starts with version 1.1.0. Inside the
+game the title stays *Extended Edition*.
 
 <p align="center">
   <img src="tools/art_sources/screenshots/shot_0_scp173.png" width="49%" alt="SCP-173 on the stairs">
@@ -37,7 +39,7 @@ being tested now; version 1.0.0 still copies the original's bugs. Inside the gam
   console, or you can pick one in the menu.
 - **Sections and progress:** start in any section you have already reached. Your settings,
   unlocked sections and endings are saved automatically in the system's saved data.
-- **Settings:** brightness, display gamma, look sensitivity and inversion, volumes, intro skip.
+- **Settings:** new or classic balance, brightness, display gamma, look sensitivity and inversion, volumes, intro skip.
 - **A full e-manual** in English and Russian: open the game's LiveArea and choose *Manual*.
 - New main menu music: *Endless Staircase* by Glenn Leroi.
 
@@ -59,11 +61,10 @@ been tested yet. No plugins or system changes are needed: this is a normal, safe
 3. In VitaShell, find the file, press **X** and confirm the installation.
 4. Close VitaShell. The **SCP-087-B** bubble is on your home screen.
 
-**Updating:** install the new VPK the same way, over the old one. You do not need to delete
-anything, and your settings and progress are kept.
+**Updating:** install the new VPK the same way, over the old one. Do not delete the old
+bubble first: the Vita deletes your settings and progress together with it.
 
-**Removing:** delete the bubble from the home screen (hold it, then *Delete*). The saved data
-can be removed in *Settings > Saved Data Management*.
+**Removing:** delete the bubble from the home screen (hold it, then *Delete*). Your settings and progress go with it.
 
 ## Controls
 
@@ -83,10 +84,6 @@ Running drains your stamina. Listen carefully: sounds tell you more than your ey
 
 ## Known issues
 
-- Rare short stutters when a lot happens at once.
-- After the first game of a session, the player can start at the entrance facing the wrong way
-  instead of down the corridor.
-- Small graphical artifacts on the SCP sign in the entrance section.
 - Multiplayer of the original is not included.
 
 Found something else? Please [open an issue](https://github.com/davilkus-dev/scp087b-stairway-to-vita/issues)
@@ -132,14 +129,15 @@ SCP-087-B Extended Edition v4.1: та же бесконечная лестниц
 настроек консоли или выбирается в меню.
 
 **Почему «плюс»?** Восстановлено то, что было задумано в оригинале, но не работало или не было включено, и исправлено больше
-десятка ошибок самой оригинальной игры. Это появится в следующем релизе (сейчас тестируется); версия 1.0.0 ещё повторяет ошибки
-оригинала. В самой игре название остаётся прежним.
+десятка ошибок самой оригинальной игры, и переработан баланс: у вас есть время среагировать на монстров, и обе концовки можно
+пройти. Игра всё ещё сложная, а *Классический баланс* в настройках возвращает числа оригинала. «Плюс» начинается с версии 1.1.0.
+В самой игре название остаётся прежним.
 
 **Установка:** нужна PS Vita с поддержкой homebrew (HENkaku / Ensō, h-encore или HENlo) и
 VitaShell. Скачайте `.vpk` из [последнего релиза](https://github.com/davilkus-dev/scp087b-stairway-to-vita/releases/latest),
 скопируйте его на Vita (например, в `ux0:data/`) через USB или FTP в VitaShell, выберите файл,
-нажмите **X** и подтвердите установку. Обновление ставится поверх старой версии; настройки и
-прогресс сохраняются.
+нажмите **X** и подтвердите установку. Обновление ставьте поверх старой версии и не удаляйте её
+заранее: вместе с игрой Vita удаляет настройки и прогресс.
 
 **Управление:** левый стик или крестовина — ходьба, правый стик — обзор, L (удерживать) — бег,
 R или Cross (удерживать) — нажать кнопку в мире, START — пауза.
