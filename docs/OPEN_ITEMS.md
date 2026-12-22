@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-14 (A2). Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (A14). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -34,6 +34,8 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 13. **Z-fighting and overlapping geometry** (later): fix every coplanar / overlapping place listed in
     [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (Z1 critical: the `map3.x` alcove ceiling; Z2-Z6 major). The original has the same
     overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
+14. **Sounds keep playing after quitting to the main menu.** Quit while the first radio message plays and it goes on in the menu.
+    Wanted: every sound of the run stops when you go back to the main menu. Cause found, not fixed yet (TODO.md A14).
 
 ## B. Bugs of the original game
 
