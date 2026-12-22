@@ -12,12 +12,12 @@ sequence, language switch); M7 done (clocks and MSAA measured, memory budget, lo
 This file is the single source of agent rules. `CLAUDE.md` only imports it; `docs/HANDOVER.md` holds the state and the
 maintainer's how-to, not rules.
 
-## Roles, models and effort (owner, 2026-12-04)
+## Roles, models and effort (owner, 2026-12-04; models updated 2026-12-22)
 | Role | What | Model, effort |
 |---|---|---|
 | **Owner** | Decides, tests on the Vita, says "merge #N" | — |
-| **Maintainer** (orchestrator) | Plans, writes worker prompts, starts worker sessions, reviews, merges what the owner allows | Opus 5.5, effort Medium or High (never Low, Extra or Max) |
-| **Worker** | One plan step per separate Claude Code session, own branch, one pull request | Sonnet 5.5; the maintainer picks effort Medium, High or Extra (xhigh) per step, never Low |
+| **Maintainer** (orchestrator) | Plans, writes worker prompts, starts worker sessions, reviews, merges what the owner allows | Opus 5.6, effort Medium or High (never Low, Extra or Max) |
+| **Worker** | One plan step per separate Claude Code session, own branch, one pull request | Sonnet 5.6; the maintainer picks effort Medium, High or Extra (xhigh) per step, never Low |
 | **Subagent** | An easy, well-defined piece (search, mechanical edit, small test, docs table) launched with the Agent tool by the maintainer or a worker inside its own session; never a new session | Haiku 5.5 (Agent tool `model: haiku`); the launcher picks `effort` low, medium, high or xhigh (Extra) |
 
 **Never effort Max. Never Ultracode or the Workflow tool.** Whoever launches a subagent briefs it fully, keeps it inside
