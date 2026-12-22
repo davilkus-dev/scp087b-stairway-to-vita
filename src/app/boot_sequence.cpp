@@ -30,7 +30,7 @@ constexpr std::uint64_t kCardFadeOutUs = 500000;
 constexpr std::uint64_t kCardSkipFadeUs = 250000;
 
 constexpr std::uint64_t kMaxStepUs = 100000;     // a step is never credited with more than this (a long stall is not "time played")
-constexpr std::uint64_t kGapLogUs = 100000;      // a gap between frames above this is logged
+constexpr std::uint64_t kGapLogUs = 50000;       // a gap between frames above this is logged (three missed vertical blanks)
 constexpr unsigned kMaxGapLogs = 24;
 constexpr std::uint64_t kMemoryEveryUs = 250000;
 constexpr std::uint32_t kMiB = 1024 * 1024;
@@ -328,6 +328,8 @@ void BootSequence::Step() {
     if (hooks_.enterPressed != nullptr && hooks_.enterPressed(hooks_.user)) {
         skip_ = true;
     }
+    const std::uint64_t enteredUs = platform::MonotonicMicros();
+    std::uint64_t videoPollUs = 0;
     HandlePause();
     std::uint64_t now = platform::MonotonicMicros();
     std::uint64_t dt = now - lastStepUs_;
@@ -345,7 +347,9 @@ void BootSequence::Step() {
             EnterPhase(Phase::Card, "not open");
             break;
         }
+        const std::uint64_t pollFrom = platform::MonotonicMicros();
         PollVideo();
+        videoPollUs = platform::MonotonicMicros() - pollFrom;
         if (videoFirstFrame_) {
             videoUs_ += dt;
             if (!videoEnding_ && !player_.Active() && !pendingValid_) {
@@ -406,6 +410,7 @@ void BootSequence::Step() {
         return;
     }
 
+    const std::uint64_t presentFrom = platform::MonotonicMicros();
     PresentCurrent();
     now = platform::MonotonicMicros();
     if (lastPresentUs_ != 0) {
@@ -415,10 +420,15 @@ void BootSequence::Step() {
         }
         if (gap > kGapLogUs && gapLogs_ < kMaxGapLogs) {
             ++gapLogs_;
-            log_.Write("BOOT: %" PRIu64 " ms between two frames during %s (target: under 100 ms)\n", gap / 1000, PhaseName());
+            // where the time went: outside this class (the caller's work, named by Note), the video player's frame, the draw and swap
+            const std::uint64_t outsideUs = stepEndUs_ != 0 && enteredUs > stepEndUs_ ? enteredUs - stepEndUs_ : 0;
+            log_.Write("BOOT: %" PRIu64 " ms between two frames during %s (target: under 100 ms): %" PRIu64 " ms outside the sequence "
+                       "(%s), video frame %" PRIu64 " ms, draw and swap %" PRIu64 " ms\n",
+                       gap / 1000, PhaseName(), outsideUs / 1000, note_, videoPollUs / 1000, (now - presentFrom) / 1000);
         }
     }
     lastPresentUs_ = now;
+    stepEndUs_ = now;
     ++framesPresented_;
 }
 

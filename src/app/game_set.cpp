@@ -102,8 +102,8 @@ void GameSet::Frame(float fraction) {
     ++frames_;
 }
 
-// The loader thread: one sound entry, in file order. A sound that fails stops the sounds, not the game (the game plays without them, as
-// before M7); the first failure is logged by End on the render thread, the loader thread never writes the log.
+// The loader's worker: one sound entry, in file order. A sound that fails stops the sounds, not the game (the game plays without them, as
+// before M7); the first failure is logged by End on the render thread, the loader's threads never write the log.
 const char *GameSet::SoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob) {
     auto &set = *static_cast<GameSet *>(self);
     if (!set.soundsOk_) {
@@ -116,6 +116,24 @@ const char *GameSet::SoundThunk(void *self, const assets::LoadJob &job, std::uni
     return nullptr;
 }
 
+// The same for a language switch: one sound entry of the new language's pack replaces the loaded one. A failure stops the load; the
+// bank keeps why, for EndLanguageReload.
+const char *GameSet::ReloadSoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob) {
+    auto &set = *static_cast<GameSet *>(self);
+    if (!set.deps_.audio->ReloadLanguageSound(*job.pack, job.entry, std::move(blob))) {
+        return "a language sound was not replaced (see the AUDIO line)";
+    }
+    return nullptr;
+}
+
+void GameSet::ResetFrameCounters() {
+    progress_ = 0.0f;
+    lastFrameUs_ = 0;
+    maxGapUs_ = 0;
+    frames_ = 0;
+    gapsOver20_ = gapsOver33_ = 0;
+}
+
 // --- the first Play: load the game set ------------------------------------------------------------------------------------------
 
 bool GameSet::Load(bool russian) {
@@ -124,11 +142,7 @@ bool GameSet::Load(bool russian) {
     log.Write("GAMESET: loading the game set (language %s) at %" PRIu64 " ms after the process was created\n", russian ? "ru" : "en",
               platform::ProcessMicros() / 1000);
     log.Flush();
-    progress_ = 0.0f;
-    lastFrameUs_ = 0;
-    maxGapUs_ = 0;
-    frames_ = 0;
-    gapsOver20_ = gapsOver33_ = 0;
+    ResetFrameCounters();
 
     PresentLoading(); // the loading screen is up at once
     if (!phycontProvided_) {
@@ -267,25 +281,44 @@ bool GameSet::SwitchLanguage(bool russian) {
         return true;
     }
     const std::uint64_t startUs = platform::MonotonicMicros();
-    log.Write("GAMESET: switching the game assets from %s to %s (pictures, then sounds)\n",
+    log.Write("GAMESET: switching the game assets from %s to %s (pictures and sounds)\n",
               loadedRussian_.load() ? "ru" : "en", russian ? "ru" : "en");
     log.Flush();
-    bool ok = deps_.resources->SwitchLanguage(russian ? render::Language::Russian : render::Language::English, log, nullptr, nullptr);
-    if (ok && deps_.audio != nullptr) {
+    ResetFrameCounters();
+    PresentLoading(); // the loading screen is up at once
+    bool ok = true;
+    render::LoadHooks hooks;
+    hooks.frame = &GameSet::FrameThunk;
+    hooks.paused = &GameSet::PausedThunk;
+    hooks.user = this;
+    // intro voices that were never loaded are not read now either: LoadDeferred reads them from the new pack when they are needed
+    hooks.skip = introLoaded_.load(std::memory_order_acquire) ? nullptr : &game::IsIntroEntry;
+    if (deps_.audio != nullptr) { // the names are checked before anything changes
         assets::Pack pack;
         const assets::Status status = pack.Open(russian ? "app0:assets/ru.pak" : "app0:assets/en.pak", russian ? 3u : 2u);
         if (status != assets::Status::Ok) {
             log.Write("GAMESET: FAIL language pack: %s\n", assets::StatusText(status));
             ok = false;
         } else {
-            ok = deps_.audio->ReloadLanguageSounds(pack, log, nullptr, nullptr);
+            ok = deps_.audio->BeginLanguageReload(pack, log);
+        }
+        hooks.direct = &GameSet::ReloadSoundThunk;
+    }
+    if (ok) {
+        ok = deps_.resources->SwitchLanguage(russian ? render::Language::Russian : render::Language::English, log, hooks);
+        if (deps_.audio != nullptr) {
+            const assets::LoaderStats &read = deps_.resources->LoaderStats();
+            const bool soundsOk = deps_.audio->EndLanguageReload(log, ok ? read.readMicros[2] + read.readMicros[3] : 0);
+            ok = ok && soundsOk;
         }
     }
     if (ok) {
         loadedRussian_.store(russian, std::memory_order_release);
     }
-    log.Write("GAMESET: switch to %s %s in %" PRIu64 " ms\n", russian ? "ru" : "en",
-              ok ? "done" : "FAILED (the game plays with what is loaded)", (platform::MonotonicMicros() - startUs) / 1000);
+    log.Write("GAMESET: switch to %s %s in %" PRIu64 " ms: %u loading frames, longest gap %" PRIu64 " ms, %u gaps over 20 ms, %u over "
+              "33 ms\n",
+              russian ? "ru" : "en", ok ? "done" : "FAILED (the game plays with what is loaded)",
+              (platform::MonotonicMicros() - startUs) / 1000, frames_, maxGapUs_ / 1000, gapsOver20_, gapsOver33_);
     log.Flush();
     render::memory_monitor::Point(russian ? "after the language switch (to ru)" : "after the language switch (to en)"); // M7 step 7.3 (D-157)
     return ok;

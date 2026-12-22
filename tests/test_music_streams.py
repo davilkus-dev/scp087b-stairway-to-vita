@@ -56,7 +56,7 @@ class TestSelection(unittest.TestCase):
             self.assertEqual(by_path[key][1], {'2d'}, key)
 
     def test_streamed_sounds_have_no_russian_overlay(self):
-        # a language pack is swapped in place at a language change (SoundBank::ReloadPack): it holds no stream
+        # a language pack is swapped in place at a language change (SoundBank::Reload): it holds no stream
         overlay = Path(asset_inventory.DEFAULT_GAME).parent / 'scp087b-ee-v4.1-ru-overlay'
         if not overlay.is_dir():
             self.skipTest('no overlay')
@@ -128,7 +128,10 @@ class TestEngineRules(unittest.TestCase):
         stream_branch = branch[:branch.index('} else {')]
         self.assertNotIn('ReadEntry', stream_branch)           # no read
         self.assertNotIn('new (std::nothrow)', stream_branch)  # no storage
-        self.assertIn('std::unique_ptr<std::uint8_t[]>()', stream_branch)   # an empty blob goes to the bank
+        self.assertNotIn('blob.reset', stream_branch)
+        # an empty blob goes to the bank: declared empty before the branch, handed on after it
+        self.assertLess(run.index('std::unique_ptr<std::uint8_t[]> blob;'), run.index('entry.type == kTypeOggStream'))
+        self.assertIn('NextSlot(index).blob = std::move(blob);', branch)
         self.assertIn('kTypeSlots', cpp)
 
     def test_resource_set_counts_no_stream_bytes_as_sound_bytes(self):
@@ -144,7 +147,7 @@ class TestEngineRules(unittest.TestCase):
         self.assertIn('sourceInfo.rate != e->meta0 || sourceInfo.channels != e->meta1', add)
         self.assertRegex(cpp, r'StreamPackPath\(unsigned packIndex\)[^}]*menu\.pak[^}]*game\.pak')
         # the language reload never touches a stream: it only replaces pcm and ogg entries
-        reload_body = function_body(cpp, 'bool SoundBank::ReloadPack(')
+        reload_body = function_body(cpp, 'bool SoundBank::Reload(')
         self.assertNotIn('kEntryOggStream', reload_body)
         end = function_body(cpp, 'bool SoundBank::End(')
         self.assertIn('streamed=%u', end)

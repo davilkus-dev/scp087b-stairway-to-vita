@@ -65,6 +65,10 @@ class BootSequence {
     // loading and by Finish().
     void Frame();
 
+    // What the caller is about to do, or has just done, between two frames: named in the line of a long gap (OPEN_ITEMS A10). A
+    // literal: the pointer is kept.
+    void Note(const char *work) { note_ = work; }
+
     // The loaders tell how far they are, 0..1 of everything that has to load (shown as the loading screen's bar).
     void SetProgress(float fraction);
     // The loading is complete. From now on the sequence only has to run its timeline out.
@@ -137,6 +141,8 @@ class BootSequence {
     std::uint32_t framesPresented_ = 0;
     std::uint64_t maxGapUs_ = 0;
     unsigned gapLogs_ = 0;
+    const char *note_ = "the menu set's load"; // Note()
+    std::uint64_t stepEndUs_ = 0;              // when the last step returned
     std::uint64_t nextMemoryUs_ = 0;
     bool memoryValid_ = false;
     std::uint32_t minUser_ = ~0u, minCdram_ = ~0u, minPhycont_ = ~0u;

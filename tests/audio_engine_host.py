@@ -172,7 +172,6 @@ StreamStats Mixer::StreamStatistics() const { return StreamStats{}; }
 const MixerShared &Mixer::Shared() const { return impl_->shared; }
 
 void SoundBank::Begin() { count_ = 0; }
-bool SoundBank::ReloadPack(assets::Pack &, unsigned, Mixer &, platform::Log &, ProgressHook, void *) { return true; }
 bool SoundBank::Add(unsigned, const assets::Pack &, std::uint32_t entry, std::unique_ptr<std::uint8_t[]>, Mixer &) {
     SoundInfo &s = sounds_[count_++];
     std::snprintf(s.name, sizeof s.name, "sfx/%u", static_cast<unsigned>(entry));

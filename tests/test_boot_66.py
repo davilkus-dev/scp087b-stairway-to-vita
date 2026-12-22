@@ -177,7 +177,7 @@ class TestMenuSetAtBoot(unittest.TestCase):
 
     def test_game_set_loads_at_play(self):
         game_set = (SRC / 'app/game_set.cpp').read_text()
-        for needle in ('LoadGame(', 'InitGame(', 'BeginSoundLoad(', 'EndSoundLoad(', 'SwitchLanguage(', 'ReloadLanguageSounds('):
+        for needle in ('LoadGame(', 'InitGame(', 'BeginSoundLoad(', 'EndSoundLoad(', 'SwitchLanguage(', 'ReloadLanguageSound('):
             self.assertIn(needle, game_set)
         flow = (SRC / 'app/app_flow.cpp').read_text()
         self.assertIn('gameSet->Request(Russian())', flow)

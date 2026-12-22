@@ -2,12 +2,14 @@
 
 #include "engine/assets/pack.h"
 #include "engine/render/spill_check.h"
+#include "platform/memory_info.h"
 #include "platform/runtime.h"
 
 #include <algorithm>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
+#include <new>
 
 namespace render {
 namespace {
@@ -23,10 +25,12 @@ constexpr std::uint32_t kEnPackId = 2;
 constexpr std::uint32_t kRuPackId = 3;
 
 // M7 step 7.4 (D-156). The render thread's slice between two frames of the loading screen: at most this long (an entry is never split, so
-// one that is bigger runs over) and at most this many stored bytes (vitaGL keeps temporary memory for uploads until a frame is swapped, as
+// one that is bigger runs over; D-194: an entry of at least kOwnSliceBytes is the only one of its slice) and at most this many stored bytes (vitaGL keeps temporary memory for uploads until a frame is swapped, as
 // the 2 MiB per frame of M3 step 3.2), and this many frames after the last upload so that vitaGL can free that memory.
 constexpr std::uint64_t kSliceMicros = 6000;
 constexpr std::uint64_t kSliceBytes = 2u * 1024 * 1024;
+// D-194: a 1024 x 1024 texture's upload (with the wait of D-175 after every level) does not fit behind other work in a frame.
+constexpr std::uint32_t kOwnSliceBytes = 256u * 1024;
 constexpr unsigned kSettleFrames = 3;
 // The staging ring: reads run ahead of the uploads by at most this much (the reads are the slow side: 11.8 MB/s against about 100 MB/s of
 // uploads, so a small ring is enough); never less than two of the largest entry. The loader runs on core 1 (D-156).
@@ -48,6 +52,11 @@ const char *TypeName(ResourceSet::Type type) {
 
 unsigned long Ms(std::uint64_t micros) {
     return static_cast<unsigned long>((micros + 500) / 1000);
+}
+
+// Tenths of MiB, for the log.
+unsigned long TenthsMiB(std::uint64_t bytes) {
+    return static_cast<unsigned long>(bytes * 10 / (1024 * 1024));
 }
 
 // Tenths of MB/s (1 MB = 1e6 bytes), so the log needs no float printf.
@@ -206,7 +215,7 @@ bool LoadMenuFont(const char *name, Font &out, const char *&error) {
     return CreateFont(entry, buffer.data(), buffer.size(), out, error);
 }
 
-bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser) {
+bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, const LoadHooks &hooks) {
     if (!loaded_) {
         log.Write("RESOURCES: FAIL language switch: nothing is loaded\n");
         log.Flush();
@@ -230,8 +239,6 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
     // --- the names first: every texture of the pack has a language slot of the same name, no slot is left over, and the pack
     // holds no mesh or font (this function replaces textures only)
     std::vector<NamedTexture *> slots;
-    std::uint32_t largest = 0;
-    std::uint64_t totalBytes = 0;
     for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
         const assets::Entry *e = pack.At(i);
         if (e->type == kEntryMesh || e->type == kEntryFont) {
@@ -258,8 +265,6 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
             }
         }
         slots.push_back(slot);
-        largest = std::max(largest, e->dataSize);
-        totalBytes += e->dataSize;
     }
     std::size_t languageSlots = 0;
     for (const NamedTexture &t : textures_) {
@@ -269,49 +274,84 @@ bool ResourceSet::SwitchLanguage(Language to, platform::Log &log, ProgressHook h
         return fail(packFile, "the two language packs do not hold the same pictures");
     }
 
-    // --- then the pictures, one at a time: the new one is made before the old one goes
-    std::vector<std::uint8_t> buffer(largest);
-    std::uint64_t doneBytes = 0;
-    std::size_t next = 0;
-    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
-        const assets::Entry *e = pack.At(i);
-        if (e->type != kEntryTexture) {
-            continue;
+    // --- then the loader reads the pack: the pictures for this thread, the sounds for `hooks.direct`; a new picture is made before
+    // the old one goes (ReplaceLanguageTexture)
+    const std::uint32_t id = to == Language::English ? kEnPackId : kRuPackId;
+    std::vector<assets::LoadJob> jobs;
+    assets::AppendJobs(jobs, pack, id, assets::kGraphicsTypes, hooks.direct != nullptr ? assets::kSoundTypes : 0u);
+    const auto leftOut = [&](const assets::LoadJob &job) {
+        const assets::Name nameView = pack.PathOf(*pack.At(job.entry));
+        const std::string name(nameView.data, nameView.length);
+        if (job.kind == assets::JobKind::Direct) {
+            return hooks.skip != nullptr && hooks.skip(name.c_str()); // an intro voice that was never loaded
         }
-        NamedTexture &slot = *slots[next++];
-        if (slot.skipped) { // still left out: LoadSkipped reads it from the new language's pack when it is needed
-            continue;
+        for (const NamedTexture *const slot : slots) {
+            if (slot->name == name && slot->skipped) { // still left out: LoadSkipped reads it from the new pack when it is needed
+                return true;
+            }
         }
-        const assets::Status status = pack.Read(i, buffer.data(), buffer.size());
-        if (status != assets::Status::Ok) {
-            return fail(slot.name.c_str(), assets::StatusText(status));
-        }
-        Texture fresh;
-        const char *error = nullptr;
-        if (!CreateTexture(*e, buffer.data(), e->dataSize, fresh, error)) {
-            return fail(slot.name.c_str(), error != nullptr ? error : "CreateTexture failed");
-        }
-        const bool lodBiased = slot.value.lodBiased;
-        DestroyTexture(slot.value);
-        slot.value = fresh; // same address: the scene, the overlay and the meshes keep their pointer
-        if (lodBiased) {    // D-173: the new GL texture starts at bias 0
-            EnableTextureLodBias(slot.value);
-        }
-        doneBytes += e->dataSize;
-        if (hook != nullptr) {
-            hook(hookUser, static_cast<float>(doneBytes) / static_cast<float>(totalBytes != 0 ? totalBytes : 1));
+        return false;
+    };
+    jobs.erase(std::remove_if(jobs.begin(), jobs.end(), leftOut), jobs.end());
+    load_ = LoadState{};
+    load_.startUs = startUs;
+    load_.switching = true;
+    languageId_ = id;
+    std::uint32_t largest = 0;
+    for (const assets::LoadJob &job : jobs) {
+        const std::uint32_t size = pack.At(job.entry)->dataSize;
+        if (job.kind == assets::JobKind::Staged) {
+            load_.graphicsBytes += size;
+            largest = std::max(largest, size);
+        } else {
+            load_.directBytes += size;
         }
     }
-    if (hook != nullptr) {
-        for (unsigned i = 0; i < kSettleFrames; ++i) { // vitaGL frees what it kept for the old uploads when a frame is swapped
-            hook(hookUser, 1.0f);
-        }
+    assets::LoaderOptions options;
+    options.stagingBytes = std::max<std::size_t>(kStagingBytes, 2 * (static_cast<std::size_t>(largest) + kBufferAlign));
+    options.core = kLoaderCore;
+    options.paused = hooks.paused;
+    options.direct = hooks.direct;
+    options.user = hooks.user;
+    const platform::FreeMemory freeStart = platform::QueryFreeMemory();
+    load_.minFree = freeStart;
+    if (!freeStart.valid) {
+        load_.minFree.user = load_.minFree.cdram = load_.minFree.phycont = ~0u;
+    }
+    if (!RunFrames(jobs, options, hooks, loaderStats_, log)) {
+        log.Write("RESOURCES: FAIL language switch: the load stopped\n");
+        log.Flush();
+        return false;
     }
     language_ = to;
-    log.Write("RESOURCES: language switch to %s: %lu pictures replaced in place, %.2f MiB, %lu ms\n",
-              to == Language::English ? "en" : "ru", static_cast<unsigned long>(slots.size()),
-              static_cast<double>(totalBytes) / 1048576.0, Ms(platform::MonotonicMicros() - startUs));
+    log.Write("RESOURCES: language switch to %s: %lu pictures replaced in place, %lu.%lu MiB of pictures and %lu.%lu MiB of sounds read, "
+              "%lu ms (reader %lu ms, sound set-up %lu ms, longest upload %lu ms, %s)\n",
+              to == Language::English ? "en" : "ru", static_cast<unsigned long>(slots.size()), TenthsMiB(load_.graphicsBytes) / 10,
+              TenthsMiB(load_.graphicsBytes) % 10, TenthsMiB(load_.directBytes) / 10, TenthsMiB(load_.directBytes) % 10,
+              Ms(platform::MonotonicMicros() - startUs), Ms(loaderStats_.readerMicros), Ms(loaderStats_.handlerMicros),
+              Ms(load_.maxEntryMicros), load_.maxEntryName.c_str());
     log.Flush();
+    return true;
+}
+
+// The new picture of a language slot, in place: the scene, the overlay and the meshes keep their pointer.
+bool ResourceSet::ReplaceLanguageTexture(const char *name, const assets::Entry &entry, const std::uint8_t *data, const char *&error) {
+    NamedTexture *found = const_cast<NamedTexture *>(FindByName(textures_, name)); // one of textures_, which this object owns
+    if (found == nullptr || !found->language) {
+        error = "no picture of that name in the language set that is loaded";
+        return false;
+    }
+    NamedTexture &slot = *found;
+    Texture fresh;
+    if (!CreateTexture(entry, data, entry.dataSize, fresh, error)) {
+        return false;
+    }
+    const bool lodBiased = slot.value.lodBiased;
+    DestroyTexture(slot.value);
+    slot.value = fresh; // same address
+    if (lodBiased) {    // D-173: the new GL texture starts at bias 0
+        EnableTextureLodBias(slot.value);
+    }
     return true;
 }
 
@@ -336,11 +376,6 @@ const char *PackFileOf(std::uint32_t set) {
     default:
         return "ru.pak";
     }
-}
-
-// Tenths of MiB, for the log.
-unsigned long TenthsMiB(std::uint64_t bytes) {
-    return static_cast<unsigned long>(bytes * 10 / (1024 * 1024));
 }
 
 } // namespace
@@ -445,12 +480,56 @@ bool ResourceSet::RunLoad(bool game, Language language, platform::Log &log, cons
         load_.minFree.user = load_.minFree.cdram = load_.minFree.phycont = ~0u;
     }
 
-    assets::PackLoader loader;
+    assets::LoaderStats read;
+    if (!RunFrames(jobs, options, hooks, read, log)) {
+        Unload();
+        return false;
+    }
+    return EndLoad(read, log);
+}
+
+// The loader's worker thread (D-194): a mesh's preparation, so that the render thread only has to make its buffers.
+const char *ResourceSet::PrepareThunk(void *self, std::uint32_t jobIndex, const assets::LoadJob &job, const std::uint8_t *data,
+                                      std::uint32_t size) {
+    LoadState &load = static_cast<ResourceSet *>(self)->load_;
+    const assets::Entry &entry = *job.pack->At(job.entry);
+    if (entry.type != kEntryMesh) {
+        return nullptr;
+    }
+    const std::uint64_t from = platform::MonotonicMicros();
+    std::unique_ptr<PreparedMesh> prepared(new (std::nothrow) PreparedMesh);
+    if (!prepared) {
+        return "out of memory";
+    }
+    const char *error = nullptr;
+    if (!PrepareMesh(entry, data, size, *prepared, error)) {
+        return error != nullptr ? error : "the mesh was not prepared";
+    }
+    load.prepared[jobIndex] = static_cast<std::unique_ptr<PreparedMesh> &&>(prepared);
+    const std::uint64_t took = platform::MonotonicMicros() - from;
+    if (took > load.maxPrepareMicros) {
+        load.maxPrepareMicros = took;
+        const assets::Name name = job.pack->PathOf(entry);
+        load.maxPrepareName.assign(name.data, name.length);
+    }
+    return nullptr;
+}
+
+// The frames: a slice of GL work, then a frame, until the loader is drained.
+bool ResourceSet::RunFrames(const std::vector<assets::LoadJob> &jobs, const assets::LoaderOptions &given, const LoadHooks &hooks,
+                            assets::LoaderStats &stats, platform::Log &log) {
+    load_.prepared.clear();
+    load_.prepared.resize(jobs.size()); // before the worker starts: it writes into it
+    assets::LoaderOptions options = given;
+    options.prepare = &ResourceSet::PrepareThunk;
+    options.prepareUser = this;
+    assets::PackLoader loader; // destroyed (its threads joined) before `jobs` and load_.prepared are touched again
     if (!loader.Start(options, jobs)) {
-        return fail("loader", "(start)", loader.Error());
+        log.Write("RESOURCES: FAIL loader (start): %s\n", loader.Error());
+        log.Flush();
+        return false;
     }
 
-    // --- The frames: a slice of uploads, then a frame, until the loader is drained
     const std::uint64_t totalBytes = load_.graphicsBytes + load_.directBytes;
     for (;;) {
         const std::uint64_t consumedBefore = load_.consumedBytes;
@@ -458,7 +537,7 @@ bool ResourceSet::RunLoad(bool game, Language language, platform::Log &log, cons
         if (status == LoadStatus::Failed) {
             loader.Cancel();
             loader.Join();
-            Unload();
+            load_.prepared.clear();
             return false;
         }
         SampleFreeMemory();
@@ -478,12 +557,15 @@ bool ResourceSet::RunLoad(bool game, Language language, platform::Log &log, cons
         }
     }
     loader.Join();
+    load_.prepared.clear();
+    load_.prepared.shrink_to_fit();
     if (hooks.frame != nullptr) {
         for (unsigned i = 0; i < kSettleFrames; ++i) { // vitaGL frees what it kept for the uploads when a frame is swapped
             hooks.frame(hooks.user, 1.0f);
         }
     }
-    return EndLoad(loader.Stats(), log);
+    stats = loader.Stats();
+    return true;
 }
 
 // One slice of the render thread's work: the finished reads of the loader, in order, until the time or byte budget is used up (an entry
@@ -500,9 +582,14 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
         log.Flush();
         return LoadStatus::Failed;
     }
+    unsigned madeInSlice = 0;
     while (loader.Poll(item)) {
         const assets::LoadJob &job = *item.job;
         const assets::Entry &entry = *job.pack->At(job.entry);
+        const bool big = entry.dataSize >= kOwnSliceBytes;
+        if (big && madeInSlice != 0) {
+            break; // D-194: the next slice is its own; not released, so Poll gives it again
+        }
         const assets::Name name = job.pack->PathOf(entry);
         const std::string path(name.data, name.length);
         const char *file = PackFileOf(job.set);
@@ -513,6 +600,11 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
         switch (entry.type) {
         case kEntryTexture: {
             stats = &stats_[kTexture];
+            if (load_.switching) {
+                stats = nullptr; // the set's numbers stay those of its load
+                made = ReplaceLanguageTexture(path.c_str(), entry, item.data, error);
+                break;
+            }
             NamedTexture value;
             value.name = path;
             value.language = job.set == languageId_; // M6 step 6.6: SwitchLanguage replaces these
@@ -527,7 +619,9 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
             stats = &stats_[kMesh];
             NamedMesh value;
             value.name = path;
-            made = CreateMesh(entry, item.data, entry.dataSize, value.value, error);
+            PreparedMesh *prepared = load_.prepared[item.index].get(); // made by the worker before Poll gave the entry
+            made = prepared != nullptr && UploadMesh(*prepared, value.value, error);
+            load_.prepared[item.index].reset();
             if (made) {
                 stats->gpuBytes += value.value.gpuBytes;
                 stats->cpuBytes += value.value.cpuBytes;
@@ -559,16 +653,19 @@ ResourceSet::LoadStatus ResourceSet::Consume(assets::PackLoader &loader, std::ui
             return LoadStatus::Failed;
         }
         const std::uint64_t took = platform::MonotonicMicros() - from;
-        stats->uploadMicros += took;
-        ++stats->count;
-        stats->diskBytes += entry.dataSize;
+        if (stats != nullptr) {
+            stats->uploadMicros += took;
+            ++stats->count;
+            stats->diskBytes += entry.dataSize;
+        }
+        ++madeInSlice;
         load_.consumedBytes += entry.dataSize;
         sliceBytes += entry.dataSize;
         if (took > load_.maxEntryMicros) {
             load_.maxEntryMicros = took;
             load_.maxEntryName = path;
         }
-        if (platform::MonotonicMicros() - sliceStart >= budgetMicros || sliceBytes >= budgetBytes) {
+        if (big || platform::MonotonicMicros() - sliceStart >= budgetMicros || sliceBytes >= budgetBytes) {
             break;
         }
     }
@@ -650,6 +747,7 @@ void ResourceSet::SampleFreeMemory() {
         return;
     }
     load_.nextMemoryUs = now + 100000;
+    load_.heapPeak = std::max(load_.heapPeak, platform::QueryHeapUse().inUse);
     const platform::FreeMemory free = platform::QueryFreeMemory();
     if (!free.valid) {
         return;
@@ -754,6 +852,10 @@ bool ResourceSet::EndLoad(const assets::LoaderStats &read, platform::Log &log) {
               graphicsRate / 10, graphicsRate % 10, Ms(uploadMicros));
     log.Write("RESOURCES: the longest single upload on the render thread: %lu ms (%s)\n", Ms(load_.maxEntryMicros),
               load_.maxEntryName.c_str());
+    log.Write("RESOURCES: meshes prepared on the loader's worker in %lu ms (longest %lu ms, %s); C heap in use, the most seen during "
+              "the load: %lu KiB\n",
+              Ms(read.prepareMicros), Ms(load_.maxPrepareMicros), load_.maxPrepareName.c_str(),
+              static_cast<unsigned long>(load_.heapPeak >> 10));
     // The loader thread's side: every kind it read (the sounds are read by the same thread), what it waited for, the ring.
     {
         static const char *const kinds[assets::kTypeSlots] = {"raw", "textures", "pcm sounds", "ogg sounds", "meshes", "fonts",
@@ -768,11 +870,12 @@ bool ResourceSet::EndLoad(const assets::LoaderStats &read, platform::Log &log) {
                       Ms(read.readMicros[k]), rate / 10, rate % 10);
         }
         const unsigned long all = TenthsMBps(read.stagedBytes + read.directBytes, read.totalMicros);
-        log.Write("LOADER: thread time %lu ms for %lu.%lu MiB = %lu.%lu MB/s overall; waited %lu ms for the ring (the render thread was "
-                  "slower), %lu ms for the system's pause; sound set-up %lu ms\n",
+        log.Write("LOADER: thread time %lu ms for %lu.%lu MiB = %lu.%lu MB/s overall; the reader was done after %lu ms and waited %lu "
+                  "ms for the ring (the render thread was slower), %lu ms for the system's pause; on the worker: sound set-up %lu ms, "
+                  "mesh preparation %lu ms\n",
                   Ms(read.totalMicros), TenthsMiB(read.stagedBytes + read.directBytes) / 10,
-                  TenthsMiB(read.stagedBytes + read.directBytes) % 10, all / 10, all % 10, Ms(read.ringWaitMicros),
-                  Ms(read.pausedMicros), Ms(read.handlerMicros));
+                  TenthsMiB(read.stagedBytes + read.directBytes) % 10, all / 10, all % 10, Ms(read.readerMicros),
+                  Ms(read.ringWaitMicros), Ms(read.pausedMicros), Ms(read.handlerMicros), Ms(read.prepareMicros));
         log.Write("LOADER: staging ring %lu KiB, the most in use at once %lu KiB; free memory (KiB) at the start user=%lu cdram=%lu "
                   "phycont=%lu, lowest during the load user=%lu cdram=%lu phycont=%lu (peak use of user RAM %lu KiB)\n",
                   static_cast<unsigned long>(read.ringBytes >> 10), static_cast<unsigned long>(read.ringPeakBytes >> 10),

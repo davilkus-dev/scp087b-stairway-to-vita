@@ -1368,7 +1368,8 @@ DebugReply Run::DebugJumpToFloor(int floor) {
         return reply;
     }
     const int to = floor < 0 ? 0 : (floor > kEndingSceneFloor ? kEndingSceneFloor : floor);
-    reply = CheckFloorJump(d.state.section, d.state.PlayerFloor, floor, d.state.plan.floors[to].room != Room::None);
+    reply = CheckFloorJump(d.state.section, d.state.PlayerFloor, floor, d.state.plan.floors[to].room != Room::None,
+                           to > 0 && d.state.plan.floors[to - 1].room == Room::MapNothing);
     if (!reply.Ok()) {
         d.log.Write("GAME: debug jump to floor %d refused: %s (from floor %d, section %s)", floor,
                     DebugRefusalKey(reply.refusal), d.state.PlayerFloor, SectionName(d.state.section));

@@ -47,6 +47,7 @@ struct FrameStats {
     bool reconfiguring = false;    // this frame was a black frame of a profile switch: nothing was drawn
     bool blurDrawn = false;        // the history was drawn over the world (power > 0)
     bool historyCopied = false;    // UpdateBlur was seen: the frame was copied to the history
+    std::uint32_t swapMicros = 0;  // time in vglSwapBuffers (waiting for the GPU and the vertical blank)
 };
 
 struct FrameHooks {

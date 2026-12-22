@@ -45,10 +45,6 @@ bool Engine::Start(platform::Log &log) {
     return true;
 }
 
-bool Engine::ReloadLanguageSounds(assets::Pack &languagePack, platform::Log &log, ProgressHook hook, void *user) {
-    return bank_.ReloadPack(languagePack, kLanguagePackIndex, mixer_, log, hook, user);
-}
-
 bool Engine::VideoAudioStart(unsigned rate, unsigned channels, platform::Log &log) {
     return mixer_.StreamStart(rate, channels, GroupGain(SoundGroup::Effects), log);
 }

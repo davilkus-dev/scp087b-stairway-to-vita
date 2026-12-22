@@ -18,6 +18,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 sys.path.insert(0, str(ROOT / 'tools'))
 import check_strings  # noqa: E402
+from assets import cli, mesh, paths, plan  # noqa: E402
 
 CXX = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
 
@@ -140,17 +141,27 @@ int main() {
         const Section sec = kSections[s];
         for (int to = -10; to <= kFloorAmount; ++to) {
             const int floor = to < 0 ? 0 : (to > kEndingSceneFloor ? kEndingSceneFloor : to);
-            const DebugReply r = CheckFloorJump(sec, 141, to, Has(sec, floor));
+            const bool shaft = floor > 0 && plans[s].floors[floor - 1].room == Room::MapNothing;
+            const DebugReply r = CheckFloorJump(sec, 141, to, Has(sec, floor), shaft);
             ++jumps;
             const bool anywhere = Has(Section::Upper, floor) || Has(Section::Lower, floor) || Has(Section::Second, floor);
-            if (r.Ok()) jumpBad += !Has(sec, floor);
-            else if (r.refusal == DebugRefusal::FloorNotInRun) jumpBad += r.retrySection < 0 || !Has(kSections[r.retrySection], floor);
+            bool survivable = false;
+            for (int k = 0; k < kSectionCount; ++k) survivable |= Has(kSections[k], floor) && !FloorJumpFalls(kSections[k], floor);
+            if (r.Ok()) jumpBad += !Has(sec, floor) || shaft || FloorJumpFalls(sec, floor);
+            else if (r.refusal == DebugRefusal::FloorNotInRun) jumpBad += r.retrySection < 0 || !Has(kSections[r.retrySection], floor) || FloorJumpFalls(kSections[r.retrySection], floor);
+            else if (r.refusal == DebugRefusal::FallsToDeath) jumpBad += !anywhere || (Has(sec, floor) ? !(shaft || FloorJumpFalls(sec, floor)) : survivable);
             else jumpBad += r.refusal != DebugRefusal::NoSuchFloor || anywhere;
         }
     }
     std::printf("JUMPS asked=%d bad=%d\n", jumps, jumpBad);
-    const DebugReply top = CheckFloorJump(Section::Upper, 0, -1, true), bottom = CheckFloorJump(Section::Upper, 200, 201, true);
-    const DebugReply low = CheckFloorJump(Section::Lower, 49, 48, false);
+    const DebugReply top = CheckFloorJump(Section::Upper, 0, -1, true, false), bottom = CheckFloorJump(Section::Upper, 200, 201, true, false);
+    const DebugReply low = CheckFloorJump(Section::Lower, 49, 48, false, false);
+    // the owner's four (A22), and a shaft that a forced event made
+    for (int to : {128, 129, 164, 165}) {
+        std::printf("SHAFT %d %d %d\n", to, static_cast<int>(CheckFloorJump(Section::Upper, 1, to, true, false).refusal),
+                    static_cast<int>(CheckFloorJump(Section::Second, 141, to, to >= 164, false).refusal));
+    }
+    std::printf("FORCED %d\n", static_cast<int>(CheckFloorJump(Section::Upper, 1, 61, true, true).refusal));
     std::printf("EDGES %d %d low=%d,%d,%d\n", static_cast<int>(top.refusal), static_cast<int>(bottom.refusal),
                 static_cast<int>(low.refusal), low.retrySection, low.retryHere ? 1 : 0);
 
@@ -199,7 +210,7 @@ def compile_and_run():
 
 # DebugRefusal in the order of the header
 NAMES = ['None', 'NotReady', 'Intro', 'Sequence', 'DeathScreen', 'Dying', 'Noclip', 'MilestoneNoKill', 'NeedsSecondArea',
-         'NeedsFirstArea', 'NoFloorBelow', 'FloorNotInRun', 'NoSuchFloor', 'IntroNotLoaded', 'NothingToSkip',
+         'NeedsFirstArea', 'NoFloorBelow', 'FloorNotInRun', 'NoSuchFloor', 'FallsToDeath', 'IntroNotLoaded', 'NothingToSkip',
          'NoRunningEvent', 'EventNotReady', 'EventPastLast', 'MilestoneBusy', 'NoEnemy', 'NoRoomForEnemy', 'NoTestScene',
          'NoRunToReturn', 'ViewFailed', 'Failed']
 
@@ -273,6 +284,9 @@ class TestTheRules(unittest.TestCase):
         no_floor = str(NAMES.index('NoSuchFloor'))
         not_in_run = NAMES.index('FloorNotInRun')
         self.assertEqual(self.lines('EDGES'), [[no_floor, no_floor, f'low={not_in_run},0,0']])
+        falls = str(NAMES.index('FallsToDeath'))
+        self.assertEqual(self.lines('SHAFT'), [[n, falls, falls] for n in ('128', '129', '164', '165')])
+        self.assertEqual(self.lines('FORCED'), [[falls]])
 
     def test_only_a_refusal_for_the_place_offers_a_restart(self):
         self.assertEqual(self.lines('RETRY'), [['dying=-1', 'below=0,1']])
@@ -284,6 +298,183 @@ class TestTheRules(unittest.TestCase):
             'action drop=1 twice=0 return=0 paused=0',
             'newrun return=0 paused=0',
         ])
+
+
+# Every floor's landing point, dropped on: the real TeleportToFloor (death_loop.h), the real collision (engine/collision,
+# engine/scene) on the room meshes of the original, placed as CreateFloor places them, and the fall rule of
+# player_loop.h (game.bb:1216-1246). The harness prints the jumps that kill; FloorJumpFalls must name exactly those.
+DROP_HARNESS = r'''
+#include "engine/assets/bytes.h"
+#include "engine/assets/mesh_entry.h"
+#include "engine/collision/mesh_collider.h"
+#include "engine/collision/world.h"
+#include "engine/scene/scene.h"
+#include "game/collision_types.h"
+#include "game/death_loop.h"
+#include "game/debug_rules.h"
+#include "game/floor_placement.h"
+#include "game/generation.h"
+#include <cstdio>
+#include <fstream>
+#include <map>
+#include <memory>
+#include <set>
+#include <string>
+#include <vector>
+using namespace game;
+
+static std::map<std::string, std::unique_ptr<collision::MeshCollider>> colliders;
+
+struct Host {
+    scene::Scene &scene;
+    void EntityType(scene::EntityId e, int type) { scene.EntityType(e, type); }
+    void PositionEntity(scene::EntityId e, float x, float y, float z) { scene.PositionEntity(e, x, y, z); }
+};
+
+static bool Load(const char *list) {
+    std::ifstream in(list);
+    std::string name, path;
+    unsigned meta0 = 0, meta1 = 0;
+    while (in >> name >> path >> meta0 >> meta1) {
+        std::ifstream file(path, std::ios::binary);
+        std::vector<unsigned char> data((std::istreambuf_iterator<char>(file)), {});
+        assets::Entry entry{};
+        entry.type = 4;
+        entry.dataSize = static_cast<std::uint32_t>(data.size());
+        entry.meta0 = meta0;
+        entry.meta1 = meta1;
+        assets::MeshView view;
+        if (assets::ParseMesh(entry, data.data(), data.size(), view) != assets::ParseStatus::Ok) return false;
+        std::vector<std::vector<float>> positions(view.surfaceCount);
+        std::vector<std::vector<std::uint16_t>> indices(view.surfaceCount);
+        std::vector<collision::SurfaceSource> sources(view.surfaceCount);
+        for (unsigned i = 0; i < view.surfaceCount; ++i) {
+            const assets::MeshSurfaceRecord r = view.Surface(i);
+            for (unsigned v = 0; v < r.vertexCount; ++v)
+                for (int c = 0; c < 3; ++c) positions[i].push_back(assets::ReadF32(data.data() + r.vertexOffset + v * r.stride + 4 * c));
+            for (unsigned k = 0; k < r.triangleCount * 3; ++k) indices[i].push_back(assets::ReadU16(data.data() + r.indexOffset + 2 * k));
+            sources[i].positions = positions[i].data();
+            sources[i].vertexCount = r.vertexCount;
+            sources[i].indices = indices[i].data();
+            sources[i].triangleCount = r.triangleCount;
+        }
+        auto collider = std::make_unique<collision::MeshCollider>();
+        if (collider->Build(sources.data(), view.surfaceCount)) colliders[name] = std::move(collider);
+        else colliders[name] = nullptr; // an empty mesh (mapnothing)
+    }
+    return !colliders.empty();
+}
+
+int main(int, char **argv) {
+    if (!Load(argv[1])) return 1;
+    const Section sections[kSectionCount] = {Section::Upper, Section::Lower, Section::Second};
+    static MapPlan plan;
+    int drops = 0;
+    for (int s = 0; s < kSectionCount; ++s) {
+        for (int seed = 1; seed <= 6; ++seed) {
+            core::blitz::Random rng;
+            rng.Seed(seed * 7919);
+            plan = MapPlan{};
+            CreateMap(rng, sections[s], plan);
+            for (int num = 0; num <= kEndingSceneFloor; ++num) {
+                if (plan.floors[num].room == Room::None) continue;
+                auto scene = std::make_unique<scene::Scene>();
+                auto world = std::make_unique<collision::World>(*scene);
+                SetupCollisions(*world);
+                for (int f = num > 6 ? num - 6 : 0; f < num + 10 && f <= kEndingSceneFloor; ++f) {
+                    if (plan.floors[f].room == Room::None) continue;
+                    const auto found = colliders.find(RoomName(plan.floors[f].room));
+                    if (found == colliders.end()) { std::printf("NO MESH %s\n", RoomName(plan.floors[f].room)); return 1; }
+                    if (!found->second) continue;
+                    const scene::EntityId room = scene->CreatePivot();
+                    scene::ModelGeometry geometry;
+                    geometry.collider = found->second.get();
+                    geometry.restBox = found->second->VertexBox();
+                    geometry.hasRestBox = true;
+                    scene->SetModelGeometry(room, geometry);
+                    scene->EntityType(room, hit_map);
+                    const FloorPlacement p = PlaceFloor(f);
+                    if (p.turnYaw != 0.0f) scene->TurnEntity(room, 0.0f, p.turnYaw, 0.0f);
+                    scene->PositionEntity(room, p.x, p.y, p.z);
+                }
+                static GameState state;
+                state.collider = scene->CreatePivot();
+                scene->EntityRadius(state.collider, state.ColliderXRadius, state.ColliderYRadius);
+                Host host{*scene};
+                TeleportToFloor(state, host, num);
+                ++drops;
+                float speed = 0.0f;
+                bool dead = false;
+                int onFloor = 0;
+                for (int tick = 0; tick < 600 && !dead && onFloor < 30; ++tick) {
+                    speed -= 0.004f;
+                    scene->MoveEntity(state.collider, 0.0f, speed, 0.0f);
+                    bool floor = false;
+                    for (int i = 1; i <= world->CountCollisions(state.collider); ++i)
+                        floor |= world->CollisionY(state.collider, i) < scene->EntityY(state.collider) - 0.1f;
+                    if (speed < -0.18f) dead = true;
+                    if (floor) {
+                        if (speed < -0.11f) dead = true;
+                        speed = 0.0f;
+                        ++onFloor;
+                    }
+                    world->UpdateWorld();
+                }
+                if (dead != FloorJumpFalls(sections[s], num)) std::printf("WRONG section %d floor %d seed %d dead %d\n", s, num, seed, dead);
+            }
+        }
+    }
+    std::printf("DROPS %d\n", drops);
+    return 0;
+}
+'''
+
+DROP_SOURCES = ['engine/collision/mesh_collider.cpp', 'engine/collision/collision.cpp', 'engine/collision/world.cpp',
+                'engine/scene/scene.cpp', 'engine/scene/brush.cpp', 'engine/scene/camera.cpp', 'engine/scene/frustum.cpp',
+                'engine/anim/anim_instance.cpp', 'engine/anim/skin_model.cpp', 'engine/assets/mesh_entry.cpp',
+                'game/debug_rules.cpp', 'game/event_floors.cpp', 'game/events/event_debug.cpp', 'game/floor_placement.cpp',
+                'game/generation.cpp', 'game/act.cpp', 'core/blitz_primitives.cpp']
+
+
+class EveryTexture(frozenset):
+    """The converter checks a model's texture names against the packed textures; the drop only needs the triangles."""
+
+    def __contains__(self, name):
+        return True
+
+
+@unittest.skipUnless(CXX and plan.GAME_DIR.is_dir(), 'needs a host C++ compiler and reference/original')
+class TestTheJumpsThatKill(unittest.TestCase):
+    def test_the_refused_floors_are_exactly_the_ones_that_kill(self):
+        disk = frozenset(cli._media_files(plan.GAME_DIR))
+        on_disk = {paths.normalise(p.relative_to(plan.GAME_DIR).as_posix()): p
+                   for p in plan.GAME_DIR.rglob('*') if p.is_file()}
+        table = read('game/generation.cpp')
+        table = table[table.index('kRoomNames[] = {'):]
+        names = re.findall(r'"(gfx/[^"]+)"', table[:table.index('};')])
+        self.assertGreaterEqual(len(names), 40)
+        with tempfile.TemporaryDirectory(prefix='drop_') as tmp:
+            tmp = Path(tmp)
+            lines = []
+            for n, name in enumerate(names):
+                file = on_disk[name]
+                entry = mesh.convert_bytes(file.read_bytes(), file.relative_to(plan.GAME_DIR).as_posix(), 'LoadMesh',
+                                           EveryTexture(), disk)
+                (tmp / f'{n}.m').write_bytes(entry['data'])
+                lines.append(f"{name} {tmp / f'{n}.m'} {entry['meta0']} {entry['meta1']}")
+            (tmp / 'list').write_text('\n'.join(lines) + '\n')
+            (tmp / 'h.cpp').write_text(DROP_HARNESS)
+            exe = tmp / 'h'
+            cmd = [CXX, '-std=c++17', '-O1', '-ffp-contract=off', f'-I{SRC}', str(tmp / 'h.cpp')]
+            cmd += [str(SRC / s) for s in DROP_SOURCES] + ['-o', str(exe)]
+            r = subprocess.run(cmd, capture_output=True, text=True)
+            self.assertEqual(r.returncode, 0, r.stderr[-4000:])
+            done = subprocess.run([str(exe), str(tmp / 'list')], capture_output=True, text=True)
+            out = done.stdout
+            self.assertEqual(done.returncode, 0, out[-2000:] + done.stderr[-2000:])
+        self.assertNotIn('WRONG', out)
+        self.assertNotIn('NO MESH', out)
+        self.assertRegex(out, r'DROPS \d{3,}')
 
 
 def read(rel):
