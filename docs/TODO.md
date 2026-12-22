@@ -34,6 +34,13 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
    (exactly coplanar, so no depth format fixes it; the original has it too); **Z2-Z6 major** (the `ACT_LOCK` door cube, the big-stairs door, rare patches of
    the tall `_a2` rooms). Each fix is a deliberate improvement over the original (same geometry and depth precision there): a decision entry and
    `// DEVIATION(D-xxx)` each (D-126). The report suggests a per-floor depth bias; ask the owner for the floor and room of the flicker first.
+14. **Sounds of a run keep playing in the main menu (owner, 2026-12-22; not fixed yet).** Quit to the menu while the first radio message
+   plays: it goes on in the menu. Wanted (owner): ALL sounds of the run stop on the way to the main menu. Cause (read in the code):
+   `Run::EndRun` -> `Run::Impl::TearDown` (`src/game/run.cpp`) stops only the five channels the game keeps in variables (`MusicChannel`,
+   `SoundChannel`, `ChaseChannel`, `BreathChannel`, `StepChannel`); a sound started without keeping its channel is never stopped: the
+   radio messages (`PlaySound RadioSFX(n)`, `game.bb:4402-4421`), the ending radio, stings and other one-shots, 2D and 3D. Not caused by the music
+   streaming of D-176. The fix must stop every channel of the run (streamed ones included), leave the menu music and the menu sounds alone, and
+   cover every way out: the pause menu's quit, the death screen, the end of the credits, and the debug menu's restart (same `TearDown`).
 
 **B. Bugs of the original (D-127; one fixing pass at the end, each tested by the owner; `docs/ORIGINAL_BUGS.md`)**
 OB-002 (bump mapping: restore or not), OB-004 (`introskip` typo), OB-005 (integer `Rand` in the ending shake), OB-006 / OB-041 (the
