@@ -1911,9 +1911,9 @@ exception to D-126 (logic exact).
 4. **Repair OB-044 (both columns): the big stairs are never closed.** Where `map12` would be made two floors above their room, a plain room
    (`map`) is made. No random number is drawn for it: every other floor of every map is as before (`tests/test_bigstairs_pit.py`, 4,500 seeds
    per section: 127 upper and 125 lower maps changed, all by that one floor). About a fifth of them (60 of 252) are `ACT_ATTENTION`'s own room:
-   its mental now stands in the plain hall. A near-perfect simulated player found a way past it there in 12 of 32 such maps with the classic
-   numbers and 30 of 32 with the rebalanced ones (in `map12`, with the stairs below closed: 26 of 32). **Open for the owner:** in classic mode
-   those maps trade a closed stairway for a monster that is often impassable; another room for this one case would be a new choice.
+   in a plain hall its mental is often impassable with the classic numbers (a near-perfect simulated player got past in 12 of 32 such maps; 30 of
+   32 rebalanced), so there the event never starts, in both columns (**owner, 2026-12-22**): only its FloorTimer is cleared, because the
+   glimpses' draws depend on FloorActions.
 5. **Repair OB-045 (both columns): a monster that outlived its event goes** when the player is two floors past the floor that made it, unless
    its event still runs from any floor and still names it; its sounds stop (`src/game/leftover_enemies.h`, `tests/test_leftover_enemies.py`).
 6. **Random numbers.** Map generation draws the same numbers in the same order in both columns and as before. During play: a monster that is

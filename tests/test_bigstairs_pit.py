@@ -6,7 +6,7 @@ every section, with the Rand draws of game.bb:707, 716, 719 and 847 around them;
 FloorTimer value, the room and sign text of every floor, the glimpses, MapString and the generator's state.
 
 Checked: a map that had the problem differs ONLY in the room of the floor two above the big stairs' room (map12 ->
-map, "99" in MapString) and has it no longer; every other map is byte for byte the same. The repaired maps are also
+map, "99" in MapString), and in the FloorTimer of that floor's event if it was ACT_ATTENTION (0: it never starts), and has it no longer; every other map is byte for byte the same. The repaired maps are also
 compared with the original's text by tests/test_generation.py (tests/bb_fixes_6.py). Host only, nothing runs on a Vita.
 """
 import shutil
@@ -91,6 +91,11 @@ class BigStairsPit(unittest.TestCase):
             acts, floors_before, text_before = parse(before)
             by_attention += acts[floor + 1][0] == self.attention
             expected = before.replace(f'\nfloor {floor} gfx/map12.x ', f'\nfloor {floor} gfx/map.x ')
+            if acts[floor + 1][0] == self.attention:  # its monster would close the plain hall: the event never starts
+                action, timer = acts[floor + 1]
+                old_line = f'act {floor + 1} {action} {timer}\n'
+                self.assertEqual(expected.count(old_line), 1)
+                expected = expected.replace(old_line, f'act {floor + 1} {action} 0\n')
             _, floors_now, text_now = parse(now)
             at = 2 * floor  # two characters per floor of the first area
             if section == 'lower':

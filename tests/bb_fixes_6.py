@@ -11,9 +11,12 @@ _OLD = 'CreateFloor(map12,i) : MapString = MapString+"12"'
 _NEW = ('If FloorActions(i+3) = ACT_BIGSTAIRSROOM Then CreateFloor(map,i) : MapString = MapString+"99" '
         'Else CreateFloor(map12,i) : MapString = MapString+"12"')
 
+# ACT_ATTENTION's own room: its event never starts, its monster would close a plain hall.
+_NEW_ATTENTION = _NEW.replace('"99" Else', '"99" : FloorTimer(i+1) = 0 Else')
+
 # Line, the original's text on it, the repaired text, the bug.
 GAME_BB = (
-    (2617, _OLD, _NEW, 'OB-044'),    # ACT_ATTENTION's room
+    (2617, _OLD, _NEW_ATTENTION, 'OB-044'),    # ACT_ATTENTION's room
     (2653, _OLD, _NEW, 'OB-044'),    # the random room, Case 16
 )
 
