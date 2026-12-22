@@ -313,6 +313,7 @@ the first one above all. After the original-bugs pass and the full audit the gam
   the 173 behind and a drop ahead.
 - **Decided (owner, 2026-12-22):** the original-balance setting brings back **only the old numbers, never the original's bugs**. It can be changed
   **only from the main menu**; during a run the row is grayed out, cannot be used and shows the current state.
+- **The first 173's place (owner, 2026-12-22):** its repair (`ACT_173`, 1.3 instead of 1.8, OPEN_ITEMS A23) is a bug repair and stays in **both** balances.
 - **Numbers chosen (owner, 2026-12-22): the proposal of [research/BALANCE.md](research/BALANCE.md) section C**, not the harder set. Ending 1 keeps its voice; `GORIGHT` becomes
   survivable; `SUDDEN_ATTACK` stays a pure scare. Not built yet; the start is the owner's word.
 - **Both balances (owner, 2026-12-22):** a plain room instead of `map12` where it would close the big stairs (floors 52-80, about 3 % of the maps; no random

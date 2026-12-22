@@ -16,6 +16,8 @@ GAME_BB = (
     (2177, 'CreateGlimpse(Floor(Rand(StartX,EndX))+0.5,', 'CreateGlimpse(min(Floor(Rand(StartX,EndX))+0.5,7.5),',
      'OB-015'),
     # OB-015: offsets that were placed by eye against StartX 8 / 0 are corrected by 0.5.
+    (4604, 'startx-1.8', 'startx-1.3', 'OB-015'),   # 173: the first 173 beside the only way past
+    (4606, 'startx+1.8', 'startx+1.3', 'OB-015'),
     (4738, 'startx-4.5', 'startx-4.0', 'OB-015'),   # CELL: the 173 in its barred window
     (4740, 'startx+4.5', 'startx+4.0', 'OB-015'),
     (4770, 'startx-4.5', 'startx-4.0', 'OB-015'),   # CELL: the breathing at the 173
