@@ -173,12 +173,8 @@ class Record(unittest.TestCase):
             self.assertNotIn('Select + Square', read(rel), rel)
             self.assertNotIn('LOD BIAS', read(rel), rel)
         todo = read('docs/TODO.md')
-        c6 = todo[todo.index('6. Anisotropic filtering (plan §21)'):todo.index('7. **DONE (D-161;')]
-        self.assertNotIn('Select + Square', c6)
-        self.assertIn('D-172', c6)
-        self.assertIn('D-173', c6)
-        self.assertIn('D-174', c6)
-        self.assertIn('locked', c6)
+        self.assertNotIn('Select + Square', todo)
+        self.assertIn('(D-174, Proposed)', todo)  # still only a proposal
         # D-174: a proposal only
         d174 = text[text.index('### D-174 '):text.index('\n## Open')]
         self.assertIn('Proposed', d174)

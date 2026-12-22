@@ -6,6 +6,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 
 ## Summary
 
+**Closed by the owner on 2026-12-22 (D-196):** the open points below (the Extended Edition's licence, the files of unknown source) are an accepted risk.
+
 **May have to come out or be replaced**
 
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner

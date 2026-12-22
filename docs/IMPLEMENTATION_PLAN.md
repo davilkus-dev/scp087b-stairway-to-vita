@@ -358,7 +358,7 @@ lights its text colour like the sign texture, and `fx_blur` has no fog (the blur
 
 Brightness vs gamma: **Brightness** (original, 10–150) changes `AmbientLight`, exactly as the
 original. **Display gamma** (new) is post-processing only, so the game logic is untouched. The
-first-launch calibration screen ([TODO.md](TODO.md#brightness-setup-on-first-launch)) sets gamma.
+first-launch calibration screen (D-170) sets gamma.
 
 ---
 
@@ -605,7 +605,7 @@ No lazy loading and no LRU cache. Two fixed resident sets:
 
 | Set | Loaded | Contents | Target |
 |---|---|---|---|
-| **Menu set** | At boot, behind the splash screens ([TODO.md](TODO.md#boot-sequence-production-grade)) | Menu background, logo, menu font, UI sounds (`Button.ogg`), menu music, settings | Main menu < 3 s after Start |
+| **Menu set** | At boot, behind the splash screens (D-154) | Menu background, logo, menu font, UI sounds (`Button.ogg`), menu music, settings | Main menu < 3 s after Start |
 | **Game set** | When the player presses **Play** (after choosing a section) | Every texture, mesh, collision mesh and sound the game can use, for the active language; then map generation (`CreateMap` → 210 floors, RNG) | First gameplay frame < 5 s |
 
 Play loading screen: the original shows `GFX/scp.jpg` while it loads (line 376); the port shows
@@ -1003,6 +1003,8 @@ the Vita before it is merged. Steps of the same wave run in parallel; a wave sta
 Not in M6 (post-port, TODO): the first-launch gamma screen, saving between floors, the other post-port items.
 
 ### M7 and M8 worker steps (proposed by the maintainer 2026-12-07)
+
+**Status 2026-12-22:** M8 closed by the owner: 8.1 replaced by the tests of every event and both endings, 8.2 done (D-192, D-196); left is the release itself.
 
 **Status 2026-12-08:** 7.4 done (PR 67, D-156, passed on the Vita). 7.1 + 7.2 done: measured with a temporary benchmark (D-155, removed), the owner kept both D-108 profiles as they are (Performance 444/222/222/166 4x MSAA, Battery saver 333/222/111/111 no MSAA; numbers in D-108); the debug scenes are now built only from the debug menu (D-153 item 11). Open from 7.1: the 60 Hz tick falls behind under the benchmark's heavy logic load (the owner fixes the CPU ticks later). 7.3 done (PR 70, D-157 accepted; measured `vglInit` 1,769 ms, lowest free vram 27 MiB / ram 19 MiB in play, no spill): the `MEM:` log at fixed points, the spill check (fatal in debug builds), vitaGL pools sized from the measurements (CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB), the 4x target's 32 MiB explained (a measuring window that included the game set load; the 14,280 KiB estimate was right). 7.5 done (PR 71, D-158: icon, five LiveArea screenshots, LiveArea logos without black boxes, manual EN/RU, update history); a follow-up (PR 72) put the SCP-173 shot first and the credits image on the start button. **M7 is done (2026-12-08).** The main-menu background (a rendered hallway in menu.pak with a slight flashlight flicker) and the main menu music (Glenn Leroi, CC BY-SA 3.0, STREAMED from menu.pak, looped, faded in and out) are added on the owner's request (D-159 Proposed).
 
