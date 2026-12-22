@@ -23,6 +23,7 @@
 #include "game/intro_assets.h"
 #include "game/run.h"
 #include "game/run_overlay.h"
+#include "platform/io_watch.h"
 #include "platform/runtime.h"
 #include "platform/thread.h"
 
@@ -109,6 +110,10 @@ const char *const kRowNames[kRowCount] = {"alpha sprite", "add sprite",   "multi
                                           "double-sided", "single-sided", "mirrored",      "untextured"};
 
 constexpr std::uint64_t kStatsIntervalUs = 1000000; // boot.log statistics interval
+// OPEN_ITEMS A4: a gameplay frame that took this much longer than its vertical blanks is named in boot.log (a missed blank is
+// 16.7 ms), at most one line in this time.
+constexpr std::uint32_t kSlowFrameExtraUs = 12000;
+constexpr std::uint64_t kSlowFrameEveryUs = 1000000;
 
 // The debug seed presets of the run (M5 step 5.1): index 0 is the original's `SeedRnd MilliSecs()`, the others force a
 // seed.
@@ -322,6 +327,17 @@ struct RenderTest::Impl : public Tools {
     bool memRunModeSeen = false, memNewPlay = false;
     int memSequence = 0;
     void ServiceMemoryLog();
+    // OPEN_ITEMS A4 (render thread): what a slow gameplay frame was doing. The line goes to the deferred boot.log (D-187), so the
+    // frame that writes it waits for no card.
+    struct FrameTimes {
+        std::uint64_t start = 0, draw = 0, drawn = 0, end = 0;
+    };
+    FrameTimes lastTimes;
+    platform::FileAccessTotals lastAccesses;
+    bool lastWasPlay = false;
+    std::uint64_t slowLineUs = 0;
+    unsigned slowUnsaid = 0;
+    void NoteSlowFrame(const FrameTimes &times);
     std::uint32_t runId = 0;
     std::uint64_t runStartUs = 0;
     int runProfile = 0, runSpeed = 1;
@@ -2353,11 +2369,44 @@ void RenderTest::Impl::FollowProfileSwitch() {
     }
 }
 
+void RenderTest::Impl::NoteSlowFrame(const FrameTimes &times) {
+    const platform::FileAccessTotals accesses = platform::ReadFileAccessTotals();
+    const bool play = shownHud.runMode && !layerTakes;
+    const std::uint32_t intervalUs = static_cast<std::uint32_t>(renderer.VsyncInterval()) * 16667u;
+    // from the end of one frame to the end of the next; only between two gameplay frames (not across a load or a menu), and not
+    // across a pause by the system (over 2 s)
+    const std::uint64_t took = lastTimes.end != 0 ? times.end - lastTimes.end : 0;
+    if (play && lastWasPlay && took > intervalUs + kSlowFrameExtraUs && took < 2000000) {
+        if (slowLineUs != 0 && times.end - slowLineUs < kSlowFrameEveryUs) {
+            ++slowUnsaid;
+        } else {
+            slowLineUs = times.end;
+            const render::FrameStats &st = renderer.Stats();
+            const auto ms = [](std::uint64_t us) { return static_cast<unsigned long>((us + 500) / 1000); };
+            log->Write("SLOWFRAME: %lu ms between two frames (floor %d): outside the frame %lu ms, jobs and snapshot %lu ms, draw %lu ms "
+                       "of it swap %lu ms, memory log %lu ms; file accesses meanwhile (all threads) %lu, %lu KiB, %lu ms; draws %u, "
+                       "triangles %u, skinned %u, signs %u; %u more slow frames not logged\n",
+                       ms(took), shownHud.playerFloor, ms(times.start - lastTimes.end), ms(times.draw - times.start),
+                       ms(times.drawn - times.draw), ms(st.swapMicros), ms(times.end - times.drawn),
+                       static_cast<unsigned long>(accesses.count - lastAccesses.count),
+                       static_cast<unsigned long>((accesses.bytes - lastAccesses.bytes) >> 10),
+                       ms(accesses.micros - lastAccesses.micros), st.drawCalls, st.triangles, st.skinnedDraws, st.canvasTextsDrawn,
+                       slowUnsaid);
+            slowUnsaid = 0;
+        }
+    }
+    lastWasPlay = play;
+    lastTimes = times;
+    lastAccesses = accesses;
+}
+
 void RenderTest::Frame() {
     Impl &d = *impl_;
     if (!rendererReady_) {
         return;
     }
+    Impl::FrameTimes times;
+    times.start = platform::MonotonicMicros();
     char line[LogQueue::kLineBytes];
     while (d.logQueue.Pop(line)) {
         d.log->Write("%s\n", line);
@@ -2378,6 +2427,7 @@ void RenderTest::Frame() {
     render::FrameHooks hooks;
     hooks.overlay = &Impl::OverlayThunk;
     hooks.user = &d;
+    times.draw = platform::MonotonicMicros();
     // a menu or the loading screen: the 2D layer alone, no scene pass (SceneRenderer::DrawOverlayFrame); a profile switch that
     // is under way (render test only) needs the real frames to finish
     if (d.layerTakes && !d.renderer.Reconfiguring()) {
@@ -2386,11 +2436,14 @@ void RenderTest::Frame() {
         d.renderer.DrawFrame(d.exchange.Front(), hooks);
     }
 
+    times.drawn = platform::MonotonicMicros();
     const unsigned draws2d = painter::DrawCalls() - d.painterDrawCalls; // this frame's 2D layer (D-189)
     d.painterDrawCalls += draws2d;
 
     d.ServiceMemoryLog();
     const std::uint64_t now = platform::MonotonicMicros();
+    times.end = now;
+    d.NoteSlowFrame(times);
     const render::FrameStats &st = d.renderer.Stats();
     if (st.reconfiguring || d.renderer.Reconfiguring()) {
         // Black frames of a switch are not measurements: start the windows again afterwards.

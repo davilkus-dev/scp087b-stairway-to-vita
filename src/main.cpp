@@ -402,9 +402,11 @@ int main() {
     if (!shader_registry::Load(bootLog)) {
         FatalBootFailure(app::BootFailure::Shaders, "boot.log, line SHADERS", bootLog);
     }
+    bootLog.Write("BOOT: shader programs loaded at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
     if (!boot_screens::Init(bootLog)) {
         FatalBootFailure(app::BootFailure::GameData, "boot.log, line BOOT: FAIL", bootLog);
     }
+    bootLog.Write("BOOT: boot pictures loaded at %" PRIu64 " ms\n", platform::ProcessMicros() / 1000);
     boot_screens::PresentLogo();
     bootLog.Write("BOOT: first frame submitted at %" PRIu64 " ms after the process was created (target: under 1000 ms)\n",
                   platform::ProcessMicros() / 1000);
@@ -530,9 +532,19 @@ int main() {
         FatalBootFailure(app::BootFailure::GameData, "boot.log, line RESOURCES: FAIL", bootLog);
     }
     sequence.SetProgress(0.9f);
+    // A frame between the steps: without them the splash stood still for all of them together (OPEN_ITEMS A10).
+    sequence.Frame();
     const std::uint64_t hostStartUs = platform::MonotonicMicros();
-    const bool sceneOk = test.InitRenderer(bootLog, profile) && flow.Init(menuResources, enter.button, bootLog);
-    bootLog.Write("BOOT: the renderer and the app flow initialised in %" PRIu64 " ms\n", (platform::MonotonicMicros() - hostStartUs) / 1000);
+    bool sceneOk = test.InitRenderer(bootLog, profile);
+    const std::uint64_t rendererDoneUs = platform::MonotonicMicros();
+    sequence.Note("the scene renderer's start");
+    sequence.Frame();
+    const std::uint64_t flowStartUs = platform::MonotonicMicros();
+    sceneOk = sceneOk && flow.Init(menuResources, enter.button, bootLog);
+    bootLog.Write("BOOT: the renderer and the app flow initialised in %" PRIu64 " ms (renderer %" PRIu64 " ms, app flow %" PRIu64 " ms)\n",
+                  (rendererDoneUs - hostStartUs + platform::MonotonicMicros() - flowStartUs) / 1000, (rendererDoneUs - hostStartUs) / 1000,
+                  (platform::MonotonicMicros() - flowStartUs) / 1000);
+    sequence.Note("the app flow's start");
     bootLog.Flush();
     if (!sceneOk) {
         FatalBootFailure(app::BootFailure::GameData, "boot.log, line RENDER_TEST or APP: FAIL", bootLog);
@@ -549,6 +561,8 @@ int main() {
         deps.user = &context;
         gameSet.Init(deps);
     }
+    sequence.Frame();
+    sequence.Note("the splashes");
     sequence.LoadingDone();
     sequence.Finish(); // the splashes run out (or were skipped); the video is released
     boot_screens::Shutdown();

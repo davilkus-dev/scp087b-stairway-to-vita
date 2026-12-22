@@ -104,9 +104,9 @@ class TestWiring(unittest.TestCase):
     def test_the_resource_set_drops_the_jobs_before_the_loader_starts(self):
         run = body('engine/render/resource_set.cpp', 'bool ResourceSet::RunLoad(')
         self.assertLess(run.index('hooks.skip'), run.index('load_.graphicsBytes += size'))
-        self.assertLess(run.index('jobs.erase'), run.index('loader.Start(options, jobs)'))
+        self.assertLess(run.index('jobs.erase'), run.index('RunFrames(jobs, options'))  # which starts the loader
         switch = body('engine/render/resource_set.cpp', 'bool ResourceSet::SwitchLanguage(')
-        self.assertIn('if (slot.skipped)', switch)  # a language switch does not load what was left out
+        self.assertIn('slot->skipped', switch)  # a language switch does not load what was left out
 
 
 HARNESS = r'''
@@ -163,6 +163,17 @@ bool Mixer::ReplaceSource(int, const SoundData &, bool, SourceInfo &info, const 
 void Mixer::LoopSource(int) {}
 } // namespace audio
 
+// The three calls of a language reload, as the loader's worker makes them: every sound entry of the new pack, once.
+static bool Swap(audio::SoundBank &bank, assets::Pack &pack, audio::Mixer &mixer, platform::Log &log) {
+    if (!bank.BeginReload(pack, 2, log)) return false;
+    for (std::uint32_t i = 0; i < pack.EntryCount(); ++i) {
+        std::unique_ptr<std::uint8_t[]> blob(new std::uint8_t[pack.At(i)->dataSize]);
+        if (pack.Read(i, blob.get(), pack.At(i)->dataSize) != assets::Status::Ok) return false;
+        if (!bank.Reload(2, pack, i, std::move(blob), mixer)) return false;
+    }
+    return bank.EndReload(log, 0);
+}
+
 int main(int, char **argv) {
     platform::Log log("t");
     assets::Pack en, ru;
@@ -180,14 +191,14 @@ int main(int, char **argv) {
     CHECK(id != 0);                                  // the game gets its id at InitGame
     CHECK(sources == 1);                             // nothing of the deferred sound was made
     CHECK(bank.Info(id)->source == -1 && bank.Info(id)->deferred && bank.Info(id)->ramBytes == 0);
-    CHECK(bank.ReloadPack(ru, 2, mixer, log, nullptr, nullptr)); // a language switch does not load it
+    CHECK(Swap(bank, ru, mixer, log));               // a language switch does not load it
     CHECK(replaced == 1 && sources == 1 && bank.Info(id)->deferred);
     CHECK(bank.LoadDeferred(ru, 2, mixer, log));     // a later Play that wants the intro: from the current language
     CHECK(sources == 2 && std::strcmp(lastData, "ru intro") == 0);
     CHECK(bank.Find("SFX\\intro1.ogg", false) == id);
     CHECK(bank.Info(id)->source == 1 && !bank.Info(id)->deferred && bank.Info(id)->ramBytes == 8);
     CHECK(bank.LoadDeferred(ru, 2, mixer, log) && sources == 2); // nothing left to load
-    CHECK(bank.ReloadPack(en, 2, mixer, log, nullptr, nullptr) && replaced == 3); // from now on it is swapped like the rest
+    CHECK(Swap(bank, en, mixer, log) && replaced == 3); // from now on it is swapped like the rest
     std::puts("OK");
 }
 '''

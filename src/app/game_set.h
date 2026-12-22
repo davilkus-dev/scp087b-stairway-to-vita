@@ -6,21 +6,21 @@
 // state asks this class, and the RENDER thread (it owns vitaGL) works behind the original's loading screen (scp.jpg, "Creating
 // stairwell . . .", a progress bar):
 //
-//   1. a LOADER THREAD on core 1 (assets/pack_loader.h, M7 step 7.4, D-156) reads every entry of menu.pak (sounds), game.pak and the
-//      language pack in file order, in 1 MiB requests, and nothing else: no frame, no upload ever waits for it or it for them;
-//   2. the render thread makes the GPU objects of the graphics (every texture, mesh with its collider, and font) from what the loader
-//      staged, a few milliseconds at a time (ResourceSet::LoadGame), and presents a frame of the loading screen between the slices, at
-//      the display's rate (about 60 a second; the longest gap and every gap over 33 ms are logged);
-//   3. the sound entries go to the sound bank on the loader thread itself (audio::Engine::AddSound), so the sounds' set-up stays off
+//   1. the LOADER (assets/pack_loader.h, M7 step 7.4, D-156; two threads on core 1, D-194): its reader reads every entry of menu.pak
+//      (sounds), game.pak and the language pack in file order, in 1 MiB requests, and nothing else: no frame, no upload ever waits for
+//      it or it for them; its worker does the CPU work that needs no GL on what was read (3 and the meshes' preparation);
+//   2. the render thread makes the GPU objects of the graphics (every texture, mesh and font) from what the loader staged, a few
+//      milliseconds at a time (ResourceSet::LoadGame), and presents a frame of the loading screen between the slices, at the display's
+//      rate (about 60 a second; the longest gap and every gap over 33 ms are logged);
+//   3. the sound entries go to the sound bank on the loader's worker (audio::Engine::AddSound), so the sounds' set-up stays off
 //      core 0 and off core 2, which belongs to the audio mixer;
 //   4. the host's game part (RenderTest::InitGame: the scene, the run, the overlays) is built.
 //
 // After that the set STAYS RESIDENT: the next Play only regenerates the map. When the language setting has changed since the set was loaded,
-// the next Play replaces the language pictures and sounds IN PLACE (ResourceSet::SwitchLanguage, SoundBank::ReloadPack: every pointer and id
-// the game holds stays valid; plan 14's "unload and reload only when the language changes"). The pause screen's Language row is disabled
-// (D-152), so a run never sees a swap. No fallback (D-015): a load that fails is logged and the flow goes back to the menu; a swap that fails
-// is logged and the game plays with what is loaded. The swap is the one read left on the render thread (about a second, only after a
-// language change; the loading screen holds still meanwhile).
+// the next Play replaces the language pictures and sounds IN PLACE (ResourceSet::SwitchLanguage, SoundBank::Reload: every pointer and id
+// the game holds stays valid; plan 14's "unload and reload only when the language changes"), through the same loader and frames (D-194).
+// The pause screen's Language row is disabled (D-152), so a run never sees a swap. No fallback (D-015): a load that fails is logged and the
+// flow goes back to the menu; a swap that fails is logged and the game plays with what is loaded.
 //
 // Threads: Request, Loaded, Finished: the simulation thread (any thread may read the flags); RenderStep: the render thread, at the start of a
 // frame (the app layer's poll); it blocks for the time of the load, which is why the loading screen is drawn from inside it.
@@ -79,6 +79,8 @@ class GameSet {
     static void FrameThunk(void *self, float fraction);
     static bool PausedThunk(void *self);
     static const char *SoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob);
+    static const char *ReloadSoundThunk(void *self, const assets::LoadJob &job, std::unique_ptr<std::uint8_t[]> blob);
+    void ResetFrameCounters();
     void Frame(float fraction);
     void PresentLoading();
 
@@ -92,7 +94,7 @@ class GameSet {
     float progress_ = 0.0f;
     std::uint64_t lastFrameUs_ = 0, maxGapUs_ = 0;
     unsigned frames_ = 0, gapsOver20_ = 0, gapsOver33_ = 0;
-    bool soundsOk_ = false; // the loader thread writes it while the load runs, the render thread reads it after the loader is joined
+    bool soundsOk_ = false; // the loader's worker writes it while the load runs, the render thread reads it after the loader is joined
     bool phycontProvided_ = false; // D-154 item 14: vitaGL's physically contiguous pool is handed over at the start of the first Play
 };
 

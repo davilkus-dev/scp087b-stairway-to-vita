@@ -21,6 +21,9 @@ class Thread {
     // False if the core is out of range, the thread exists already, or the kernel refused (the status is logged by the
     // caller). `name` is copied by the kernel.
     bool Start(const char *name, int core, ThreadEntry entry, void *user);
+    // The same below the priority of every other thread of the game: it runs only when none of those on its core wants the CPU
+    // (the loader's worker, D-194).
+    bool StartBackground(const char *name, int core, ThreadEntry entry, void *user);
     // Waits for the entry function to return, then deletes the thread. Safe to call twice.
     void Join();
     bool Started() const { return id_ >= 0; }
@@ -29,6 +32,7 @@ class Thread {
     static int Trampoline(unsigned int argumentBytes, void *argument);
 
   private:
+    bool StartAt(int priority, const char *name, int core, ThreadEntry entry, void *user);
     int id_ = -1;
     ThreadEntry entry_ = nullptr;
     void *user_ = nullptr;

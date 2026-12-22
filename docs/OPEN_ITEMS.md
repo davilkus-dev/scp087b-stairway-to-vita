@@ -21,15 +21,20 @@ A short, plain list of everything still open after release 1.0.0. The full notes
    2026-12-14 (PR #86).
 3. **The 60 Hz game logic falls behind under heavy load** (25-55 ticks per second in the benchmark). Still to check in real
    play, mainly in Battery saver mode.
-4. **Single 38-46 ms frame hitches** in about half the benchmark runs. Cause unknown.
+4. **Single 38-46 ms frame hitches** in about half the benchmark runs. Cause not proven (suspected: log writes of that time, gone since D-187).
+   Built, waits for your Vita test (D-194): a slow gameplay frame now writes a `SLOWFRAME:` line in `boot.log` that says where the time went.
 5. ✅ ~~**Slow line-of-sight checks for far-away enemies** (51-57 ms ticks).~~ Fixed by C3 (D-163).
 6. ✅ ~~**Stale debug text:** the debug menu's ending-2 message names the old "Select + Square" combination.~~ Fixed (D-160).
-7. **First boot frame takes about 2.0 s** (target under 1 s). The system's boot picture covers it.
-8. **From Play to gameplay takes about 5.4 s** (goal 5 s; was 5.8-5.9 s before the music streaming of D1).
-9. **One 126 ms hitch on the loading screen** while one monster model loads. Since the A2 fix (D-175) the loading
-   screen also stutters more (frame gaps about 50 ms while textures upload; total loading time unchanged).
-10. **144-156 ms frame gaps** when the boot video opens.
-11. **Changing the language, then pressing Play,** freezes for about 1 s.
+7. **First boot frame takes about 2.0 s** (target under 1 s). The system's boot picture covers it. Not changed (D-194): most of it is
+   suspected to be the graphics library mapping its memory pools; new `boot.log` lines will split the time.
+8. **From Play to gameplay takes about 5.4 s** (goal 5 s; was 5.8-5.9 s before the music streaming of D1). Built, waits for your Vita test
+   (D-194): sounds are set up while the files are read; estimated 4.0-4.7 s.
+9. **One 126 ms hitch on the loading screen** while one monster model loads, and stutter (about 50 ms) while textures upload. Built, waits
+   for your Vita test (D-194): models are prepared off the drawing thread, a large texture gets its own frame.
+10. **144-156 ms frame gaps** when the boot video opens. Built, waits for your Vita test (D-194): frames between the start-up steps; the
+    cause is suspected, not proven, and a long gap now says in `boot.log` what ran.
+11. **Changing the language, then pressing Play,** freezes for about 1 s. Built, waits for your Vita test (D-194): the loading bar keeps
+    moving while the other language is read.
 12. **Launch error C1-2755-9** after many reinstalls. Seen only on the developer setup so far.
 13. ✅ ~~**Z-fighting and overlapping geometry.**~~ Fixed, every place of [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (D-191, PR #125).
 14. ✅ ~~**Sounds keep playing after quitting to the main menu.**~~ Fixed (PR #102).
@@ -40,9 +45,10 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the menu background, icon, LiveArea and README pictures show the new walls (PR #125).
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
-22. **Debug menu, floor jump into empty space** (small): the two storeys below the first ending (jumps to 128 and 129) and below the second (164 and 165)
-    are empty shafts in the original too. A normal game never goes there, but the debug menu jumps there without a word and you fall to your death.
-    It should say so and refuse.
+22. **Debug menu, floor jump into empty space** (small): the two storeys below the first ending (jumps to 128 and 129) and below the second
+    (164 and 165) are empty shafts in the original too. A normal game never goes there, but the debug menu jumped there without a word and you
+    fell to your death. Built, waits for your Vita test (D-194): the menu refuses these, and four more jumps found to kill the same way
+    (0, 126, 140, and 49 in the lower sector).
 
 ## B. Bugs of the original game
 

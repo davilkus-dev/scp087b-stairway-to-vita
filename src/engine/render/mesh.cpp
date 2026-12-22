@@ -141,8 +141,8 @@ scene::ModelGeometry MeshGeometry(const Mesh &mesh) {
     return g;
 }
 
-bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, Mesh &out, const char *&error) {
-    DestroyMesh(out);
+bool PrepareMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_t size, PreparedMesh &out, const char *&error) {
+    out = PreparedMesh{};
     error = nullptr;
     assets::MeshView view;
     const assets::ParseStatus status = assets::ParseMesh(entry, data, size, view);
@@ -179,8 +179,8 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
             mesh.surfaces[mesh.nodes[n].firstSurface + k].node = static_cast<std::uint16_t>(n);
         }
     }
+    out.surfaces.resize(view.surfaceCount);
     std::uint32_t cpuBytes = 0;
-    std::uint32_t gpuBytes = 0;
     for (unsigned i = 0; i < view.surfaceCount; ++i) {
         const assets::MeshSurfaceRecord r = view.Surface(i);
         MeshSurface &s = mesh.surfaces[i];
@@ -223,9 +223,11 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
 
         // OB-002 (D-183): a static surface also gets a tangent basis per vertex for the bump shader (a game texture with a normal
         // map may be put on it at run time, EntityTexture). The stored block is widened by 8 bytes per vertex.
-        std::vector<std::uint8_t> widened;
-        const std::uint8_t *upload = vertices;
-        std::size_t uploadBytes = vertexBytes;
+        PreparedMesh::Surface &upload = out.surfaces[i];
+        upload.vertices = vertices;
+        upload.vertexBytes = vertexBytes;
+        upload.indices = indices;
+        upload.indexBytes = indexBytes;
         if (mesh.loadKind == 0 && r.skinOffset == 0 && r.vertexCount != 0 && r.triangleCount != 0) {
             std::vector<float> uv(static_cast<std::size_t>(r.vertexCount) * 2);
             for (std::uint32_t v = 0; v < r.vertexCount; ++v) {
@@ -233,34 +235,13 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
                     uv[v * 2 + c] = assets::ReadF32(vertices + static_cast<std::size_t>(v) * r.stride + 12 + 4 * c);
                 }
             }
-            widened = WithTangents(vertices, r.stride, r.vertexCount, s.positions.data(), uv.data(), s.indices.data(),
-                                   r.triangleCount);
+            upload.widened = WithTangents(vertices, r.stride, r.vertexCount, s.positions.data(), uv.data(), s.indices.data(),
+                                          r.triangleCount);
             s.tangentOffset = r.stride;
             s.stride = static_cast<std::uint16_t>(r.stride + core::kTangentBytes);
-            upload = widened.data();
-            uploadBytes = widened.size();
-        }
-
-        // GPU buffers: the stored blocks as they are (but for the tangents). A surface without triangles gets no buffers.
-        if (r.vertexCount != 0 && r.triangleCount != 0) {
-            glGenBuffers(1, &s.vertexBuffer);
-            glGenBuffers(1, &s.indexBuffer);
-            if (s.vertexBuffer == 0 || s.indexBuffer == 0) {
-                for (MeshSurface &created : mesh.surfaces) {
-                    FreeSurfaceBuffers(created);
-                }
-                error = "glGenBuffers failed";
-                return false;
-            }
-            glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
-            glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(uploadBytes), upload, GL_STATIC_DRAW);
-            glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
-            glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(indexBytes), indices, GL_STATIC_DRAW);
-            gpuBytes += static_cast<std::uint32_t>(uploadBytes + indexBytes);
+            upload.vertexBytes = upload.widened.size();
         }
     }
-    glBindBuffer(GL_ARRAY_BUFFER, 0);
-    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
     ComputeBounds(mesh);
 
     // A hierarchy (mental.b3d, spider.x) gets no collider and nothing else reads its CPU copies once the boxes are
@@ -290,9 +271,6 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
         auto model = std::make_shared<anim::SkinModel>();
         const char *skinError = nullptr;
         if (!model->Build(view, skinError)) {
-            for (MeshSurface &created : mesh.surfaces) {
-                FreeSurfaceBuffers(created);
-            }
             error = skinError;
             return false;
         }
@@ -310,9 +288,44 @@ bool CreateMesh(const assets::Entry &entry, const std::uint8_t *data, std::size_
         cpuBytes += model->Bytes();
         mesh.skinModel = std::move(model);
     }
-    mesh.gpuBytes = gpuBytes;
     mesh.cpuBytes = cpuBytes;
+    out.mesh = static_cast<Mesh &&>(mesh);
+    return true;
+}
+
+bool UploadMesh(PreparedMesh &prepared, Mesh &out, const char *&error) {
+    DestroyMesh(out);
+    error = nullptr;
+    Mesh &mesh = prepared.mesh;
+    std::uint32_t gpuBytes = 0;
+    // GPU buffers: the stored blocks as they are (but for the tangents). A surface without triangles gets no buffers.
+    for (std::size_t i = 0; i < mesh.surfaces.size(); ++i) {
+        MeshSurface &s = mesh.surfaces[i];
+        const PreparedMesh::Surface &upload = prepared.surfaces[i];
+        if (s.vertexCount == 0 || s.triangleCount == 0) {
+            continue;
+        }
+        glGenBuffers(1, &s.vertexBuffer);
+        glGenBuffers(1, &s.indexBuffer);
+        if (s.vertexBuffer == 0 || s.indexBuffer == 0) {
+            for (MeshSurface &created : mesh.surfaces) {
+                FreeSurfaceBuffers(created);
+            }
+            error = "glGenBuffers failed";
+            return false;
+        }
+        glBindBuffer(GL_ARRAY_BUFFER, s.vertexBuffer);
+        glBufferData(GL_ARRAY_BUFFER, static_cast<GLsizeiptr>(upload.vertexBytes),
+                     upload.widened.empty() ? upload.vertices : upload.widened.data(), GL_STATIC_DRAW);
+        glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, s.indexBuffer);
+        glBufferData(GL_ELEMENT_ARRAY_BUFFER, static_cast<GLsizeiptr>(upload.indexBytes), upload.indices, GL_STATIC_DRAW);
+        gpuBytes += static_cast<std::uint32_t>(upload.vertexBytes + upload.indexBytes);
+    }
+    glBindBuffer(GL_ARRAY_BUFFER, 0);
+    glBindBuffer(GL_ELEMENT_ARRAY_BUFFER, 0);
+    mesh.gpuBytes = gpuBytes;
     out = static_cast<Mesh &&>(mesh);
+    prepared = PreparedMesh{};
     return true;
 }
 

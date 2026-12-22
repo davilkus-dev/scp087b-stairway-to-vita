@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-194 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -107,6 +107,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
+| [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | **Proposed:** Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 
 ## Accepted
 
@@ -1741,6 +1742,41 @@ Owner's report: after several trips home, back in the main menu, the sound broke
 6. **Cost.** RAM: heads 11 x 128 KiB, rings 12 x 160 KiB (3.25 MiB in all, against 768 KiB of read-ahead before), 160 KiB more for each further overlapping voice; two thread stacks of 128 KiB; 128 KiB of log buffers. About 2.9 MiB more (computed), of a 128 MiB C heap with about 26 MiB in use in play (measured, D-176). No allocation per tick; no new work on core 0.
 7. **Not covered.** A further overlapping voice's ring is allocated at its first play (no card access). A card silent for longer than what is ahead: silence until it answers. The boot's own reads and the loading screen still read the card on their threads. vitaGL and the system's own file use are outside this.
 8. **Choices the docs did not settle:** the sizes above; silence with a fade rather than a shorter loop of old audio; the report's 5 s window and thresholds; logs stay synchronous up to the first picture.
+
+### D-194 Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines
+**Proposed by the loading worker (2026-12-22), for OPEN_ITEMS A4, A7-A11 and A22. Built (syntax-checked with the VitaSDK compiler, host
+tests), NOT run on a Vita: every gain below is *estimated*, the owner's `boot.log` decides. Changes D-156 items 1, 6 and 9.** No game logic,
+pack format, save format, clock or vitaGL change (D-108, D-126, D-175 kept).
+
+1. **Where the Play load goes (A8).** `RESOURCES: ... read_ms` counts textures, meshes and fonts only; the sounds (about 22 MB read,
+   *measured* from the built packs: about 2.2 s at D-156's *measured* 10.2 MB/s) are in the `LOADER:` lines. The same one thread then spent the
+   sounds' set-up between two reads (the Ogg parses), with the card idle. **Change:** a second loader thread, the *worker* (core 1, priority
+   below every other thread of the game), does the set-up while the reader reads. **Estimated:** first Play to the first frame about
+   4.0-4.7 s (*measured* before: about 5.4 s).
+2. **The mesh hitch (A9).** The render thread made each mesh whole, and only its `glBufferData` calls need GL: vertex copies, tangents, the
+   collision tree and, for `mental.b3d`, the animation box (610 poses of 36 objects; suspected to be most of its *measured* 126 ms).
+   **Change:** `render::PrepareMesh` runs on the worker, the render thread only calls `UploadMesh`; the same code on the same bytes, so the
+   collision trees are the same (D-126).
+3. **Texture gaps (A9).** An entry of 256 KiB or more is the only one of its slice, so a 1024 x 1024 upload (with D-175's wait after every
+   level, unchanged) does not start behind 6 ms of other work. **Estimated:** no gap over one missed vertical blank (33-34 ms).
+4. **Language switch (A11).** It read and set up both kinds on the render thread with the screen still. It now uses the same loader and frames
+   (textures staged, sounds to the worker), so the bar moves; the names of both kinds are still checked before anything changes. One
+   implementation: the synchronous `ReloadPack` is gone (D-015). **Estimated:** 0.7-1.0 s with a moving bar.
+5. **Boot video (A10).** *Suspected* cause: `RenderTest::InitRenderer` and `AppFlow::Init` run after the video was opened with no frame between
+   them. A frame is now presented between the steps, and a gap over 50 ms is logged with what ran. If one step alone is still long, moving
+   both before the video (which starts it about that much later) is the alternative, for the owner.
+6. **First boot frame (A7): not changed.** Most of it is *suspected* to be `vglInit` mapping vitaGL's pools (D-157: *measured* 1,769 ms with
+   128 MiB of pools, 120 MiB now). Under 1 s would need pools below the measured use. Two new `BOOT:` lines split the rest.
+7. **Single hitches (A4): cause not proven.** *Suspected* for the benchmark runs: log lines written to the card on the measuring threads,
+   which D-187 removed afterwards. A gameplay frame that misses a vertical blank now writes one `SLOWFRAME:` line (deferred log, at most one
+   a second): where the time went, the swap, the file accesses of all threads meanwhile, the scene's counts.
+8. **Debug floor jumps (A22).** Refused with a message in both languages: the floors under whose landing point there is nothing, so that
+   the fall kills: **0, 49 (lower sector only), 126, 128, 129, 140, 164, 165**, and any floor under a `mapnothing` room that a forced event
+   made. The list is proven on the host by dropping the player on every floor of real maps with the real collision code and fall rule
+   (`tests/test_debug_rules.py`). Normal play is unchanged.
+9. **Memory.** *Estimated* transient peak of a load: at most about 2 MiB more (prepared meshes waiting for their upload, bounded by the
+   staging ring) and 128 KiB of stack. A language switch can hold old and new language sounds together if the worker falls behind: at most
+   about 12 MiB with the ring (*estimated*; before: one sound more than the set). `RESOURCES:` now logs the most of the C heap seen.
 
 ## Open — owner decides
 

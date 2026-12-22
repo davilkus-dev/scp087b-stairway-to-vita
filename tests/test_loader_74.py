@@ -67,7 +67,7 @@ class TestLoaderRules(unittest.TestCase):
     def test_requests_are_at_most_one_mebibyte_and_check_the_pause_between_them(self):
         body = function_body(self.CPP, 'bool PackLoader::ReadEntry(')
         self.assertIn('FileReader::kRequestBytes', body)
-        self.assertLess(body.index('Gate()'), body.index('ReadPart('))
+        self.assertLess(body.index('Gate('), body.index('ReadPart('))
 
     def test_jobs_follow_the_order_of_the_data_in_the_file(self):
         body = function_body(self.CPP, 'void AppendJobs(')
@@ -76,7 +76,24 @@ class TestLoaderRules(unittest.TestCase):
     def test_publish_is_a_release_store_after_the_slot_is_written(self):
         body = function_body(self.CPP, 'void PackLoader::Run()')
         self.assertLess(body.index('slot.end = end;'), body.index('published_.store(publishedByLoader_, std::memory_order_release)'))
-        self.assertLess(body.index('stats_.totalMicros'), body.index('finished_.store(true, std::memory_order_release)'))
+        self.assertLess(body.index('stats_.readerMicros'), body.index('readDone_.store(true, std::memory_order_release)'))
+        # the worker (D-194): prepared after its work, finished after the reader's last write and its own
+        work = function_body(self.CPP, 'void PackLoader::Work()')
+        self.assertLess(work.index('options_.direct('), work.index('prepared_.store(done, std::memory_order_release)'))
+        self.assertLess(work.index('stats_.totalMicros'), work.index('finished_.store(true, std::memory_order_release)'))
+        self.assertLess(work.index('!readDone_.load(std::memory_order_acquire)) {\n        platform::SleepMicros'),
+                        work.index('finished_.store(true, std::memory_order_release)'))
+
+    def test_the_worker_runs_below_the_reader_and_off_the_audio_core(self):
+        start = function_body(self.CPP, 'bool PackLoader::Start(')
+        self.assertIn('worker_.StartBackground("pack_worker", options_.core', start)
+        self.assertIn('thread_.Start("pack_loader", options_.core', start)
+        # the render thread only makes GL objects of a mesh the worker prepared
+        resource = text('engine/render/resource_set.cpp')
+        self.assertIn('UploadMesh(*prepared', function_body(resource, 'ResourceSet::LoadStatus ResourceSet::Consume('))
+        self.assertIn('PrepareMesh(', function_body(resource, 'const char *ResourceSet::PrepareThunk('))
+        mesh = text('engine/render/mesh.cpp')
+        self.assertNotRegex(function_body(mesh, 'bool PrepareMesh('), r'\bgl[A-Z]')
 
     def test_one_loader_core_and_a_fixed_ring(self):
         resource = text('engine/render/resource_set.cpp')

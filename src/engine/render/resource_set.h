@@ -3,7 +3,8 @@
 // The game's GPU resources, loaded by pack entry name (M3 step 3.2, D-134 Proposed).
 //
 // LoadMenu / LoadGame open menu.pak, or game.pak plus the pack of the chosen language (en.pak or ru.pak). Every texture (type 1), mesh
-// (type 4) and font (type 5) entry is READ by the loader thread (assets/pack_loader.h, M7 step 7.4, D-156) into a staging ring and made on
+// (type 4) and font (type 5) entry is READ by the loader thread (assets/pack_loader.h, M7 step 7.4, D-156) into a staging ring; a mesh is
+// prepared by the loader's worker thread (D-194: everything that needs no GL); the GL objects are made on
 // THIS thread: textures with glCompressedTexImage2D (render/texture.cpp), meshes as one vertex and one index buffer per surface
 // (render/mesh.cpp), fonts as an A8 atlas (render/font.cpp). The staging ring is the only buffer, fixed in size and made once, so nothing is
 // allocated while a frame is drawn. Audio and raw entries are not made here (the sound entries go to the caller's LoadHooks::direct).
@@ -24,6 +25,7 @@
 #include "platform/log.h"
 
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -31,22 +33,17 @@ namespace render {
 
 enum class Language { English, Russian };
 
-// Called between uploads with the fraction done (0..1) so that the caller can present a frame: the temporary
-// buffers vitaGL makes during an upload are freed when a frame is swapped, and a loading screen shows life.
-// (Used by SwitchLanguage; the loads below take a LoadHooks.)
-using ProgressHook = void (*)(void *user, float fraction);
-
 // What a load needs from its caller (M7 step 7.4, D-156). All three are optional; `user` is passed to each.
 struct LoadHooks {
     // Render thread, between two slices of uploads, about once per frame: present a frame of the loading screen. `fraction` is the share of
     // all the bytes of the load (graphics made plus sounds read) that is done. A hook that presents a frame is what paces the loop (the
     // swap waits for the vertical blank), so the loop sleeps only when no frame took the time.
     void (*frame)(void *user, float fraction) = nullptr;
-    // Loader thread: the system has the app paused (PS button, sleep): no request is started until it is not.
+    // Loader threads: the system has the app paused (PS button, sleep): no request is started until it is not.
     bool (*paused)(void *user) = nullptr;
-    // Loader thread: takes a sound entry's bytes (assets::DirectHandler). Without it the packs' sound entries are not read at all.
+    // Loader's worker thread: takes a sound entry's bytes (assets::DirectHandler). Without it the packs' sound entries are not read at all.
     assets::DirectHandler direct = nullptr;
-    // LoadGame: true leaves this entry out of the load, neither read nor made (null: everything is loaded). A skipped picture of
+    // LoadGame and SwitchLanguage: true leaves this entry out of the load, neither read nor made (null: everything is loaded). A skipped picture of
     // the language pack keeps a slot, so FindTexture gives its (not Valid) texture and LoadSkipped can fill it later; any other
     // entry is just not there (the caller's business, e.g. the sounds).
     bool (*skip)(const char *name) = nullptr;
@@ -125,8 +122,10 @@ class ResourceSet {
     // (the scene's textures, the run overlay's intro pictures, the meshes' resolved links) stays valid and only the GL texture
     // behind it changes. The two packs must hold the same texture names and nothing else of a kind this function replaces (checked
     // first; nothing changes if they differ). Render thread only (it makes GL textures), while nothing draws the language pictures
-    // (the loading screen of Play). `hook` as in Load. False (one "RESOURCES: FAIL" line) on any error.
-    bool SwitchLanguage(Language to, platform::Log &log, ProgressHook hook, void *hookUser);
+    // (the loading screen of Play). The pack is read by the loader threads like a load (D-194), so the loading screen keeps
+    // presenting: `hooks` as in LoadGame, and `hooks.direct` gets the pack's sound entries. False (one "RESOURCES: FAIL" line) on
+    // any error.
+    bool SwitchLanguage(Language to, platform::Log &log, const LoadHooks &hooks);
     Language CurrentLanguage() const { return language_; }
 
     // Makes the GL textures of the pictures LoadHooks::skip left out, from the pack of the current language, in place. Render
@@ -156,7 +155,8 @@ class ResourceSet {
 
     const TypeStats &Stats(Type type) const { return stats_[type]; }
     std::uint64_t TotalMicros() const { return totalMicros_; }
-    // What the loader thread measured in the last LoadMenu / LoadGame (read time and bytes per entry type, waits, the ring's peak).
+    // What the loader threads measured in the last LoadMenu / LoadGame / SwitchLanguage (read time and bytes per entry type, waits,
+    // the ring's peak).
     const assets::LoaderStats &LoaderStats() const { return loaderStats_; }
 
   private:
@@ -167,12 +167,24 @@ class ResourceSet {
         std::uint64_t consumedBytes = 0;                  // made so far
         std::uint64_t maxEntryMicros = 0;                 // the longest single upload
         std::string maxEntryName;
+        std::uint64_t maxPrepareMicros = 0;               // the longest preparation on the loader's worker
+        std::string maxPrepareName;
+        std::uint32_t heapPeak = 0;                       // the most of the C heap in use, sampled during the load
+        bool switching = false;                           // SwitchLanguage: textures replace their slots
+        std::vector<std::unique_ptr<PreparedMesh>> prepared; // by job index: the worker writes, this thread takes
         MemorySnapshot memoryStart;
         platform::FreeMemory minFree;
         std::uint64_t nextMemoryUs = 0;
     };
 
     bool RunLoad(bool game, Language language, platform::Log &log, const LoadHooks &hooks);
+    // Starts the loader on `jobs` and runs the frames (slices of GL work, then `hooks.frame`) until it is drained; `stats` gets the
+    // loader's numbers. False (logged) if the load failed.
+    bool RunFrames(const std::vector<assets::LoadJob> &jobs, const assets::LoaderOptions &options, const LoadHooks &hooks,
+                   assets::LoaderStats &stats, platform::Log &log);
+    static const char *PrepareThunk(void *self, std::uint32_t jobIndex, const assets::LoadJob &job, const std::uint8_t *data,
+                                    std::uint32_t size);
+    bool ReplaceLanguageTexture(const char *name, const assets::Entry &entry, const std::uint8_t *data, const char *&error);
     LoadStatus Consume(assets::PackLoader &loader, std::uint64_t budgetMicros, std::uint64_t budgetBytes, platform::Log &log);
     bool EndLoad(const assets::LoaderStats &read, platform::Log &log);
     void SampleFreeMemory();

@@ -15,6 +15,7 @@
 #include "engine/scene/camera.h"
 #include "engine/scene/frustum.h"
 #include "engine/scene/view_cull.h"
+#include "platform/runtime.h"
 
 #include <algorithm>
 #include <cmath>
@@ -1520,7 +1521,9 @@ void SceneRenderer::DrawFrame(const scene::Snapshot &snapshot, const FrameHooks 
     if (hooks.overlay != nullptr) {
         hooks.overlay(hooks.user);
     }
+    const std::uint64_t swapFrom = platform::MonotonicMicros();
     vglSwapBuffers(GL_FALSE);
+    stats_.swapMicros = static_cast<std::uint32_t>(platform::MonotonicMicros() - swapFrom);
     if (d.memCheckPending) {
         d.FinishTargetCheck(samples_);
     }
