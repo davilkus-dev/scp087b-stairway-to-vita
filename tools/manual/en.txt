@@ -103,6 +103,7 @@ Russian voices
 - Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.
 - SoLoud audio engine, (c) 2013-2015 Jari Komppa, zlib/libpng licence; includes stb_vorbis (public domain).
 - Liberation Mono font: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
+- Sign font: Stairwell Type, (c) 2026 Davilkus Games, SIL Open Font License 1.1.
 - vitaGL and vitaShaRK by Rinnegatamante: GNU LGPL 3.0. Source code: github.com/Rinnegatamante/vitaGL and github.com/Rinnegatamante/vitaShaRK.
 - Built with VitaSDK (vitasdk.org); its libraries keep their own licences.
 

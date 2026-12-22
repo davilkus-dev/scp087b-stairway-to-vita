@@ -1154,7 +1154,7 @@ Mips are the floor of the mean of the 2x2 stored values, the same rule as the te
 sections above describe the original's file, which is now only read by tests as evidence for the GDI rules. **Unchanged:** em 100, 128 = 104 + 24,
 every width Blitz stores, 91 characters, 1-bit, 1024 x 1024 with 11 levels, bleed-free to level 3, 1,399,605 bytes. **Changed:** the glyph shapes; the vertical
 metrics come from `usWinAscent` / `usWinDescent` (the font has no `VDMX`, `hdmx` or `LTSH`; the result is the same); no glyph has ink beyond the Blitz cell; "152"
-on the sign has its ink at x 146..373, y 214..297; the entry's CRC in the boot log differs from the sample log below. The manifest names the source as `replacement`.
+on the sign has its ink at x 146..372, y 214..297; the entry's CRC in the boot log differs from the sample log below. The manifest names the source as `replacement`.
 
 #### Step 3.6 additions: the Start symbol (D-138 accepted)
 

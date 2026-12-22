@@ -33,8 +33,8 @@ HEADER_SIZE = 48
 GLYPH_SIZE = 16
 MAX_ATLAS = 1024
 BLEED_FREE_LEVELS = 3         # mip levels 0..3 are free of neighbour bleed (a constant of the format: for
-                              # the sign font at 128, M=4 needs 1,013,760 px of cells and the packer cannot fit them
-                              # into 1024 x 1024; M=3 needs 646,400 px)
+                              # the sign font at 128, M=4 needs 1,010,688 px of cells and the packer cannot fit them
+                              # into 1024 x 1024; M=3 needs 645,888 px)
 DEFAULT_CHAR = 32             # converter's choice, see docs/ASSETS.md (no text of the game reaches it)
 
 # The HUD font. The original asks for GFX\Courier.ttf, a file it never shipped (so Windows used

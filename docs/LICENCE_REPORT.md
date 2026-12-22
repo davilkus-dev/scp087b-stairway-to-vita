@@ -12,7 +12,7 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
    with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
    MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
 2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. **Replaced (D-193, Proposed)** by the port's own font, Stairwell
-   Type, drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 8), and
+   Type, drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 9), and
    the public repository carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
    games".

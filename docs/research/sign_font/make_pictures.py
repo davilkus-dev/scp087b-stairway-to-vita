@@ -2,10 +2,11 @@
 
     python3 docs/research/sign_font/make_pictures.py
 
-Writes signs.png, paused.png, you_died.png, characters.png and overlap.md next to this file. Needs Pillow and reference/. The old
+Writes the pictures and overlap.md next to this file. Needs Pillow, reference/ and git (round 1 of the font is read from its commit). The old
 font is only read here, to be compared with; nothing of it reaches the new font or a pack.
 """
 import io
+import subprocess
 import sys
 from pathlib import Path
 
@@ -21,12 +22,18 @@ GFX = ROOT / 'reference/original/scp087b-ee-v4.1/GFX'
 OLD, NEW = GFX / 'Pretext.TTF', ROOT / 'tools/font_sources/stairwell_type/StairwellType.ttf'
 YARDSTICK = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Bold.ttf'
 KEY = 'gfx/pretext.ttf'
+ROUND_1 = '064f2977c6095453eef299b240eb66a51a781157'      # the commit with the first round's font
 LABEL = ImageFont.truetype(str(ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regular.ttf'), 16)
 CHARS = ''.join(map(chr, range(32, 123)))
 
 
-def baked(path):
-    made = fonts.convert(path.read_bytes(), 128, KEY, CHARS)
+def round_1():
+    name = NEW.relative_to(ROOT).as_posix()
+    return subprocess.run(['git', 'show', f'{ROUND_1}:{name}'], cwd=ROOT, capture_output=True, check=True).stdout
+
+
+def baked(data):
+    made = fonts.convert(data, 128, KEY, CHARS)
     return font_reader.read_entry(made['data'], (made['width'], made['height']))
 
 
@@ -80,9 +87,8 @@ def full_screen(old, new, text, x, y, name, shadow):
     out.save(HERE / name)
 
 
-def glyph_masks(path, codes):
+def glyph_masks(data, codes):
     """{code: 1-bit ink in the Blitz cell, as drawn from the pen position}, 200 x 200."""
-    data = path.read_bytes()
     gdi = ttf.gdi_font(ttf.TTF(data), 128)
     out = {}
     for g in fonts.rasterise(data, gdi, codes, True):
@@ -107,6 +113,62 @@ def characters(old, new):
     for r in range(1, rows):
         draw.line((0, r * 250 - 6, out.width, r * 250 - 6), fill=150)
     out.save(HERE / 'characters.png')
+
+
+def rounds(old, first, new):
+    """Three rows per character: the original, round 1, round 2."""
+    codes, per_row, cw, rh = list(range(33, 127)), 14, 100, 344
+    out = Image.new('L', (60 + per_row * cw, -(-len(codes) // per_row) * rh), 205)
+    draw = ImageDraw.Draw(out)
+    for i, code in enumerate(codes):
+        x, y = 60 + (i % per_row) * cw, (i // per_row) * rh
+        for j, masks in enumerate((old, first, new)):
+            out.paste(0, (x, y + j * 110), masks[code].crop((36, 44, 36 + 96, 44 + 118)))
+    for r in range(-(-len(codes) // per_row)):
+        for j, label in enumerate(('old', '1', '2')):
+            draw.text((8, r * rh + j * 110 + 48), label, font=LABEL, fill=90)
+        draw.line((0, r * rh + rh - 6, out.width, r * rh + rh - 6), fill=150)
+    out.save(HERE / 'rounds.png')
+
+
+def floor_numbers(old, new):
+    """Whole signs, dark: old above new at 1:2, and both again at a quarter of that area (farther off)."""
+    plate = Image.open(GFX / 'sign.jpg').convert('RGB').resize((512, 512))
+    texts = ('10', '20', '30', '50', '80', '90', '100', '103', '130', '173')
+    out = Image.new('RGB', (5 * 260, 2 * (2 * 170 + 2 * 90) + 20), (0, 0, 0))
+    for i, text in enumerate(texts):
+        x, y = (i % 5) * 260, (i // 5) * 540
+        for j, font in enumerate((old, new)):
+            sign = plate.copy()
+            sign.paste((0, 0, 16), (0, 0), text_mask(font, text, 256, 256, True, (512, 512)))
+            sign = sign.point(lambda v: int(v * 0.36))
+            out.paste(sign.resize((256, 256), Image.Resampling.BOX).crop((0, 45, 256, 211)), (x, y + j * 170))
+            out.paste(sign.resize((128, 128), Image.Resampling.BOX).crop((0, 22, 128, 106)), (x + 64, y + 340 + j * 88))
+    out.save(HERE / 'floor_numbers.png')
+
+
+def every_floor(new):
+    """0 to 200 on dark signs at a quarter of the size: is every number read at a glance?"""
+    plate = Image.open(GFX / 'sign.jpg').convert('RGB').resize((512, 512))
+    out = Image.new('RGB', (20 * 72, 11 * 34))
+    for i in range(201):
+        sign = plate.copy()
+        sign.paste((0, 0, 16), (0, 0), text_mask(new, str(i), 256, 256, True, (512, 512)))
+        sign = sign.point(lambda v: v // 2).resize((128, 128), Image.Resampling.BOX).crop((28, 48, 98, 80))
+        out.paste(sign, (i % 20 * 72, i // 20 * 34))
+    out.save(HERE / 'floors_0_200.png')
+
+
+def digit_pairs(masks):
+    """The most alike pairs of figures at a quarter of the size, as (likeness 0..1, pair): correlation of the grey pictures."""
+    small = {}
+    for d in '0123456789':
+        values = list(masks[ord(d)].resize((50, 50), Image.Resampling.BOX).tobytes())
+        mean = sum(values) / len(values)
+        values = [v - mean for v in values]
+        size = sum(v * v for v in values) ** 0.5
+        small[d] = [v / size for v in values]
+    return sorted(((sum(a * b for a, b in zip(small[p], small[q])), p + q) for p in small for q in small if p < q), reverse=True)
 
 
 def ink(mask):
@@ -136,41 +198,54 @@ def yardstick(code, like):
     return best
 
 
-def overlap(old, new):
+def overlap(old, first, new):
     rows = []
     for code in range(33, 127):
         mark = yardstick(code, old[code])
         shifted = max(iou(old[code], ImageChops.offset(new[code], dx, dy)) for dx in range(-4, 5, 2) for dy in range(-4, 5, 2))
-        rows.append((chr(code), iou(old[code], new[code]), shifted, iou(old[code], mark), iou(new[code], mark)))
+        rows.append((chr(code), iou(old[code], first[code]), iou(old[code], new[code]), shifted, iou(old[code], mark), iou(new[code], mark)))
     groups = [('A-Z', str.isupper), ('a-z', str.islower), ('0-9', str.isdigit), ('signs', lambda c: not c.isalnum())]
     lines = ['# Overlap of the new sign font with the old one (D-193)', '',
              'Made by `make_pictures.py`. Intersection over union of the 1-bit glyphs at `LoadFont` height 128, both drawn from the same pen position.', '',
-             '* **new / old**: Stairwell Type against the original; **best shift**: the same with the new glyph moved up to 4 pixels to fit best.',
+             '* **round 1 / old**, **round 2 / old**: Stairwell Type against the original; **best shift**: round 2 moved up to 4 pixels to fit best.',
              "* **yardstick / old**: Liberation Mono Bold, stretched to the old glyph's ink box and thickened to about its ink: what an unrelated",
              '  heavy typewriter letter gives in the same box. **yardstick / new**: the same letter against ours.', '',
-             '| Group | new / old | best shift | yardstick / old | yardstick / new |', '|---|---|---|---|---|']
+             '| Group | round 1 / old | round 2 / old | best shift | yardstick / old | yardstick / new |', '|---|---|---|---|---|---|']
     for name, test in groups:
         part = [r for r in rows if test(r[0])]
-        lines.append(f'| {name} (mean) | ' + ' | '.join(f'{sum(r[k] for r in part) / len(part):.2f}' for k in range(1, 5)) + ' |')
-    lines += ['', '| Glyph | new / old | best shift | yardstick / old | yardstick / new |', '|---|---|---|---|---|']
+        lines.append(f'| {name} (mean) | ' + ' | '.join(f'{sum(r[k] for r in part) / len(part):.2f}' for k in range(1, 6)) + ' |')
+    lines += ['', '| Glyph | round 1 / old | round 2 / old | best shift | yardstick / old | yardstick / new |', '|---|---|---|---|---|---|']
     for r in rows:
         c = {'|': '&#124;', '`': '&#96;', '*': '\\*', '_': '\\_', '<': '&lt;', '\\': '\\\\'}.get(r[0], r[0])
         lines.append(f'| {c} | ' + ' | '.join(f'{v:.2f}' for v in r[1:]) + ' |')
+    above = [f'{r[0]} {r[2]:.2f} ({r[4]:.2f})' for r in sorted(rows, key=lambda r: r[4] - r[2]) if r[2] > r[4] + 0.005]
+    lines += ['', '## Above the yardstick', '', 'Round 2 against the original, the yardstick in brackets: ' + ', '.join(above) + '.', '',
+              'What they have in common: a solid stem or diagonal in the only place the letter can have it, inside the same ink box, where the yardstick',
+              "letter is lighter or cut differently. Where one of them breaks, the place is ours. The D",
+              'is the exception: its bowl comes loose at both ends as the original\'s does (that was asked for); its lean, its low weight and its tips are ours.']
+    lines += ['', '## Can two figures be confused?', '', 'Likeness (correlation) of the figures at a quarter of the size, the five most alike pairs:', '',
+              '| | ' + ' | '.join('12345') + ' |', '|---|---|---|---|---|---|']
+    for name, masks in (('old', old), ('round 1', first), ('round 2', new)):
+        lines.append(f'| {name} | ' + ' | '.join(f'{b[0]} and {b[1]}: {a:.2f}' for a, b in digit_pairs(masks)[:5]) + ' |')
     (HERE / 'overlap.md').write_text('\n'.join(lines) + '\n', encoding='utf-8')
-    print('\n'.join(lines[9:15]))
-    print('new/old high:', ' '.join(f'{r[0]}:{r[1]:.2f}/{r[2]:.2f}(y {r[3]:.2f})' for r in sorted(rows, key=lambda r: -r[2])[:24]))
+    print('\n'.join(lines[9:15] + lines[-3:]))
+    print('above the yardstick:', ' '.join(f'{r[0]} {r[2]:.2f} ({r[4]:.2f})' for r in sorted(rows, key=lambda r: r[4] - r[2]) if r[2] > r[4]))
 
 
 def main():
-    old, new = baked(OLD), baked(NEW)
+    data = OLD.read_bytes(), round_1(), NEW.read_bytes()
+    old, new = baked(data[0]), baked(data[2])
     signs(old, new)
     distance(old, new)
+    floor_numbers(old, new)
+    every_floor(new)
     full_screen(old, new, 'PAUSED', 286, 154, 'paused.png', True)
     full_screen(old, new, 'YOU DIED', 256, 154, 'you_died.png', True)
     codes = list(range(33, 127))
-    old, new = glyph_masks(OLD, codes), glyph_masks(NEW, codes)
+    old, first, new = (glyph_masks(d, codes) for d in data)
     characters(old, new)
-    overlap(old, new)
+    rounds(old, first, new)
+    overlap(old, first, new)
 
 
 if __name__ == '__main__':

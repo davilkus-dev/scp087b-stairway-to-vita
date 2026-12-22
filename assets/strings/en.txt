@@ -141,6 +141,7 @@ ui.credits.p.lic.blitz = Parts of the engine are ported from Blitz3D, (c) 2013 B
 ui.credits.p.lic.soloud = SoLoud audio engine by Jari Komppa and contributors, zlib/libpng licence; it includes stb_vorbis by Sean Barrett (public domain).
 ui.credits.p.lic.vitagl = vitaGL and vitaShaRK by Rinnegatamante: GNU LGPL 3.0 or later. Source: github.com/Rinnegatamante/vitaGL and github.com/Rinnegatamante/vitaShaRK
 ui.credits.p.lic.font = Liberation Mono font: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
+ui.credits.p.lic.signfont = Sign font: Stairwell Type, (c) 2026 Davilkus Games, SIL Open Font License 1.1.
 ui.credits.p.lic.vitasdk = Built with VitaSDK (vitasdk.org); its runtime libraries are distributed under their own licences.
 ui.credits.p.lic.texts = The full licence texts are in the licenses folder of the source repository.
 ui.credits.h.legal = Legal

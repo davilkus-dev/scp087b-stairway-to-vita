@@ -1,4 +1,4 @@
-"""D-192: every place that credits the port's sources names every source docs/LICENCE_REPORT.md identified, with its licence.
+"""D-192, D-193: every place that credits the port's sources names every source docs/LICENCE_REPORT.md identified, with its licence.
 
 The places: the Credits screen's strings (both languages), the e-manual's sources (both), THIRD_PARTY_NOTICES.md and each language
 part of README.md. The Russian team is checked against the original's INFO_RU.txt. Text only: nothing here shows how a page looks.
@@ -39,6 +39,15 @@ class TestCredits(unittest.TestCase):
             self.assertRegex(text, r'CC BY-SA 3\.0', name)
             self.assertRegex(text, r'(?:By Attribution|Attribution|CC BY) 4\.0', name)
             self.assertIsNone(re.search(r'(?:Attribution|CC BY) 3\.0', text), f'{name}: the old version of MacLeod\'s licence')
+
+    def test_every_place_names_the_sign_font(self):
+        # D-193: the port's own font, with its owner and licence; the font it replaced is nobody's credit in the game any more
+        line = r'(?:Sign font|Шрифт табличек): Stairwell Type.{0,60}(?:\(c\)|©|Copyright) 2026 Davilkus Games, SIL Open Font License 1\.1'
+        for name, text in places().items():
+            self.assertRegex(text, line, name)
+            if name != 'notices':
+                self.assertNotIn('Pretext', text, name)
+        self.assertIn('SIL OPEN FONT LICENSE Version 1.1', (ROOT / 'tools/font_sources/stairwell_type/OFL.txt').read_text(encoding='utf-8'))
 
     def test_the_team_is_spelled_as_the_original_spells_it(self):
         info = ROOT / 'reference/original/scp087b-ee-v4.1-ru-overlay/INFO_RU.txt'

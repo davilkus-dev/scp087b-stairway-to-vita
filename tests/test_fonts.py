@@ -296,7 +296,7 @@ class TestConvertedFonts(unittest.TestCase):
         data = SIGN_FONT.read_bytes()
         glyphs = [g for g in fonts.rasterise(data, ttf.gdi_font(ttf.TTF(data), 128),
                                              range(32, 123), True) if g.w]
-        for m, area, fits in ((3, 646400, True), (4, 1013760, False)):
+        for m, area, fits in ((3, 645888, True), (4, 1010688, False)):
             a = 1 << m
             cells = [(g.code, fonts._round_up(g.w + 2 * a, a), fonts._round_up(g.h + 2 * a, a))
                      for g in glyphs]

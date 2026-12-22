@@ -110,6 +110,7 @@ and say what happened and where. If you can, attach the log files from
   ([YouTube](https://www.youtube.com/@GlennLeroi))
 - **Libraries**: vitaGL and vitaShaRK (Rinnegatamante), SoLoud (Jari Komppa), parts of Blitz3D
   (Blitz Research), Liberation Mono font, VitaSDK
+- **Sign font**: Stairwell Type, © 2026 Davilkus Games, SIL Open Font License 1.1
 
 ## Licence
 
@@ -158,6 +159,7 @@ R или Cross (удерживать) — нажать кнопку в мире,
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
 - **Музыка главного меню**: Glenn Leroi, *SCP-087-B song (Endless Staircase) (extended version)*
   ([YouTube](https://www.youtube.com/@GlennLeroi)), CC BY-SA 3.0
+- **Шрифт табличек**: Stairwell Type, © 2026 Davilkus Games, SIL Open Font License 1.1
 
 Об ошибках пишите в [issues](https://github.com/davilkus-dev/scp087b-stairway-to-vita/issues)
 (можно на русском), по возможности приложите логи из `ux0:data/DAVG00087/`.

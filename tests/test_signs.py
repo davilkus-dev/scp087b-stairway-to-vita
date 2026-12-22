@@ -112,31 +112,31 @@ class TestGlyphLayout(unittest.TestCase):
 
     def test_152(self):
         # width 3 * 86 = 258 -> origin x = 256 - 129 = 127; height 128 -> y = 256 - 64 = 192; pens 127, 213, 299;
-        # ink x = pen + xoff (19, 10, 9), y = 192 + 22
+        # ink x = pen + xoff (19, 11, 10), y = 192 + 22
         self.assertEqual(self.font.string_width('152'), 258)
-        self.assertEqual(self.rects('152'), [(146, 214, 47, 84), (223, 214, 64, 84), (308, 214, 66, 84)])
+        self.assertEqual(self.rects('152'), [(146, 214, 47, 84), (224, 214, 63, 84), (309, 214, 64, 84)])
         canvas, box = font_reader.render(self.font, '152', 256, 256, True, True, 512, 512)
-        self.assertEqual(box, (146, 214, 374, 298))      # the ink: x 146..373, y 214..297
+        self.assertEqual(box, (146, 214, 373, 298))      # the ink: x 146..372, y 214..297
 
     def test_exclamation_mark(self):
         # width 30 -> x = 256 - 15 = 241, ink at pen + 0, y = 192 + 43
-        self.assertEqual(self.rects('!'), [(241, 235, 29, 59)])
+        self.assertEqual(self.rects('!'), [(241, 235, 30, 60)])
 
     def test_left(self):
         # widths 61 + 66 + 61 + 69 = 257: odd, 257 // 2 = 128 -> x = 128; pens 128, 189, 255, 316; xoff 0 each;
         # every capital is 84 high with yoff 22
         self.assertEqual(self.font.string_width('LEFT'), 257)
-        self.assertEqual(self.rects('LEFT'), [(128, 214, 61, 84), (189, 214, 65, 84), (255, 214, 61, 84),
-                                               (316, 214, 68, 84)])
+        self.assertEqual(self.rects('LEFT'), [(128, 214, 60, 84), (189, 214, 66, 84), (255, 214, 60, 84),
+                                               (316, 214, 69, 84)])
 
     def test_four_random_characters(self):
         # r # Z 8: advances 77, 33, 64, 86 = 260 -> x = 126; pens 126, 203, 236, 300; xoff 0, 0, 0, 9
-        self.assertEqual(self.rects('r#Z8'), [(126, 230, 77, 69), (203, 234, 33, 63), (236, 214, 64, 84),
+        self.assertEqual(self.rects('r#Z8'), [(126, 230, 77, 69), (203, 234, 32, 63), (236, 214, 63, 84),
                                               (309, 214, 67, 84)])
 
     def test_blanks_only_advance(self):
         # D, blank, A, T, blank: widths 68 + 38 + 65 + 69 + 38 = 278 -> x = 117; the blanks have no glyph
-        self.assertEqual(self.rects('D AT '), [(117, 214, 67, 84), (223, 214, 65, 84), (288, 214, 68, 84)])
+        self.assertEqual(self.rects('D AT '), [(117, 214, 68, 84), (223, 214, 64, 84), (288, 214, 69, 84)])
         self.assertEqual(self.rects(' '), [])
 
     def test_long_text_is_clipped_like_the_copy(self):
@@ -147,7 +147,7 @@ class TestGlyphLayout(unittest.TestCase):
         self.assertEqual(len(glyphs), 5)
         self.assertEqual(glyphs[0]['x'], -6)
         clipped = sp.clip_glyph(glyphs[0])
-        self.assertEqual(clipped[:4], (0, 214, 59, 298))
+        self.assertEqual(clipped[:4], (0, 214, 60, 298))
         self.assertEqual(clipped[4:], (glyphs[0]['ax'] + 6, glyphs[0]['ay']))
         for g in glyphs:
             self.assertIsNotNone(sp.clip_glyph(g))

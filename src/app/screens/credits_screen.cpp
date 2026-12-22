@@ -42,6 +42,7 @@ constexpr Block kBlocks[] = {
     {Kind::Paragraph, "ui.credits.p.lic.soloud"},
     {Kind::Paragraph, "ui.credits.p.lic.vitagl"},
     {Kind::Paragraph, "ui.credits.p.lic.font"},
+    {Kind::Paragraph, "ui.credits.p.lic.signfont"},
     {Kind::Paragraph, "ui.credits.p.lic.vitasdk"},
     {Kind::Paragraph, "ui.credits.p.lic.texts"},
     {Kind::Heading, "ui.credits.h.legal"},

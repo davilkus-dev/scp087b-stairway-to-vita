@@ -103,6 +103,7 @@ github.com/Regalis11/scpcb
 - Части движка перенесены из Blitz3D, (c) 2013 Blitz Research Ltd, лицензия zlib/libpng.
 - Аудиодвижок SoLoud, (c) 2013-2015 Jari Komppa, лицензия zlib/libpng; включает stb_vorbis (общественное достояние).
 - Шрифт Liberation Mono: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
+- Шрифт табличек: Stairwell Type, (c) 2026 Davilkus Games, SIL Open Font License 1.1.
 - vitaGL и vitaShaRK от Rinnegatamante: GNU LGPL 3.0. Исходный код: github.com/Rinnegatamante/vitaGL и github.com/Rinnegatamante/vitaShaRK.
 - Собрано с VitaSDK (vitasdk.org); его библиотеки — под собственными лицензиями.
 
