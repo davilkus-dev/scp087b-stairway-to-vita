@@ -8,6 +8,29 @@ a model of its depth buffer (below), not an observation; the owner's eyes decide
 Reproduce: `python3 tests/zfight_scan.py` (add `--json build/zfight.json` for every ranked place, `--at X Y Z [--odd]
 [--radius R]` to list the places near a point of a floor, y relative to that floor's `-2 n`).
 
+## Fixed (D-191, 2026-12-22; host-tested, not yet seen on a Vita)
+
+The port now draws with camera-relative matrices and depth layers (`src/core/depth_layers.h`,
+[D-191](DECISIONS.md#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices)). The report below is the state BEFORE the fix.
+`tests/test_zfight_fix.py` puts every place through the port's float32 vertex arithmetic from many eyes (`--report` prints the table).
+
+| ID | Fixed? | How, and what wins | Proof (host model) |
+|---|---|---|---|
+| Z1 | fixed | floor layers: the lower room's ceiling | 136 places (114 on floors a map can have), no eye wrong or tied; before, 34% of eyes within 2 steps |
+| Z2 | fixed | event cube layer: the wall | 84 places (lock door standing and rising), no eye wrong |
+| Z3 | fixed | event cube layer: the wall | 4 places, none wrong |
+| Z4 | fixed (cannot occur) | floor layers: the deeper room. No generated map has a room that could make these patches: below the end room (floor 162) are two `mapnothing` | 514 places, one winner each |
+| Z5 | fixed (cannot occur) | floor layers: `map0_a2.x`; there are no floors 138 and 139 above it | 62 places, one winner |
+| Z6 | fixed | `map3.x` over `map7.x`: map7's two cap triangles drawn 3 floors farther. The `endingscene.b3d` pairs cannot occur (no room within 30 floors above floor 200) | 4 places, map3's floor wins |
+| Z7 | fixed | sign 4 units in front of its room (10 mm + 1/1024 of the distance) | 97 places, none wrong; margin 27 steps or more |
+| Z8 | fixed | label (and door) the same, on floor 0's layer | 10 places, none wrong |
+| Z9 | fixed | the door cube is farther than the room: the wall, at every distance. (The door's face is 1 mm BEHIND the wall, not in front.) | 4 places, none wrong |
+| Z10 | needs nothing | 10 mm inside one mesh: 2 steps apart only from 9.2 m; floor 140's fog ends at 2.8 m | the matrices are shared, so no rounding between them |
+| Z11 | needs nothing | the same picture on both: `map7.x` ceiling (same texels), `ending.x` (the same triangle twice) | |
+| Z12 | joint patches fixed by the floor layers; the rest needs nothing | inside one mesh, 46 pairs: 18 apart until beyond their fog, 7 the same texels, 4 the same triangle twice, 2 under 1 cm², 15 in the ending scene: coplanar ones up to 36 cm² with lightmap texels at most 4/255 apart; its door's two copies 7.5 mm apart (up to 790 cm², 16/255), which tie only from 7.9 m, where the black fog leaves a quarter of that | `InsideOneMesh` |
+| (not in the scan) | fixed | event cubes where the events MOVE them (rising, sliding doors) and against the rooms one floor up and down; the elevator ride's two doors, which the list lacked (`EVENT_MOVES`); the ACT_DARKNESS walls are multiplayer only and were dropped | 116 places |
+| (not in the scan) | fixed | world-space matrices let the z and w rows round apart: on floors 100 and deeper the depth of one mesh against another's was off by 97 steps rms (of the order of 1 cm at 1 m), so the signs too could flicker deep down | 4.6 steps rms now, on the same pairs |
+
 ## Summary (ranked)
 
 Frame of the "Where" column: the **upper** floor `n`, even parity, y relative to `-2 n` (the room's own coordinates). For an odd
@@ -70,6 +93,10 @@ four more k = 1 places (1 cm, `map0_a2.x` under the first rooms) are fogged out.
   vertices, so their interpolated depths differ by rounding noise (identical triangles do not: equal depth to the last bit,
   `LEQUAL`, the later-drawn wins deterministically). A better format (reversed-Z, a larger near plane) cannot fix Z1-Z6 and
   Z11; only a bias, a draw rule or a mesh change can.
+* **What this model left out (found with D-191):** it takes the matrices as exact. The port built them around world
+  coordinates, so far down the stairwell the float32 rounding of a model's z and w rows differed by much more than a
+  step (97 steps rms between two rooms on floors 100 and deeper); the "fights from" distances below are therefore too kind for the deep floors of
+  the port as it was. D-191 builds them relative to the eye.
 * **Floor signs (D-138 item 8):** the glyph quads lie in the sign face's plane and are drawn with `kSignDepthBias` = 2 * 2^-20 of
   clip z = 9.5e-7 of depth = **16 float steps** = 0.95 mm at 1 m, 7.5 mm at 2.8 m, 95 mm at 10 m: always above the 1-2 steps
   of rounding noise, so glyph vs sign face is safe. The sign cube vs the **wall** is a different pair: 10 mm (Z7).

@@ -64,7 +64,8 @@
 
 # Авторы
 SCP-087-B (2012)
-Regalis (Joonas Rikkonen)
+Regalis (Joonas Rikkonen), CC BY-SA 3.0; использованы звуки и картинки, часть с изменениями
+scpcbgame.com/scp-087-b.html
 
 SCP-087-B Extended Edition
 JackFastGame
@@ -72,19 +73,37 @@ JackFastGame
 Порт на PS Vita
 Davilkus Games
 
-По мотивам SCP-087 с SCP Wiki
+По мотивам «SCP-087»
+автор Zaeyde, SCP Wiki, CC BY-SA 3.0
 scp-wiki.wikidot.com/scp-087
+
+# Авторы: продолжение
+SCP: Containment Breach
+Joonas Rikkonen (Regalis) и другие участники проекта: звуки, текстуры и модель радио, часть с изменениями, CC BY-SA 3.0
+github.com/Regalis11/scpcb
+
+Русская версия Extended Edition
+Дмитрий Сазанов: перевод аудио, текстуры
+Татьяна Низова: помощь с переводом
+Олег Сиряк: исправление текстуры таблички
+
+Русское озвучивание
+Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков, Вячеслав Калимулин
 
 # Лицензии
 - Этот порт: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
-- Музыка Kevin MacLeod (incompetech.com): «Gathering Darkness» и «Ice Demon», а также их обработки. Лицензия Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
-- Песня из радио: Kevin MacLeod (incompetech.com), «Your Call», с изменениями (фильтр радио и помехи), Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0).
-- Музыка главного меню: Glenn Leroi, «SCP-087-B song (Endless Staircase) (extended version)» (youtube.com/@GlennLeroi), CC BY-SA 3.0.
+- Материалы SCP: Containment Breach: CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0).
 - Материалы SCP Foundation: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+
+# Лицензии на музыку
+- Музыка Kevin MacLeod (incompetech.com): «Gathering Darkness», «Ice Demon», «Giant Wyrm», «Satiate» (версия для струнных) и «Your Call», все с изменениями («Your Call»: фильтр радио и помехи), Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0).
+- Музыка главного меню: Glenn Leroi, «SCP-087-B song (Endless Staircase) (extended version)» (youtube.com/@GlennLeroi), CC BY-SA 3.0.
+
 # Лицензии движка
 - Части движка перенесены из Blitz3D, (c) 2013 Blitz Research Ltd, лицензия zlib/libpng.
 - Аудиодвижок SoLoud, (c) 2013-2015 Jari Komppa, лицензия zlib/libpng; включает stb_vorbis (общественное достояние).
 - Шрифт Liberation Mono: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
+- Шрифт табличек: Floor 173, (c) 2026 Davilkus Games, SIL Open Font License 1.1.
 - vitaGL и vitaShaRK от Rinnegatamante: GNU LGPL 3.0. Исходный код: github.com/Rinnegatamante/vitaGL и github.com/Rinnegatamante/vitaShaRK.
 - Собрано с VitaSDK (vitasdk.org); его библиотеки — под собственными лицензиями.
 

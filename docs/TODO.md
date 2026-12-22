@@ -28,12 +28,8 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 10. **Frame gaps of 144-156 ms when the boot video opens.**
 11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
 12. **Launch error C1-2755-9** after many reinstalls (developer only so far; section below).
-13. **Fix all z-fighting and overlapping geometry (post-port, owner 2026-12-14; a later task, not started).** Classic per-frame z-fighting was seen at a wall
-   corner (a different bug from the texture corruption, item 2). See `docs/ZFIGHT_SCAN.md` (pull request 87; the host scan `tests/zfight_scan.py`): **Z1 critical**,
-   the alcove ceiling of `map3.x` (surface 0, triangles 70 and 71, y -2, 1 m2) lies exactly in the ceiling of the room one floor below, on every `map3` floor
-   (exactly coplanar, so no depth format fixes it; the original has it too); **Z2-Z6 major** (the `ACT_LOCK` door cube, the big-stairs door, rare patches of
-   the tall `_a2` rooms). Each fix is a deliberate improvement over the original (same geometry and depth precision there): a decision entry and
-   `// DEVIATION(D-xxx)` each (D-126). The report suggests a per-floor depth bias; ask the owner for the floor and room of the flicker first.
+13. **All z-fighting and overlapping geometry (owner 2026-12-14). Built (D-191, Proposed), Vita test pending.** `docs/ZFIGHT_SCAN.md`, "Fixed": depth
+   layers and camera-relative matrices; drawing only, no shader change. Proof: `tests/test_zfight_fix.py`.
 14. **Sounds of a run keep playing in the main menu (owner, 2026-12-22). Built (batch 3), Vita test pending.** Quit to the menu while the first
    radio message plays: it went on in the menu. Two causes (both read in the code, the second shown by a host test of the real `audio.cpp`):
    `TearDown` stopped only the five channels the game keeps in variables, never a fire-and-forget `PlaySound` (radio `game.bb:4402-4421`, ending
@@ -80,8 +76,13 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
+   - **Missing credits added (D-192, proposed; Vita check pending):** MacLeod's "Giant Wyrm" and "Satiate" (all his tracks now CC BY 4.0), SCP:
+     Containment Breach, Zaeyde, the Russian team, the 2012 game's licence. **Still open:** the unconfirmed files, the font, the Extended
+     Edition's licence.
    - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
      broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
+   - **`Pretext.TTF` replaced (D-193; look, name and licence accepted by the owner 2026-12-22, Vita test pending):** the signs, "PAUSED" and "YOU DIED" use the port's
+     own font, Floor 173. Left: render the floor-13 screenshot again (LiveArea, README).
 2. The `docs/PENDING_REVIEW.md` batch check.
 3. Branch clean-up on the owner's PC (`tools/ci/prune_branches.sh --delete` in WSL; the cloud session may not delete branches).
 4. `deploy.cmd` / `build.cmd` fail from a `\\wsl.localhost\...` working directory (fix parked).
@@ -290,6 +291,8 @@ were reported:
   the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
   needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
   **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
+  **Rendered again (`tools/render_wall_relief.py`): the menu's picture approved by the owner (D-159 item 13); the icon, the
+  LiveArea screenshots and the README pictures (D-158 item 7) are open until the owner has seen them.**
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
 - **A21, return from the home screen** (owner, 2026-12-22, seen once, in the main menu after several trips): the sound broke up "like broken speakers" and

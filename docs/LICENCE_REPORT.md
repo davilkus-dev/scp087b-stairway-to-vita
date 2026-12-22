@@ -1,6 +1,6 @@
 # Licence report: where the shipped assets come from
 
-2026-12-22. Research only: nothing in the game, the notices or `reference/` was changed. Facts and risk, not legal
+2026-12-22. Research: the research itself changed nothing in the game, the notices or `reference/` (credits added later: D-192). Facts and risk, not legal
 advice. Grades: **Proven** (audio or image match, or the author's own statement), **Likely**, **Weak guess**,
 **Not found**. "w" is waveform correlation (1.00 = the same samples); the method is at the end.
 
@@ -11,8 +11,9 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
    with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port. **Replaced (D-190)** by Kevin
    MacLeod, "Your Call" (CC BY 4.0, credited), edited; release 1.0.0 and `reference/` still hold the original.
-2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. The port ships rendered glyphs; the
-   public repository also carries the `.TTF` itself in `reference/`.
+2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. **Replaced (D-193)** by the port's own font,
+   Floor 173 (SIL OFL 1.1), drawn from nothing. Release 1.0.0 still has the rendered glyphs, two pictures of the port show "13" in the old font (D-193 item 9), and
+   the public repository carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
    games".
 
@@ -24,7 +25,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
   Elements", [clause 4(b)](https://creativecommons.org/licenses/by-sa/3.0/legalcode)), which fits this CC BY-SA 4.0
   port. Unchanged files stay 3.0.
 
-**Needs a credit line that is missing today**
+**Needs a credit line that was missing** (added 2026-12-22, D-192: the Credits screen, the e-manual, `THIRD_PARTY_NOTICES.md` and
+`README.md` now name all four below; MacLeod's tracks are named under CC BY 4.0, SCP-087-B (2012) under CC BY-SA 3.0. Not run on a Vita)
 
 - Kevin MacLeod, **"Giant Wyrm"** (it is `The Beginning.ogg`) and **"Satiate"** (inside `Ending.ogg`).
 - **SCP: Containment Breach**: material from it is in about 60 shipped files (sounds, two textures, a model), uncredited.
@@ -126,8 +128,8 @@ Russian version: Дмитрий Сазанов (audio translation, textures), Т
 Олег Сиряк (sign texture). Voices: Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков, Вячеслав Калимулин.
 ```
 
-The current credits name MacLeod under CC BY **3.0**; the files were downloaded when that may have applied. Using
-4.0 follows the current page; either way all four titles need naming. CB's credits list further contributors
+The credits named MacLeod under CC BY **3.0**; the files were downloaded when that may have applied. D-192 names
+4.0, after the current page, and names all the titles. CB's credits list further contributors
 (`Credits.txt` in its repository).
 
 ## Free replacements
@@ -142,7 +144,7 @@ The current credits name MacLeod under CC BY **3.0**; the files were downloaded 
 | spider model | br-n518 [Spider](https://opengameart.org/content/spider-2) (animated, `.blend`; needs export and re-timing) | CC0 |
 | concrete, marble, plaster, metal door, fabric | [ambientCG](https://docs.ambientcg.com/license/) or [Poly Haven](https://polyhaven.com/license) | CC0 |
 | `Door_1`, `glimpse3`, intro photograph, monster skin photos | a CB door texture; a `glimpse1/2` variant; a render of the game; CC0 fabric and leather | CC BY-SA 3.0 / own / CC0 |
-| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed | SIL OFL 1.1 |
+| Pretext | no close match. Nearest: [Protest Guerrilla](https://github.com/google/fonts/blob/main/ofl/protestguerrilla/OFL.txt), [Spicy Rice](https://github.com/google/fonts/blob/main/ofl/spicyrice/OFL.txt); or draw the few glyphs needed. Done: drawn as Floor 173 (D-193) | SIL OFL 1.1 |
 
 A replaced sound or model changes what the player hears or sees, so each needs the usual decision entry. A
 replacement must also keep the length where the game logic waits on it.
@@ -199,7 +201,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | Music/Ice Demon | 1 | safe | MacLeod, owner-confirmed; matcher agrees |
 | Music/Deep Hell | 1 | known | MacLeod "Gathering Darkness" from 32.9 s (w 1.00) |
 | Music/Last Seconds Of Life | 1 | known | cut-up of MacLeod "Gathering Darkness" (w 0.94-1.00) |
-| Music/The Beginning | 1 | known | **MacLeod "Giant Wyrm"** from 144.8 s (w 0.98); not credited today |
+| Music/The Beginning | 1 | known | **MacLeod "Giant Wyrm"** from 144.8 s (w 0.98); credited since D-192 |
 | Music/Ending | 1 | known | CB `GateB1` = **MacLeod "Satiate" (strings)**, then CB `Ending` |
 | Music/Elevator | 1 | unconfirmed | no match; its tag is from an unrelated recording |
 | Music/Escape | 1 | unconfirmed | no match; tag says Gathering Darkness, audio does not |
@@ -264,7 +266,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | npc/mental.b3d | 1 | safe | owner-confirmed (its texture path names Joonas) |
 | map/radio.x | 1 | known | identical to CB `GFX/items/radio.x` except line endings |
 | map/spider.x | 1 | unconfirmed | animated spider, Blender export; no source |
-| Pretext.TTF (baked glyphs) | 1 | unconfirmed | enStep 1997, "All Rights Reserved"; no licence found |
+| Pretext.TTF (baked glyphs) | 1 | unconfirmed | enStep 1997, "All Rights Reserved"; no licence found: replaced in the port by its own font (D-193) |
 | Courier substitute, menu font | 2 | known | Liberation Mono, SIL OFL 1.1 |
 | emblem (port) | 1 | safe | SCP emblem, owner-confirmed, CC BY-SA 3.0 |
 | menu background (port) | 1 | known | the port's render of the game's hallway (inherits the textures above) |

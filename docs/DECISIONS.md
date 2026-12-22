@@ -104,6 +104,9 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-188](#d-188-the-walls-relief-made-clearly-visible-medium-open_items-a19) | the walls' relief made clearly visible: Medium, a fixed light from above (changes D-183) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter |
 | [D-190](#d-190-the-broken-room-radio-plays-a-free-track-instead-of-the-originals-commercial-song) | The broken-room radio plays a free track instead of the original's commercial song |
+| [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
+| [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
+| [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
 
 ## Accepted
 
@@ -1377,6 +1380,16 @@ free where the player would not notice). Nothing here touches the game's code or
    area-averaged to 280x158 (the gate size of the previous file and of the pretty_livearea sample), 8-bit palette, 27 KB, made by
    `tools/make_boot_image.py` with `pic0.png` (which it reproduces byte for byte); `--check` covers both. `make_art.py` no longer
    draws a gate picture. `bg.png`, `pic0.png`, the icon unchanged.
+7. **The walls' relief on these pictures (OPEN_ITEMS A19, 2026-12-22; the owner asked for the icon, the LiveArea screenshots
+   and the README pictures "the same way" as the menu's, D-159 item 13; not seen by them yet).** `tools/render_wall_relief.py`
+   multiplies the wall pixels of the old renders (kept in `tools/art_sources/screenshots/flat/`) by the game's relief factor
+   (D-188) for `shot_0`, `shot_2`, `shot_3`, `shot_4` and `icon_hallway`; `make_screenshots.py` and `make_icon.py` then make the
+   shipped files (same crops, sizes and palettes). `shot_1` shows no brick wall; `pic0.png`, the LiveArea background and gate and
+   the manual's pages have none either. Monsters (with the fainter earlier positions the port's blur left) and the floor sign are
+   masked; where the blur smeared a shot the factor is smeared the same way. Cameras projected onto the old pictures to 0.1-0.55
+   of a 960x544 pixel; mean brightness changes by -0.99 to +0.84 %. The sign's "13" on `shot_3` is drawn again in Floor 173,
+   the port's sign font (D-193; final since 2026-12-22), at the game's own size and place (the old render drew it about a
+   quarter larger).
 
 ### D-159 The main menu background and music: a render of the hallway, a flashlight flicker and a streamed track (M7)
 **Accepted by the owner on 2026-12-08** after the Vita checks of PR 75 (background, flicker, the cut track looping with the engine crossfade in the menu and the ending-2 credits). **Proposed by the M7 menu-background worker (2026-12-08), from the owner's requests of 2026-12-08** (the earlier "no menu background and
@@ -1458,6 +1471,13 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
     blends into the next start with no jump or click; it fades out on Play before the loading screen; the ending-2 credits play
     the track from its start and the menu continues it after them without a restart; Music and Master volumes work; no crackle
     (send `boot.log`, `platform.log`).
+13. **The picture with the walls' relief (OPEN_ITEMS A19, 2026-12-22; approved by the owner the same day).** The render of
+    item 1 is kept as `menu_background_flat.png`; `tools/render_wall_relief.py` multiplies its wall pixels by the factor
+    `world_ffp_bump` gives that wall in the game (D-188: the game's tangents, normal map, light and values; the mip level of a
+    960x544 screen) and writes `menu_background.png`. Camera, crop, fog, vignette, ceiling and floor are the old render's; the
+    screenshot had caught a 1 degree head roll and a 1.034 zoom of the web port, measured against the picture. As stored
+    (960x544 DXT1) the mean brightness changes by +0.64 %, behind the menu text by +0.12 % (single 160x136 blocks by up to
+    3.7 %, the bricks' own light and shadow). Entry size, flicker and code unchanged.
 
 ### D-160 Post-port fixes: the entrance facing of every run and the debug refusal texts (batch 1)
 **Accepted (owner request, 2026-12-12)** for the intent; the exact behaviour below is for the owner's Vita test. Built and host-tested, NOT run on a Vita. Post-port list A1 and A6 (`TODO.md`). Applies D-126 (logic exact), D-127 (not an original bug: the original does this right), D-153 (the debug menu).
@@ -1757,6 +1777,81 @@ name wherever it is meant. Release 1.0.0 keeps its name (it still has the origin
 6. **Built** by `tools/make_radio_song.py` (ffmpeg and the standard library, fixed random seed: the same bytes on every run with one ffmpeg build).
    It never opens the original. The static is generated without the original's loop.
 7. **Differences left:** the song has 5 dB more below 200 Hz (still 22 dB under the whole) and its own quieter bridge at about 112-125 s.
+
+### D-192 Credits for the identified sources
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Proposed (worker, 2026-12-22; the owner asked for the missing credits, the version and the wording are the worker's choice). Host-tested
+(`tests/test_credits.py`); not run on a Vita.** Source of the facts: [LICENCE_REPORT.md](LICENCE_REPORT.md), grades Proven and Likely only.
+1. **Kevin MacLeod's tracks are named under CC BY 4.0**, all five ("Gathering Darkness", "Ice Demon", "Giant Wyrm", "Satiate" strings,
+   "Your Call"); the credits said 3.0 for two of them. Reason: the licensor's own site now offers the music under 4.0 and gives a 4.0
+   credit template ([FAQ](https://incompetech.com/music/royalty-free/faq.html)), so that is the licence a user of these tracks is offered
+   today, and one version for one author is clearer. The earlier games probably took their copies when the site said 3.0 (guess: no date
+   of the change was found). **How checked:** the FAQ and the licence page of the site were read on 2026-12-22 (the report; again by the
+   maintainer in the review): both say "By Attribution 4.0".
+2. **One line for the five tracks**, "all edited", with the port's own edit of "Your Call" (radio filter and static) named. It replaces
+   the two music paragraphs of D-190; the other four edits are the earlier games' (listed in `THIRD_PARTY_NOTICES.md`).
+3. **SCP: Containment Breach** is credited as "Joonas Rikkonen (Regalis) and contributors" with the repository link. Its `Credits.txt`
+   names people by role, not by file, so nobody can be matched to the files used here.
+4. **"SCP-087" by Zaeyde**, CC BY-SA 3.0, as the wiki page's "cite this page" box says. **SCP-087-B (2012):** CC BY-SA 3.0, from its page.
+5. **The Russian team** by the names and roles of `INFO_RU.txt`, in Cyrillic in both languages (no transliteration is invented).
+6. **The Extended Edition's credit is unchanged** and no licence is added for it: no statement by its author was found.
+7. **Layout.** Screen: the new lines are under "The original game". E-manual: 14 pages instead of 12 per language; "Credits: more" and
+   "Music licences" are new pages, so that no page needs a smaller font (the page number is on every page, so all pictures changed).
+
+### D-191 Overlapping surfaces: depth layers and camera-relative matrices
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Proposed (worker, 2026-12-22; the owner wishes every z-fight of `docs/ZFIGHT_SCAN.md` gone, the way is the worker's). Host-tested
+(`tests/test_zfight_fix.py`); not run on the Vita.** A deliberate improvement: the original has the same overlaps and the same kind of depth buffer.
+1. **Camera-relative matrices** (`core::RotationOnly`, `RelativeToEye`): the view's translation is subtracted from each model (and sprite
+   vertex) instead of being part of the view matrix. The same product, the same shaders, the same number of multiplications. Found while
+   proving the fix (the scan assumed exact matrices): with world-space matrices the z and w rows round apart, and the error grows with the depth
+   down the stairwell (host model, the coplanar room pairs on floors 100 and deeper: 97 depth steps rms between the two meshes, which is of
+   the order of 1 cm at 1 m). Camera-relative: 4.6 steps. So on deep floors the floor signs (10 mm in front of the wall) could flicker too.
+2. **Depth layers** (`src/core/depth_layers.h`, applied as `core::DepthPull` in `scene_renderer.cpp`): the matrix's clip z loses a constant, so
+   a surface passes the depth test as if a **fraction of its eye distance** nearer or farther; x, y, w and the fog are unchanged. A fraction and
+   not a number of depth steps, because the noise between two meshes grows with the distance too. One unit is 1/4096 (0.24 mm at 1 m).
+3. **Floors:** 8 units (2 mm at 1 m, 5.5 mm at 2.8 m) per floor number, measured from the camera's floor, the deeper room nearer. So a ceiling
+   seen from the storey below is the lower room's own (Z1). Room and floor sign alike; not the ending scene (floor 200, nothing is near it).
+4. **On a wall:** floor signs, the entrance's door and label (floor 0's layer): 4 units more; their 10 mm hold up to the far plane.
+5. **Event cubes** (`CreateObject`): 20 units (13.7 mm at 2.8 m) farther than the camera's floor. Where a door or block lies in the plane of a
+   wall, floor or ceiling, **the room wins** (a door behind a wall's edge, a sliding door going into its pocket), not the cube as the scan
+   suggested. It also puts the trick3 door, which is 1 mm BEHIND the wall (the scan said in front), behind it at every distance.
+6. **map7's brick cap** (surface 1, triangles 251-252): the one pair where the upper room has to win (map3's floor two floors above it); those
+   two triangles are drawn 3 floors farther (up to 2 more draw calls per visible map7). Nothing else costs a draw.
+7. **Numbers** (host model): every coplanar pair the scan finds has one winner, and the right one, from every eye tried (48 per place, within
+   three storeys, up to 10 away); no surface hidden behind another comes through closer than 2.93 m (the raised 173_2 door's face, 20 mm in
+   front of a floor, seen from a storey up), beyond the normal fog. **Limits:** during the long fog of ACT_LOCK and ACT_RUN (up to 5.8 / 15)
+   gaps under 2 to 3 cm per floor can show through from far away (none is in the scan's list). A lock event that the debug menu forces onto a
+   floor of the other parity can still tie beyond 5 m against the room above. The Vita's GPU may round differently by a step or two.
+8. **Not changed:** meshes, colliders, picks, sight lines, random numbers (D-126); no shader, no bake; draw order; NPCs, sprites, blur,
+   vignette, fog. A creature's floor contact line moves by at most the floors' bias (5.5 mm at 2.8 m per floor).
+9. **Left alone, with the reason** (pairs inside one mesh, which share every matrix): `docs/ZFIGHT_SCAN.md`, "Fixed".
+
+### D-193 The signs use the port's own font, Floor 173
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #125).** **Look, name and licence accepted 2026-12-22 (owner); Vita test pending.** The owner decided that the font is redrawn ("same feel, just not copyrighted") and chose
+its look in two rounds of pictures ([research/sign_font/](research/sign_font/)); round 2 is what ships. Host-tested (`tests/test_sign_font.py`, `tests/test_fonts.py`,
+`tests/test_signs.py`, `tests/test_text_batch.py`); not run on the Vita.
+1. **Why.** `GFX/Pretext.TTF` (enStep, 1997) says "All Rights Reserved" and no licence was found (docs/LICENCE_REPORT.md).
+2. **What.** `tools/make_sign_font.py` draws **Floor 173** and writes `tools/font_sources/floor_173/Floor173.ttf` (characters 32-126). The
+   pipeline bakes it in place of the original's file under the old entry name `gfx/pretext.ttf.f128` (`fonts.PORT_REPLACED`, `DEVIATION(D-193)`): floor
+   signs, "PAUSED", "YOU DIED". Game code and shaders do not change; size 128, 1-bit, atlas 1024 x 1024, bleed-free to mip 3 and the entry's
+   1,399,605 bytes stay (D-131, D-162). The original's file stays in `reference/` only.
+3. **Same metrics:** em 1000, ascent / descent 1034 / 233, every advance width, and every side overhang that Blitz turns into cell width, so every text has the
+   width and place it had (tested for 32-126). The figures 1-9 choose their own bearings; the ink of a glyph starts at most 4 pixels elsewhere, 11 for the 3 (the original's has almost no hooks).
+4. **Drawn from nothing.** Letter skeletons as numbers (pen strokes with a radius); the script melts them (wobble, blur and threshold, seeded noise)
+   and lets them decay at places chosen per letter: a stroke *starves* (it wastes to a hair, is gone, and comes back; the two pointed ends slip past each
+   other), is bitten at the edge, or, in the small signs, is torn. Round 1 cut through full strokes, which looked like a stencil. No font is read, nothing was traced or fitted to the original's shapes. Measured on the original and
+   used: the metrics, cap and x-height, share of ink, average stroke weight, how many letters break. The original was looked at for the feel.
+5. **Overlap** (intersection over union at 128, [table with both rounds](research/sign_font/overlap.md)): capitals 0.60, small letters 0.61, figures 0.58, signs 0.46
+   on average; an unrelated slab face (Liberation Mono Bold, stretched to the same boxes and thickened) gives 0.64, 0.67, 0.60, 0.70. Above their own
+   yardstick by 0.05 or more: E, 7, g, M, N, R, K, L, w, D, P, r, k, n, 4: a solid stem or diagonal in the only place the letter can have it, in the same box. The D's bowl
+   comes loose at both ends as the original's does (asked for in round 2); its lean, its low weight and its tips are ours. The 0 (0.46) and O split at other angles.
+6. **Readability.** All numbers 0-200 were looked at on dark signs at a quarter of the size ([sheet](research/sign_font/floors_0_200.png)). The most alike figures are 6 and 8, with a likeness
+   of 0.82 (original 0.78, round 1 0.86). Differences an eye finds side by side: the 3 keeps the stumps of its hooks, the 0 leans, the 6 is whole.
+7. **Name and licence:** "Floor 173" (the owner wanted a name from the game; a web search on 2026-12-22 found no font of that name). SIL Open Font License 1.1,
+   copyright Davilkus Games, no reserved font name (name table and `OFL.txt`).
+8. **Credits:** "Sign font: Floor 173, (c) 2026 Davilkus Games, SIL Open Font License 1.1" is in the Credits screen, the e-manual (page 13), README.md (all EN and RU)
+   and THIRD_PARTY_NOTICES.md (`tests/test_credits.py`).
+9. **Left:** two port-made pictures still show the old glyphs ("13"): `sce_sys/livearea/contents/screenshot_3.png` and its source
+   `tools/art_sources/screenshots/shot_3_floor13.png` (also in README.md).
 
 ## Inconsistencies to settle
 

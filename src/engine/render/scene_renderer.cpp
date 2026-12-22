@@ -1,6 +1,7 @@
 #include "engine/render/scene_renderer.h"
 
 #include "core/bump_light.h"
+#include "core/depth_layers.h"
 #include "core/mat4.h"
 #include "engine/draw2d/layout.h"
 #include "engine/render/font.h"
@@ -347,7 +348,9 @@ struct SceneRenderer::Impl {
     const scene::Snapshot *snap = nullptr;
     FrameStats *stats = nullptr;
     scene::CameraItem camera;
-    Mat4 projectionView;
+    int cameraFloor = 0; // the zero point of the floor depth biases (D-191)
+    float nearRange = 0.001f; // of the camera drawn now: the depth biases are a fraction of the distance
+    Mat4 projectionRotation; // projection x the view's rotation; models are placed relative to the eye (D-191)
     scene::ViewCull view; // the render frustum and the fog-limited one (M3 step 3.4)
     float ambientRgb[3] = {};
     bool fogOn = false;
@@ -374,10 +377,15 @@ struct SceneRenderer::Impl {
     void FinishTargetCheck(int samples);
     void RenderItem(unsigned itemIndex);
     void DrawCanvasText(const DrawItem &item, const BrushData &brush);
+    void DrawPatched(const MeshSurface &surface, const core::DepthPatch &patch, GLint mvpUniform, const Mat4 &plain,
+                     int units);
     void FlushTransparent();
     bool DrawUnit(const DrawItem &item, const BrushData &brush, int blend, const MeshSurface *surface,
                   const SpriteQuad *quad);
     scene::CullResult BuildSprite(const DrawItem &item, SpriteQuad &quad) const;
+    Mat4 RelativeModel(const Transform &t) const {
+        return core::RelativeToEye(ToMat4(t), camera.tform.v.x, camera.tform.v.y, camera.tform.v.z);
+    }
     void CountCulled(scene::CullResult why);
     bool CreateTarget(int samples);
     void DestroyTarget();
@@ -820,7 +828,13 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
         surface->node < item.mesh->nodeWorld.size()) {
         model = item.tform * item.mesh->nodeWorld[surface->node];
     }
-    const Mat4 mvp = quad != nullptr ? projectionView : core::Multiply(projectionView, ToMat4(model));
+    // Sprite quads are already relative to the eye (BuildSprite).
+    const Mat4 plain =
+        quad != nullptr ? projectionRotation : core::Multiply(projectionRotation, RelativeModel(model));
+    // DEVIATION(D-191): the depth bias that decides which of two surfaces in one plane is in front (the original has
+    // none and flickers there). Every program takes it through mvp, so the relief and the lightmapped surfaces too.
+    const int depthUnits = quad != nullptr ? 0 : core::DepthUnits(item.depth, cameraFloor);
+    const Mat4 mvp = core::DepthPull(plain, core::DepthUnitsPull(depthUnits, nearRange));
 
     // gxscene.cpp:249-252: FX_FULLBRIGHT sets the ambient to white; fog is off for FX_NOFOG (254-257).
     const bool fullbright = (brush.fx & scene::kFxFullbright) != 0;
@@ -950,13 +964,23 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
             BindSkinnedSurface(*surface);
             DrawSurface(*surface);
             UnbindSkinnedSurface();
-        } else if (bump) {
-            BindBumpSurface(*surface);
-            DrawSurface(*surface);
-            UnbindSkinnedSurface(); // attributes 2 and 3 off again
         } else {
-            BindSurface(*surface, lightmap);
-            DrawSurface(*surface);
+            if (bump) {
+                BindBumpSurface(*surface);
+            } else {
+                BindSurface(*surface, lightmap);
+            }
+            const core::DepthPatch *patch = item.depth.patch;
+            if (patch != nullptr && static_cast<std::size_t>(surface - item.mesh->surfaces.data()) == patch->surface) {
+                const int slot = bump ? static_cast<int>(kNMvp)
+                                      : (lightmap ? static_cast<int>(kLMvp) : static_cast<int>(kWMvp));
+                DrawPatched(*surface, *patch, prog.uniform[slot], plain, depthUnits);
+            } else {
+                DrawSurface(*surface);
+            }
+            if (bump) {
+                UnbindSkinnedSurface(); // attributes 2 and 3 off again
+            }
         }
         stats->triangles += surface->triangleCount;
     }
@@ -966,6 +990,31 @@ bool SceneRenderer::Impl::DrawUnit(const DrawItem &item, const BrushData &brush,
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR_MIPMAP_LINEAR); // texture.cpp: the entry's own
     }
     return true;
+}
+
+// A bound surface with a range that takes a depth bias of its own (D-191, core::DepthPatch): before it, the range,
+// after it; only the mvp uniform changes. One or two draw calls more for that surface.
+void SceneRenderer::Impl::DrawPatched(const MeshSurface &surface, const core::DepthPatch &patch, GLint mvpUniform,
+                                      const Mat4 &plain, int units) {
+    const unsigned total = surface.triangleCount;
+    const unsigned first = patch.firstTriangle, end = first + patch.triangleCount;
+    if (end > total) { // a different mesh than the patch was measured on: drawn whole
+        DrawSurface(surface);
+        return;
+    }
+    if (first > 0) {
+        DrawSurfaceRange(0, first);
+        ++stats->drawCalls;
+    }
+    const Mat4 patched = core::DepthPull(plain, core::DepthUnitsPull(units + patch.units, nearRange));
+    glUniformMatrix4fv(mvpUniform, 1, GL_FALSE, patched.m);
+    DrawSurfaceRange(first, patch.triangleCount);
+    if (end < total) {
+        const Mat4 own = core::DepthPull(plain, core::DepthUnitsPull(units, nearRange));
+        glUniformMatrix4fv(mvpUniform, 1, GL_FALSE, own.m);
+        DrawSurfaceRange(end, total - end);
+        ++stats->drawCalls;
+    }
 }
 
 // The floor-sign text (M3 step 3.6, D-138, plan section 10): glyph quads on the faces of the cube model that face the
@@ -991,7 +1040,10 @@ void SceneRenderer::Impl::DrawCanvasText(const DrawItem &item, const BrushData &
     if (vertexCount == 0) {
         return;
     }
-    const Mat4 mvp = core::DepthBias(core::Multiply(projectionView, ToMat4(item.tform)), kSignDepthBias);
+    // Over the sign's own bias (D-191), so that the glyphs stay 16 steps in front of the face they lie in.
+    const Mat4 face = core::DepthPull(core::Multiply(projectionRotation, RelativeModel(item.tform)),
+                                      core::DepthUnitsPull(core::DepthUnits(item.depth, cameraFloor), nearRange));
+    const Mat4 mvp = core::DepthBias(face, kSignDepthBias);
     const bool fullbright = (brush.fx & scene::kFxFullbright) != 0;
     const float ambient[3] = {fullbright ? 1.0f : ambientRgb[0], fullbright ? 1.0f : ambientRgb[1],
                               fullbright ? 1.0f : ambientRgb[2]};
@@ -1071,6 +1123,9 @@ scene::CullResult SceneRenderer::Impl::BuildSprite(const DrawItem &item, SpriteQ
     const scene::CullResult seen = view.TestPoints(verts, 4, target);
     if (seen != scene::CullResult::Visible) {
         return seen;
+    }
+    for (Vec3 &v : verts) {
+        v = v - camera.tform.v; // relative to the eye, like the models (D-191)
     }
     static const float kUv[4][2] = {{0, 0}, {1, 0}, {1, 1}, {0, 1}}; // sprite.cpp:9-12
     static const int kTriangles[6] = {0, 1, 2, 0, 2, 3};             // sprite.cpp:132-133 (not reflected)
@@ -1244,6 +1299,8 @@ void SceneRenderer::Impl::DrawCamera(const scene::CameraItem &cam) {
         return;
     }
     camera = cam;
+    cameraFloor = core::CameraDepthFloor(cam.tform.v.y); // D-191
+    nearRange = cs.nearRange;
     glViewport(0, 0, kWidth, kHeight);
 
     // Camera::beginRenderFrame (camera.cpp:89-103): clear with the colour packed like gxScene::clear
@@ -1266,7 +1323,8 @@ void SceneRenderer::Impl::DrawCamera(const scene::CameraItem &cam) {
 
     const scene::FrustumSize size = scene::RenderFrustumSize(cs);
     const Mat4 projection = scene::PerspectiveProjection(cs.nearRange, cs.farRange, size.w, size.h);
-    projectionView = core::Multiply(projection, ToMat4(cam.tform.inverse())); // world.cpp:611 view = -cam_tform
+    // world.cpp:611 view = -cam_tform; its translation is applied to each model instead (RelativeModel, D-191).
+    projectionRotation = core::Multiply(projection, core::RotationOnly(ToMat4(cam.tform.inverse())));
     view.Begin(cam.tform, cs, static_cast<int>(snap->cameraCount)); // RenderContext frustum, rendercontext.h:11
 
     scene::UnpackRgb(snap->ambient, ambientRgb);

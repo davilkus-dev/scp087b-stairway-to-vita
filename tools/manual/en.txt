@@ -64,7 +64,8 @@ Running drains your stamina. When it runs out, you will have to stop and catch y
 
 # Credits
 SCP-087-B (2012)
-Regalis (Joonas Rikkonen)
+Regalis (Joonas Rikkonen), CC BY-SA 3.0; sounds and pictures used, some edited
+scpcbgame.com/scp-087-b.html
 
 SCP-087-B Extended Edition
 JackFastGame
@@ -72,19 +73,37 @@ JackFastGame
 PS Vita port
 Davilkus Games
 
-Based on SCP-087 from the SCP Wiki
+Based on "SCP-087"
+by Zaeyde, from the SCP Wiki, CC BY-SA 3.0
 scp-wiki.wikidot.com/scp-087
+
+# Credits: more
+SCP: Containment Breach
+Joonas Rikkonen (Regalis) and contributors: sounds, textures and the radio model, some edited, CC BY-SA 3.0
+github.com/Regalis11/scpcb
+
+Russian version of the Extended Edition
+Дмитрий Сазанов: audio translation, textures
+Татьяна Низова: translation help
+Олег Сиряк: sign texture fix
+
+Russian voices
+Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков, Вячеслав Калимулин
 
 # Licences
 - This port: Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0), (c) Davilkus Games.
-- Music: Kevin MacLeod (incompetech.com), "Gathering Darkness" and "Ice Demon" and edits of them, Creative Commons Attribution 3.0 (creativecommons.org/licenses/by/3.0).
-- Radio song: Kevin MacLeod (incompetech.com), "Your Call", edited (radio filter and static), Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0).
-- Main menu music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)" (youtube.com/@GlennLeroi), CC BY-SA 3.0.
+- SCP: Containment Breach material: CC BY-SA 3.0 (creativecommons.org/licenses/by-sa/3.0).
 - SCP Foundation content: Creative Commons Attribution-ShareAlike 3.0 (CC BY-SA 3.0).
+
+# Music licences
+- Music: Kevin MacLeod (incompetech.com), "Gathering Darkness", "Ice Demon", "Giant Wyrm", "Satiate" (strings) and "Your Call", all edited ("Your Call": radio filter and static), Creative Commons Attribution 4.0 (creativecommons.org/licenses/by/4.0).
+- Main menu music: Glenn Leroi, "SCP-087-B song (Endless Staircase) (extended version)" (youtube.com/@GlennLeroi), CC BY-SA 3.0.
+
 # Engine licences
 - Parts of the engine are ported from Blitz3D, (c) 2013 Blitz Research Ltd, zlib/libpng licence.
 - SoLoud audio engine, (c) 2013-2015 Jari Komppa, zlib/libpng licence; includes stb_vorbis (public domain).
 - Liberation Mono font: (c) 2010 Google Corporation, (c) 2012 Red Hat, Inc., SIL Open Font License 1.1.
+- Sign font: Floor 173, (c) 2026 Davilkus Games, SIL Open Font License 1.1.
 - vitaGL and vitaShaRK by Rinnegatamante: GNU LGPL 3.0. Source code: github.com/Rinnegatamante/vitaGL and github.com/Rinnegatamante/vitaShaRK.
 - Built with VitaSDK (vitasdk.org); its libraries keep their own licences.
 

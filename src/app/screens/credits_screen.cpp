@@ -26,12 +26,14 @@ constexpr Block kBlocks[] = {
     {Kind::Paragraph, "ui.credits.p.original1"},
     {Kind::Paragraph, "ui.credits.p.original2"},
     {Kind::Paragraph, "ui.credits.p.original3"},
+    {Kind::Paragraph, "ui.credits.p.original.cb"}, // D-192: the sources docs/LICENCE_REPORT.md identified
+    {Kind::Paragraph, "ui.credits.p.original.ru"},
+    {Kind::Paragraph, "ui.credits.p.original.voices"},
     {Kind::Heading, "ui.credits.h.port"},
     {Kind::Paragraph, "ui.credits.p.port1"},
     {Kind::Paragraph, "ui.credits.p.port2"},
     {Kind::Heading, "ui.credits.h.music"},
-    {Kind::Paragraph, "ui.credits.p.music"},
-    {Kind::Paragraph, "ui.credits.p.music.radio"}, // D-190: the broken-room radio
+    {Kind::Paragraph, "ui.credits.p.music"}, // D-192; "Your Call" is the broken-room radio's song (D-190)
     {Kind::Paragraph, "ui.credits.p.music.menu"}, // M7 (D-159): the main menu's music
     {Kind::Heading, "ui.credits.h.licences"},
     {Kind::Paragraph, "ui.credits.p.lic.port"},
@@ -40,6 +42,7 @@ constexpr Block kBlocks[] = {
     {Kind::Paragraph, "ui.credits.p.lic.soloud"},
     {Kind::Paragraph, "ui.credits.p.lic.vitagl"},
     {Kind::Paragraph, "ui.credits.p.lic.font"},
+    {Kind::Paragraph, "ui.credits.p.lic.signfont"},
     {Kind::Paragraph, "ui.credits.p.lic.vitasdk"},
     {Kind::Paragraph, "ui.credits.p.lic.texts"},
     {Kind::Heading, "ui.credits.h.legal"},

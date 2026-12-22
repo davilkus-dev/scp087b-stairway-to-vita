@@ -295,6 +295,14 @@ void Scene::SetCanvasText(EntityId e, const draw2d::CanvasText *text) {
     }
 }
 
+void Scene::SetDepthLayer(EntityId e, const core::DepthLayer &layer) {
+    if (Entity *p = Get(e)) {
+        if (p->kind == Kind::Mesh) {
+            p->depth = layer;
+        }
+    }
+}
+
 void Scene::SetRenderCulled(EntityId e, bool culled) {
     if (Entity *p = Get(e)) {
         p->renderCulled = culled;
@@ -849,6 +857,7 @@ void Scene::PublishWalk(EntityId id, Snapshot &out, std::uint32_t &sequence) {
                 item.sprite = e.sprite;
                 item.canvasText = -1;
                 item.skin = -1;
+                item.depth = e.depth;
                 if (e.anim >= 0 && e.kind == Kind::Mesh && out.skinCount < kMaxSkinned) {
                     // The pose is built here, only for a model that is drawn and only if the time changed since its
                     // last pose (SetAnimTime marks it): the palette stays in the animator, the snapshot gets a copy.

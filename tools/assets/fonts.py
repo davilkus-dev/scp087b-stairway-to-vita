@@ -33,8 +33,8 @@ HEADER_SIZE = 48
 GLYPH_SIZE = 16
 MAX_ATLAS = 1024
 BLEED_FREE_LEVELS = 3         # mip levels 0..3 are free of neighbour bleed (a constant of the format: for
-                              # Pretext 128, M=4 needs 999,680 px of cells and the packer cannot fit them
-                              # into 1024 x 1024; M=3 needs 635,776 px)
+                              # the sign font at 128, M=4 needs 1,010,688 px of cells and the packer cannot fit them
+                              # into 1024 x 1024; M=3 needs 645,888 px)
 DEFAULT_CHAR = 32             # converter's choice, see docs/ASSETS.md (no text of the game reaches it)
 
 # The HUD font. The original asks for GFX\Courier.ttf, a file it never shipped (so Windows used
@@ -44,12 +44,19 @@ LIBERATION_MONO = ROOT / 'tools/font_sources/liberation_mono/LiberationMono-Regu
 SUBSTITUTES = {'gfx/courier.ttf': (LIBERATION_MONO, 'Liberation Mono Regular 2.1.5 (SIL OFL 1.1), '
                                    'tools/font_sources/liberation_mono/ (D-103)')}
 
+# The sign font. The original's GFX/Pretext.TTF may not be shipped (docs/LICENCE_REPORT.md): the port bakes its own font, drawn by
+# tools/make_sign_font.py with the same metrics, under the original's entry name, so the game code does not know.
+# DEVIATION(D-193): the glyph shapes of the signs, "PAUSED" and "YOU DIED" are the port's own.
+FLOOR_173 = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'
+PORT_REPLACED = {'gfx/pretext.ttf': (FLOOR_173, 'port: Floor 173 1.000 (Davilkus Games, SIL OFL 1.1), '
+                                     'tools/font_sources/floor_173/ (D-193)')}
+
 # Fonts the game loads with LoadFont that are not baked. game.bb:39 MenuFont2 is used by the
 # launcher only, and the launcher is not ported (D-104). ('verdana' is a system font without a
 # file, so it never appears as a file reference.)
 NOT_BAKED = {('gfx/courier.ttf', 16): 'game.bb:39 MenuFont2 (launcher only, D-104)'}
 
-# Baked characters per font file, besides what the Text calls need. Pretext: ASCII 33-122 is
+# Baked characters per font file, besides what the Text calls need. The sign font: ASCII 33-122 is
 # what the random sign text draws (game.bb:2094, 2837) plus the space. Courier:
 # printable ASCII.
 BASE_CHARS = {'gfx/pretext.ttf': range(32, 123), 'gfx/courier.ttf': range(32, 127), 'gfx/menu.ttf': range(32, 127)}
@@ -100,7 +107,7 @@ PORT_FONTS = {MENU_FONT: (LIBERATION_MONO, 'Liberation Mono Regular 2.1.5 (SIL O
 EXTRA_CHARS = {'gfx/courier.ttf': CYRILLIC + ''.join(chr(c) for c in ICON_CODES),
                MENU_FONT: CYRILLIC + MENU_PUNCTUATION + ''.join(chr(c) for c in MENU_ICON_CODES)}
 ALL_ICON_CODES = MENU_ICON_CODES
-# Pretext is drawn with font smoothing off (gxgraphics.cpp:250-253): 1-bit coverage, with a mip
+# The sign font is drawn with font smoothing off (gxgraphics.cpp:250-253): 1-bit coverage, with a mip
 # chain because the sign texture it replaces was mipmapped. Liberation Mono is antialiased
 # (D-103) and has no mips (2D text).
 ALIASED = {'gfx/pretext.ttf': True, 'gfx/courier.ttf': False, 'gfx/menu.ttf': False}
@@ -572,8 +579,8 @@ def convert(font_bytes, size, key, chars):
         raise FontError(f'{key}: the font has no glyph for {missing!r}')
     aliased = ALIASED[key]
     glyphs = rasterise(font_bytes, gdi, codes, aliased, menu_style=key in PORT_FONTS)
-    mips = aliased                            # Pretext: mip chain; Liberation Mono: none
-    # DEVIATION(D-131): the Pretext atlas is free of neighbour bleed to mip level 3 only.
+    mips = aliased                            # the sign font: mip chain; Liberation Mono: none
+    # DEVIATION(D-131): the sign font's atlas is free of neighbour bleed to mip level 3 only.
     placement, w, h, bleed = build_atlas(glyphs, BLEED_FREE_LEVELS if mips else 0, 1)
     level0 = compose(glyphs, placement, w, h)
     levels = mip_chain(level0, w, h) if mips else [(level0, w, h)]

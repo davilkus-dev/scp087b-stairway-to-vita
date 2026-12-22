@@ -53,6 +53,7 @@ cd ~/dev/vita/projects/scp087b-stairway-to-vita  # keep the repo inside WSL, pat
 | `python3 tests/mesh_report.py` | Re-reads a finished build: every `mesh` entry through the independent reader, texture links, one row per mesh |
 | `python3 tools/make_art.py` | Regenerate the LiveArea logo rows (needs Pillow) |
 | `python3 tools/make_icon.py` / `make_screenshots.py` | Icon and LiveArea screenshots from `tools/art_sources/` (D-158) |
+| `python3 tools/render_wall_relief.py` | The walls' relief on the port's own pictures, from their flat renders (D-188) |
 | `unzip -l build/vita/game.vpk` | Inspect the package |
 | `arm-vita-eabi-addr2line -f -C -e build/vita/game.elf 0x…` | Symbolise a crash address |
 
@@ -178,7 +179,7 @@ texts in [licenses/](../licenses/).
 - The original game (Regalis) and the Extended Edition (JackFastGame) are released under Creative
   Commons, so this port is too (CC BY-SA 4.0). The exact variants and the authors' statements are
   not recorded yet: see the licensing chain in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- Music: Kevin MacLeod (incompetech.com), CC BY 3.0; main menu music: Glenn Leroi, CC BY-SA 3.0 (D-159); both credited in the e-manual. The origin of the
+- Music: Kevin MacLeod (incompetech.com), CC BY 4.0 (D-192); main menu music: Glenn Leroi, CC BY-SA 3.0 (D-159); both credited in the e-manual. The origin of the
   other textures, models and sounds is not recorded in the game files.
 - **Attribution.** If you reuse this work, credit "Davilkus Games" as the author, link here and to
   the licence, and state any changes (this is what CC BY-SA 4.0 asks for).
