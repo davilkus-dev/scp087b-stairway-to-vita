@@ -1,6 +1,5 @@
 #include "memory_monitor.h"
 
-#include "engine/render/circular_pool.h"
 #include "engine/render/gpu_memory.h"
 #include "engine/render/spill_check.h"
 #include "platform/memory_info.h"
@@ -159,7 +158,6 @@ void Init(platform::Log &log) {
     points_ = 0;
     nextSampleUs_ = platform::MonotonicMicros() + kSampleIntervalUs;
     spill_check::Init(log);
-    circular_pool::Init(log); // D-176: the circular pool's geometry, and its peak per frame from here on
     Point("vitaGL initialised (boot)");
 }
 
@@ -203,7 +201,6 @@ void Service(bool playing) {
         Point(taken[i].label);
     }
 
-    circular_pool::Service(); // D-176: the line of the last minute
     const std::uint64_t now = platform::MonotonicMicros();
     if (now >= nextSampleUs_) {
         nextSampleUs_ = now + kSampleIntervalUs;
@@ -243,7 +240,6 @@ void Summary(const char *why) {
     WriteLows(prefix, overall_);
     log_->Write("MEM: SUMMARY (%s): %u points, %u requests dropped, %u spill checks failed\n", why, points_, requestDropped_,
                 spill_check::Count());
-    circular_pool::Summary(why); // D-176
     log_->Flush();
 }
 

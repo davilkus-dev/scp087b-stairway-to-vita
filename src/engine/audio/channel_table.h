@@ -58,6 +58,8 @@ class ChannelTable {
     }
     // StopChannel: the channel is over for the simulation thread at once. True if it was live.
     bool MarkStopped(ChannelId id);
+    // Engine::StopAllChannels (A14): every live channel is over for the simulation thread. Returns how many were live.
+    unsigned StopAll();
     SoundId SoundOf(ChannelId id) const;
 
     unsigned LiveCount() const;
@@ -123,6 +125,17 @@ inline bool ChannelTable::MarkStopped(ChannelId id) {
     }
     records_[r.slot].live = false;
     return true;
+}
+
+inline unsigned ChannelTable::StopAll() {
+    unsigned stopped = 0;
+    for (unsigned slot = 0; slot < kChannelSlots; ++slot) {
+        if (LiveAt(slot)) {
+            records_[slot].live = false;
+            ++stopped;
+        }
+    }
+    return stopped;
 }
 
 inline SoundId ChannelTable::SoundOf(ChannelId id) const {

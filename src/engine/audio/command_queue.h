@@ -35,7 +35,7 @@ struct Command {
     std::uint8_t flags = 0;
     std::uint8_t reserved = 0;
     std::uint16_t slot = 0;
-    std::uint16_t reserved2 = 0;
+    std::uint16_t epoch = 0; // Play: the stop generation it was requested in (Engine::StopAllChannels, A14)
     std::uint32_t serial = 0;
     SoundId sound = 0;
     float v[9] = {};

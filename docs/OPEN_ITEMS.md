@@ -1,7 +1,7 @@
 # Open items: the owner's overview
 
 A short, plain list of everything still open after release 1.0.0. The full notes behind each line are in
-[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (A15, C10, D1, D2). Done items are marked ✅ and struck through.
+[TODO.md](TODO.md) ("Post-port list") and [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md). Updated 2026-12-22 (A14, A15, C10, D2 built, Vita test pending). Done items are marked ✅ and struck through.
 
 ## Where we are
 
@@ -34,10 +34,9 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 13. **Z-fighting and overlapping geometry** (later): fix every coplanar / overlapping place listed in
     [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (Z1 critical: the `map3.x` alcove ceiling; Z2-Z6 major). The original has the same
     overlaps, so each fix is a deliberate improvement (decision entry + DEVIATION).
-14. **Sounds keep playing after quitting to the main menu.** Quit while the first radio message plays and it goes on in the menu.
-    Wanted: every sound of the run stops when you go back to the main menu. Cause found, not fixed yet (TODO.md A14).
-15. **Black rectangle in ending 2**, right after the white fade puts you at the entrance door, until the cutscene ends. It is the
-    vignette: the camera zooms out to half there, so the vignette covers only the middle half of the screen. Not fixed yet (TODO.md A15).
+14. **Sounds keep playing after quitting to the main menu.** **Built, Vita test pending** (TODO.md A14): every sound of the run now stops on the
+    way to the menu.
+15. **Black rectangle in ending 2** (the vignette at half zoom). **Built, Vita test pending** (TODO.md A15, D-177).
 
 ## B. Bugs of the original game
 
@@ -60,7 +59,7 @@ Copied on purpose; fixed in one pass at the end, each tested by you.
 | OB-022 | The SCP-173 "trick" events almost never trigger (trigger area too small) |
 | OB-040 | The transition music cuts off instead of fading |
 | OB-042 | The elevator event can restart if you climb back up |
-| OB-043 | Black rectangle (the vignette) in ending 2; being fixed now, see A15 |
+| OB-043 | Black rectangle (the vignette) in ending 2; fix built, Vita test pending, see A15 |
 
 No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not ported: OB-008, OB-009, OB-010.
 
@@ -76,15 +75,13 @@ No effect on the Vita: OB-001, OB-003, OB-007, OB-013. Multiplayer only, not por
 7. ✅ ~~Add "Davilkus Games" and "Regalis" to the second ending's credits.~~ Done (D-161).
 8. Speed-ups that keep the results identical, in the final optimisation pass.
 9. Later: subtitles, a statistics screen, multiplayer.
-10. **Ending-2 credits music:** a delay and a fade-in instead of an instant start; barely heard under the final radio speech, then a
-    smooth rise to normal when it ends; the song's first words timed to a good transition. It must carry on into the main menu
-    without restarting (the code already does that). Details in TODO.md C10.
+10. **Ending-2 credits music:** a delay and a fade-in, barely heard under the final radio speech, a rise when it ends, the song's first words on
+    the "Created by" card. **Built, Vita test pending** (TODO.md C10, D-178). Please confirm by ear that the singing starts at 41.2 s of the song.
 
 ## D. Technical notes
 
 1. ✅ ~~Stream the game's own music.~~ Done (D-176, PR #90): about 10 MiB less RAM and the first Play about 0.5 s faster, measured.
-2. **The renderer's 32 MiB memory pool can shrink to 24 MiB** (your floor): measured peak 0.83 MiB in one frame (D-176). The change
-   itself is still to do.
+2. **The renderer's memory pool shrinks from 32 to 24 MiB** (your floor). **Built, Vita test pending** (D-176 item 14).
 3. Three untested corners of the ported Blitz string / number functions: a decision before game code relies on them.
 4. SCP - Containment Breach will need audio that can start at a given second. Five options are listed in TODO.md; nothing is
    decided.

@@ -153,8 +153,8 @@ Logs: `LOADER:` (MB/s per kind, waits, ring, memory), `RESOURCES:`, `GAMESET:`, 
 
 ## Memory budget, the MEM: log and the spill check (M7 step 7.3, D-157 proposed)
 
-Pools (`boot_renderer::Init`, `vglInitWithCustomSizes`): vitaGL CDRAM 72 MiB, RAM 56 MiB, phycont 4 MiB (given at the first Play, `GameSet::Load`),
-dialog none. The RAM pool is 32 MiB circular temporary-data pool + about 5 MiB of vitaGL's own tables; the CDRAM pool holds every texture,
+Pools (`boot_renderer::Init`, `vglInitWithCustomSizes`): vitaGL CDRAM 72 MiB, RAM 48 MiB, phycont 4 MiB (given at the first Play, `GameSet::Load`),
+dialog none. (RAM 48 MiB since D-176 item 14.) The RAM pool is the 24 MiB circular temporary-data pool + about 5 MiB of vitaGL's own tables; the CDRAM pool holds every texture,
 render target and vertex / index buffer (about 45 MiB measured at 4x MSAA with the English game set). A texture's data that is not in CDRAM,
 a pool below its margin (CDRAM free 8 MiB, RAM free 6 MiB, any phycont or dialog use, kernel free user 6 MiB) or a load that grew the RAM pool
 is a spill: `SPILL:` in the log; fatal (log, flush, exit) when `NDEBUG` is not defined, i.e. `./build.sh --debug`.
@@ -173,13 +173,11 @@ render thread  RenderTest::Frame -> memory_monitor::Service(playing)
 `vglMemTotal`, `vglGetTexDataPointer`). Logs: `MEM:`, `SPILL:`, `SCENE: target check` (now three windows: creation, first scene frame, other
 loads in between).
 
-**The circular pool and its measurement (D-176).** The 32 MiB "circular pool" of the RAM pool is vitaGL's temporary-data pool (`vgl.c`,
-`vgl_reserve_data_pool`): client-array vertex and index data, uniform-array copies and the staging copies of texture uploads. It is cut into
+**The circular pool (D-176).** The "circular pool" of the RAM pool is vitaGL's temporary-data pool (`vgl.c`, `vgl_reserve_data_pool`):
+client-array vertex and index data, uniform-array copies and the staging copies of texture uploads. It is cut into
 `gxm_display_buffer_count` equal parts, one per frame in flight; a part is reset when its frame is swapped. A full part does not wrap or corrupt:
-the rest of that frame's allocations are ordinary mapped blocks freed a few frames later. `render/circular_pool.*` reads the part's fill pointer
-(vitaGL's own exported variables) right before each of the 8 `vglSwapBuffers` calls (`render::circular_pool::FrameEnd()`), keeps the peak per app state
-(`SetPhase` from `AppFlow::Transition`) and writes `MEM: vitaGL circular pool peak X KiB of Y KiB (frame N)` every minute (`memory_monitor::Service`)
-and at quit (`Summary`); `boot_renderer` sets the size explicitly (`vglSetCircularPoolSize`, 32 MiB, unchanged).
+the rest of that frame's allocations are ordinary mapped blocks freed a few frames later. `boot_renderer` sets the size
+(`vglSetCircularPoolSize`, 24 MiB; measured peak 854 KiB per frame, D-176 item 13-14) and logs it once (`BOOT: vitaGL circular pool:`).
 
 ## Asset packs (M2 step 7)
 
@@ -682,6 +680,11 @@ reason and at the start of a resume, `false` when ticking restarts.
 Game hook-up for M5 (not done here): call `SoundScene::RenderWorld(scene)` wherever the game calls `RenderWorld`, `EndTick()` at the end of
 every tick, `EntityFreed(scene, e)` before `Scene::FreeEntity(e)`, `Engine::SetGamePaused` from the pause screen.
 
+**The end of a run (post-port A14).** `Engine::StopAllChannels` (`Run::Impl::TearDown`) stops every channel, kept or not, 2D, 3D, streamed or
+paused, and drops plays that were requested but not started. It is not a queued command: it counts a stop generation that each `Play` command
+carries, and the control thread applies it before it applies a pause change, so it works without a further `EndTick` and nothing resumes. The menu
+music and the video stream are not channels.
+
 Expected `boot.log` (the owner's check): `AUDIO: SoLoud <version> backend=<name> 44100 Hz 2 channels buffer=1024 frames max_active_voices=32 (set
 result 0)`, `AUDIO: control thread started on core 2 (poll 4 ms, queue 512 commands of 52 bytes, 256 channel slots)`, after the
 `RESOURCES:` lines `AUDIO: bank sounds=112 (2d 57, 3d 55) pcm=49 (11.69 MiB RAM) ogg=53 (9.67 MiB RAM) streamed=10 (10.99 MiB in the pack, none in RAM; D-176) read=<ms> total=<ms>` (before D-176: `ogg=63 (20.66 MiB RAM)`), then
@@ -995,6 +998,8 @@ first ending (4012-4017, inside `UpdateFloors` part A) and the credits (4294-435
   (world, black, the logo, a text in a grey) is `RunHud::screen`, drawn over the world by `RunOverlay::DrawScreen` (a black rectangle, then the picture or text: the logo `gfx/scplogo.png.img`, the credits' HUD font, the done
   picture `gfx/scp.jpg.img` with `prompt.continue`, the intro pictures `gfx/intro1-5.jpg.img`, Russian from `ru.pak`).
 * When the credits end (`QUIT = False`), `Run::QuitRequested` is set; the debug host starts a new run.
+* The credits' music (D-159, D-178) is the menu's streamed track: `Run` counts the ticks of the sequence (`CreditsMusicTick`, `game/credits_music.h`),
+  the app flow hands the engine the mode and the level (`Engine::SetMusicLevel`), and the menu takes the same voice over.
 
 **Proof on the host** (`python3 -m unittest tests.test_events_54`; `tests/events_twin_54.py` is the twin): the real templates, the real `update_floors.cpp` and `floor_env.cpp` are compiled with a recording host; the twin interprets the original text of
 `UpdateFloors` (all of it) and the functions it calls with `tests/bb_interp.py`. The scenarios read the twin's state to choose the stimulus (where a button is, which enemy exists) and the script they produce is replayed by the C++ side.

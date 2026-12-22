@@ -92,4 +92,12 @@ constexpr float kVignetteWiden = (960.0f / 544.0f) / (800.0f / 600.0f);
 constexpr float kVignetteScaleX = kVignetteBaseX * kVignetteWiden;
 constexpr float kVignetteScaleY = kVignetteBaseY;
 
+// ORIGINAL-BUG(OB-043), fixed: the sprite is a child of the camera at z = 1, sized for CameraZoom 1. ACT_ENDING_2 sets
+// CameraZoom 0.5 (game.bb:4223), which halves it on the screen: a black-edged rectangle over half of the view.
+// DEVIATION(D-177): below zoom 1 the sprite is scaled by 1 / zoom, so it covers the view as it does at zoom 1. Zoom 1
+// and above are left as the original draws them (above 1 the vignette is cropped: game.bb:1205, 4368).
+constexpr float VignetteZoomScale(float zoom) {
+    return zoom > 0.0f && zoom < 1.0f ? 1.0f / zoom : 1.0f;
+}
+
 } // namespace draw2d
