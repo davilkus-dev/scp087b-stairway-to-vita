@@ -22,19 +22,15 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 3. **The 60 Hz game logic falls behind under heavy load** (25-55 ticks per second in the benchmark). Still to check in real
    play, mainly in Battery saver mode.
 4. **Single 38-46 ms frame hitches** in about half the benchmark runs. Cause not proven (suspected: log writes of that time, gone since D-187).
-   Built, waits for your Vita test (D-194): a slow gameplay frame now writes a `SLOWFRAME:` line in `boot.log` that says where the time went.
+   A slow gameplay frame now writes a `SLOWFRAME:` line in `boot.log` that says where the time went (D-194): send the log when you feel one.
 5. ✅ ~~**Slow line-of-sight checks for far-away enemies** (51-57 ms ticks).~~ Fixed by C3 (D-163).
 6. ✅ ~~**Stale debug text:** the debug menu's ending-2 message names the old "Select + Square" combination.~~ Fixed (D-160).
 7. **First boot frame takes about 2.0 s** (target under 1 s). The system's boot picture covers it. Not changed (D-194): most of it is
    suspected to be the graphics library mapping its memory pools; new `boot.log` lines will split the time.
-8. **From Play to gameplay takes about 5.4 s** (goal 5 s; was 5.8-5.9 s before the music streaming of D1). Built, waits for your Vita test
-   (D-194): sounds are set up while the files are read; estimated 4.0-4.7 s.
-9. **One 126 ms hitch on the loading screen** while one monster model loads, and stutter (about 50 ms) while textures upload. Built, waits
-   for your Vita test (D-194): models are prepared off the drawing thread, a large texture gets its own frame.
-10. **144-156 ms frame gaps** when the boot video opens. Built, waits for your Vita test (D-194): frames between the start-up steps; the
-    cause is suspected, not proven, and a long gap now says in `boot.log` what ran.
-11. **Changing the language, then pressing Play,** freezes for about 1 s. Built, waits for your Vita test (D-194): the loading bar keeps
-    moving while the other language is read.
+8. ✅ ~~**From Play to gameplay takes about 5.4 s.**~~ Fixed (D-194, PR #131, passed on the Vita; the new time is not recorded, no log was sent).
+9. ✅ ~~**126 ms hitch and stutter on the loading screen.**~~ Fixed (D-194, PR #131).
+10. ✅ ~~**144-156 ms frame gaps** when the boot video opens.~~ Passed on the Vita (D-194, PR #131); a long gap would say in `boot.log` what ran.
+11. ✅ ~~**Changing the language, then pressing Play,** freezes.~~ Fixed: the loading bar keeps moving (D-194, PR #131).
 12. **Launch error C1-2755-9** after many reinstalls. Seen only on the developer setup so far.
 13. ✅ ~~**Z-fighting and overlapping geometry.**~~ Fixed, every place of [ZFIGHT_SCAN.md](ZFIGHT_SCAN.md) (D-191, PR #125).
 14. ✅ ~~**Sounds keep playing after quitting to the main menu.**~~ Fixed (PR #102).
@@ -45,15 +41,10 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 19. ✅ ~~**The walls' relief is barely visible.**~~ Fixed (your choice Medium, D-188, PR #120); the menu background, icon, LiveArea and README pictures show the new walls (PR #125).
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
-22. **Debug menu, floor jump into empty space** (small): the two storeys below the first ending (jumps to 128 and 129) and below the second
-    (164 and 165) are empty shafts in the original too. A normal game never goes there, but the debug menu jumped there without a word and you
-    fell to your death. Built, waits for your Vita test (D-194): the menu refuses these, and four more jumps found to kill the same way
-    (0, 126, 140, and 49 in the lower sector).
-23. **The first 173 (floors 31-35, every map) cannot be passed. Blocks every run; must be fixed before the next release.** Our own mistake: the OB-015
-    repair (D-182, PR #102) moved it 0.5 units closer to the only way past, inside its 2.3-unit attack radius. Release 1.0.0 does not have this (older than the
-    repair). Found by the simulator of [research/BALANCE.md](research/BALANCE.md) and repeated by the maintainer on other maps: 0 of 144 simulated players pass
-    today; with the original's place, 24 of 24 near-perfect, 40 of 40 experienced, 28 of 40 average and 4 of 40 first-time ones do. Not yet seen on a Vita.
-    Repair (in test, for both balances): `StartX -/+ 1.8` becomes `1.3` in `src/game/events/act_173.h`.
+22. ✅ ~~**Debug menu, floor jump into empty space.**~~ Fixed (D-194, PR #131): 128, 129, 164, 165, and also 0, 126, 140 and 49 (lower sector) are refused.
+    Left: the debug set pieces `ELEVATOR_END` and `NOTHING` probably drop the player to death the same way (not tried).
+23. ✅ ~~**The first 173 (floors 31-35, every map) could not be passed.**~~ Fixed (D-182, PR #131; both balances). Our own mistake in the OB-015 repair of
+    PR #102; release 1.0.0 never had it. Found by the simulator of [research/BALANCE.md](research/BALANCE.md).
 
 ## B. Bugs of the original game
 

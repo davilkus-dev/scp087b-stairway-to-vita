@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-194 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -107,7 +107,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-191](#d-191-overlapping-surfaces-depth-layers-and-camera-relative-matrices) | overlapping surfaces: depth layers and camera-relative matrices (all z-fighting of docs/ZFIGHT_SCAN.md) |
 | [D-192](#d-192-credits-for-the-identified-sources) | Credits for the identified sources |
 | [D-193](#d-193-the-signs-use-the-ports-own-font-floor-173) | The signs use the port's own font, Floor 173 |
-| [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | **Proposed:** Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
+| [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 
 ## Accepted
 
@@ -1744,8 +1744,8 @@ Owner's report: after several trips home, back in the main menu, the sound broke
 8. **Choices the docs did not settle:** the sizes above; silence with a fade rather than a shorter loop of old audio; the report's 5 s window and thresholds; logs stay synchronous up to the first picture.
 
 ### D-194 Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines
-**Proposed by the loading worker (2026-12-22), for OPEN_ITEMS A4, A7-A11 and A22. Built (syntax-checked with the VitaSDK compiler, host
-tests), NOT run on a Vita: every gain below is *estimated*, the owner's `boot.log` decides. Changes D-156 items 1, 6 and 9.** No game logic,
+**Accepted 2026-12-22 (owner; passed on the Vita, PR #131). For OPEN_ITEMS A4, A7-A11 and A22. The gains below are still *estimated*: the owner
+reported a pass without a log. Changes D-156 items 1, 6 and 9.** No game logic,
 pack format, save format, clock or vitaGL change (D-108, D-126, D-175 kept).
 
 1. **Where the Play load goes (A8).** `RESOURCES: ... read_ms` counts textures, meshes and fonts only; the sounds (about 22 MB read,
