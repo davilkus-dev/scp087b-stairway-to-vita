@@ -8,8 +8,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 
 **May have to come out or be replaced**
 
-1. **`SFX/Radio/radioMusic.ogg`**: a four-minute sung song under radio static. It could not be identified. If it is a
-   commercial song, it cannot be shipped in this port. Identify it (play it to a phone's song finder) or replace it.
+1. **`SFX/Radio/radioMusic.ogg`**: **BTS, "Boy With Luv (feat. Halsey)"**, a commercial song, under radio static (identified by the owner
+   with a song finder, 2026-12-22, the same answer for two samples). It cannot be shipped in this port: **replace it.**
 2. **`Pretext.TTF`**: "All Rights Reserved", and no licence was found anywhere. The port ships rendered glyphs; the
    public repository also carries the `.TTF` itself in `reference/`.
 3. **The Extended Edition's licence**: no statement by its author (JackFastGame) was found. See "Licences of the two
@@ -30,7 +30,7 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 - SCP-087's author, **Zaeyde**: CC BY-SA asks for the name, and the credits name only the wiki.
 - The Russian voice team.
 
-**Stays unknown:** 57 of 205 files (35 sounds, 20 textures, the spider model, the font). Many are probably the
+**Stays unknown:** 56 of 205 files (34 sounds, 20 textures, the spider model, the font). Many are probably the
 Extended Edition author's own work, but nothing says so. A few look taken from elsewhere: a 2011 sci-fi door texture,
 a screaming face, a photograph on the intro slides, the spider model, a laugh tagged with another person's name.
 
@@ -74,7 +74,7 @@ not that track. `Elevator.ogg` is tagged "footsteps on stone patio / Mary Milton
 
 | File(s) | What it is | Origin / author | Licence | Grade | Evidence | Suggested action |
 |---|---|---|---|---|---|---|
-| `Radio/radioMusic` | song with singing under static (`game.bb:5175`) | unknown | unknown | Not found | no match in 1340 MacLeod tracks, CB or 2012, also reversed and pitch-shifted; vocals separated, lyrics unintelligible; Adobe Audition 2017 tag | **identify or replace** |
+| `Radio/radioMusic` | "Boy With Luv (feat. Halsey)" under static (`game.bb:5175`) | BTS | commercial, no free licence known | Proven (song finder, two samples, owner 2026-12-22) | earlier: no match in 1340 MacLeod tracks, CB or 2012, also reversed and pitch-shifted; vocals separated, lyrics unintelligible; Adobe Audition 2017 tag | **replace** |
 | `GFX/Pretext.TTF` | floor signs, "PAUSED", "YOU DIED" | enStep Inc., 1997, made in Fontographer | all rights reserved | Proven (name table); no licence found | name table. Same design as enStep "SELLARS" (glyph overlap 0.89) from the CD ["4000 Image Fonts"](https://archive.org/details/4000_Image_Fonts_CompuWorks_EnStep_Inc._1998) (1998), where a helper found no licence text. [Devroye](https://luc.devroye.org/fonts-27440.html): "Some claim that the fonts are rehashed public domain fonts" (says nothing on Pretext). No original face found. No "enStep" in [Oregon's active businesses](https://data.oregon.gov/resource/tckn-sxa6.json) | keep knowingly (owner's earlier decision) or replace |
 | `GFX/Door_1.jpg` | sci-fi door, "M35 UNIT PRESSURE DOOR", ending scene | unknown | unknown | Not found | file date 2011-04-16, before the game existed | replace |
 | `GFX/npc/glimpse3.png` | screaming face | unknown photograph or render | unknown | Not found | not the SCP-087 article's face | replace |
@@ -173,7 +173,7 @@ On the font: the US Copyright Office does not register typeface designs, while a
 
 - **Reverse image search** (TinEye, Google, Yandex): no permitted automated way. By hand: `Door_1.jpg`,
   `glimpse3.png`, the intro photograph, the concrete and marble textures.
-- **Song identification** (Shazam, AcoustID): needs an account or key. By hand: `radioMusic.ogg`.
+- **Song identification** (Shazam, AcoustID): needs an account or key. Done by hand by the owner for `radioMusic.ogg` (2026-12-22): see the Summary.
 - **Nobody listened by ear.** Speech and lyrics come from speech models.
 - **Refused or unreachable, not worked around:** ModDB (403; nothing from it is used here), the SCP: CB Fandom wiki
   (403), web.archive.org (connection reset), Freesound search (login), dafont's Pretext page (404). Worth a look by
@@ -190,7 +190,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 
 ## Appendix: every packed file
 
-205 distinct files are packed (the Russian pack repeats 28 of them in Russian): **63 safe, 85 known, 57 unconfirmed**.
+205 distinct files are packed (the Russian pack repeats 28 of them in Russian): **63 safe, 86 known, 56 unconfirmed**.
 
 | File(s) | Files | Status | Why |
 |---|---|---|---|
@@ -202,7 +202,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | Music/Ending | 1 | known | CB `GateB1` = **MacLeod "Satiate" (strings)**, then CB `Ending` |
 | Music/Elevator | 1 | unconfirmed | no match; its tag is from an unrelated recording |
 | Music/Escape | 1 | unconfirmed | no match; tag says Gathering Darkness, audio does not |
-| Radio/radioMusic | 1 | unconfirmed | **sung song under radio static, not identified** |
+| Radio/radioMusic | 1 | known | **BTS, "Boy With Luv (feat. Halsey)"**, commercial: replace |
 | menu music (port) | 1 | safe | Glenn Leroi, owner-confirmed, CC BY-SA 3.0 |
 | Ambients/ambient1-5, 8, 9 | 7 | known | 2012 game ambient of the same number (w 0.78-0.94), here with a longer tail |
 | Ambients/ambient6, 7 | 2 | known | 2012 ambient 6 / 7 plus a quiet layer of a CB ambient |
