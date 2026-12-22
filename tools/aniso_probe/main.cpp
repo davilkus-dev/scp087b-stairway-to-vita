@@ -8,7 +8,7 @@
 // Why, and what is known: docs/research/ANISOTROPIC_FILTERING.md. How to run it: README.md next to this file.
 //
 // Everything is a step with a name. A step that ends the app is skipped on the next start and the run goes on where it
-// was: aniso_probe.state remembers finished steps and their results, aniso_probe.step the one that is running.
+// was: aniso_probe.state remembers finished steps and their results, aniso_probe.running the one that is running.
 
 #include "analysis.h"
 #include "engine/render/shader_binary.h"
@@ -43,7 +43,8 @@ constexpr int kHeight = 544;
 constexpr int kTextBand = 60;
 constexpr char kDirectory[] = "ux0:data/DAVG00087";
 constexpr char kLogPath[] = "ux0:data/DAVG00087/aniso_probe.log";
-constexpr char kStepPath[] = "ux0:data/DAVG00087/aniso_probe.step";
+// Not round 1's name (aniso_probe.step): its last marker, "compile-gradient", may still be on the card.
+constexpr char kStepPath[] = "ux0:data/DAVG00087/aniso_probe.running";
 constexpr char kStatePath[] = "ux0:data/DAVG00087/aniso_probe.state";
 constexpr char kOldLogPath[] = "ux0:data/DAVG00087/aniso_probe.previous.log";
 

@@ -70,5 +70,5 @@ colour and another is black but for one line: moving the sample point over the l
 Times are 12 blended full-screen layers per footprint, the middle of 7 runs, at whatever clocks the system gives a new app. Compare them
 with each other, not with the game's frame times.
 
-Files in `ux0:data/DAVG00087/`: `aniso_probe.log`, `aniso_probe.state` (finished steps), `aniso_probe.step` (the running one). To begin from zero,
-delete `aniso_probe.state` and `aniso_probe.step`.
+Files in `ux0:data/DAVG00087/`: `aniso_probe.log`, `aniso_probe.state` (finished steps), `aniso_probe.running` (the running one). To begin from zero,
+delete `aniso_probe.state` and `aniso_probe.running`.
