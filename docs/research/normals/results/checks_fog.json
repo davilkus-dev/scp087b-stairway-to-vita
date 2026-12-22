@@ -1,0 +1,6 @@
+{
+ "was": { "blackPixelsOff": 76827, "blackThatGotLit": 22, "brightestOfThose": 1, "otherPixels": 195876, "otherThatChanged": 0 },
+ "subtle": { "blackPixelsOff": 76827, "blackThatGotLit": 31, "brightestOfThose": 1, "otherPixels": 195876, "otherThatChanged": 0 },
+ "medium": { "blackPixelsOff": 76827, "blackThatGotLit": 45, "brightestOfThose": 1, "otherPixels": 195876, "otherThatChanged": 0 },
+ "strong": { "blackPixelsOff": 76827, "blackThatGotLit": 49, "brightestOfThose": 1, "otherPixels": 195876, "otherThatChanged": 0 }
+}

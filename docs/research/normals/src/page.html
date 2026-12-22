@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wall relief preview</title>
+<style>
+:root { color-scheme: dark; }
+body { margin: 0; padding: 12px 16px 32px; background: #111; color: #ddd; font: 14px/1.45 system-ui, sans-serif; }
+main { max-width: 960px; margin: 0 auto; }
+h1 { font-size: 18px; margin: 4px 0 8px; }
+#stage { position: relative; background: #000; max-width: calc((100vh - 24px) * 960 / 544); margin: 0 auto; }
+canvas { display: block; width: 100%; height: auto; aspect-ratio: 960 / 544; touch-action: none; cursor: grab; }
+#tag, #warn { position: absolute; top: 6px; padding: 2px 8px; background: rgba(0,0,0,.7); border-radius: 4px; font-size: 12px; pointer-events: none; }
+#tag { left: 6px; }
+#warn { right: 6px; color: #ffcf5c; display: none; }
+#divider { position: absolute; top: 0; bottom: 0; width: 1px; background: #ffcf5c; display: none; pointer-events: none; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; align-items: center; }
+button, select { background: #222; color: #ddd; border: 1px solid #444; border-radius: 6px; padding: 8px 12px; font: inherit; min-height: 40px; }
+button[aria-pressed="true"] { background: #e8e2d0; color: #111; border-color: #e8e2d0; }
+label { display: inline-flex; gap: 6px; align-items: center; margin-right: 10px; }
+input[type=range] { width: 150px; }
+#pad button { min-width: 56px; user-select: none; -webkit-user-select: none; touch-action: none; }
+table { border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+th, td { border: 1px solid #333; padding: 4px 10px; text-align: left; }
+.note { color: #999; font-size: 13px; }
+</style>
+</head>
+<body>
+<main>
+<h1>Wall relief: was and now</h1>
+<div id="stage">
+  <canvas id="c" width="960" height="544"></canvas>
+  <div id="divider"></div>
+  <div id="tag">loading…</div>
+  <div id="warn">BRIGHTENED ×3 for study. Not how the game looks.</div>
+</div>
+<div class="row" id="modes"></div>
+<div class="row">
+  <label><input type="checkbox" id="split"> Split screen: left = Was, right = selected</label>
+  <input type="range" id="splitPos" min="5" max="95" value="50" aria-label="Split position">
+</div>
+<div class="row" id="pad">
+  <button data-k="KeyW" aria-label="Walk forward">▲</button>
+  <button data-k="KeyS" aria-label="Walk back">▼</button>
+  <button data-k="KeyA" aria-label="Step left">◀</button>
+  <button data-k="KeyD" aria-label="Step right">▶</button>
+  <select id="view" aria-label="Camera spot"></select>
+</div>
+<p class="note">Drag the picture to look around. Walk with WASD or the arrow keys (Shift runs), or hold the buttons. Keys 1–4 pick Was, Subtle, Medium, Strong; 0 shows no relief; C toggles the split screen.</p>
+<div class="row">
+  <label>Brightness <input type="range" id="brightness" min="10" max="150" value="80"><output id="brightnessOut">80</output></label>
+  <label>Display gamma <input type="range" id="gamma" min="80" max="160" step="5" value="100"><output id="gammaOut">1.00</output></label>
+  <label><input type="checkbox" id="bright"> Brighten ×3 (study)</label>
+  <label><input type="checkbox" id="bob" checked> Head bob</label>
+</div>
+<div style="overflow-x:auto"><table id="values"></table></div>
+<p class="note">A copy of the Vita picture: the game's meshes, textures, shaders and numbers. It can still differ from the console in screen (size, black level, colour), texture filtering and rounding. Judge the final look on the Vita.</p>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js" integrity="sha512-dLxUelApnYxpLt6K2iomGngnHO83iUvZytA3YjDUCjT0HDOHKXnVYdf3hU4JjM8uEhxf9nD1/ey98U3t2vZ0qQ==" crossorigin="anonymous"></script>
+<script>
+/*APP*/
+/*UI*/
+</script>
+</body>
+</html>
