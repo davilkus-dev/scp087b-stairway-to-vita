@@ -78,7 +78,9 @@ the first ending is close to impossible. A setting brings back the original bala
 6. **Full audit of the port against the original** (planned, owner 2026-12-22): once the original-bugs pull requests are reviewed, tested and
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
-7. **Batching and GPU instancing** (research running, 2026-12-22): what could be batched or instanced here, skinned enemies included.
+7. ✅ ~~**Batching and GPU instancing.**~~ Answered in [research/BATCHING.md](research/BATCHING.md): possible, but nothing in the 3D world is worth it (about 9
+   draw calls on a normal floor; the pixels are the limit). The one candidate is menu text, one draw call per letter: measure with
+   PSVShell first. Instanced skinned enemies: an idea for Containment Breach.
 8. **Anisotropic filtering, second look** (research running, 2026-12-22): free experiments with the emulator, vitaGL and GXM (follows D5).
 
 ## E. Housekeeping

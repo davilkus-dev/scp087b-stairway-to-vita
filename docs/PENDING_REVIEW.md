@@ -51,3 +51,4 @@ are tested on the console before they are merged (see AGENTS.md, "Maintainer dut
 | README: GPU skinning named as a feature; docs of the PR #102 merge (statuses, D-177 to D-184 accepted, A16 to A20) | [PR 102](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/102) | Nothing on the console | 2026-12-22 |
 | TODO A19: render the menu background again after the normal maps (docs only) | [PR 105](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/105) | Nothing on the console | 2026-12-22 |
 | TODO / OPEN_ITEMS: bug A21, broken sound and freeze on return from the home screen (docs only) | [PR 107](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/107) | Nothing on the console | 2026-12-22 |
+| Research report: batching and GPU instancing (docs only) | [PR 106](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/106) | Optional: the PSVShell reading of its section 8 | 2026-12-22 |
