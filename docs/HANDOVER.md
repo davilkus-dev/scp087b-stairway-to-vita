@@ -89,10 +89,8 @@ back. The removed vitaGL samples and `gxmfun` are still in old commits.
   (vertices as loaded, not the animated pose); rendering also culls skinned meshes by it (`meshmodel.cpp:213-217`).
   Monster visibility is game logic, so the port tests the rest-pose box of `mental.b3d` even when the posed model leaves
   it (y up to 13.6 against 9.6 at frame 150).
-- `src/core/blitz_primitives.cpp` differs from the Blitz runtime in three untested corners: `StringToFloat` uses
-  `strtod` (accepts "inf", "nan", hex) where Blitz used MSVC `atof`; `StringToInt` clamps on overflow (`strtol`) where
-  `atoi` did not; offset errors throw C++ exceptions where Blitz raised runtime errors. Harmless while no game code
-  parses such strings; record a decision before a gameplay path depends on them.
+- `src/core/blitz_primitives.cpp` differs from the Blitz runtime in corners this game never reaches; the full list is `docs/research/BLITZ_TEXT_NUMBERS.md`.
+  Read it before new game code parses or prints numbers, or divides negative ints.
 - Editing under `reference/` is blocked by the settings and the permission checker even when the owner asks: give the
   owner a small Python command to run in WSL instead. Changing `reference/original/SHA256SUMS` reads as undermining
   integrity checks.
