@@ -55,6 +55,12 @@ class GameAudio {
     audio::ChannelId EmitSound(audio::SoundId sound, scene::Scene &scene, scene::EntityId entity) {
         return sounds_ != nullptr ? sounds_->EmitSound(sound, scene, entity) : 0;
     }
+    // Not a Blitz command (OB-045, sound_scene.h StopEmitted).
+    void StopEntitySounds(scene::Scene &scene, scene::EntityId entity) {
+        if (sounds_ != nullptr) {
+            sounds_->StopEmitted(scene, entity);
+        }
+    }
     // Just before Scene::FreeEntity (docs/TODO.md "M5 hook-up").
     void EntityFreed(scene::Scene &scene, scene::EntityId entity) {
         if (sounds_ != nullptr) {

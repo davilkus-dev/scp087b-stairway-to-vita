@@ -12,8 +12,11 @@ namespace game {
 
 struct GameContext;
 
-// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
-struct ActMentalTrapState {};
+// What this event keeps between ticks (the original has nothing beyond Globals and FloorTimer).
+struct ActMentalTrapState {
+    int stared = 0; // D-195: ticks it has been seen since it appeared
+    int lost = 0;   // D-195: ticks spent at a place where it lost the player
+};
 
 // part A: game.bb:3046-3093.
 template <class S, class H>
@@ -38,6 +41,7 @@ void ActMentalTrapAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
                 e->playerlastz = h.EntityZ(s.collider); // 3055
                 e->dorotation = 0;                      // 3056
             }
+            s.events.mental_trap.lost = 0;
             s.FloorTimer(i) = 2; // 3057
         }
     }
@@ -56,7 +60,15 @@ void ActMentalTrapAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
             }
             if (h.EntityVisible(e->obj, s.camera)) { // 3074
                 e->dorotation = 1;                   // 3075
-                e->speed = 0.02f;                    // 3076
+                // DEVIATION(D-195): rebalanced, it first only stares (the count starts at the first sight), and is
+                // slower; classic 0 ticks and 0.02
+                if (s.FloorTimer(i) == 2) {
+                    s.events.mental_trap.stared = 0;
+                }
+                ++s.events.mental_trap.stared;
+                e->speed =
+                    s.events.mental_trap.stared > s.balance.mentalTrapStare ? s.balance.mentalTrapSpeed : 0.0f; // 3076
+                s.events.mental_trap.lost = 0;
                 // 3077-3078. DEVIATION(D-181, OB-020): the original's `distance# < D < 1.5` is always True, so the
                 // sting plays at the first sight, at any distance. We play it when the enemy is within 1.5. The draw
                 // stays at the first sight (same RNG sequence) and is held in FloorTimer: 3..5 = sting 0..2 waiting, 6
@@ -78,9 +90,17 @@ void ActMentalTrapAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_u
                 const float dx = e->playerlastx - h.EntityX(e->collider); // 3084
                 const float dz = e->playerlastz - h.EntityZ(e->collider); // 3085
                 const float distance = std::sqrt(dx * dx + dz * dz);      // 3086
-                if (distance < 0.2f) {                                    // 3087
-                    e->playerlastx = h.EntityX(s.collider);               // 3088
-                    e->playerlastz = h.EntityZ(s.collider);               // 3089
+                if (distance < 0.2f && s.balance.mentalTrapGiveUp > 0) {
+                    // DEVIATION(D-195): rebalanced, it gives up here instead of being sent after the player again
+                    if (++s.events.mental_trap.lost >= s.balance.mentalTrapGiveUp) {
+                        FreeEnemy(s, h, s.CurrEnemy, 3087);
+                        s.FloorTimer(i) = 0;
+                        s.events.mental_trap.lost = 0;
+                    }
+                } else if (distance < 0.2f) { // 3087
+                    s.events.mental_trap.lost = 0;
+                    e->playerlastx = h.EntityX(s.collider); // 3088
+                    e->playerlastz = h.EntityZ(s.collider); // 3089
                 }
             }
         }

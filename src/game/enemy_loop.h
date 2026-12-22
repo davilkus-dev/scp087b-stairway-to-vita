@@ -47,6 +47,8 @@ template <class H> int CreateEnemy(GameState &s, H &h, float nx, float ny, float
         return -1;
     }
     Enemy &enemy = *s.enemies.Get(ref);
+    enemy.homeFloor = s.eventFloor; // port only (OB-045): which event it belongs to
+    enemy.homeAct = s.eventAct;
     enemy.steptimer = 0.0f;         // 2016
     enemy.obj = h.LoadMentalMesh(); // 2018 LoadAnimMesh("GFX\npc\mental.b3d")
     if (enemy.obj == scene::kNoEntity) {

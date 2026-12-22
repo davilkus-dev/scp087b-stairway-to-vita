@@ -32,7 +32,7 @@ void ActTrick3PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
     }
     if (s.FloorTimer(PlayerFloor) == 2) {
         if (Distance2(s, h, 1.5f, FloorY - 0.5f, 3.8f) < 0.5f) {
-            s.EnemyClothwander = h.CreateEnemy(1.0f, FloorY - 0.5f, 2.0f, h.TexClothwander());
+            s.EnemyClothwander = h.CreateEnemy(1.0f, FloorY - 0.5f, s.balance.trick3Z, h.TexClothwander()); // D-195
             if (Enemy *c = Obj(s, h, s.EnemyClothwander, 4938)) {
                 c->speed = 0.01f;
             }
@@ -42,7 +42,7 @@ void ActTrick3PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
         // The second test is evaluated after the first block, on the same tick; the two places are 2 units apart.
         if (Distance2(s, h, -0.5f, FloorY - 0.5f, 3.8f) < 0.5f) {
             s.FloorTimer(PlayerFloor) = s.FloorTimer(PlayerFloor) + 1;
-            s.EnemyClothwander = h.CreateEnemy(-0.7f, FloorY - 0.5f, 2.0f, h.TexClothwander());
+            s.EnemyClothwander = h.CreateEnemy(-0.7f, FloorY - 0.5f, s.balance.trick3Z, h.TexClothwander()); // D-195
             if (Enemy *c = Obj(s, h, s.EnemyClothwander, 4945)) {
                 c->speed = 0.01f;
             }
@@ -60,8 +60,8 @@ void ActTrick3PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
             }
         }
 
-        if (s.FloorTimer(PlayerFloor) == 200) {
-            FreeEnemy(s, h, s.EnemyClothwander, 4959, true); // FreeEntity obj, FreeEntity collider
+        if (s.FloorTimer(PlayerFloor) == s.balance.trick3End) { // DEVIATION(D-195): 200 is classic
+            FreeEnemy(s, h, s.EnemyClothwander, 4959, true);    // FreeEntity obj, FreeEntity collider
             h.PositionEntity(s.door, 0.0f, 20.0f, 0.0f);
             s.FloorTimer(PlayerFloor) = 0;
         }

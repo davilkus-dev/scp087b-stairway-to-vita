@@ -57,14 +57,14 @@ void ActRun4AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
         }
         if (s.FloorTimer(i) == 100) { // 3205
             if (env.even) {
-                s.CurrEnemy =
-                    h.CreateEnemy(static_cast<float>(StartX) - 0.3f, FloorY + 1.2f, FloorZ + 6.0f, h.TexMental());
+                s.CurrEnemy = h.CreateEnemy(static_cast<float>(StartX) - 0.3f, FloorY + 1.2f,
+                                            FloorZ + s.balance.run4Start, h.TexMental());
             } else {
-                s.CurrEnemy =
-                    h.CreateEnemy(static_cast<float>(StartX) + 0.3f, FloorY + 1.2f, FloorZ - 6.0f, h.TexMental());
+                s.CurrEnemy = h.CreateEnemy(static_cast<float>(StartX) + 0.3f, FloorY + 1.2f,
+                                            FloorZ - s.balance.run4Start, h.TexMental());
             }
             if (Enemy *e = Obj(s, h, s.CurrEnemy, env.even ? 3207 : 3209)) {
-                e->speed = 0.035f;
+                e->speed = s.balance.run4Speed; // DEVIATION(D-195): 0.035 is classic
                 e->dorotation = 0;
                 h.RotateEntity(e->collider, 0.0f, static_cast<float>(first_angle), 0.0f);
                 if (DistanceTo(s, h, *e) < 2.0f) {

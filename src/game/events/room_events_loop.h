@@ -39,8 +39,9 @@ template <class H> void Act173_2All(const Ctx<H> &c, const FloorEnv &env) {
                 KillAtLeast1(c);                // 3403
                 FT = 0;                         // 3405
             }
-            if (c.D2Of(red->collider) < 1.9f) { // 3407
-                red->speed = 0.1f;              // 3408
+            // DEVIATION(D-195): the original's 1.9 is the classic column
+            if (c.D2Of(red->collider) < s.balance.rushDistance173_2) { // 3407
+                red->speed = 0.1f;                                     // 3408
             }
         } else {
             red->speed = 0.0f; // 3411
@@ -199,7 +200,7 @@ template <class H> void BigStairsRoomAll(const Ctx<H> &c, const FloorEnv &env) {
         }
         FT = FT + 1; // 3491
     }
-    if (FT == 500) { // 3493
+    if (FT == s.balance.bigStairsHunt) { // 3493, DEVIATION(D-195): 500 is classic
         if (c.Need(s.CurrEnemy, "ACT_BIGSTAIRSROOM 3494") != nullptr) {
             h.DeleteEnemy(s.CurrEnemy, false); // 3494-3496
         }
@@ -228,6 +229,7 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
                 e->dorotation = 0;     // 3599 False
                 e->playerlastseen = 1; // 3600 True
             }
+            s.events.transition.lost = 0;
         }
 
         if (FT > 1 && FT < 300) {                               // 3603
@@ -243,16 +245,17 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
             }
             if (Enemy *e = c.Need(s.CurrEnemy, "ACT_TRANSITION 3607")) {
                 Animate2(h, e->obj, h.AnimTime(e->obj), 88, 94, 0.018f); // 3607
-                if (!h.EntityVisible(e->obj, s.camera)) {                // 3608
-                    FT = 300;                                            // 3609
+                // DEVIATION(D-195): rebalanced, the head start is not cut short (classic: at once out of sight)
+                if (FT >= s.balance.transitionHeadStart && !h.EntityVisible(e->obj, s.camera)) { // 3608
+                    FT = 300;                                                                    // 3609
                 }
             }
         }
 
         if (FT == 300) { // 3613
             if (Enemy *e = c.Need(s.CurrEnemy, "ACT_TRANSITION 3614")) {
-                e->speed = 0.02f;  // 3614
-                e->dorotation = 1; // 3615
+                e->speed = s.balance.transitionSpeed; // 3614, DEVIATION(D-195): 0.02 is classic
+                e->dorotation = 1;                    // 3615
             }
             s.DO_ANIMATION = true; // 3616
             FT = 400;              // 3617
@@ -305,7 +308,8 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
                 KillAtLeast1B(c);            // 3653 KillTimer = max(1,KillTimer)
             }
             if (h.EntityVisible(e.collider, s.camera)) { // 3655
-                e.dorotation = 1;                        // 3656
+                s.events.transition.lost = 0;
+                e.dorotation = 1; // 3656
             } else {
                 e.dorotation = 0; // 3658
                 // 3659 angle# = ATan2(-(CurrEnemy\playerlastx# - EntityX(CurrEnemy\collider)), CurrEnemy\playerlastz# -
@@ -317,9 +321,18 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
                 const float dx = e.playerlastx - h.EntityX(e.collider); // 3662
                 const float dz = e.playerlastz - h.EntityZ(e.collider); // 3663
                 const float distance = std::sqrt(dx * dx + dz * dz);    // 3664 Sqr
-                if (distance < 0.1f) {                                  // 3665
-                    e.playerlastx = h.EntityX(s.collider);              // 3666
-                    e.playerlastz = h.EntityZ(s.collider);              // 3667
+                if (distance < 0.1f && s.balance.transitionGiveUp > 0) {
+                    // DEVIATION(D-195): rebalanced, the hunter gives up here; then as if the button had been pressed
+                    if (++s.events.transition.lost >= s.balance.transitionGiveUp && FT == 400) {
+                        FT = 401;
+                        h.PlaySound(c.snd.TransitionSFX);
+                        h.DeleteEnemy(s.CurrEnemy, true);
+                        s.events.transition.lost = 0;
+                        return;
+                    }
+                } else if (distance < 0.1f) {              // 3665
+                    e.playerlastx = h.EntityX(s.collider); // 3666
+                    e.playerlastz = h.EntityZ(s.collider); // 3667
                 }
             }
         }
@@ -342,10 +355,11 @@ template <class H> void IllusionsBody(const Ctx<H> &c, const FloorEnv &env, floa
             s.EnemyClothwander3 = h.CreateEnemy(-0.4f, FloorY - 0.5f, 8.5f, c.tex.clothwandertex); // 3679
             s.EnemyClothwander4 = h.CreateEnemy(2.4f, FloorY - 0.5f, 8.5f, c.tex.clothwandertex);  // 3680
 
-            SetSpeed(s.enemies.Get(s.EnemyClothwander), 0.0166f);  // 3682
-            SetSpeed(s.enemies.Get(s.EnemyClothwander2), 0.0166f); // 3683
-            SetSpeed(s.enemies.Get(s.EnemyClothwander3), 0.0166f); // 3684
-            SetSpeed(s.enemies.Get(s.EnemyClothwander4), 0.0166f); // 3685
+            // DEVIATION(D-195): the original's 0.0166 is the classic column
+            SetSpeed(s.enemies.Get(s.EnemyClothwander), s.balance.illusionSpeed);  // 3682
+            SetSpeed(s.enemies.Get(s.EnemyClothwander2), s.balance.illusionSpeed); // 3683
+            SetSpeed(s.enemies.Get(s.EnemyClothwander3), s.balance.illusionSpeed); // 3684
+            SetSpeed(s.enemies.Get(s.EnemyClothwander4), s.balance.illusionSpeed); // 3685
 
             if (Enemy *e = s.enemies.Get(s.EnemyClothwander))
                 e->steptimer = 0.0f; // 3687
@@ -394,7 +408,7 @@ template <class H> void IllusionsBody(const Ctx<H> &c, const FloorEnv &env, floa
             }
 
             const float dist = c.D2Of(enemy.collider); // 3725
-            if (dist < 0.8f) {                         // 3726
+            if (dist < s.balance.illusionKill) {       // 3726, DEVIATION(D-195): 0.8 is classic
                 KillAtLeast1B(c);                      // 3727 KillTimer = max(1,Killtimer)
             }
             // 3729 If dist# < 1.4 And EntityInView(enemy\collider,camera) And ChannelPlaying(SoundChannel) = False Then

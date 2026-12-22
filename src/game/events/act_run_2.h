@@ -73,7 +73,7 @@ void ActRun2AllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
                 s.CurrEnemy = h.CreateEnemy(static_cast<float>(StartX) + 0.2f, FloorY - 0.5f, FloorZ, h.TexMental());
             }
             if (Enemy *e = Obj(s, h, s.CurrEnemy, env.even ? 3263 : 3265)) {
-                e->speed = 0.035f;
+                e->speed = s.balance.run2Speed; // DEVIATION(D-195): 0.035 is classic
                 e->dorotation = 0;
                 h.RotateEntity(e->collider, 0.0f, static_cast<float>(first_angle), 0.0f);
                 if (DistanceTo(s, h, *e) < 2.0f) {

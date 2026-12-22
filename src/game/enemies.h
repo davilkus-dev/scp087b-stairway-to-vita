@@ -39,6 +39,10 @@ inline Enemy *EnemyOf(GameState &s, int handle) {
 // leaks it; it is a pivot that nothing refers to, so only the finite entity pool of the port is affected).
 void DeleteEnemy(GameContext &g, int handle);
 
+// OB-045 (D-195, both balances; port only, game/leftover_enemies.h): removes the monsters no event can reach any more,
+// two floors behind the player, with their sounds. Run calls it after UpdateFloors.
+void PruneLeftoverEnemies(GameContext &g);
+
 // game.bb:1943-2000 UpdateEnemies; the call site is the main loop at 1209-1211.
 void UpdateEnemies(GameContext &g);
 

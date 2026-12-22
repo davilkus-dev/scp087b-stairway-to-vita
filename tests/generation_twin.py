@@ -19,6 +19,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bb_fixes_3  # noqa: E402
+import bb_fixes_6  # noqa: E402
 from bb_interp import Interp  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +68,8 @@ def load_source_lines():
     out = []
     for name, first, last, expect in SEGMENTS:
         if name not in files:
-            files[name] = bb_fixes_3.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
+            source = (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n")
+            files[name] = bb_fixes_6.apply(name, bb_fixes_3.apply(name, source))
         lines = files[name]
         if not lines[first - 1].startswith(expect):
             raise RuntimeError(f"{name}:{first} is not '{expect}...' (the original source changed?)")

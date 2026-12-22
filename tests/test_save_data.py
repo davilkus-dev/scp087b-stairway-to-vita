@@ -30,7 +30,7 @@ def f32_bits(x):
 
 DEFAULTS = dict(language=0, powerMode=0, invertLookY=0, skipIntro=0, brightness=80, gammaX100=100,
                 lookSensitivityBits=f32_bits(0.75), deadZoneUnused=0, volMaster=100, volMusic=100, volEffects=100,
-                unlockAllSections=0, controlHintsShown=0, calibrationDone=0, reachedLowerSector=0,
+                unlockAllSections=0, controlHintsShown=0, calibrationDone=0, classicBalance=0, reachedLowerSector=0,
                 reachedSecondArea=0, lastSection=0, introSeen=0, endingsSeen=0, deaths=0, runsStarted=0,
                 deepestFloor=0)
 
@@ -45,6 +45,7 @@ def settings_bytes(v):
     b[12] = v['deadZoneUnused']
     b[13], b[14], b[15] = v['volMaster'], v['volMusic'], v['volEffects']
     b[16], b[17], b[18] = v['unlockAllSections'], v['controlHintsShown'], v['calibrationDone']
+    b[19] = v['classicBalance']  # D-195: was a reserved byte, so an older file reads 0 (rebalanced)
     return bytes(b)
 
 
@@ -73,7 +74,8 @@ def parse_fields(text):
 def sample(**kw):
     v = dict(DEFAULTS, language=2, powerMode=1, invertLookY=1, skipIntro=1, brightness=-3 + 120, gammaX100=135,
              lookSensitivityBits=f32_bits(1.5), deadZoneUnused=0, volMaster=70, volMusic=55, volEffects=90,
-             unlockAllSections=1, controlHintsShown=1, calibrationDone=1, reachedLowerSector=1, reachedSecondArea=1,
+             unlockAllSections=1, controlHintsShown=1, calibrationDone=1, classicBalance=1, reachedLowerSector=1,
+             reachedSecondArea=1,
              lastSection=2, introSeen=1, endingsSeen=3, deaths=123456, runsStarted=0x01020304, deepestFloor=200)
     v.update(kw)
     return v
@@ -123,7 +125,7 @@ class SaveDataTest(unittest.TestCase):
         self.assertEqual(s[6:8], (100).to_bytes(2, 'little'))             # gamma 1.00
         self.assertEqual(s[8:12], bytes([0x00, 0x00, 0x40, 0x3F]))        # 0.75f
         self.assertEqual(s[12:16], bytes([0, 100, 100, 100]))             # dead zone byte, three volumes
-        self.assertEqual(s[16:], bytes(25))                               # flags 0, reserved zero
+        self.assertEqual(s[16:], bytes(25))                               # flags 0 (classic balance too), reserved zero
         self.assertEqual(got[73:], bytes(64))
 
     def test_crc_matches_zlib(self):
@@ -176,7 +178,7 @@ class SaveDataTest(unittest.TestCase):
     def test_a_valid_crc_with_wild_values_is_sanitized(self):
         wild = sample(language=9, powerMode=7, invertLookY=200, skipIntro=2, brightness=-5, gammaX100=900,
                       lookSensitivityBits=0x7FC00000, volMaster=250, volMusic=101, volEffects=255,
-                      unlockAllSections=3, controlHintsShown=4, calibrationDone=5, reachedLowerSector=9,
+                      unlockAllSections=3, controlHintsShown=4, calibrationDone=5, classicBalance=6, reachedLowerSector=9,
                       reachedSecondArea=2, lastSection=7, introSeen=8, endingsSeen=0xFFFFFFFF)
         blob = py_encode(wild, 1)
         fields = parse_fields(self.run_lines('decode ' + blob.hex())[0].split(' ', 2)[2])
@@ -185,8 +187,8 @@ class SaveDataTest(unittest.TestCase):
         self.assertEqual((fields['brightness'], fields['gammaX100']), (10, 160))
         self.assertEqual(fields['lookSensitivityBits'], f32_bits(0.75))                           # NaN -> default
         self.assertEqual((fields['volMaster'], fields['volMusic'], fields['volEffects']), (100, 100, 100))
-        self.assertEqual((fields['unlockAllSections'], fields['controlHintsShown'], fields['calibrationDone']),
-                         (1, 1, 1))
+        self.assertEqual((fields['unlockAllSections'], fields['controlHintsShown'], fields['calibrationDone'],
+                          fields['classicBalance']), (1, 1, 1, 1))
         self.assertEqual((fields['reachedLowerSector'], fields['reachedSecondArea'], fields['lastSection'],
                           fields['introSeen'], fields['endingsSeen']), (1, 1, 0, 1, 3))
         low = parse_fields(self.run_lines('sanitize ' + numbers(sample(brightness=1000, gammaX100=1,

@@ -1,6 +1,8 @@
 #include "game/enemies.h"
 
+#include "game/act.h"
 #include "game/enemy_loop.h"
+#include "game/leftover_enemies.h"
 #include "game/scene_host.h"
 
 namespace game {
@@ -28,6 +30,18 @@ void DeleteEnemy(GameContext &g, int handle) {
     host.FreeEntity(enemy->obj);
     host.FreeEntity(enemy->soundemitter); // DEVIATION(D-143): a leaked pivot in the original
     g.s.enemies.Delete(handle);
+}
+
+void PruneLeftoverEnemies(GameContext &g) {
+    RemoveLeftoverEnemies(g.s, [&g](int handle) {
+        const Enemy &e = *EnemyOf(g.s, handle);
+        g.log.Write("GAME: leftover enemy removed (made by %s on floor %d, player on floor %d)", ActName(e.homeAct),
+                    e.homeFloor, g.s.PlayerFloor);
+        for (const scene::EntityId entity : {e.collider, e.obj, e.soundemitter}) {
+            g.audio.StopEntitySounds(g.scene, entity);
+        }
+        DeleteEnemy(g, handle);
+    });
 }
 
 void UpdateEnemies(GameContext &g) {

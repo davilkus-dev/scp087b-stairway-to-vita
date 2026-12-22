@@ -97,6 +97,12 @@ const Milestone kMilestones[] = {
     {ACT_ENDING_2, "the credits begin next tick (cannot be killed)", Goal::Credits, 5499},
 };
 
+// The FloorTimer a milestone stands for in this run: the big stairs' mental goes when its hunt is over, a number of the
+// run's balance column (D-195; 499 is the classic one).
+int TimerOf(const Milestone &m, const GameState &s) {
+    return m.action == ACT_BIGSTAIRSROOM && m.timer == 499 ? s.balance.bigStairsHunt - 1 : m.timer;
+}
+
 const Milestone &Nth(int action, int n) { // the n-th milestone of `action`
     int seen = 0;
     for (const Milestone &m : kMilestones) {
@@ -176,6 +182,12 @@ int DebugForceEvent(GameContext &g, int k, DebugRefusal *why) {
         g.log.Write("GAME: debug force: the section is now Lower (as the transition of game.bb:3646 sets it)");
     }
     bool ok = ReplaceRoom(g, f - 1, p.room); // the room of the event's floor is built at the floor above
+    // OB-044: CreateMap makes no map12 two floors above the big stairs' room (its pit closes them); neither does a
+    // force
+    if (p.action == ACT_BIGSTAIRSROOM && s.plan.floors[f - 3].room == Room::Map12) {
+        ok = ReplaceRoom(g, f - 3, Room::Map) && ok;
+        g.log.Write("GAME: debug force: the map12 on floor %d is a plain room now (OB-044)", f - 3);
+    }
     if (p.action == ACT_ENDING || p.action == ACT_ENDING_2) {
         // 2495-2499, 2531-2535: two empty rooms below it, FloorActions NOTHING with timer 2
         SetEvent(s, f + 1, ACT_NOTHING, 2);
@@ -254,16 +266,16 @@ int DebugAdvanceEvent(GameContext &g, AdvanceState &st, bool &noKill, DebugRefus
         const Milestone &m = Nth(action, n);
         // a milestone is "next" while the event has not passed it: the plain ones by FloorTimer, the chains by the goal
         // they name (a chain's goal can be at a smaller FloorTimer than where the event is, once it has run the step)
-        if (m.timer > now) {
+        if (TimerOf(m, s) > now) {
             st.active = true;
             st.floor = floor;
             st.action = action;
             st.goal = n;
             st.waited = 0;
             g.log.Write("GAME: debug advance %s on floor %d: next milestone '%s' (FloorTimer %d -> %d)",
-                        ActName(action), floor, m.what, now, m.timer);
+                        ActName(action), floor, m.what, now, TimerOf(m, s));
             DebugAdvanceTick(g, st, noKill); // the first step at once
-            return m.timer;
+            return TimerOf(m, s);
         }
     }
     g.log.Write("GAME: debug advance: %s on floor %d is past its last milestone (FloorTimer %d)", ActName(action),
@@ -310,7 +322,7 @@ void DebugAdvanceTick(GameContext &g, AdvanceState &st, bool &noKill) {
     }
     switch (m.goal) {
     case Goal::Plain:
-        finish(m.timer);
+        finish(TimerOf(m, s));
         break;
     case Goal::Monsters:
         finish(m.timer);

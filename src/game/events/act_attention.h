@@ -12,8 +12,10 @@ namespace game {
 
 struct GameContext;
 
-// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
-struct ActAttentionState {};
+// What this event keeps between ticks: the mental it made, which the rebalanced column takes away again (D-195).
+struct ActAttentionState {
+    int enemy = -1;
+};
 
 // part A: game.bb:3002-3045.
 template <class S, class H>
@@ -35,7 +37,19 @@ void ActAttentionAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
                 e->playerlastz = h.EntityZ(s.collider); // 3011
                 e->dorotation = 0;                      // 3012
             }
+            s.events.attention.enemy = s.CurrEnemy;
             s.FloorTimer(i) = 2; // 3013
+        }
+    }
+    // DEVIATION(D-195): rebalanced, the mental leaves after a while and the way is free (0, classic: never). The
+    // FloorTimer, 2 for ever in the original, counts the time.
+    if (s.FloorTimer(i) > 1 && s.balance.attentionStay > 0) {
+        s.FloorTimer(i) = s.FloorTimer(i) + 1;
+        if (s.FloorTimer(i) >= s.balance.attentionStay) {
+            if (s.enemies.Alive(s.events.attention.enemy)) {
+                FreeEnemy(s, h, s.events.attention.enemy, 3019);
+            }
+            s.FloorTimer(i) = 0;
         }
     }
     if (s.FloorTimer(i) > 1) {                  // 3016

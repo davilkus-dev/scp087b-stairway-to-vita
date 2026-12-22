@@ -117,8 +117,13 @@ template <class H> void EndingTail(const Ctx<H> &c, const FloorEnv &env) {
         if (c.D2Of(red->collider) < 0.8f) { // 4069
             KillAtLeast1(c);                // 4070
         }
-        if (c.D2Of(red->collider) < 3.0f) { // 4072
-            red->speed = 0.1f;              // 4073
+        // DEVIATION(D-195): rebalanced, the 173 stops while it is looked at, as the two earlier 173s do (classic: never
+        // again once it has started), it is slower and rushes only when closer (3.0 and 0.1 are classic)
+        if (s.balance.ending173Stops != 0 && h.EntityInView(red->collider, s.camera)) {
+            red->speed = 0.0f;
+        }
+        if (c.D2Of(red->collider) < s.balance.ending173Rush) { // 4072
+            red->speed = s.balance.ending173Speed;             // 4073
         }
         // 4075 If (Not EntityInView(EnemyRedmist\collider,camera)) And EntityY(EnemyRedmist\collider)+0.3 >
         // EntityY(collider)
@@ -127,7 +132,7 @@ template <class H> void EndingTail(const Ctx<H> &c, const FloorEnv &env) {
         const bool above = h.EntityY(red->collider) + 0.3f > h.EntityY(s.collider);
         const bool left = h.EntityX(s.collider) < 8.0f;
         if (notInView && above && left) {
-            red->speed = 0.1f; // 4076
+            red->speed = s.balance.ending173Speed; // 4076
         }
     }
 }
@@ -294,14 +299,28 @@ template <class H> void EndingAll(const Ctx<H> &c, const FloorEnv &env) {
             FT = 600;                                                   // 3961
         }
 
-        if (FT >= 600 && FT < 1800) {                                            // 3964 Platform2 move down
-            h.MoveEntity(s.platform2, 0.0f, -0.00174f, 0.0f);                    // 3965
-            FT = FT + 1;                                                         // 3966
-            if (h.EntityX(s.collider) > 7.0f && h.EntityZ(s.collider) > 15.0f) { // 3967
-                h.PositionEntity(s.collider, h.EntityX(s.collider), h.EntityY(s.platform2) + 3.1f,
-                                 h.EntityZ(s.collider)); // 3968
-                s.DropSpeed = 0.0f;                      // 3969
+        // DEVIATION(D-195): rebalanced, the lift comes down twice as fast (classic: one step per tick)
+        for (int step = 0; step < s.balance.liftDownSteps; ++step) {
+            if (FT >= 600 && FT < 1800) {                                            // 3964 Platform2 move down
+                h.MoveEntity(s.platform2, 0.0f, -0.00174f, 0.0f);                    // 3965
+                FT = FT + 1;                                                         // 3966
+                if (h.EntityX(s.collider) > 7.0f && h.EntityZ(s.collider) > 15.0f) { // 3967
+                    h.PositionEntity(s.collider, h.EntityX(s.collider), h.EntityY(s.platform2) + 3.1f,
+                                     h.EntityZ(s.collider)); // 3968
+                    s.DropSpeed = 0.0f;                      // 3969
+                }
             }
+        }
+        // DEVIATION(D-195): rebalanced, the lift waits at the bottom for a moment for a player who is not on it yet
+        // (classic: 0 ticks): the FloorTimer stays one short of 1800, and the lift does not move
+        if (FT == 1800 && s.balance.liftWait > 0 && !(h.EntityX(s.collider) > 7.0f && h.EntityZ(s.collider) > 15.0f)) {
+            if (++st.liftWaited < s.balance.liftWait) {
+                --FT;
+                h.MoveEntity(s.platform2, 0.0f, 0.00174f, 0.0f);
+            }
+        }
+        if (FT < 700) {
+            st.liftWaited = 0;
         }
         if (FT == 1800) { // 3972
             h.EmitSound(c.snd.ColumnmoveSFX, s.platform2);
@@ -542,10 +561,11 @@ template <class H> void Ending2All(const Ctx<H> &c, const FloorEnv &env) {
             s.EnemyClothwander3 = h.CreateEnemy(3.0f, FloorY - 0.5f, 5.5f, c.tex.clothwandertex);  // 4088
             s.EnemyClothwander4 = h.CreateEnemy(4.5f, FloorY - 0.5f, 0.5f, c.tex.clothwandertex);  // 4089
 
-            SetSpeed(s.enemies.Get(s.EnemyClothwander), 0.013f);  // 4091
-            SetSpeed(s.enemies.Get(s.EnemyClothwander2), 0.013f); // 4092
-            SetSpeed(s.enemies.Get(s.EnemyClothwander3), 0.013f); // 4093
-            SetSpeed(s.enemies.Get(s.EnemyClothwander4), 0.013f); // 4094
+            // DEVIATION(D-195): the original's 0.013 is the classic column
+            SetSpeed(s.enemies.Get(s.EnemyClothwander), s.balance.ending2Speed);  // 4091
+            SetSpeed(s.enemies.Get(s.EnemyClothwander2), s.balance.ending2Speed); // 4092
+            SetSpeed(s.enemies.Get(s.EnemyClothwander3), s.balance.ending2Speed); // 4093
+            SetSpeed(s.enemies.Get(s.EnemyClothwander4), s.balance.ending2Speed); // 4094
 
             if (Enemy *e = s.enemies.Get(s.EnemyClothwander))
                 e->dorotation = 0; // 4096
@@ -655,7 +675,7 @@ template <class H> void Ending2All(const Ctx<H> &c, const FloorEnv &env) {
                 }
 
                 const float dist = c.D2Of(enemy.collider); // 4193
-                if (dist < 0.8f) {                         // 4194
+                if (dist < s.balance.ending2Kill) {        // 4194, DEVIATION(D-195): 0.8 is classic
                     KillAtLeast1B(c);                      // 4195
                 }
                 // 4197 If dist# < 1.4 And EntityInView(enemy\collider,camera) And ChannelPlaying(SoundChannel) = False

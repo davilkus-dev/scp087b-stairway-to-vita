@@ -44,13 +44,16 @@ struct SaveSettings {
     std::uint8_t unlockAllSections = 0;                             // P-06
     std::uint8_t controlHintsShown = 0;                             // D-105: first-playthrough hints already shown
     std::uint8_t calibrationDone = 0;                               // first-launch gamma screen shown (post-port)
+    // D-195: "Classic balance": the events use the original's numbers. A file written before the field existed has a
+    // zero here (the reserved bytes are zero), which is the default, the rebalanced numbers.
+    std::uint8_t classicBalance = 0;
 };
 
 struct SaveProgress {
     std::uint8_t reachedLowerSector = 0; // options.ini sector = "Lower" (game.bb:3646-3647)
     std::uint8_t reachedSecondArea = 0;  // options.ini area = "The Second" (game.bb:4040-4041)
     // INVARIANT (D-186): reachedSecondArea != 0 means reachedLowerSector != 0 (RepairProgress).
-    std::uint8_t lastSection = 0;        // 0 upper, 1 lower, 2 second (the menu's default)
+    std::uint8_t lastSection = 0; // 0 upper, 1 lower, 2 second (the menu's default)
     std::uint8_t introSeen = 0;
     std::uint32_t endingsSeen = 0; // bit 0 ENDING, bit 1 ENDING_2
     std::uint32_t deaths = 0, runsStarted = 0;

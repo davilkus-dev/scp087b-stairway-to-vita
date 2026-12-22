@@ -36,7 +36,10 @@ void ActLightsAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unuse
         }
 
         if (s.FloorTimer(i) == 100) { // 3106
-            s.CurrEnemy = h.CreateEnemy(EndX, FloorY - 0.5f, FloorZ, h.TexMental());
+            // DEVIATION(D-195): rebalanced, it stands at the other end of the hall when the player is close to EndX
+            const bool farEnd =
+                s.balance.lightsFarEnd > 0.0f && Distance2(s, h, EndX, FloorY - 0.5f, FloorZ) < s.balance.lightsFarEnd;
+            s.CurrEnemy = h.CreateEnemy(farEnd ? StartX : EndX, FloorY - 0.5f, FloorZ, h.TexMental());
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 3106)) {
                 e->speed = 0.013f;
             }

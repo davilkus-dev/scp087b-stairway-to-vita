@@ -12,8 +12,10 @@ namespace game {
 
 struct GameContext;
 
-// What this event keeps between ticks. The original keeps it in Globals and FloorTimer: nothing more is needed.
-struct ActWaitState {};
+// What this event keeps between ticks (the original has nothing beyond Globals and FloorTimer).
+struct ActWaitState {
+    int lost = 0; // D-195: ticks spent at a place where the mental lost the player
+};
 
 // part A: game.bb:3519-3563.
 template <class S, class H>
@@ -30,6 +32,7 @@ void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
 
             if (h.EntityVisible(e->collider, s.camera)) { // 3526
                 e->dorotation = 1;
+                s.events.wait.lost = 0;
             } else {
                 e->dorotation = 0;
                 const float angle = core::blitz::Atan2(-(e->playerlastx - h.EntityX(e->collider)),
@@ -39,7 +42,15 @@ void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
                 const float dx = e->playerlastx - h.EntityX(e->collider); // 3533
                 const float dz = e->playerlastz - h.EntityZ(e->collider); // 3534
                 const float distance = std::sqrt(dx * dx + dz * dz);      // 3535
-                if (distance < 0.1f) {                                    // 3536
+                if (distance < 0.1f && s.balance.waitGiveUp > 0) {
+                    // DEVIATION(D-195): rebalanced, it gives up here instead of being sent after the player again
+                    if (++s.events.wait.lost >= s.balance.waitGiveUp) {
+                        FreeEnemy(s, h, s.CurrEnemy, 3536);
+                        s.FloorTimer(i) = 0;
+                        s.events.wait.lost = 0;
+                    }
+                } else if (distance < 0.1f) { // 3536
+                    s.events.wait.lost = 0;
                     // DEVIATION(D-182, OB-017): the original's Int fields rounded this to whole units; a float here
                     e->playerlastx = h.EntityX(s.collider);
                     e->playerlastz = h.EntityZ(s.collider);
@@ -106,13 +117,14 @@ void ActWaitPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unus
                 e->speed = 0.0f;
             }
         }
-        const scene::TextureId brick = h.LoadBrickwallScaled(); // 5022-5023 LoadTexture + ScaleTexture brick,2.5,2
-        h.EntityTexture(s.CurrObject, brick);                   // 5024
-        h.EntityType(s.CurrObject, hit_map);                    // 5025
-        s.FloorTimer(PlayerFloor) = 2;                          // 5026
-    } else if (s.FloorTimer(PlayerFloor) == 70) {               // 5027
+        s.events.wait.lost = 0;
+        const scene::TextureId brick = h.LoadBrickwallScaled();     // 5022-5023 LoadTexture + ScaleTexture brick,2.5,2
+        h.EntityTexture(s.CurrObject, brick);                       // 5024
+        h.EntityType(s.CurrObject, hit_map);                        // 5025
+        s.FloorTimer(PlayerFloor) = 2;                              // 5026
+    } else if (s.FloorTimer(PlayerFloor) == s.balance.waitMoveAt) { // 5027, DEVIATION(D-195): 70 is classic
         if (Enemy *e = Obj(s, h, s.CurrEnemy, 5028)) {
-            e->speed = 0.022f;
+            e->speed = s.balance.waitSpeed; // DEVIATION(D-195): 0.022 is classic
         }
     }
 }
