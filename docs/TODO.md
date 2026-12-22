@@ -28,12 +28,8 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 10. **Frame gaps of 144-156 ms when the boot video opens.**
 11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
 12. **Launch error C1-2755-9** after many reinstalls (developer only so far; section below).
-13. **Fix all z-fighting and overlapping geometry (post-port, owner 2026-12-14; a later task, not started).** Classic per-frame z-fighting was seen at a wall
-   corner (a different bug from the texture corruption, item 2). See `docs/ZFIGHT_SCAN.md` (pull request 87; the host scan `tests/zfight_scan.py`): **Z1 critical**,
-   the alcove ceiling of `map3.x` (surface 0, triangles 70 and 71, y -2, 1 m2) lies exactly in the ceiling of the room one floor below, on every `map3` floor
-   (exactly coplanar, so no depth format fixes it; the original has it too); **Z2-Z6 major** (the `ACT_LOCK` door cube, the big-stairs door, rare patches of
-   the tall `_a2` rooms). Each fix is a deliberate improvement over the original (same geometry and depth precision there): a decision entry and
-   `// DEVIATION(D-xxx)` each (D-126). The report suggests a per-floor depth bias; ask the owner for the floor and room of the flicker first.
+13. **All z-fighting and overlapping geometry (owner 2026-12-14). Built (D-191, Proposed), Vita test pending.** `docs/ZFIGHT_SCAN.md`, "Fixed": depth
+   layers and camera-relative matrices; drawing only, no shader change. Proof: `tests/test_zfight_fix.py`.
 14. **Sounds of a run keep playing in the main menu (owner, 2026-12-22). Built (batch 3), Vita test pending.** Quit to the menu while the first
    radio message plays: it went on in the menu. Two causes (both read in the code, the second shown by a host test of the real `audio.cpp`):
    `TearDown` stopped only the five channels the game keeps in variables, never a fire-and-forget `PlaySound` (radio `game.bb:4402-4421`, ending

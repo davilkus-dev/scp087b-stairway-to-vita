@@ -146,5 +146,7 @@ void UnbindSkinnedSurface();
 void BindBumpSurface(const MeshSurface &surface);
 // Draws the bound surface as indexed triangles.
 void DrawSurface(const MeshSurface &surface);
+// `count` triangles from triangle `first` of the bound surface only (D-191); the range must lie inside it.
+void DrawSurfaceRange(unsigned first, unsigned count);
 
 } // namespace render

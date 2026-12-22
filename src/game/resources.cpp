@@ -109,6 +109,10 @@ bool LookupFloorRoom(const GameResources &res, Room room, FloorRoom &out) {
     out.bounds.a = core::b3d::Vec3(mesh->boundsMin[0], mesh->boundsMin[1], mesh->boundsMin[2]);
     out.bounds.b = core::b3d::Vec3(mesh->boundsMax[0], mesh->boundsMax[1], mesh->boundsMax[2]);
     out.noFog = (mesh->fxUnion & scene::kFxNoFog) != 0;
+    // D-191. The ending scene (floor 200) is 16 units tall with no room near it: no layer, so that its creatures are
+    // not judged against walls moved by six floors.
+    out.depthLayered = room != Room::MapEndingScene;
+    out.depthPatch = room == Room::Map7 ? &core::kMap7CapDepthPatch : nullptr;
     return true;
 }
 

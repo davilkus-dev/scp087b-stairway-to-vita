@@ -35,6 +35,11 @@ bool FloorStack::AddFloor(scene::Scene &scene, const FloorRoom &room, int floorn
     if (entity == scene::kNoEntity) {
         return false;
     }
+    // DEVIATION(D-191): which of two rooms wins where their faces share a plane (drawing only; the original flickers).
+    core::DepthLayer layer;
+    layer.floor = static_cast<std::int16_t>(room.depthLayered ? floornum : core::kNoDepthFloor);
+    layer.patch = room.depthPatch;
+    scene.SetDepthLayer(entity, layer);
     Floor &f = floors_[slot >= 0 ? slot : count_++];
     f = Floor{};
     f.number = floornum;
@@ -71,6 +76,10 @@ bool FloorStack::AddFloor(scene::Scene &scene, const FloorRoom &room, int floorn
         }
         f.sign = CreateFloorSign(scene, signs_, floornum, &f.signText);
         if (f.sign != scene::kNoEntity) {
+            // D-191: its room's layer, and in front of the wall up to the far plane (10 mm there).
+            layer.patch = nullptr;
+            layer.units = core::kOnWallDepthUnits;
+            scene.SetDepthLayer(f.sign, layer);
             const SignPlacement p = PlaceSign(floornum);
             const Vec3 lo(p.x - kSignScale, p.y - kSignScale, p.z - kSignScale);
             const Vec3 hi(p.x + kSignScale, p.y + kSignScale, p.z + kSignScale);

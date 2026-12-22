@@ -23,6 +23,7 @@
 // A culled floor's whole subtree is left out, so entities that belong to a floor but lie outside its room box must not
 // be parented to it (the original parents nothing to a floor: game.bb:2044).
 
+#include "core/depth_layers.h"
 #include "engine/draw2d/canvas_text.h"
 #include "engine/scene/scene.h"
 #include "engine/scene/view_cull.h"
@@ -42,6 +43,10 @@ struct FloorRoom {
     scene::ModelGeometry geometry; // the mesh's collider and rest box (render::MeshGeometry)
     scene::Box bounds;             // model-space box of the mesh (render::Mesh::boundsMin / boundsMax)
     bool noFog = false;            // the mesh has a surface with EntityFX 8 (Mesh::fxUnion)
+    // D-191, drawing only: the room takes its floor number's depth layer (not the ending scene, which nothing is
+    // stacked with), and the patch of a triangle range that needs a bias of its own.
+    bool depthLayered = true;
+    const core::DepthPatch *depthPatch = nullptr;
 };
 
 struct FloorStats {
