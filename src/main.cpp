@@ -2,6 +2,7 @@
 #include "app/boot_checks.h"
 #include "app/boot_sequence.h"
 #include "app/language.h"
+#include "app/return_report.h"
 #include "app/game_set.h"
 #include "core/fixed_tick.h"
 #include "core/save_data.h"
@@ -111,6 +112,8 @@ struct Simulation {
     // the way into and out of the run, and calls the host's Tick and Publish itself. Set with `scene`, before `sceneReady`.
     app::AppFlow *flow = nullptr;
     std::atomic<bool> sceneReady{false};
+    // D-187: what happens on the way back from the system, for platform.log; set up before the simulation thread starts.
+    app::ReturnReport report{};
     // M4 step 4.3: the engine audio, set before the simulation thread starts (null if SoLoud did not start). The
     // lifecycle below pauses and resumes every voice through it (D-141 item 7).
     audio::Engine *audio = nullptr;
@@ -161,9 +164,16 @@ int RunSimulation(SceSize, void *args) {
     bool paused = true;
     bool reapplyClocks = false;
     bool firstTickAfterResume = false;
+    // D-187: after a resume the clocks are set at once and read back while the loop goes on (the picture does not wait
+    // for them); the voices stay held until the readback.
+    platform::ClockApply clocks;
+    bool voicesHeld = false;
     for (;;) {
         const auto app = lifecycle.Poll();
+        simulation.report.Loop(platform::MonotonicMicros(),
+                               app.pauseReason == nullptr && !app.resumed && !paused);
         if (app.quit) {
+            simulation.report.Finish(platform::MonotonicMicros());
             WriteStats(log, "quit", platform::MonotonicMicros(), stats);
             simulation.activity.store(Activity::Quit);
             return 0;
@@ -174,7 +184,10 @@ int RunSimulation(SceSize, void *args) {
                 simulation.audio->SetSystemPaused(
                     true); // PS button, LiveArea overlay, sleep: every voice pauses (D-141)
             }
+            clocks.Cancel();
+            voicesHeld = false;
             if (!reapplyClocks) {
+                simulation.report.Paused(platform::MonotonicMicros(), app.pauseReason);
                 log.Write("pause reason=%s status=%d\n", app.pauseReason, app.error);
                 WriteStats(log, "pause", platform::MonotonicMicros(), stats);
             }
@@ -185,30 +198,44 @@ int RunSimulation(SceSize, void *args) {
         }
         if (paused || app.resumed) {
             if (reapplyClocks || app.resumed) {
-                simulation.activity.store(Activity::Paused);
                 if (simulation.audio != nullptr) {
                     // After sleep the process is frozen before it can poll (M1), so the first thing it sees is the
                     // resume: hold the voices silent while the clocks are applied again.
                     simulation.audio->SetSystemPaused(true);
                 }
-                platform::ApplyClockProfileWithRetry(simulation.profile.load(), "resume", log);
+                simulation.report.Resumed(platform::MonotonicMicros());
+                clocks.Begin(simulation.profile.load(), "resume", platform::MonotonicMicros());
+                voicesHeld = true;
+                simulation.report.ClocksSet(platform::MonotonicMicros());
                 WriteStats(log, "resume", platform::MonotonicMicros(), stats);
                 firstTickAfterResume = true;
                 if (simulation.sceneReady.load(std::memory_order_acquire)) {
                     simulation.flow->OnResume();
                 }
+                simulation.report.AppTold(platform::MonotonicMicros());
             }
             const auto now = platform::MonotonicMicros();
             timer.Reset(now);
             nextSampleUs = now + kLogIntervalUs;
             simulation.activity.store(simulation.rendererReady ? Activity::Active : Activity::Failed);
-            if (simulation.audio != nullptr) {
+            if (simulation.audio != nullptr && !voicesHeld) {
                 simulation.audio->SetSystemPaused(false); // the voices go on where they were
             }
             paused = false;
             reapplyClocks = false;
-            // Poll again before ticking: a system transition can occur during clock readback.
+            // Poll again before ticking: another system transition may have arrived meanwhile.
             continue;
+        }
+        if (voicesHeld) {
+            const platform::ClockApply::State state = clocks.Step(platform::MonotonicMicros(), log);
+            if (state != platform::ClockApply::State::Settling) {
+                simulation.report.ClocksDone(platform::MonotonicMicros(), clocks.Attempts(),
+                                             state == platform::ClockApply::State::Verified);
+                if (simulation.audio != nullptr) {
+                    simulation.audio->SetSystemPaused(false); // the voices go on where they were
+                }
+                voicesHeld = false;
+            }
         }
         if (!simulation.rendererReady) {
             platform::WaitForEvents(kIdlePollUs);
@@ -252,6 +279,11 @@ int RunSimulation(SceSize, void *args) {
         // readback waits must not count as late ticks, so the tick clock starts again afterwards.
         platform::ClockProfile requested;
         if (sceneReady && simulation.scene->TakeClockRequest(requested)) {
+            clocks.Cancel(); // the new profile replaces a resume's that is still being read back
+            if (voicesHeld && simulation.audio != nullptr) {
+                simulation.audio->SetSystemPaused(false);
+            }
+            voicesHeld = false;
             const bool verified = platform::ApplyClockProfileWithRetry(requested, "profile-switch", log);
             simulation.profile.store(requested);
             { // M6 step 6.2: the debug scene's profile switch is the Mode setting: kept in the save data (written off this thread)
@@ -266,6 +298,9 @@ int RunSimulation(SceSize, void *args) {
         stats.ticks += batch.ticks;
         stats.lateTicks += batch.lateTicks;
         stats.droppedTicks += batch.droppedTicks;
+        if (batch.ticks != 0) {
+            simulation.report.Ticked(platform::MonotonicMicros());
+        }
 
         if (firstTickAfterResume && batch.ticks != 0) {
             log.Write("first batch after resume ticks=%u late_ticks=%u\n", batch.ticks, batch.lateTicks);
@@ -317,7 +352,8 @@ bool BootQuitRequested(void *user) {
 [[noreturn]] void BootQuit(void *user) {
     auto &ctx = *static_cast<BootContext *>(user);
     ctx.log->Write("BOOT: the system asked the app to quit during the boot\n");
-    ctx.log->Flush();
+    ctx.log->Sync();
+    ctx.simulation->log.Sync();
     core::Save().Commit();
     ctx.save->Flush();
     platform::ExitApp();
@@ -419,6 +455,9 @@ int main() {
 
     Simulation simulation{profile, true, platformLog};
     simulation.audio = audioStarted ? audioEngine.get() : nullptr;
+    simulation.report.Init(platformLog, simulation.audio);
+    // D-187: from here the simulation thread writes platform.log, and it must not wait for the card
+    platformLog.Defer();
     Simulation *arg = &simulation;
     // Same thread priority and stack size as the VitaSDK power sample, on user core 1. It starts before the
     // loading below so that the app keeps answering the system (pause, resume, quit) while files are read.
@@ -524,18 +563,22 @@ int main() {
     simulation.enterButton = enter.button;
     simulation.scene = &test;
     simulation.flow = &flow;
+    // D-187: the boot is over: from here no thread that draws or plays waits for the card on a line of boot.log
+    bootLog.Defer();
     simulation.sceneReady.store(true, std::memory_order_release);
 
     bool firstFrame = true;
     for (;;) {
         switch (simulation.activity.load()) {
         case Activity::Paused:
+            simulation.report.NotDrawing();
             sceKernelDelayThread(kIdlePollUs);
             break;
         case Activity::Failed:
             boot_renderer::PresentFailure();
             break;
         case Activity::Active: {
+            simulation.report.Frame(platform::MonotonicMicros());
             test.Frame();
             if (firstFrame) {
                 bootLog.Write("RENDER_TEST: first frame submitted.\n");

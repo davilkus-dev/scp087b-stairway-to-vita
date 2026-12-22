@@ -70,6 +70,14 @@ struct EngineStats {
     bool mixerPinned = false;
 };
 
+// D-187: for the report after a return from the system (main.cpp).
+struct AudioHealth {
+    std::uint32_t controlGapUs = 0; // longest time between two passes of the control thread since the last TakeHealth
+    std::uint32_t mixerGapUs = 0;   // the same between two callbacks of the mixer
+    std::uint32_t starves = 0;      // times a streamed voice ran out of data, since the start
+    std::uint32_t silentMs = 0;     // silence played instead, since the start
+};
+
 class Engine {
   public:
     Engine();
@@ -170,6 +178,10 @@ class Engine {
         groupVolume_[static_cast<unsigned>(group)].store(volume, std::memory_order_release);
     }
 
+    // --- D-187: the return from the system (any one thread) ------------------------------------------------------------
+    void NoteResume(); // starts a new window of the gaps
+    AudioHealth TakeHealth();
+
     // --- M7 (D-159): the music of the main menu and of the ending-2 credits, STREAMED (mixer.h MusicLoad: an Ogg read from the pack
     // while it plays, never in RAM). LoadMenuMusic: main thread, once, after Start: the track is opened TWICE (two mixer slots, each
     // with its own file handle and read-ahead), so that one pass can start on the second voice while the first one ends.
@@ -257,6 +269,7 @@ class Engine {
     std::atomic<std::uint32_t> musicLoops_{0};
     std::atomic<float> musicLevel_{1.0f};      // C10: SetMusicLevel
     std::atomic<std::uint64_t> musicNow_{0};   // C10: (voice << 32) | milliseconds played, one value so it is never torn
+    std::atomic<std::uint32_t> maxPassGapUs_{0}, resumes_{0}; // D-187
     float musicGain_ = 1.0f;                   // C10: the level in force (control thread)
     struct MusicVoice {
         Voice voice = 0;

@@ -47,6 +47,8 @@ struct MixerShared {
     std::atomic<std::uint32_t> callbacks{0}; // buffers the mixer has asked for
     std::atomic<std::uint32_t> maxGapUs{0};  // longest time between two callbacks
     std::atomic<std::uint32_t> lateGaps{0};  // callbacks later than kLateGapUs after the previous
+    std::atomic<std::uint32_t> windowMaxGapUs{0}; // D-187: the longest gap since the last TakeHealth
+    std::atomic<std::uint32_t> resumes{0};        // D-187: NoteResume counts; a gap across one is not measured
 };
 constexpr std::uint32_t kMixerBufferFrames = 1024; // S-4 settings: 44.1 kHz, 1024 frames (23.2 ms), stereo
 constexpr std::uint32_t kMixerRate = 44100;
@@ -63,6 +65,13 @@ struct StreamStats {
     std::uint32_t queuedFrames = 0;  // waiting in the ring now
 };
 
+// D-187: what the return's report wants to know of the mixer.
+struct MixerHealth {
+    std::uint32_t maxGapUs = 0; // longest time between two mixer callbacks since the last TakeHealth
+    std::uint32_t starves = 0;  // times a streamed voice ran out of data, since the start
+    std::uint32_t silentMs = 0; // silence played instead, since the start
+};
+
 // D-176: what every streamed GAME sound has cost since the bank was made (all the sources together; counted on the mixer thread and the
 // control thread, read from any thread).
 struct GameStreamStats {
@@ -72,27 +81,26 @@ struct GameStreamStats {
     std::uint32_t laneReuses = 0;  // plays that found a parsed, idle lane of their source (no parse)
     std::uint32_t laneOpens = 0;   // plays that had to make a lane (open the pack, parse the Ogg): the first play of a source is not one
     std::uint32_t noLane = 0;      // plays refused: the source already has kMaxLanesPerSource voices
-    std::uint32_t reads = 0;       // block refills, all lanes
-    std::uint32_t readErrors = 0;  // refills that failed even after reopening the pack (the voice then ends)
+    std::uint32_t reads = 0;       // block reads of the reader thread, all lanes
+    std::uint32_t readErrors = 0;  // reads that failed even after reopening the pack (tried again 250 ms later)
     std::uint32_t reopens = 0;     // the pack was opened again after a failed read
     std::uint32_t maxReadUs = 0;   // the longest refill
     std::uint32_t maxStartUs = 0;  // the longest Play of a streamed source on the control thread (lane work included)
     std::uint64_t bytes = 0;       // bytes read
-    std::uint64_t ramBytes = 0;    // RAM held by the lanes (read-ahead blocks and decoders' share counted as the blocks only)
+    std::uint64_t ramBytes = 0;    // RAM held by the sounds' heads and the lanes' read-ahead rings (decoders not counted)
 };
 constexpr unsigned kMaxLanesPerSource = 4; // voices of one streamed sound that can play at the same time
 
-// M7 (D-159): the streamed music (the main menu's track): what its reads cost, counted on the mixer thread.
+// M7 (D-159): the streamed music (the main menu's track): what its reads cost, counted on the reader thread (D-187).
 struct MusicStats {
-    std::uint32_t reads = 0;      // refills of the read-ahead buffer (one sceIoRead each, kMusicReadBytes or the file's tail)
-    std::uint32_t readErrors = 0; // refills that failed even after reopening the pack (the voice then ends)
+    std::uint32_t reads = 0;      // blocks read ahead (stream_cache.h, one sceIoRead each)
+    std::uint32_t readErrors = 0; // reads that failed even after reopening the pack (tried again 250 ms later)
     std::uint32_t reopens = 0;    // the pack was opened again after a failed read (e.g. after the system's sleep)
-    std::uint32_t maxReadUs = 0;  // the longest refill, on the mixer thread
+    std::uint32_t maxReadUs = 0;  // the longest read, on the reader thread
     std::uint64_t bytes = 0;      // bytes read
-    std::uint32_t lastStartUs = 0; // the last MusicPlay (the voice's decoder opened, its first 64 KiB read), control thread
+    std::uint32_t lastStartUs = 0; // the last MusicPlay (the voice's decoder opened from the head in RAM), control thread
 };
 constexpr int kMusicSlots = 2; // M7 (D-159): the track opened twice: two passes can overlap at the loop point (a crossfade)
-constexpr std::uint32_t kMusicReadBytes = 64 * 1024; // about 4 s of a 121 kbit/s Vorbis file per read
 
 class Mixer {
   public:
@@ -146,19 +154,26 @@ class Mixer {
     void StreamStop();
     StreamStats StreamStatistics() const;
 
-    // --- M7 (D-159): the streamed music sources (kMusicSlots: the main menu's track and its first pass, a second Ogg cut from it). Not
-    // sounds of the bank (sound_bank.h reads every sound into
-    // RAM): an Ogg Vorbis file stored unchanged as a raw entry of a pack, decoded by SoLoud's WavStream straight from the pack file
-    // through a 64 KiB read-ahead buffer (a SoLoud::File over assets::Pack::ReadPart, its own file handle). The reads happen on
-    // SoLoud's mixer thread, inside the voice's decoding: about one 64 KiB read every 4 s. MusicLoad: main thread, once (parses the
-    // Vorbis headers). MusicPlay: audio control thread; a `loop` source loops (WavStream rewinds the file to 0:00), the other ends at
-    // its end; one voice per slot at a time (the caller stops it first: the slot's file is shared by its voices).
+    // --- M7 (D-159): the streamed music sources (kMusicSlots: the main menu's track, twice, for the crossfaded loop). Not
+    // sounds of the bank (sound_bank.h reads every sound into RAM): an Ogg Vorbis file stored unchanged as a raw entry of a
+    // pack, decoded by SoLoud's WavStream while it plays. D-187: the decoder reads RAM only (stream_cache.h: the entry's
+    // head, and a ring per slot that the mixer's reader thread keeps filled); a voice whose data is late plays silence and
+    // fades back in where it was. The same holds for the streamed game sounds (D-176). MusicLoad: main thread, once
+    // (reads the head, parses the Vorbis headers). MusicPlay: audio control thread, no card access; a `loop` source loops
+    // (WavStream rewinds the file to 0:00), the other ends at its end; one voice per slot at a time (the caller stops it
+    // first: the slot's read-ahead is shared by its voices).
     bool MusicLoad(int slot, const char *packPath, std::uint32_t packId, const char *entryName, bool loop, platform::Log &log);
     bool MusicLoaded(int slot) const;
     Voice MusicPlay(int slot, float volume, bool startPaused);
     MusicStats MusicStatistics(int slot) const;
     double MusicLength(int slot) const;  // seconds (WavStream::getLength: the stream's length in samples / rate)
-    double VoiceTime(Voice voice);       // seconds the voice has played (Soloud::getStreamTime); control thread
+    double VoiceTime(Voice voice);       // seconds of the voice that have been played (a music voice: without the silence
+                                         // of a late read, D-187); control thread
+    bool VoiceStarved(Voice voice) const; // D-187: a music voice is silent for want of data; control thread
+
+    // D-187: for the report after a return from the system. NoteResume starts a new window.
+    void NoteResume();
+    MixerHealth TakeHealth();
 
     // D-176: the streamed game sounds' counters (every source together).
     GameStreamStats GameStreams() const;

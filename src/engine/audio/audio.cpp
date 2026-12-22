@@ -13,6 +13,9 @@ namespace {
 constexpr std::uint32_t kWorkerPeriodUs = 4000; // the control thread looks for a published tick every 4 ms
 constexpr unsigned kReapEvery = 4;              // and for finished voices every 16 ms
 constexpr float kGainEpsilon = 1.0e-4f;
+// D-187: the most one pass of the control thread may move a fade. After a stall of this thread a fade goes on from where
+// it was instead of jumping to its end.
+constexpr std::uint64_t kMaxFadeStepUs = 100000;
 } // namespace
 
 Engine::Engine() = default;
@@ -229,7 +232,7 @@ void Engine::DescribeGameStreams(char *buffer, std::size_t capacity, const char 
     std::snprintf(buffer, capacity,
                   "AUDIO: game streams (%s): %u sources, %u lanes open (%u extra, made for overlapping voices), about %.0f KiB of RAM; "
                   "%u plays (%u on an idle lane, %u refused: source at %u voices); %u block reads = %.1f MiB, %u errors, %u reopens, "
-                  "longest read %u us; longest Play on the control thread %u us",
+                  "longest read %u us (reader thread); longest Play on the control thread %u us",
                   why, g.sources, g.lanes, g.laneOpens, static_cast<double>(g.ramBytes) / 1024.0, g.plays, g.laneReuses, g.noLane,
                   static_cast<unsigned>(kMaxLanesPerSource), g.reads, static_cast<double>(g.bytes) / 1048576.0, g.readErrors, g.reopens,
                   g.maxReadUs, g.maxStartUs);
@@ -268,7 +271,21 @@ void Engine::WorkerEntry(void *self) {
 
 void Engine::WorkerMain() {
     unsigned loop = 0;
+    std::uint64_t lastPassUs = platform::MonotonicMicros();
+    std::uint32_t lastPassResumes = 0;
     while (!stop_.load(std::memory_order_acquire)) {
+        const std::uint64_t passUs = platform::MonotonicMicros();
+        // D-187: the longest time between two passes since the last TakeHealth (a freeze that spans the resume is not
+        // one of the return's)
+        const std::uint32_t resumes = resumes_.load(std::memory_order_relaxed);
+        if (resumes == lastPassResumes) {
+            const std::uint32_t gap = static_cast<std::uint32_t>(passUs - lastPassUs);
+            if (gap > maxPassGapUs_.load(std::memory_order_relaxed)) {
+                maxPassGapUs_.store(gap, std::memory_order_relaxed);
+            }
+        }
+        lastPassUs = passUs;
+        lastPassResumes = resumes;
         MaintainPin();
         MaintainPause();
         MaintainMusic();
@@ -501,7 +518,7 @@ void Engine::MaintainMusic() {
         return;
     }
     const std::uint64_t now = platform::MonotonicMicros();
-    const std::uint64_t elapsed = musicLastUs_ == 0 || paused_ ? 0 : now - musicLastUs_;
+    const std::uint64_t elapsed = musicLastUs_ == 0 || paused_ ? 0 : std::min(now - musicLastUs_, kMaxFadeStepUs);
     musicLastUs_ = now;
     const bool want = static_cast<MusicMode>(musicMode_.load(std::memory_order_acquire)) != MusicMode::Off;
     for (int i = 0; i < kMusicSlots; ++i) { // a pass that has played to its end
@@ -557,7 +574,9 @@ void Engine::MaintainMusic() {
             continue;
         }
         float step;
-        if (!want) {
+        if (want && mixer_.VoiceStarved(m.voice)) {
+            step = 0.0f; // D-187: nothing is heard of it: the fade waits with it (the fade to silence still runs)
+        } else if (!want) {
             step = -static_cast<float>(elapsed) / static_cast<float>(kMusicFadeUs);
         } else if (m.outgoing) {
             step = -static_cast<float>(elapsed) / static_cast<float>(kLoopOverlapUs);
@@ -589,6 +608,22 @@ void Engine::MaintainMusic() {
                    static_cast<std::uint32_t>(mixer_.VoiceTime(voice) * 1000.0);
     }
     musicNow_.store(position, std::memory_order_release);
+}
+
+void Engine::NoteResume() {
+    resumes_.fetch_add(1, std::memory_order_relaxed);
+    maxPassGapUs_.store(0, std::memory_order_relaxed);
+    mixer_.NoteResume();
+}
+
+AudioHealth Engine::TakeHealth() {
+    const MixerHealth m = mixer_.TakeHealth();
+    AudioHealth h;
+    h.controlGapUs = maxPassGapUs_.exchange(0, std::memory_order_relaxed);
+    h.mixerGapUs = m.maxGapUs;
+    h.starves = m.starves;
+    h.silentMs = m.silentMs;
+    return h;
 }
 
 float Engine::GroupGain(SoundGroup group) const {
