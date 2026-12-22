@@ -19,7 +19,7 @@ std::size_t RoundUp(std::size_t bytes) {
 }
 
 unsigned TypeSlot(std::uint8_t type) {
-    return type < 6 ? type : 0;
+    return type < kTypeSlots ? type : 0;
 }
 
 // engine/assets has no <cstdio> (the module does no stdio, tests/test_loader_port.py): error texts are put together by hand.
@@ -293,6 +293,19 @@ void PackLoader::Run() {
             stats_.stagedBytes += entry.dataSize;
             ++publishedByLoader_;
             published_.store(publishedByLoader_, std::memory_order_release); // the slot and the bytes are complete
+        } else if (entry.type == kTypeOggStream) {
+            // D-176: a streamed sound is not read here; the bank makes its mixer source (the engine opens the entry on its own handle).
+            ++stats_.entries[TypeSlot(entry.type)];
+            if (!Gate()) {
+                break;
+            }
+            const std::uint64_t from = platform::MonotonicMicros();
+            const char *refused = options_.direct(options_.user, job, std::unique_ptr<std::uint8_t[]>());
+            stats_.handlerMicros += platform::MonotonicMicros() - from;
+            if (refused != nullptr) {
+                Fail(&job, refused);
+                break;
+            }
         } else {
             std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[entry.dataSize == 0 ? 1 : entry.dataSize]);
             if (!blob) {

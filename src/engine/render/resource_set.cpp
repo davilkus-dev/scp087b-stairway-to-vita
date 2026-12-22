@@ -398,7 +398,7 @@ bool ResourceSet::RunLoad(bool game, Language language, platform::Log &log, cons
         if (job.kind == assets::JobKind::Staged) {
             load_.graphicsBytes += size;
             largest = std::max(largest, size);
-        } else {
+        } else if (job.pack->At(job.entry)->type != assets::kTypeOggStream) { // a streamed sound reads nothing here (D-176)
             load_.directBytes += size;
         }
     }
@@ -686,8 +686,9 @@ bool ResourceSet::EndLoad(const assets::LoaderStats &read, platform::Log &log) {
               load_.maxEntryName.c_str());
     // The loader thread's side: every kind it read (the sounds are read by the same thread), what it waited for, the ring.
     {
-        static const char *const kinds[6] = {"raw", "textures", "pcm sounds", "ogg sounds", "meshes", "fonts"};
-        for (unsigned k = 0; k < 6; ++k) {
+        static const char *const kinds[assets::kTypeSlots] = {"raw", "textures", "pcm sounds", "ogg sounds", "meshes", "fonts",
+                                                              "streamed ogg sounds (nothing read)"};
+        for (unsigned k = 0; k < assets::kTypeSlots; ++k) {
             if (read.entries[k] == 0) {
                 continue;
             }

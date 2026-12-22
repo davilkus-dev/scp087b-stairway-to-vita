@@ -1,4 +1,5 @@
 #include "boot_renderer.h"
+#include "circular_pool.h"
 #include "shader_binary.h"
 
 #include "platform/runtime.h"
@@ -19,15 +20,20 @@ constexpr int kHeight = 544;
 // The memory log and the spill check (memory_monitor.h, spill_check.h) report when a margin is gone.
 constexpr int kCdramPoolBytes = 72 * 1024 * 1024;
 constexpr int kRamPoolBytes = 56 * 1024 * 1024;
+// vitaGL's circular pool (D-176, D-157 item 5): the default of the pinned vitaGL, set explicitly so that the size is visible here and in the
+// log (`MEM: vitaGL circular pool`). NOT changed in D-176: the owner's measured run (the peak the log shows) decides a smaller size.
+constexpr unsigned kCircularPoolBytes = 32u * 1024 * 1024;
 constexpr char kProgramPath[] = "app0:assets/shaders/boot-triangle.bin";
 GLint offsetLocation = -1;
 
 void Present() {
+    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_FALSE);
 }
 
 // The same swap with the common-dialog update on: the system draws its dialog (platform/message_dialog.h) over this frame.
 void PresentWithDialog() {
+    render::circular_pool::FrameEnd(); // D-176: the pool\'s use of this frame, read before the swap resets it
     vglSwapBuffers(GL_TRUE);
 }
 
@@ -40,6 +46,7 @@ const char *Init(platform::Log *log) {
     // physically contiguous blocks of its own (platform/video_player.cpp), so the pool starts EMPTY here and ProvidePhycontMemory
     // gives vitaGL its pool when the video is closed (vitaGL's own provision for "SceAvPlayer used only for an intro video").
     // M7 step 7.3 (D-157): the CDRAM and RAM pools have explicit sizes (vglInitWithCustomSizes, the call the thresholds end in), no dialog pool.
+    vglSetCircularPoolSize(kCircularPoolBytes);
     vglInitWithCustomSizes(0, kWidth, kHeight, kRamPoolBytes, kCdramPoolBytes, 0, 0, SCE_GXM_MULTISAMPLE_NONE);
     glViewport(0, 0, kWidth, kHeight);
     if (log != nullptr) {

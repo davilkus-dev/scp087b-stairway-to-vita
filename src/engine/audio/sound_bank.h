@@ -3,8 +3,9 @@
 // Every sound of the game set, loaded at Play (plan section 14: no lazy loading) from the opened packs, by pack entry
 // name (D-128: `<path>.2d` for LoadSound, `<path>.3d` for Load3DSound; the load command decides, as in
 // gxaudio.cpp:217). `pcm` entries (short sounds, decoded offline) are kept as int16 and played by our own SoLoud
-// source; `ogg` entries (the original bytes) are kept compressed and decoded while they play. Plain C++ apart from the
-// Mixer.
+// source; `ogg` entries (the original bytes) are kept compressed and decoded while they play; `ogg_stream` entries (D-176: the
+// game's long music, the same original bytes) are NOT read: the mixer opens each on its own pack handle and reads it a block at a time
+// while it plays. Plain C++ apart from the Mixer.
 //
 // Failure rule (D-015): an entry that is malformed, a duplicate name across the packs or a mixer that cannot open an
 // Ogg stops loading with one "AUDIO: FAIL ..." line; there is no placeholder sound.
@@ -36,11 +37,13 @@ struct SoundInfo {
     bool is3d = false;                   // loaded with Load3DSound
     SoundGroup group = SoundGroup::Effects; // M6 step 6.5: the volume group of the name (sound_group.h)
     bool pcm = false;                    // decoded offline (else Ogg bytes)
+    bool stream = false;                 // D-176: an ogg_stream entry: read from the pack while it plays, nothing of it in RAM
     std::uint8_t sourceChannels = 0;     // channels of the original Ogg
     std::uint8_t playChannels = 0;       // channels the mixer plays (1 for a 3D sound)
     std::uint32_t rate = 0;              // Hz as the mixer plays it
     std::uint32_t frames = 0;            // pcm only
-    std::uint32_t ramBytes = 0;          // bytes kept in RAM
+    std::uint32_t ramBytes = 0;          // bytes kept in RAM (0 for a streamed sound; its lanes' blocks are counted by the mixer)
+    std::uint32_t cardBytes = 0;         // streamed sounds: the entry's size in the pack
     int source = -1;                     // mixer source
     std::uint8_t defaultVolume255 = 255; // SoundVolume, simulation thread (gxsound.cpp:41-44)
     bool loop = false;                   // LoopSound, simulation thread (gxsound.cpp:32-34)
@@ -50,7 +53,9 @@ struct SoundInfo {
 struct BankStats {
     unsigned sounds = 0;
     unsigned pcm = 0, ogg = 0, sounds2d = 0, sounds3d = 0;
+    unsigned streams = 0;                  // D-176: streamed sounds (counted in `sounds` and in sounds2d / sounds3d)
     std::uint64_t pcmBytes = 0, oggBytes = 0;
+    std::uint64_t streamBytes = 0;         // their size in the packs (what the load did NOT read into RAM)
     std::uint64_t readMicros = 0;  // the loader's time in the sound read requests
     std::uint64_t totalMicros = 0; // wall time from Begin to End
 };

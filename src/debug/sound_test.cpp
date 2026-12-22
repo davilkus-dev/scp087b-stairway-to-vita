@@ -47,8 +47,9 @@ bool SoundTest::Init(audio::Engine *engine, scene::Scene &scene, scene::EntityId
         if (circleSound_ == 0 && info->is3d) {
             circleSound_ = static_cast<audio::SoundId>(id);
         }
-        if (!info->is3d && !info->pcm && info->ramBytes > largest) {
-            largest = info->ramBytes; // the longest 2d Ogg stands in for the game's music tracks (15.1 MiB, 17 tracks)
+        const std::uint32_t size = info->ramBytes != 0 ? info->ramBytes : info->cardBytes; // D-176: a streamed sound has no RAM bytes
+        if (!info->is3d && !info->pcm && size > largest) {
+            largest = size; // the longest 2d Ogg stands in for the game's music tracks (now a streamed one: Ice Demon)
             musicSound_ = static_cast<audio::SoundId>(id);
         }
     }
@@ -368,9 +369,9 @@ void SoundTest::BuildHud(scene::Scene &scene) {
     auto plain = [&](Colour colour, const char *text) { line(colour, "%s", text); };
     const audio::SoundBank &bank = engine_->Bank();
     const audio::BankStats &bs = bank.Stats();
-    line(kYellow, "SOUND TEST (L+R+Square closes)  %u sounds: %u pcm %.1f MiB, %u ogg %.1f MiB, 2d %u 3d %u", bs.sounds,
-         bs.pcm, static_cast<double>(bs.pcmBytes) / 1048576.0, bs.ogg, static_cast<double>(bs.oggBytes) / 1048576.0,
-         bs.sounds2d, bs.sounds3d);
+    line(kYellow, "SOUND TEST (L+R+Square closes)  %u sounds: %u pcm %.1f MiB, %u ogg %.1f MiB, %u streamed %.1f MiB (card), 2d %u 3d %u",
+         bs.sounds, bs.pcm, static_cast<double>(bs.pcmBytes) / 1048576.0, bs.ogg, static_cast<double>(bs.oggBytes) / 1048576.0, bs.streams,
+         static_cast<double>(bs.streamBytes) / 1048576.0, bs.sounds2d, bs.sounds3d);
     const int count = static_cast<int>(bank.Count());
     int first =
         std::max(1, std::min(selected_ - static_cast<int>(kListRows) / 2, count - static_cast<int>(kListRows) + 1));
@@ -385,7 +386,7 @@ void SoundTest::BuildHud(scene::Scene &scene) {
                 static_cast<std::uint32_t>(static_cast<std::uint64_t>(info->frames % info->rate) * 100u / info->rate);
             std::snprintf(length, sizeof length, "%2u.%02us", whole, hundredths);
         } else {
-            std::snprintf(length, sizeof length, "   ogg");
+            std::snprintf(length, sizeof length, "%s", info->stream ? "stream" : "   ogg");
         }
         const unsigned copies = PlayingCopies(id);
         const bool playing = copies != 0;
@@ -394,8 +395,8 @@ void SoundTest::BuildHud(scene::Scene &scene) {
             std::snprintf(tag, sizeof tag, " PLAYING x%u", copies);
         }
         line(playing ? kGreen : (id == selected_ ? kYellow : kWhite), "%c%3d %-34.34s %s %s %u>%u %uHz %4uKiB%s",
-             id == selected_ ? '>' : ' ', id, info->name, info->pcm ? "pcm" : "ogg", length, info->sourceChannels,
-             info->playChannels, info->rate, (info->ramBytes + 1023) / 1024, tag);
+             id == selected_ ? '>' : ' ', id, info->name, info->pcm ? "pcm" : (info->stream ? "str" : "ogg"), length, info->sourceChannels,
+             info->playChannels, info->rate, ((info->stream ? info->cardBytes : info->ramBytes) + 1023) / 1024, tag);
     }
     plain(kWhite,
           "Up/Down select  Left/Right page  Cross play (2d PlaySound / 3d EmitSound)  Circle StopChannel (all copies)");

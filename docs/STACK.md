@@ -68,7 +68,7 @@ long-term target. SCP-087-B is the first game on it.
 
 | Blitz3D | SoLoud / engine |
 |---|---|
-| `LoadSound(f)` | entry `<path>.2d` of the packs; `pcm` entries are our own int16 `AudioSource`, Ogg entries `SoLoud::WavStream::loadMem` (compressed in RAM) |
+| `LoadSound(f)` | entry `<path>.2d` of the packs; `pcm` entries are our own int16 `AudioSource`, Ogg entries `SoLoud::WavStream::loadMem` (compressed in RAM), the ten long music tracks (`ogg_stream` entries, D-176) `SoLoud::WavStream::loadFile` over a `SoLoud::File` that reads the pack a block at a time (the D-159 path), one such file per simultaneous voice |
 | `Load3DSound(f)` (FMOD forces mono, `gxruntime/gxaudio.cpp:217`) | entry `<path>.3d`; positioned by the engine's own model (`engine/audio/model3d.h`: inverse-distance gain, constant-power pan); a stereo Ogg is averaged to mono while it plays |
 | Long music | `WavStream` from memory, `LoopSound` loops it as in the original |
 | `PlaySound` → channel | `play` (created paused, gains set, released) → voice; the game gets an engine channel handle, never a SoLoud handle |

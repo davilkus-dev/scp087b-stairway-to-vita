@@ -14,6 +14,13 @@ namespace {
 
 constexpr std::uint8_t kEntryPcm = 2;
 constexpr std::uint8_t kEntryOgg = 3;
+constexpr std::uint8_t kEntryOggStream = 6; // D-176
+
+// The pack files of the list positions the bank knows (0 menu, 1 game); the pack ids of docs/ASSETS.md are the same numbers. A streamed sound
+// is read from its file again while it plays, so the bank must say where that is; the language packs never hold one (checked in Add).
+const char *StreamPackPath(unsigned packIndex) {
+    return packIndex == 0 ? "app0:assets/menu.pak" : (packIndex == 1 ? "app0:assets/game.pak" : nullptr);
+}
 
 bool EndsWith(const char *text, std::size_t length, const char *suffix) {
     const std::size_t n = std::strlen(suffix);
@@ -76,7 +83,7 @@ bool SoundBank::Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t 
         return false;
     }
     const assets::Entry *e = pack.At(entryIndex);
-    if (e == nullptr || (e->type != kEntryPcm && e->type != kEntryOgg)) {
+    if (e == nullptr || (e->type != kEntryPcm && e->type != kEntryOgg && e->type != kEntryOggStream)) {
         return Fail("(entry)", "not a sound entry");
     }
     const assets::Name nameView = pack.PathOf(*e);
@@ -106,10 +113,26 @@ bool SoundBank::Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t 
     SoundData data;
     std::uint8_t sourceChannels = 0;
     const char *describeError = nullptr;
-    if (!Describe(*e, blob.get(), is3d, data, sourceChannels, describeError)) {
+    if (e->type == kEntryOggStream) {
+        // D-176: nothing was read (blob is empty). Only a 2D sound of the menu or game pack can stream: a 3D sound is mixed to mono and
+        // positioned by the engine each tick, and a language pack is swapped in place at a language change (ReloadPack).
+        if (is3d || StreamPackPath(packIndex) == nullptr || blob != nullptr || e->meta0 == 0 || e->meta1 < 1 || e->meta1 > 2) {
+            return Fail(name, "a streamed sound must be a 2D entry of the menu or game pack, with its rate and channels");
+        }
+        data.stream = true;
+        data.packPath = StreamPackPath(packIndex);
+        data.packId = packIndex;
+        data.entryName = info.name; // the bank's own copy of the entry name: stable for the life of the bank
+        info.ramBytes = 0;
+        info.cardBytes = e->dataSize;
+        info.stream = true;
+    } else if (!Describe(*e, blob.get(), is3d, data, sourceChannels, describeError)) {
         return Fail(name, describeError != nullptr ? describeError : "bad entry");
     }
-    if (data.pcm) {
+    if (data.stream) {
+        stats_.streams++;
+        stats_.streamBytes += e->dataSize;
+    } else if (data.pcm) {
         info.pcm = true;
         info.sourceChannels = sourceChannels;
         stats_.pcm++;
@@ -127,13 +150,20 @@ bool SoundBank::Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t 
     info.source = source;
     info.rate = sourceInfo.rate;
     info.frames = sourceInfo.frames;
-    if (info.pcm) {
+    if (info.stream) {
+        // the file's own header must say what the pack's table of contents says (the build checked the source; this checks the bytes read)
+        if (sourceInfo.rate != e->meta0 || sourceInfo.channels != e->meta1) {
+            return Fail(name, "the streamed Ogg's rate or channels differ from the pack's table of contents");
+        }
+        info.sourceChannels = sourceInfo.channels;
+        info.playChannels = sourceInfo.channels;
+    } else if (info.pcm) {
         info.playChannels = sourceInfo.channels;
     } else {
         info.sourceChannels = sourceInfo.channels;
         info.playChannels = data.forceMono ? 1 : sourceInfo.channels; // a stereo 3D Ogg plays as mono
     }
-    blobs_[count_] = std::move(blob);
+    blobs_[count_] = std::move(blob); // empty for a streamed sound
     (is3d ? stats_.sounds3d : stats_.sounds2d)++;
     ++count_;
     return true;
@@ -157,11 +187,12 @@ bool SoundBank::End(platform::Log &log, std::uint64_t readMicros) {
     stats_.sounds = count_;
     stats_.readMicros = readMicros;
     stats_.totalMicros = platform::MonotonicMicros() - beginUs_;
-    log.Write("AUDIO: bank sounds=%u (2d %u, 3d %u) pcm=%u (%.2f MiB RAM) ogg=%u (%.2f MiB RAM) read=%" PRIu64
-              " ms total=%" PRIu64 " ms\n",
+    log.Write("AUDIO: bank sounds=%u (2d %u, 3d %u) pcm=%u (%.2f MiB RAM) ogg=%u (%.2f MiB RAM) streamed=%u (%.2f MiB in the pack, "
+              "none in RAM; D-176) read=%" PRIu64 " ms total=%" PRIu64 " ms\n",
               stats_.sounds, stats_.sounds2d, stats_.sounds3d, stats_.pcm,
               static_cast<double>(stats_.pcmBytes) / 1048576.0, stats_.ogg,
-              static_cast<double>(stats_.oggBytes) / 1048576.0, stats_.readMicros / 1000, stats_.totalMicros / 1000);
+              static_cast<double>(stats_.oggBytes) / 1048576.0, stats_.streams,
+              static_cast<double>(stats_.streamBytes) / 1048576.0, stats_.readMicros / 1000, stats_.totalMicros / 1000);
     log.Flush();
     return true;
 }

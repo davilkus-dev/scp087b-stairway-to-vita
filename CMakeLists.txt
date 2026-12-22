@@ -107,6 +107,7 @@ set(GAME_SOURCES
   src/engine/draw2d/canvas_text.cpp
   src/engine/render/boot_renderer.cpp
   src/engine/render/boot_screens.cpp
+  src/engine/render/circular_pool.cpp
   src/engine/render/video_surface.cpp
   src/engine/render/draw2d.cpp
   src/engine/render/font.cpp

@@ -23,7 +23,7 @@ done; the detailed notes are in the sections below and in `docs/ORIGINAL_BUGS.md
 5. **DONE with C3 (D-163; owner's Vita test pending).** **Slow `EntityVisible` for far-away enemies** (51-57 ms ticks in step 5.3); fixed by C3.
 6. **DONE (D-160 item 2).** **The debug menu's ending-2 refusal text** named the old "Select + Square" chord (debug only); it now names the debug menu's RUN page.
 7. **First boot frame at about 2.0 s** (target under 1 s; `vglInit` 1.5 s; the system shows the same picture meanwhile).
-8. **First Play to gameplay about 6.4 s** (plan 14 goal 5 s): stream the game's music (item D1), shorten the sound set-up (1.1 s).
+8. **First Play to gameplay about 6.4 s** (plan 14 goal 5 s): stream the game's music (item D1: **built, D-176, Vita test pending**, about 1 s less to read, estimated), shorten the sound set-up (1.1 s; D-176 moves 11 MiB of it off the loader's pass).
 9. **One 126 ms hitch on the loading screen** while `gfx/npc/mental.b3d` uploads.
 10. **Frame gaps of 144-156 ms when the boot video opens.**
 11. **A language change followed by Play** still loads through the old path (about a 1 s freeze, D-156).
@@ -62,8 +62,10 @@ transition music volume), OB-042 (elevator timer overwritten). No effect on the 
 9. Later: subtitles, a statistics screen (the save already counts runs, deaths, deepest floor), multiplayer (plan §21).
 
 **D. Technical notes**
-1. Stream the game's own music (about 20 MiB RAM less, faster first Play; D-141 item 2, D-159).
-2. vitaGL's 32 MiB circular pool could shrink, if measured (D-157 item 5).
+1. **BUILT (D-176; the owner's Vita test pending).** Stream the game's own music: ten 2D tracks of `game.pak` (10.99 MiB, not the 20 MiB the first estimate counted: the
+   other Ogg are 3D, voice lines, radio and effects, which stay in RAM) are read from the pack while they play; 53 Ogg (9.67 MiB) stay in RAM (D-141 item 2, D-159).
+2. **MEASURING (D-176; the owner's Vita run decides the size, then a follow-up sets it).** vitaGL's 32 MiB circular pool could shrink to 24 / 28 MiB (never below 24): what the pool is, how
+   a frame uses it and the stress run that measures its peak are in D-176 item 6-8; the peak is logged as `MEM: vitaGL circular pool peak ...`.
 3. Three untested corners of the Blitz string / number helpers (HANDOVER pitfalls): a decision before game code depends on them.
 4. SCP – Containment Breach: audio from a given position (section below; not decided).
 5. Research Vita hardware anisotropic filtering (owner, outside this project's scope): is there any way to enable the SGX543's 2x anisotropy on retail firmware (e.g. the removed `sceGxmTextureSetAnisoMode` of early firmware, GPU register / control word bits not validated by GXM, how retail games or Sony's own SDK did it); not a task of this port, see D-172 for everything already tried.
@@ -227,8 +229,8 @@ settings table, §19 `deadZone` field).
   loudness of steps and ambients against the PC game.
 - **If the package still differs from `mixer_soloud.cpp`** (checked by the maintainer against the pinned commit, never built): fix
   that one file; D-141 item 10 lists the calls.
-- **If RAM or load time matters later:** Ogg entries could be streamed from the pack through a SoLoud `File` instead of staying
-  compressed in RAM (about 20 MiB less, an SD read on the mixer thread); not done, D-141 item 2.
+- **Streamed music: done for the ten long 2D tracks (D-176).** The other Ogg entries (3D ambients, voice lines, radio, effects; 9.67 MiB) stay compressed in RAM
+  (D-141 item 2): streaming them needs per-voice lanes for sounds that play many at once, and the mixer-thread read risk grows with every stream.
 - **Russian: done in M6 step 6.6 (D-154).** The boot loads the pack of the set language; a change is carried out at the next Play
   (`SoundBank::ReloadPack`, `ResourceSet::SwitchLanguage`, in place).
 - **M5 hook-up (done in M5 step 5.1, `game/run.cpp`, `game/game_audio.h`; D-142 accepted):** `SoundScene::RenderWorld` next to the game's `RenderWorld`, `Engine::EndTick` once per tick, `EntityFreed` before
