@@ -26,28 +26,33 @@ class DebugEventsScreen : public ui::Screen {
         }
         page_.AddChoice(
             "Small event", events, [&tools]() { return tools.Event(); }, [&tools](int i) { tools.SetEvent(i); });
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Force that event", [&tools]() { tools.ForceEvent(); }), live,
-                   kNeedsRun, "FloorActions, FloorTimer and the room as CreateMap makes them.");
+        gates_.Add(debug_menu::ActionButton(
+                       page_, stack_, tools, "Force that event", [&tools]() { return tools.ForceEvent(); },
+                       [&tools]() { return Request{game::DebugAction::ForceEvent, tools.Event()}; }),
+                   live, kNeedsRun, "FloorActions, FloorTimer and the room as CreateMap makes them.");
         std::vector<std::string> pieces;
         for (int i = 0; i < tools.SetPieceCount(); ++i) {
             pieces.push_back(tools.SetPieceName(i));
         }
         page_.AddChoice(
             "Set piece", pieces, [&tools]() { return tools.SetPiece(); }, [&tools](int i) { tools.SetSetPiece(i); });
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Force that set piece", [&tools]() { tools.ForceSetPiece(); }), live,
-                   kNeedsRun, "Refused (see boot.log) where CreateMap could not put it.");
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Jump to ending 1 (floor 127)", [&tools]() { tools.JumpToEnding(1); }),
-                   live, kNeedsRun);
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Jump to ending 2 (floor 163)", [&tools]() { tools.JumpToEnding(2); }),
-                   live, kNeedsRun);
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Next milestone of the running event", [&tools]() { tools.AdvanceEvent(); }),
+        gates_.Add(debug_menu::ActionButton(
+                       page_, stack_, tools, "Force that set piece", [&tools]() { return tools.ForceSetPiece(); },
+                       [&tools]() { return Request{game::DebugAction::ForceSetPiece, tools.SetPiece()}; }),
+                   live, kNeedsRun, "Where CreateMap could not put it, the menu says why.");
+        Ending("Jump to ending 1 (floor 127)", 1, live);
+        Ending("Jump to ending 2 (floor 163)", 2, live);
+        gates_.Add(debug_menu::ActionButton(page_, stack_, tools, "Next milestone of the running event",
+                                            [&tools]() { return tools.AdvanceEvent(); }),
                    live, kNeedsRun, "Steps through an ending's or a set piece's chain.");
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Play the done screen and the intro", [&tools]() { tools.PlayIntro(); }),
+        gates_.Add(debug_menu::ActionButton(page_, stack_, tools, "Play the done screen and the intro",
+                                            [&tools]() { return tools.PlayIntro(); }),
                    live, kNeedsRun);
         page_.AddToggle(
             "Pictures in Russian", [&tools]() { return tools.PicturesRussian(); }, [&tools](bool r) { tools.SetPicturesRussian(r); })
             .hint = "The intro's and credits' pictures; the voice stays English.";
-        gates_.Add(debug_menu::ActionButton(page_, stack_, "Skip the intro or ending that runs", [&tools]() { tools.SkipSequence(); }),
+        gates_.Add(debug_menu::ActionButton(page_, stack_, tools, "Skip the intro or ending that runs",
+                                            [&tools]() { return tools.SkipSequence(); }),
                    live, kNeedsRun);
         page_.AddButton("Back", [this]() { stack_->Pop(); });
         page_.UseDefaultPrompts(true);
@@ -59,6 +64,16 @@ class DebugEventsScreen : public ui::Screen {
     }
 
   private:
+    using Request = game::DebugRequest;
+
+    void Ending(const char *label, int which, const std::function<bool()> &live) {
+        debug::Tools &tools = api_.tools;
+        gates_.Add(debug_menu::ActionButton(
+                       page_, stack_, tools, label, [&tools, which]() { return tools.JumpToEnding(which); },
+                       [which]() { return Request{game::DebugAction::JumpToEnding, which}; }),
+                   live, kNeedsRun);
+    }
+
     debug::DebugAccess api_;
     ui::ScreenStack *stack_ = nullptr;
     debug_menu::Gates gates_;

@@ -133,6 +133,7 @@ set(GAME_SOURCES
   src/game/act.cpp
   src/game/death.cpp
   src/game/debug_events.cpp
+  src/game/debug_rules.cpp
   src/game/event_floors.cpp
   src/game/enemies.cpp
   src/game/generation.cpp

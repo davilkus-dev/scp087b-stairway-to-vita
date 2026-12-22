@@ -508,6 +508,9 @@ offset), which makes a still picture a fixed point; while the game is paused `Sn
 sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the
 feedback blurs and drifts the picture. The pause loop caps it (`game/pause_blur.h`: 100 passes, then no more `UpdateBlur`)
 and the resume recovers in 9 ticks by replacing the POWER of the 250-tick tail (`BlurTimer` itself is untouched).
+**A new run (D-186, A18):** the history outlives a run, so `Run::Impl::StartRun` calls `Scene::DropBlurHistory`
+(`Snapshot::blurDrops`): the renderer draws nothing of it until a copy has replaced it (`engine/scene/blur_history.h`);
+without this the last run's picture was drawn over the black start.
 
 **Display gamma.** `post_final` `invGamma` = `InverseGamma(gamma)`; default 1.0 identity; clamp 0.5..2.5; render thread
 only; the setting is saved by the Settings row. The 2D layer is drawn after it and is not affected, except a picture that is
@@ -1040,7 +1043,11 @@ Square together; the menus use the D-pad, the stick, Cross / Circle; the overlay
 **Where it lives.** `debug/debug_state.h` (plain C++): `DebugState` (enabled, menu open, overlays) and `Tools`, the interface the menu's screens call; `RenderTest::Impl` implements `Tools` over the run and the test scene;
 `app::Services::DebugApi()` hands both to the screens. `app/app_flow.cpp` (`TickDebug`, first in every tick): watches the combinations, owns a **second `ui::ScreenStack`** for the menu (so it opens over the run, where the main menu's stack is
 empty, and over the main menu), and while the menu is open **does not tick the run** (`Tools::FreezeRun`: its voices pause, as in the test scene); the picture goes through the same triple buffer (`AppView::debugMenu`, the world dimmed behind it).
-The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit draws a text that is no key as it is), so there is no string-table key to translate or check.
+The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit draws a text that is no key as it is); the only string-table keys are the answers `ui.debug.*` (D-186, English and Russian).
+
+**Answers (D-186, A17).** No action is refused without a word: every debug command of `game::Run` returns a `game::DebugReply` (`game/debug_rules.{h,cpp}`, plain C++, `tests/test_debug_rules.py`: the refusals, which section would help, the floors each section builds). `debug_menu::Answer` (`debug_screen_util.h`) shows a one-button notice (`ui::ConfirmScreen` with an empty `no`), or asks and then calls `Tools::RestartThen(section, request)`, which starts the run there and carries the request out after its first tick.
+
+**Over the pause screen (D-186, A16).** `AppFlow::Impl::OpenDebugMenu` freezes the run, then `Run::DebugHoldPause` leaves the run's pause without a tick and the app state goes Pause -> Run (the pause menu closes). `CloseDebugMenu` calls `Run::DebugReturnPause` before it lets the run go. A tool that moves the player or changes the world ends the held pause as a resume does (`game::HeldPause`, `Run::Impl::DropHeldPause`).
 
 | Page | Entries (each calls `debug::Tools`) |
 |---|---|
@@ -1052,7 +1059,7 @@ The screens (`app/screens/debug_*.cpp`) use literal English texts (the toolkit d
 | **Test views** | the render TEST scene on / off; view: free camera and fly-through, sign view, WALK, animation view, 2D page, sound page; the D-108 profile (the Mode setting of Settings, D-152; works anywhere) |
 | root | Close the menu, Turn debug mode off |
 
-A button that changes the world closes the menu, so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
+A button that changes the world closes the menu (unless it was refused), so the run goes on and shows the result; the toggles, choices, sliders and the floor steps stay in it. Entries that need a running game (all the run tools) are grey with a hint
 when there is none (the main menu, the test scene); the test views need the world on screen.
 
 **Noclip** (`Run::DebugSetNoclip`, `Run::Impl::NoclipStep`; port only, no `game.bb` line): the player's collider is given type 0 (nothing sweeps it, nothing is blocked by it), the stick or the D-pad
@@ -1127,7 +1134,7 @@ encodes with `sequence + 1` into the slot that is NOT current; on success it bec
 changes, so the current slot stays whole and the next write tries the same slot again.
 
 **The game's API** (`core::Save()`, one `SaveState`; after boot the simulation thread only, no locks): `Settings()`,
-`Progress()`, `SetSettings(...)` (clamped), `MarkReachedLowerSector/SecondArea`, `MarkEnding(bit)`, `MarkIntroSeen`,
+`Progress()`, `SetSettings(...)` (clamped), `MarkReachedLowerSector/SecondArea` (the second area sets both: D-186; `Sanitize` repairs an old save and `platform::SaveData::Load` writes it back once), `MarkEnding(bit)`, `MarkIntroSeen`,
 `SetLastSection`, `CountRunStarted`, `CountDeath`, `NoteFloor`, `Dirty()`, `Commit()`. A setter marks the state dirty
 only if the value changes. **Commit is the only thing that writes**, and it is called at moments, never per frame:
 `game::PutProgress` (the original's `PutINIValue` lines 3647 and 4041), the start of a run, a death screen, the end of

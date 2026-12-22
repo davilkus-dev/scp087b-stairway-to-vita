@@ -78,6 +78,9 @@ struct Snapshot {
     // left of the pixel centre (Blitz3D's D3D7 sprite is half a texel off), so that a feedback of a still picture softens and
     // drifts a little on every pass. 0 (the default): exact 1:1 sampling, a still picture is a fixed point.
     float blurTexelOffset = 0.0f;
+    // D-186: every new run (and a pause the debug menu ends) adds one (Scene::DropBlurHistory): the history holds a
+    // stale picture and must not be drawn until a copy has replaced it (engine/scene/blur_history.h).
+    std::uint32_t blurDrops = 0;
     DrawItem items[kMaxItems];
     CameraItem cameras[kMaxCameras];
     draw2d::CanvasText canvasTexts[kMaxCanvasTexts];

@@ -445,16 +445,17 @@ struct RenderTest::Impl : public Tools {
             gameRun->SetSuspended(frozen);
         }
     }
-    void EnterTestMode() override;
-    void LeaveTestMode() override;
+    game::DebugReply EnterTestMode() override;
+    game::DebugReply LeaveTestMode() override;
     TestView View() const override;
-    void SetView(TestView view) override;
+    game::DebugReply SetView(TestView view) override;
     bool Noclip() const override { return gameRun != nullptr && gameRun->DebugNoclip(); }
-    void SetNoclip(bool on) override;
+    game::DebugReply SetNoclip(bool on) override;
     int PlayerFloor() const override { return gameRun != nullptr ? gameRun->PlayerFloor() : 0; }
     int FloorCount() const override { return game::kEndingSceneFloor; }
-    void JumpToFloor(int floor) override;
+    game::DebugReply JumpToFloor(int floor) override;
     void Restart() override;
+    void RestartThen(int section, const game::DebugRequest &then) override;
     int SeedCount() const override { return static_cast<int>(kSeedPresetCount); }
     const char *SeedName(int index) const override;
     int Seed() const override { return static_cast<int>(seedPreset); }
@@ -469,24 +470,27 @@ struct RenderTest::Impl : public Tools {
     const char *EnemyPresetName(int index) const override { return game::Run::DebugEnemyPresetNameAt(index); }
     int EnemyPreset() const override { return gameRun != nullptr ? gameRun->DebugEnemyPreset() : 0; }
     void SetEnemyPreset(int index) override;
-    void SpawnEnemy() override;
-    void KillPlayer() override;
+    game::DebugReply SpawnEnemy() override;
+    game::DebugReply KillPlayer() override;
     int EventCount() const override { return game::kDebugEventCount; }
     const char *EventName(int index) const override { return game::DebugEventAt(index).name; }
     int Event() const override { return gameRun != nullptr ? gameRun->DebugEventIndex() : 0; }
     void SetEvent(int index) override;
-    void ForceEvent() override;
+    game::DebugReply ForceEvent() override;
     int SetPieceCount() const override { return game::kEventPresetCount; }
     const char *SetPieceName(int index) const override { return game::EventPresetAt(index).name; }
     int SetPiece() const override { return gameRun != nullptr ? gameRun->DebugEventPreset() : 0; }
     void SetSetPiece(int index) override;
-    void ForceSetPiece() override;
-    void JumpToEnding(int which) override;
-    void AdvanceEvent() override;
-    void PlayIntro() override;
+    game::DebugReply ForceSetPiece() override;
+    game::DebugReply JumpToEnding(int which) override;
+    game::DebugReply AdvanceEvent() override;
+    game::DebugReply PlayIntro() override;
     bool PicturesRussian() const override { return gameRun != nullptr && gameRun->Russian(); }
     void SetPicturesRussian(bool russian) override;
-    void SkipSequence() override;
+    game::DebugReply SkipSequence() override;
+    // D-186: what RestartThen waits to do after the new run's first tick
+    game::DebugRequest pendingRequest;
+    void CarryOutPending();
     void LogInput(const TestInput &in, const game::GameInput &gin);
     void PublishRunHud();
     static void RunLogThunk(void *user, const char *line) { static_cast<LogQueue *>(user)->Push("%s", line); }
@@ -1284,27 +1288,41 @@ void RenderTest::Impl::ToggleAnimView() {
 // --- M6 step 6.3 (D-153): debug::Tools, the host's side of the debug menu. Each call is what a chord of steps 5.1 to 5.4 did, with the
 // same effect; the run tools work only while the run is the mode (RunLive), the test views only while the test scene is.
 
-void RenderTest::Impl::EnterTestMode() {
+namespace {
+game::DebugReply Refused(game::DebugRefusal why) {
+    game::DebugReply reply;
+    reply.refusal = why;
+    return reply;
+}
+} // namespace
+
+game::DebugReply RenderTest::Impl::EnterTestMode() {
     if (!runMode) {
-        return;
+        return {};
     }
     if (!EnsureScene()) { // the first time: the render thread builds the debug scene (D-153 item 11)
         logQueue.Push("DEBUG: the test scene could not be built; staying in the run");
-        return;
+        return Refused(game::DebugRefusal::NoTestScene);
     }
     SwitchToTestMode();
     dbg.overlays.hudLines = true; // the views are their text: it is on while the test scene is up
+    return {};
 }
 
-void RenderTest::Impl::LeaveTestMode() {
-    if (runMode || gameRun == nullptr || !gameRun->Ready()) {
-        return; // no run to go back to (it could not be built): the test scene stays
+game::DebugReply RenderTest::Impl::LeaveTestMode() {
+    if (runMode) {
+        return {};
+    }
+    if (gameRun == nullptr || !gameRun->Ready()) {
+        logQueue.Push("DEBUG: there is no run to go back to (it could not be built); the test scene stays");
+        return Refused(game::DebugRefusal::NoRunToReturn);
     }
     LeaveViews();
     EnterRunMode();
     if (dbg.menuOpen) {
         gameRun->SetSuspended(true); // the menu is still open: the run waits (the app flow lets it go when the menu closes)
     }
+    return {};
 }
 
 // Whatever view is on is left (the free camera is not a view).
@@ -1348,9 +1366,9 @@ TestView RenderTest::Impl::View() const {
     return TestView::Free;
 }
 
-void RenderTest::Impl::SetView(TestView view) {
+game::DebugReply RenderTest::Impl::SetView(TestView view) {
     if (runMode) {
-        return;
+        return Refused(game::DebugRefusal::ViewFailed); // the menu's row is grey in the run
     }
     LeaveViews();
     switch (view) {
@@ -1377,24 +1395,57 @@ void RenderTest::Impl::SetView(TestView view) {
         break;
     }
     logQueue.Push("DEBUG: test view %d", static_cast<int>(View()));
+    return View() == view ? game::DebugReply{} : Refused(game::DebugRefusal::ViewFailed);
 }
 
-void RenderTest::Impl::SetNoclip(bool on) {
-    if (RunLive()) {
-        gameRun->DebugSetNoclip(on);
-    }
+game::DebugReply RenderTest::Impl::SetNoclip(bool on) {
+    return RunLive() ? gameRun->DebugSetNoclip(on) : Refused(game::DebugRefusal::NotReady);
 }
 
-void RenderTest::Impl::JumpToFloor(int floor) {
-    if (RunLive()) {
-        gameRun->DebugJumpToFloor(floor);
-    }
+game::DebugReply RenderTest::Impl::JumpToFloor(int floor) {
+    return RunLive() ? gameRun->DebugJumpToFloor(floor) : Refused(game::DebugRefusal::NotReady);
 }
 
 void RenderTest::Impl::Restart() {
     if (RunLive()) {
         StartGameRun("debug restart");
     }
+}
+
+void RenderTest::Impl::RestartThen(int section, const game::DebugRequest &then) {
+    if (RunLive()) {
+        SetSection(section);
+        StartGameRun("debug restart for an action of the menu");
+        pendingRequest = then; // after StartGameRun, which forgets an older one
+    }
+}
+
+// TickRun, after the first tick of the run that RestartThen started: the floors are built and the collision world has
+// had its first update. The menu offered this section because the action can be done there (game/debug_rules.h).
+void RenderTest::Impl::CarryOutPending() {
+    const game::DebugRequest request = pendingRequest;
+    pendingRequest = game::DebugRequest{};
+    game::DebugReply reply;
+    switch (request.action) {
+    case game::DebugAction::JumpToFloor:
+        reply = JumpToFloor(request.arg);
+        break;
+    case game::DebugAction::ForceEvent:
+        SetEvent(request.arg);
+        reply = ForceEvent();
+        break;
+    case game::DebugAction::ForceSetPiece:
+        SetSetPiece(request.arg);
+        reply = ForceSetPiece();
+        break;
+    case game::DebugAction::JumpToEnding:
+        reply = JumpToEnding(request.arg);
+        break;
+    default:
+        return;
+    }
+    logQueue.Push("DEBUG: the action of the menu after the restart: %s %s", reply.Ok() ? "done" : "REFUSED",
+                  game::DebugRefusalKey(reply.refusal));
 }
 
 const char *RenderTest::Impl::SeedName(int index) const {
@@ -1416,16 +1467,12 @@ void RenderTest::Impl::SetEnemyPreset(int index) {
     }
 }
 
-void RenderTest::Impl::SpawnEnemy() {
-    if (RunLive()) {
-        gameRun->DebugSpawnEnemy();
-    }
+game::DebugReply RenderTest::Impl::SpawnEnemy() {
+    return RunLive() ? gameRun->DebugSpawnEnemy() : Refused(game::DebugRefusal::NotReady);
 }
 
-void RenderTest::Impl::KillPlayer() {
-    if (RunLive()) {
-        gameRun->DebugKill();
-    }
+game::DebugReply RenderTest::Impl::KillPlayer() {
+    return RunLive() ? gameRun->DebugKill() : Refused(game::DebugRefusal::NotReady);
 }
 
 void RenderTest::Impl::SetEvent(int index) {
@@ -1434,10 +1481,8 @@ void RenderTest::Impl::SetEvent(int index) {
     }
 }
 
-void RenderTest::Impl::ForceEvent() {
-    if (RunLive()) {
-        gameRun->DebugForceEvent();
-    }
+game::DebugReply RenderTest::Impl::ForceEvent() {
+    return RunLive() ? gameRun->DebugForceEvent() : Refused(game::DebugRefusal::NotReady);
 }
 
 void RenderTest::Impl::SetSetPiece(int index) {
@@ -1446,35 +1491,29 @@ void RenderTest::Impl::SetSetPiece(int index) {
     }
 }
 
-void RenderTest::Impl::ForceSetPiece() {
-    if (RunLive()) {
-        gameRun->DebugForceSetPiece();
-    }
+game::DebugReply RenderTest::Impl::ForceSetPiece() {
+    return RunLive() ? gameRun->DebugForceSetPiece() : Refused(game::DebugRefusal::NotReady);
 }
 
-void RenderTest::Impl::JumpToEnding(int which) {
-    if (RunLive()) {
-        gameRun->DebugJumpToEnding(which);
-    }
+game::DebugReply RenderTest::Impl::JumpToEnding(int which) {
+    return RunLive() ? gameRun->DebugJumpToEnding(which) : Refused(game::DebugRefusal::NotReady);
 }
 
-void RenderTest::Impl::AdvanceEvent() {
-    if (RunLive()) {
-        gameRun->DebugAdvanceEvent();
-    }
+game::DebugReply RenderTest::Impl::AdvanceEvent() {
+    return RunLive() ? gameRun->DebugAdvanceEvent() : Refused(game::DebugRefusal::NotReady);
 }
 
-void RenderTest::Impl::PlayIntro() {
+game::DebugReply RenderTest::Impl::PlayIntro() {
     if (!RunLive()) {
-        return;
+        return Refused(game::DebugRefusal::NotReady);
     }
     // With Skip intro on the set was loaded without the intro's assets (game/intro_assets.h, D-183).
     const render::Texture *picture = resources != nullptr ? resources->FindTexture(game::kIntroPictureEntries[0]) : nullptr;
     if (picture == nullptr || !picture->Valid()) {
         logQueue.Push("DEBUG: the intro is not loaded (Skip intro is on): turn it off and press Play again");
-        return;
+        return Refused(game::DebugRefusal::IntroNotLoaded);
     }
-    gameRun->DebugPlayIntro();
+    return gameRun->DebugPlayIntro();
 }
 
 void RenderTest::Impl::SetPicturesRussian(bool russian) {
@@ -1485,10 +1524,8 @@ void RenderTest::Impl::SetPicturesRussian(bool russian) {
     }
 }
 
-void RenderTest::Impl::SkipSequence() {
-    if (RunLive()) {
-        gameRun->DebugSkipSequence();
-    }
+game::DebugReply RenderTest::Impl::SkipSequence() {
+    return RunLive() ? gameRun->DebugSkipSequence() : Refused(game::DebugRefusal::NotReady);
 }
 
 // The simulation's own numbers, once a real second: ticks per second, the time of a tick, the picks and the audio.
@@ -1582,6 +1619,7 @@ void RenderTest::Impl::StartGameRun(const char *why) {
     inputLogCountdown = 0; // an INPUT line on the first tick of the new run
     logQueue.Push("GAME: %s: new run section=%s seed=%d (%s)", why, game::SectionName(runSection),
                   static_cast<int>(seed), forced ? "forced preset" : "MilliSecs");
+    pendingRequest = game::DebugRequest{}; // D-186: it was for the run that ends here
     gameRun->StartRun(runSection, seed, forced);
 }
 
@@ -1628,6 +1666,9 @@ void RenderTest::Impl::TickRun(const TestInput &in) {
     LogInput(in, gin);
     const std::uint64_t t0 = dbg.enabled ? platform::MonotonicMicros() : 0;
     gameRun->Tick(gin);
+    if (pendingRequest.action != game::DebugAction::None && gameRun->CurrentPhase() == game::Run::Phase::Playing) {
+        CarryOutPending();
+    }
     if (dbg.enabled) {
         NoteTickTime(platform::MonotonicMicros() - t0);
     } else {
@@ -1946,6 +1987,7 @@ void RenderTest::BeginPlay(game::Section section, bool playIntro, bool russian) 
 
 void RenderTest::EndPlay() {
     Impl &d = *impl_;
+    d.pendingRequest = game::DebugRequest{};
     if (d.gameRun != nullptr) {
         d.gameRun->EndRun();
     }
@@ -1983,12 +2025,10 @@ void RenderTest::Impl::DisableDebug() {
     if (!runMode) {
         LeaveTestMode(); // the views are left, the run goes on (no effect if the run could not be built)
     }
-    if (dbg.menuOpen) {
-        FreezeRun(false); // the menu held the run
-    }
+    // the menu, if it is open, is closed by the app flow, which then lets the run go (D-186: or brings its pause back)
+    pendingRequest = game::DebugRequest{};
     dbg.overlays = DebugOverlays{};
     dbg.enabled = false;
-    dbg.menuOpen = false;
     logQueue.Push("DEBUG: debug mode off");
     FreeDebugScenes(); // M7 7.1 (D-153 item 11): the debug scenes built since debug mode went on are freed
 }

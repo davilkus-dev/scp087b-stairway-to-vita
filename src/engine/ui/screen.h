@@ -113,7 +113,7 @@ class ScreenStack {
 // A yes / no question over whatever is below it (plan 15.4: "Quit to main menu (confirmation dialog)"). The default
 // focus is "No" (the safe one) unless `focusYes`; cancel is "No". `title`, `text`, `yes` and `no` are string-table
 // keys. The callbacks run right after the dialog's Pop was requested, so a screen that a callback pushes comes after
-// it.
+// it. An EMPTY `no` makes a notice: one button (`yes`), and cancel does the same as `onNo`.
 struct ConfirmSpec {
     std::string title; // a key; a text that is no key is drawn as it is
     std::string text;

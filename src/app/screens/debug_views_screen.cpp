@@ -25,12 +25,8 @@ class DebugViewsScreen : public ui::Screen {
         gates_.Add(
             page_.AddToggle(
                 "Render test scene", [&tools]() { return tools.TestMode(); },
-                [&tools](bool on) {
-                    if (on) {
-                        tools.EnterTestMode();
-                    } else {
-                        tools.LeaveTestMode();
-                    }
+                [this, &tools](bool on) {
+                    debug_menu::Answer(tools, *stack_, on ? tools.EnterTestMode() : tools.LeaveTestMode(), {}, false);
                 }),
             [&tools, &state]() { return tools.TestMode() || state.inWorld; }, kNeedsWorld,
             "Floors 0..60 and the test row; built on first use (about a second). Off: back to the run.");
@@ -38,7 +34,9 @@ class DebugViewsScreen : public ui::Screen {
             "View",
             {"free camera and fly-through", "sign view", "WALK mode", "animation view", "2D layer page", "sound page"},
             [&tools]() { return static_cast<int>(tools.View()); },
-            [&tools](int i) { tools.SetView(static_cast<debug::TestView>(i)); });
+            [this, &tools](int i) {
+                debug_menu::Answer(tools, *stack_, tools.SetView(static_cast<debug::TestView>(i)), {}, false);
+            });
         gates_.Add(page_.ItemAt(page_.ItemCount() - 1), [&tools]() { return tools.TestMode(); }, kNeedsScene,
                    "Left / right: the next view; close the menu to use it.");
         // The D-108 profile IS the Mode setting of Settings (step 6.5, D-152): this row edits the same saved value, and the app flow

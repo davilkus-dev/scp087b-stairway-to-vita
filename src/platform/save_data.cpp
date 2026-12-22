@@ -257,9 +257,15 @@ core::LoadResult SaveData::Load() {
         d.log.Write("SAVE: the writer thread did not start (mutex 0x%08X, sema 0x%08X): nothing will be saved\n",
                     static_cast<unsigned>(d.mutex), static_cast<unsigned>(d.wake));
     }
-    if (result.outcome != core::LoadOutcome::Loaded && d.running) {
+    if (result.repaired) { // D-186
+        d.log.Write(
+            "SAVE: repaired: the second area was unlocked without the lower sector; the lower sector is unlocked "
+            "now%s\n",
+            d.running ? " (written back)" : "");
+    }
+    if ((result.outcome != core::LoadOutcome::Loaded || result.repaired) && d.running) {
         // A first launch creates the files (silently); a damaged load replaces them with the defaults, so the player
-        // is told once and the next launch finds a valid slot.
+        // is told once and the next launch finds a valid slot; a repaired load is written back once (D-186).
         core::Save().RequestWrite();
         core::Save().Commit();
     }

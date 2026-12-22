@@ -164,3 +164,35 @@ ui.hints.act.pause = Pause
 # Post-port (D-161): the two lines under "Created by JackFastGame" in the second ending's credits (game.bb:4336); HUD font.
 credits.end2.based = Based on SCP-087-B by Regalis
 credits.end2.port = PS Vita port by Davilkus Games
+
+# D-186: the debug menu's answers (the only debug texts in the string tables; its labels stay English)
+ui.debug.ok = OK
+ui.debug.no.title = Not possible now
+ui.debug.ask.restart = Restart the run?
+ui.debug.ask.upper = Jump to the upper sector?
+ui.debug.ask.lower = Jump to the lower sector?
+ui.debug.ask.second = Jump to The Second?
+ui.debug.why.not_ready = No run is going. Start one first.
+ui.debug.why.intro = The intro is on screen. Skip it first (Events page).
+ui.debug.why.sequence = An ending is playing. Skip it or let it finish.
+ui.debug.why.death = The death screen is up. Restart the run first.
+ui.debug.why.dying = The player is dying. Wait for the restart.
+ui.debug.why.noclip = Noclip is on, so the player cannot die. Turn it off first.
+ui.debug.why.no_kill = The milestone chain keeps the player alive until the event ends.
+ui.debug.why.needs_second = This happens only in The Second. The run starts again there and it is done.
+ui.debug.why.needs_first = This happens only in The First. The run starts again there and it is done.
+ui.debug.why.below = There is no floor for it below the player. A new run starts above it.
+ui.debug.why.not_in_run = This run does not have that floor. A run of the other section has it.
+ui.debug.why.no_floor = There is no such floor.
+ui.debug.why.intro_assets = The intro is not loaded (Skip intro is on). Turn it off and press Play again.
+ui.debug.why.nothing_to_skip = No intro and no ending is running.
+ui.debug.why.no_event = No event with milestones is running. Force or jump to one first.
+ui.debug.why.not_set_up = The event has not set itself up yet. Close the menu for a moment.
+ui.debug.why.past_last = The event is past its last milestone.
+ui.debug.why.busy = The last milestone is still being reached. Close the menu and wait.
+ui.debug.why.no_enemy = There is no enemy to remove.
+ui.debug.why.no_room = There is no room for another enemy. Remove all first.
+ui.debug.why.no_scene = The test scene could not be built. See boot.log.
+ui.debug.why.no_run_back = There is no run to go back to. See boot.log.
+ui.debug.why.view = That view cannot be opened here. See boot.log.
+ui.debug.why.failed = It could not be done. See boot.log.

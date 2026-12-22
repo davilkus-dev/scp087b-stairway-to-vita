@@ -19,11 +19,46 @@ inline void WidePage(ui::Page &page) {
     layout.width = 840;
 }
 
-// A button that does something and closes the whole menu, so that the owner sees the result (the run goes on at once).
-inline ui::Item &ActionButton(ui::Page &page, ui::ScreenStack *&stack, const char *label, std::function<void()> action) {
-    return page.AddButton(label, [&stack, action]() {
-        action();
-        stack->Clear();
+// The answer to an action (D-186): no action is refused without a word. Done: the menu closes if `closes`. Refused for
+// the place (area, floor): a yes / no question; yes starts the run again in the section that allows the action and
+// carries `request` out by itself. Refused otherwise: a notice with the reason. The texts of these two dialogs are the
+// only string-table keys of the developer menus (ui.debug.*, both languages).
+inline void Answer(debug::Tools &tools, ui::ScreenStack &stack, const game::DebugReply &reply,
+                   const game::DebugRequest &request, bool closes) {
+    if (reply.Ok()) {
+        if (closes) {
+            stack.Clear();
+        }
+        return;
+    }
+    ui::ConfirmSpec spec;
+    spec.text = game::DebugRefusalKey(reply.refusal);
+    if (reply.retrySection >= 0 && request.action != game::DebugAction::None) {
+        static const char *const kAsk[game::kSectionCount] = {"ui.debug.ask.upper", "ui.debug.ask.lower",
+                                                              "ui.debug.ask.second"};
+        const int section = reply.retrySection;
+        spec.title = reply.retryHere ? "ui.debug.ask.restart" : kAsk[section % game::kSectionCount];
+        spec.onYes = [&tools, &stack, section, request]() {
+            tools.RestartThen(section, request);
+            stack.Clear();
+        };
+    } else {
+        spec.title = "ui.debug.no.title";
+        spec.yes = "ui.debug.ok";
+        spec.no.clear(); // one button
+    }
+    ui::PushConfirm(stack, std::move(spec));
+}
+
+// A button that does something and closes the whole menu, so that the owner sees the result (the run goes on at once);
+// a refusal keeps the menu up and says why. `request`: what to do again after a restart, taken when the button is
+// pressed (empty: no other section helps).
+inline ui::Item &ActionButton(ui::Page &page, ui::ScreenStack *&stack, debug::Tools &tools, const char *label,
+                              std::function<game::DebugReply()> action,
+                              std::function<game::DebugRequest()> request = {}) {
+    return page.AddButton(label, [&stack, &tools, action, request]() {
+        const game::DebugRequest asked = request ? request() : game::DebugRequest{};
+        Answer(tools, *stack, action(), asked, true);
     });
 }
 

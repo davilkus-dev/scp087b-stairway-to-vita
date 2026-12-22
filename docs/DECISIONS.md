@@ -8,6 +8,8 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 
 ## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-189 (Proposed); none Open)
 
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-186 (Proposed); none Open)
+
 | ID | Decision |
 |---|---|
 | [D-001](#d-001-package-identity) | Package identity |
@@ -99,6 +101,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-183](#d-183-original-bugs-graphics-and-loading-ob-004-ob-002) | original bugs, graphics and loading (OB-004, OB-002) |
 | [D-184](#d-184-original-bugs-with-no-visible-effect-on-the-vita-and-multiplayer-final-bug-pass-group-5-ob-001-ob-003-ob-007-ob-013-ob-008-ob-009-ob-010) | original bugs with no visible effect on the Vita, and multiplayer (final bug pass, group 5) |
 | [D-185](#d-185-the-project-is-named-extended-edition) | The project is named Extended Edition+ (not in the game) |
+| [D-186](#d-186-the-bugs-of-the-pr-102-test-a16-a17-a18-a20) | **Proposed:** The bugs of the PR #102 test: the debug menu over the pause, its answers, the flash at a run's start, the lower sector with the second area (A16, A17, A18, A20) |
 | [D-189](#d-189-2d-text-is-drawn-in-runs-not-one-draw-call-per-letter-2026-12-22) | 2D text is drawn in runs, not one draw call per letter (Proposed; built, Vita test pending) |
 
 ## Accepted
@@ -1671,6 +1674,26 @@ music in 7.5" lifted for this; the music file supplied by the owner, re-encoded 
 5. **Same picture (host-proved):** `tests/test_text_batch.py` compiles the real painter, menu toolkit, screens, HUD and debug overlay against a GL stub and compares every triangle (position, UV, atlas, tint, edge, blend, order) with one call per letter, for both languages.
 6. **Counter:** `painter::DrawCalls()`; the debug overlay's stats line shows `2d N`, the `RENDER_TEST: stats` line `draws_2d=N`.
 7. **Not batched:** pictures, rectangles, anything in 3D (the floor signs already draw a sign in one call).
+
+### D-186 The bugs of the PR #102 test (A16, A17, A18, A20)
+**Proposed (worker, 2026-12-22). The wishes are the owner's (A16, A17, A20); the choices below are the worker's. Host-tested (`tests/test_debug_rules.py`, `tests/test_blur_history.py`, `tests/test_save_data.py`), NOT run on a Vita.** Changes D-153 (the debug menu) and D-171 (the blur). Debug mode, saves and presentation only: no game logic (D-126).
+
+**A16, the debug menu over the pause.** Opening it there puts the pause menu away and leaves the run's own pause **without a tick** (the run is frozen first, its voices stay paused, the blur's passes are not touched), so every tool works as from play. Closing it brings the same pause back.
+1. A tool that **moves the player or changes the world** (floor jump or step, spawn or remove, kill, a forced event or set piece, an ending jump, a milestone, the intro, a restart) ends that pause: the game goes on and the result is seen. The camera only follows in a tick, so a pause brought back would still show the old place. The blur ends as at a resume, without the old frozen picture over the new place. Noclip is a mode, not an event: the pause comes back with it on or off. Overlays, choices and views change nothing.
+2. **Kill** lets the death run; **an ending jump** lets the ending run; **a restart** starts a run that is not paused. The debug menu has **no quit to the menu**: that stays in the pause menu, which is back once the debug menu is closed.
+3. **The test scene:** while it is up the pause waits; it comes back when the menu next closes over the run.
+4. **Select + Start:** noclip and the test scene are left first, then the pause comes back if it was not ended. The two buttons do not reach the pause menu.
+5. **System suspend and resume:** nothing changes. The debug menu holds the run; after the resume it is still open and closing it goes where it would have gone. A resume over the test scene no longer opens the pause screen of the run behind it.
+6. The pause menu returns at its first page (a Settings or Controls page that was open is not restored).
+
+**A17, no silent refusals.** Every debug command of `game::Run` returns a `DebugReply` (`game/debug_rules.h`); the menu shows a notice with the reason, or, where only the place is wrong (area, no floor below, the floor is not in this map), a yes / no question: yes restarts the run in the section that allows it (a random seed unless the menu forced one, no intro) and carries the action out after the new run's first tick. **The owner's case:** ENDING_2 is a second-area event, so from a run of the first area the jump was refused with a line in boot.log only.
+- The texts are string-table keys (`ui.debug.*`, English and Russian, as asked); the menu's labels stay English literals (D-153), so with Russian chosen the two are mixed. Sections are named as in the section menu, not numbered.
+- Grey rows (no run, test scene) already say why in the hint line. The hold that opens the menu still does nothing during the boot, the loading screen and in the main menu before the first Play: debug mode is off there, and a player sees nothing.
+- A floor jump now sets `PlayerFloor` to the floor jumped to. `TeleportToFloor` leaves `num / 2` until the next tick (game.bb:5540), so with the menu open a second step or a forced event counted from half the floor.
+
+**A18, the bright frames at the start of a run.** The renderer's blur history lives as long as the app; the original's lives as long as one program, which is one run. The first snapshot of a new run carries no new `UpdateBlur`, so the renderer drew **the last picture of the run before** over the black start with that frame's alpha: 0.97 after "Quit to main menu" on the pause screen. The first ticks then faded it (0.4 a tick) and the light came up as usual. Hence "sometimes": only after an earlier run in the same launch that left a bright picture; never in the first run of a launch (the history starts black). Repair: a new run drops the history (`Scene::DropBlurHistory`): it is not drawn until a copy has replaced it (`scene::BlurHistory`). A death's restart keeps it, as the original. No black frames are added and no thread order was wrong. `SCENE: the blur history of the last picture is not drawn (its alpha was A, copies since launch N)` is written at each drop. **Not proven:** that this is what the owner saw; if a flash is seen in the first run of a launch (N = 0), the cause is another.
+
+**A20, the lower sector with the second area.** Invariant of the save data: `reachedSecondArea` means `reachedLowerSector` (`MarkReachedSecondArea` sets both; `Sanitize` repairs; a repaired load is written back once, `SAVE: repaired: ...`). **How a save got there:** the two flags are written where the original writes `sector` (the transition of floor 50) and `area` (the first ending). A run that reaches the ending without passing the transition writes only the second: the debug menu's ending 1, set pieces or floor jumps past floor 50 (they set the section in memory, not in the save), or "Unlock all sections" and a start in the lower sector. No such path was found in play from the top. Which of these the owner's save took is not known.
 
 ## Open — owner decides
 
