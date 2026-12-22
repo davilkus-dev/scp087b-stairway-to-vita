@@ -80,6 +80,9 @@ transition music volume), OB-042 (elevator timer overwritten), OB-043 (ending-2 
 
 **E. Housekeeping**
 1. Licensing for M8 (HANDOVER "Licensing": the original's CC variants, "Deep Hell" / "Elevator", textures / models / sounds, `Pretext.TTF`). Report: [LICENCE_REPORT.md](LICENCE_REPORT.md).
+   - **Missing credits added (D-192, proposed; Vita check pending):** MacLeod's "Giant Wyrm" and "Satiate" (all his tracks now CC BY 4.0), SCP:
+     Containment Breach, Zaeyde, the Russian team, the 2012 game's licence. **Still open:** the unconfirmed files, the font, the Extended
+     Edition's licence.
    - **`SFX/Radio/radioMusic.ogg` replaced (D-190, passed on the Vita):** it was BTS, "Boy With Luv (feat. Halsey)", a commercial song. The
      broken-room radio (`game.bb:5175`) now plays Kevin MacLeod, "Your Call" (CC BY 4.0), with a radio filter and static. Release 1.0.0 still contains the old one.
    - **`Pretext.TTF` replaced (D-193, Proposed; the owner judges the pictures first, then a Vita test):** the signs, "PAUSED" and "YOU DIED" use the port's
@@ -292,6 +295,7 @@ were reported:
   the slopes hardly count. Try: the virtual light further to the side or above, more strength (`src/game/bump_maps.h`, `kBumpLightRise`: neither
   needs a new bake). **Must not happen:** a wall that turns darker when the camera is close to it.
   **Afterwards (owner, 2026-12-22):** render the main menu's background picture again, so that it shows the improved walls.
+  **Rendered again (D-159 item 13, `tools/render_menu_relief.py`): open until the owner has seen it.**
 - **A20, sections.** The owner's save has section 2 unlocked and section 1 locked. Rule: section 2 unlocked means section 1 is too. Set both in
   `SaveState::MarkReachedSecondArea` and repair old saves when they are loaded (`Sanitize`).
 - **A21, return from the home screen** (owner, 2026-12-22, seen once, in the main menu after several trips): the sound broke up "like broken speakers" and

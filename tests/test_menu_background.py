@@ -1,7 +1,8 @@
 """M7 (D-159): the main menu's background picture, its flashlight flicker and the streamed menu music.
 
 The picture: a port image of the menu set (tools/assets/port_images.py), converted from the render in tools/art_sources/menu/ to an
-opaque 960x544 DXT1 2D image. The flicker: src/app/menu_flicker.cpp built for the host and sampled for 10 minutes at 60 and at 30
+opaque 960x544 DXT1 2D image; the committed picture is what tools/render_menu_relief.py makes of the flat render and the game's
+wall values (D-188), about as bright as the flat one. The flicker: src/app/menu_flicker.cpp built for the host and sampled for 10 minutes at 60 and at 30
 frames per second: never below the minimum, steady most of the time, events every few seconds, the same picture at both rates.
 """
 import shutil
@@ -15,7 +16,9 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / 'src'
 sys.path.insert(0, str(ROOT / 'tools'))
 
+import render_menu_relief  # noqa: E402
 from assets import dxt, plan, port_images, port_streams, textures  # noqa: E402
+from PIL import Image, ImageChops, ImageStat  # noqa: E402
 
 CXX = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
 
@@ -56,6 +59,33 @@ class TestPicture(unittest.TestCase):
         self.assertIn('shown->state == AppState::MainMenu', flow[i - 600:i])
         self.assertLess(i, flow.index('uiRenderer.Draw(shown->ui)'))   # under the menu text
         self.assertIn('InitMenuBackground(resources', flow)           # the menu set, loaded at boot
+
+
+def stored(path):
+    """The picture as the Vita draws it: converted to the pack's DXT1 and decoded again."""
+    body = textures.parse_entry(port_images.convert(path, 'gfx/menu_background.png')['data'])[1]
+    return Image.frombytes('RGBA', (960, 544), bytes(body), 'bcn', 1).convert('L')
+
+
+class TestRelief(unittest.TestCase):
+    MENU_TEXT = (280, 60, 680, 430)   # main_menu_screen.cpp: title at y 70, rows of 400 pixels from x 280, y 180
+
+    def test_the_picture_is_the_scripts(self):
+        # Fails after a change of brickwall.jpg's values or of the light: run tools/render_menu_relief.py again.
+        committed = Image.open(render_menu_relief.OUT).convert('RGB')
+        made = render_menu_relief.render()
+        difference = ImageChops.difference(committed, made)
+        self.assertLessEqual(max(high for _, high in difference.getextrema()), 1)
+        flat = Image.open(render_menu_relief.FLAT).convert('RGB')
+        self.assertIsNotNone(ImageChops.difference(committed, flat).getbbox())                 # the relief is in it
+        ceiling = (800, 0, 1120, 200)
+        self.assertIsNone(ImageChops.difference(committed.crop(ceiling), flat.crop(ceiling)).getbbox())   # walls only
+
+    def test_as_bright_as_the_flat_render(self):
+        flat, new = stored(render_menu_relief.FLAT), stored(render_menu_relief.OUT)
+        for box in (None, self.MENU_TEXT):
+            before, after = (ImageStat.Stat(im.crop(box) if box else im).mean[0] for im in (flat, new))
+            self.assertAlmostEqual(after / before, 1.0, delta=0.02, msg=box)
 
 
 class TestMusic(unittest.TestCase):
