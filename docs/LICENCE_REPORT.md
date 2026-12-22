@@ -17,7 +17,7 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 
 **Fine**
 
-- 75 of the 111 sounds are confirmed or traced, mostly to **SCP-087-B (2012)** and **SCP: Containment Breach**, both
+- 76 of the 111 sounds are confirmed or traced, mostly to **SCP-087-B (2012)** and **SCP: Containment Breach**, both
   published by Regalis's side under **CC BY-SA 3.0**. The fog texture and the radio model are from the latter too.
 - CC BY-SA 3.0 allows an adaptation under a later version ("a later version of this License with the same License
   Elements", [clause 4(b)](https://creativecommons.org/licenses/by-sa/3.0/legalcode)), which fits this CC BY-SA 4.0
@@ -30,7 +30,7 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
 - SCP-087's author, **Zaeyde**: CC BY-SA asks for the name, and the credits name only the wiki.
 - The Russian voice team.
 
-**Stays unknown:** 58 of 205 files (36 sounds, 20 textures, the spider model, the font). Many are probably the
+**Stays unknown:** 57 of 205 files (35 sounds, 20 textures, the spider model, the font). Many are probably the
 Extended Edition author's own work, but nothing says so. A few look taken from elsewhere: a 2011 sci-fi door texture,
 a screaming face, a photograph on the intro slides, the spider model, a laugh tagged with another person's name.
 
@@ -88,7 +88,7 @@ not that track. `Elevator.ogg` is tagged "footsteps on stone patio / Mary Milton
 | `Horror/horror1-3` | stingers | start like the 2012 files, but longer | unknown beyond the 2012 part | Weak guess | w 0.78-0.82; tags say extracted from a web video, 2014-01 | use the 2012 files |
 | `Horror/horror6` | stinger | unknown | unknown | Not found | no match | replace |
 | `Monsters/eyekiller` | creature cries | unknown | unknown | Not found | no match | replace or ask |
-| `Monsters/dontgoleft, goright, wait, youarebrave, youwillstayforever`; `intro1, intro2`; `Radio/radio1-3, 5, radioEnding`; `Ambients/ambient21, 31` | spoken lines (EN) | performer not named; probably made for the Extended Edition | unknown | Not found | not in CB or 2012 (radio files include CB's click) | ask the author; RU performers are in `INFO_RU.txt` |
+| `Monsters/dontgoleft, goright, wait, youarebrave, youwillstayforever`; `intro1, intro2`; `Radio/radio1-3, 5, radioEnding`; `Ambients/ambient31` | spoken lines (EN) | performer not named; probably made for the Extended Edition | unknown | Not found | not in CB or 2012 (radio files include CB's click) | ask the author; RU performers are in `INFO_RU.txt` |
 | `Radio/radio4` | radio noise | unknown beyond CB's click at the start | unknown | Not found | w 0.84 for the click only | replace or ask |
 | `GFX/concretefloor, concretewall` (+`_a2`), `marble, marble_a2, white` | surfaces | unknown; 2017 file dates, some saved with paint.net | unknown | Not found | no match in CB or 2012; no reverse image search (see below) | replace with CC0 textures |
 | `GFX/bump, brickwallbump` | brick relief maps (**shipped since OB-002**) | unknown; `brickwallbump`: saved with paint.net, EXIF date 2012-05 | unknown | Not found | not in CB | confirm they fall under "brick textures", or generate new ones from the brick pictures |
@@ -184,9 +184,13 @@ On the font: the US Copyright Office does not register typeface designs, while a
 - Other sound libraries (SoundBible, Freesound, commercial packs) were not compared file by file: an unknown sound
   may well come from one of them.
 
+## Voice lines
+
+Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](VOICE_LINES.md).
+
 ## Appendix: every packed file
 
-205 distinct files are packed (the Russian pack repeats 28 of them in Russian): **63 safe, 84 known, 58 unconfirmed**.
+205 distinct files are packed (the Russian pack repeats 28 of them in Russian): **63 safe, 85 known, 57 unconfirmed**.
 
 | File(s) | Files | Status | Why |
 |---|---|---|---|
@@ -209,14 +213,15 @@ On the font: the US Copyright Office does not register typeface designs, while a
 | Ambients/ambient26 | 1 | known | CB `SCP/939/2Attack1` (w 1.00) |
 | Ambients/ambient11, 25, 29, 30 | 4 | unconfirmed | no match anywhere (ambient29 tag: FL Studio 10) |
 | Ambients/ambient23, 24, 27, 28 | 4 | unconfirmed | no match (ambient28 tags: extracted from an MP4 web video, 2013) |
-| Ambients/ambient21, 31 (voiced, EN+RU) | 2 | unconfirmed | short voice clips; performer not named (EN). RU: the localisation team |
+| Ambients/ambient21 (voiced, EN+RU) | 1 | known | a muffled cut of `dontlook` (w 0.67 EN, 0.50 RU; Likely) |
+| Ambients/ambient31 (voiced, EN+RU) | 1 | unconfirmed | short voice clip, words unclear; performer not named (EN). RU: the localisation team |
 | Events/bell, chase | 2 | known | byte-identical to CB `Ending/GateA/Bell1`, `Music/049Chase` |
 | Events/bellEnding, lightsOn | 2 | known | CB `Ending/GateA/Bell2`, `General/LightSwitch` (w 1.00); their "Gathering Darkness" tags are wrong |
 | Events/fireout, loudstep, match, roar, stone | 5 | known | the 2012 game's sounds (w 0.87-0.96) |
 | Events/crush2 | 1 | known | contains the 2012 `roar` (Likely) |
 | Events/columnmove | 1 | known | CB `Ambient/Zone2/Ambient9` repeated (Likely) |
 | Events/crush1 (voiced, EN+RU) | 1 | known | voice over CB `Music/Room049`; voice performer unconfirmed |
-| Events/light (voiced, EN+RU) | 1 | known | voice over CB `Ending/GateA/Bell1` (Likely); voice performer unconfirmed |
+| Events/light (EN+RU) | 1 | known | contains CB `Ending/GateA/Bell1` (Likely); no speech found by the models, although the Russian set replaces it |
 | Events/ambient_cave, breath, metal, transition | 4 | unconfirmed | no match (transition tag: LAME in FL Studio 12, 2018) |
 | Horror/horror1-3 | 3 | unconfirmed | start like the 2012 files (w 0.78-0.82) but run longer; tags: extracted from a web video, 2014 |
 | Horror/horror4, 5 | 2 | known | CB `Horror/Horror16`, `Horror15` |
