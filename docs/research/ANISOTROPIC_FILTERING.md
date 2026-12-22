@@ -1,9 +1,65 @@
 # Anisotropic filtering on the PS Vita: second look
 
 Research of 2026-12-22, following D-172 (rejected 2026-12-14), D-173 and D-174; [OPEN_ITEMS.md](../OPEN_ITEMS.md) D5 and D8. The game is
-unchanged. The report was written before anything ran on a Vita; the result of the [Anisotropy Probe](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe) comes first.
+unchanged. Newest on top: what is known now and what run 2 decides, then the result of run 1 on the Vita, then the text from before run 1.
 
-## Run 1 on the Vita (2026-12-22): the texture words alone do nothing
+## Second round (2026-12-22): one untested difference is left, and run 2 tests it
+
+**In plain words**
+
+- **It is not hopeless yet.** I read the graphics driver Apple shipped for the iPhone 5, whose chip is of the same generation as the Vita's.
+  It switches anisotropic filtering on with exactly the three settings we drew in run 1. So the settings are right.
+- **What Apple does differently:** a texture can be described to the chip in several ways ("types"). Apple never uses the type that vitaGL gives to
+  all the game's textures (type 5). For the same texture data it uses **type 0**, which exists for sizes like 256, 512 and 1024. Run 1 tested
+  type 5 only. It may be that the chip filters anisotropically for type 0 and ignores the setting for type 5. **That is a guess with a good reason,
+  not a fact.**
+- **If it is right, it costs little:** the same texture files, the same memory, only a different description of each texture. No new assets, no new shaders. And it would
+  be 2x: Apple never asks this chip for more. The probe tries 4x to 16x too.
+- **Your idea, PVRTC:** it is in the probe, with PVRTC-II, ETC1, DXT5 and uncompressed. Apple's driver treats PVRTC and DXT alike here, so I do not
+  expect the format to matter. But if only PVRTC worked, we would see it. The game would then need all its world textures converted again, and
+  PVRTC and DXT look different at the same size, so that would be a decision of its own.
+- **The crash of run 1 was my mistake,** not the console's: the probe handed its shader to vitaGL as the wrong language. Fixed, with a test. The shader version
+  (2 and 4 lookups, D-174) can now be measured.
+- **If nothing works in run 2,** I know of no way left that a normal app can use. What remains then is one setting in the chip that only the
+  system's driver can write (below). I did not build that; it would need a kernel plugin.
+
+**What run 2 decides**
+
+| The log says | It means | Next |
+|---|---|---|
+| A `TYPE 0` kind has `<<<<< WORKS`, DXT among them | Anisotropic filtering works on the Vita; run 1 failed because of type 5 | Propose a decision that replaces D-172: describe the 19 world and model textures as type 0 with this setting, choose the ratio by the measured times, look at the bias (D-173) again |
+| Only PVRTC, ETC1 or uncompressed works | The block format matters | Weigh new texture files (size, look) against the gain |
+| Only the sweep finds something | An unknown bit switches it on | A small follow-up run around that bit |
+| No hardware line works, variants 13 to 15 are measured | **Not possible from a normal app,** as far as anything I found can tell | Decide D-174 by the measured price; the kernel question below is the owner's |
+| `GPU data` in the read-back differs from `given` | Something changes the setting on the way to the chip | Look there first; the "nothing" of the other parts would then prove less |
+
+How to run it: [tools/aniso_probe/README.md](../../tools/aniso_probe/README.md). It has run in the emulator only (below), not on a Vita.
+
+**The evidence, claim by claim**
+
+| # | Claim | Grade |
+|---|---|---|
+| 1 | Our setting (min 2, mag 2, ratio 1) is the one the SGX543 generation uses | **Shown in driver code** (Apple, SGX543MP3; [A6](#a6-apples-driver-for-the-sgx543mp3-ios-1034-iphone-5)) |
+| 2 | That generation does 2x and no more | **Shown in driver code:** Apple writes ratio 1 for every request above 1 |
+| 3 | The format decides (PVRTC yes, DXT no) | **Unlikely:** Apple's driver removes the setting for 32-bit float and depth formats only |
+| 4 | The texture type decides (type 5 cannot) | **Open, the best lead.** Apple uses types 0, 2, 4 and 6 only, and no anisotropy for 6 |
+| 5 | The sampling instruction needs a special form | **Disproven for that generation:** Apple keeps the setting for plain, biased and gradient lookups; it takes it away only for lookups that name their level |
+| 6 | GXM changes the words after `sceGxmSetFragmentTexture` | **Disproven in code** ([A7](#a7-the-way-of-the-words-through-gxm)); run 2 also reads them back from the memory the GPU gets |
+| 7 | An unknown bit switches it on | **Open;** the sweep tries it, only if everything else fails |
+| 8 | A register of the driver differs | **Possible, weak:** three small differences to iOS, none with a public name that says "filter" ([A8](#a8-the-registers-the-kernel-driver-sets)) |
+| 9 | Two or four lookups in the shader | **Works by construction, price open;** run 2 measures it. In run 1 the world shader took 75 ms and a plain lookup 20 ms for the same pixels, so the arithmetic costs the most and extra lookups may be cheaper than feared (an estimate) |
+
+**The remaining step I did not build.** If run 2 finds nothing, the only thing left to try on the hardware is register `0xABC`: Sony's driver writes
+`0x40` at start-up, Apple's `0x4c`. Nothing public says what it does; the block it is in is not the texture cache's, so its connection to filtering is a guess.
+Trying it would take a small kernel plugin that writes the register while the probe runs.
+
+- **What it would answer:** whether those two bits are the reason. Nothing else.
+- **Risk:** a wrong value most likely hangs the graphics, and the console has to be switched off by holding the power button. The register is set again at every
+  start, so I see no way for the write itself to do lasting harm; but a faulty plugin that loads at start-up can keep the console from starting normally.
+  It would have to be loaded by hand, never at start-up.
+- **Use for the game:** none by itself. Hard rule 9 forbids kernel plugins, and players would need one too. **My advice: do not do it.** The owner decides.
+
+## Run 1 on the Vita (2026-12-22): the texture words alone do nothing for type 5 textures
 
 The owner ran the probe on his console. **Setting the three fields in the texture words, through the normal drawing path, changes nothing. The question
 stays OPEN (owner, 2026-12-22): the research goes on below that level until it is clear that no way works.** Nothing is built into the game
@@ -25,11 +81,13 @@ meanwhile (D-172, D-173 unchanged). Everything below this section was written be
   shapes and times. A plain lookup (`ui_2d`) at 2x and 4x: the same.
 - `sceGxmTextureValidate` refused every anisotropic word (`0x805b0003`), as before; they were drawn all the same.
 - Clocks of the run: CPU 333, bus 222, GPU 111 MHz (the system's; the probe sets none).
-- **Not measured:** the four shader variants (15 to 18). The app ended in the step `compile-gradient`, while the console's shader compiler
-  built the first of them; the cause was not looked into. So the corridor view never appeared and nothing was judged by eye. The cost of
+- **Not measured:** the four shader variants (15 to 18). The app ended in the step `compile-gradient`, at the first of them. Cause, found in
+  round 2: the probe created the shaders as `GL_VERTEX_SHADER` / `GL_FRAGMENT_SHADER`, which this vitaGL reads as GLSL; for Cg it wants
+  `GL_CG_VERTEX_SHADER_EXT` / `GL_CG_FRAGMENT_SHADER_EXT`, as Shader Baker does. The program stayed empty and GXM was asked for a parameter of
+  nothing. So the corridor view never appeared and nothing was judged by eye. The cost of
   D-174 (several taps in the shader) stays an estimate.
-- The probe was taken out of the tree too early; the follow-up brings it back. Its source is in the history,
-  [commit `888ab79`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe).
+- All textures of run 1 were DXT1 and, through vitaGL, of type 5. No other type was drawn.
+- The probe of this run is in the history, [commit `888ab79`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/tree/888ab791b1a11c3d6d3388f7530fcddeb5e42e18/tools/aniso_probe).
 
 ## In plain words (before the run)
 
@@ -51,7 +109,7 @@ stronger sharpness bias gives. At 2x the gain is visible but modest: about what 
 **What would you pay?** Unknown until measured. On the SGX535 the frame rate fell by under 1 % at 4x (7.53 to 7.47 frames per second in one
 game, which may have been limited by something else). The probe measures it on your console.
 
-**What now?** One run of the probe, one or two minutes by my estimate plus your look at the corridor, and one log file back. If it says `REAL ANISOTROPIC`, a
+**What now?** (Done: run 1, above.) One run of the probe, one or two minutes by my estimate plus your look at the corridor, and one log file back. If it says `REAL ANISOTROPIC`, a
 small follow-up step can switch it on for the 19 world and model textures; no shader has to be baked again. If it says anything else, the
 question is closed with a proof, and the shader version (D-174) is what remains; the same run measures its cost.
 
@@ -89,8 +147,8 @@ Grades: *proven on hardware by someone* / *shown in documents or driver code* / 
 | 4 | GXM blocks it in software only, by a check that drawing does not use | **Shown in code**, one part seen on the owner's Vita |
 | 5 | The full setting gives anisotropic filtering **on the Vita** | **Disproven for the texture words alone** (owner's Vita, 2026-12-22, 2x to 16x) |
 | 6 | One of the fields alone is enough | **Disproven** for the min filter (owner's Vita, D-172); ratio alone does nothing on SGX535 and changed nothing visible on SGX543 |
-| 7 | A sampling instruction or shader option switches it on | **No sign of it**; not needed if 5 holds |
-| 8 | It needs the kernel or registers | **No sign of it**; nothing built |
+| 7 | A sampling instruction or shader option switches it on | **No sign of it**; second round: disproven for Apple's driver |
+| 8 | It needs the kernel or registers | **No sign of it** then; second round: three small differences, see A8 |
 | 9 | A few taps in the shader (D-174) | **Works by construction; compiling and cost open: the probe measures** |
 
 **1. SGX535.** Intel's closed Linux driver for the GMA 500, shipped by Ubuntu in 2010 (`xpsb-glx 0.19-0ubuntu1ppa10.04`, `psb_dri.so`,
@@ -169,6 +227,8 @@ The raw numbers are in [appendix B](#appendix-b-raw-results), the dead ends in [
 
 ## Appendix A: the evidence in detail
 
+A6 to A8 are from the second round.
+
 **A1. Intel's SGX535 driver, read for this report.** `psb_dri.so`, 2,921,100 bytes, from
 `ppa.launchpadcontent.net/gma500/ppa/ubuntu/pool/main/x/xpsb-glx/`. The register holds control word 0 before the branch below:
 
@@ -208,9 +268,66 @@ For strided textures the filter bits are not in the mask, because the field at b
 **A5. When Sony removed it.** The NID list of `Princess-of-Sleeping/vita-header-internal` has both functions for system software 1.000.071 to
 2.060.011. The [HENkaku wiki](https://wiki.henkaku.xyz/vita/SceGxm) lists both names. Why they were removed is not documented anywhere I found.
 
+### A6. Apple's driver for the SGX543MP3 (iOS 10.3.4, iPhone 5)
+
+`iPhone_4.0_32bit_10.3.4_14G61_Restore.ipsw` from Apple's own update server (`updates.cdn-apple.com`), which is not encrypted. The driver
+`IMGSGX543RC2GLDriver` is inside `dyld_shared_cache_armv7s`. Addresses are those of the shared cache; everything was read from the
+machine code, no source was used.
+
+| Address | What it does |
+|---|---|
+| `0x2cc716a4` | builds control word 0. Maximum anisotropy above 1: adds `0x4000` (ratio 1, 2x), never another ratio |
+| `0x2cc71876`-`0x2cc71aee` | with that, linear filters become 2 and nearest ones 3, for min and mag; **not** for strided textures |
+| `0x2cc718d8` | takes the setting away again for a few formats: 32-bit float types and depth |
+| `0x2cc6b022`-`0x2cc6b080` | at every draw: for the textures in a mask of the shader, sets min and mag from 2 to 1 and clears `0x1fc00` |
+| `0x2ccb8398` | the compiler fills that mask with the textures read by a lookup that names its level (`texture2DLod`). Plain, biased and gradient lookups are not in it |
+| `0x37fbfa70` | table of 46 formats, with the same codes as GXM, among them DXT1/3/5 and PVRTC |
+
+Texture types it writes (word 1, bits 29-31): 0 for swizzled power-of-two textures (the word then holds the two sizes as logarithms), 2 for cubes, 4 for
+tiled, 6 for strided. **Type 5, swizzled with free sizes, does not occur.** vitaGL uses type 5 for every DXT texture. For power-of-two
+sizes the data in memory is the same for both; the emulator draws them alike.
+
+### A7. The way of the words through GXM
+
+Read in `libgxm_es4.suprx` 3.74. `sceGxmSetFragmentTexture` stores the four words in the context. At a draw they are copied unchanged into the block of data
+from which the GPU fetches its texture states (loop at `0x81007f40`), and for lookups whose coordinates are computed in the shader into the shader's
+constants (`0x81007a60`, `0x810080ec`). No code on this way touches the filter or ratio bits. The probe finds the words again in the
+context and in the memory written for the GPU, and logs both.
+
+### A8. The registers the kernel driver sets
+
+The driver's start-up code (`gpuinit_es4`, inside the system software's boot image, 3.74) writes 49 registers. The open iPad mini driver's documentation
+(`Project-Cascadia`, `p105-gpu.md`) lists what iOS writes to the same generation.
+
+| Register | Vita | iOS |
+|---|---|---|
+| `0x804`, `0x814`, `0x818` (texture cache) | `0x5e0`, `0xffff`, 0 | the same |
+| `0xa00`, `0xa7c`, `0xa80`, `0xb30`, `0x414c`, `0x4808` | `0x7c000`, 0, 0, `0x100`, 0, 4 | the same |
+| **`0xabc`** | `0x40` | `0x4c` |
+| `0xab8` | 0 | not listed |
+| `0x630` | not found | 2 |
+
+The published kernel header `sgx543defs.h` names no register for texture filtering, and gives none of the three a name. Values that the drivers compute
+at run time could not be compared. A normal app cannot read or write any of these.
+
 ## Appendix B: raw results
 
-All from Vita3K with a software renderer. **They describe the emulator, not the Vita.** Control words 1 to 3 of the floor texture were
+**B0. Round 2, the probe in Vita3K.** Again: this says that the probe works, nothing about the Vita.
+
+| Run | Result |
+|---|---|
+| Unmodified emulator | all eleven texture kinds are read with the right levels; no hardware setting works; sweep: 903 settings for DXT1 type 0, 351 for DXT1 type 5, 42 each for PVRTC and RGBA8 type 0, no false find; ends with "NOTHING FILTERS ANISOTROPICALLY" |
+| Control: emulator changed to do 2x for type 0 only (the lead above) | found for all type 0 kinds and for no other; no sweep; the corridor starts with "TYPE 0, HARDWARE 2X" |
+| Emulator killed in the middle of a step, started again | that step is left out, the rest runs to the end |
+| Planted marker of a crash inside the sweep | that bit is left out, also from the pairs; the rest runs to the end |
+
+The emulator has no memory block like the one in A7, so the read-back of the GPU data says `NOT FOUND` there. The shader variants (10 to 15) are
+**still uncompiled**: the compiler exists only on the console.
+
+**What the sweep leaves out, on purpose:** address bits, the size and type fields, and format bits; in type 5 textures all of word 1, because
+there it holds the sizes. A wrong value in those makes the GPU read outside the probe's own memory.
+
+**Round 1.** All from Vita3K with a software renderer. **They describe the emulator, not the Vita.** Control words 1 to 3 of the floor texture were
 `a51ff1ff 62c2b850 80000000` throughout; the emulator's `sceGxmTextureValidate` accepted everything (it only looks at the address).
 
 **B1. Unmodified emulator, all variants.** "Finer" is the largest gain in mip levels over the reference, "square" the same for a 2 x 2
@@ -302,11 +419,15 @@ count.
 | Importing the removed functions | Not repeated (D-172 item 4). They are not needed: the setting is plain bits in memory |
 | Vita3K as an oracle | Useless for this question by design (see above) |
 | A switch in the sampling instruction | None visible in the wiki's or Vita3K's decoding. Hand-patched microcode was therefore not tried |
+| Sony's own switch in old system software (up to 2.060.011), to read what `sceGxmTextureSetAnisoMode` writes | Those updates are no longer on Sony's server, only on mirrors by third parties. Outside the limits of this research, so not downloaded. It would show directly which types Sony allowed; the owner could permit it |
+| A list of textures or formats that Apple excludes | Explains nothing for us: DXT and PVRTC are both allowed |
+| Hand-patched sampling instructions | Not tried: Apple's driver needs no special instruction, and a wrong one can hang the GPU |
 | Compiling the shader variants without a console | Not possible here: the compiler is Sony's `libshacccg.suprx`, which is not freely available |
 
 ## Appendix D: how to repeat it
 
-- Probe (in commit `888ab79`): `./build.sh --target aniso_probe`; host test: `python3 -m unittest tests.test_aniso_probe`.
+- Probe: `./build.sh --target aniso_probe`; host test: `python3 -m unittest tests.test_aniso_probe`. Round 1's version: commit `888ab79`.
+- Round 2's control is the same change of the emulator, but only for texture type 0 and always 2x.
 - Vita3K `187b09edef29b162c7d169c7aa3f30a197e218a0`, built with clang 18, the GCC 14 library and Qt 6.11.0. Two small build fixes were needed
   for that library version. Run with `--frontend sdl -B Vulkan -r DAVG00092`, `disable-surface-sync: false` in its configuration (otherwise the
   read-back is empty and the probe stops with a message), Mesa's llvmpipe as the Vulkan device.

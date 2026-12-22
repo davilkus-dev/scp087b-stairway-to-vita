@@ -82,7 +82,8 @@ the first ending is close to impossible. A setting brings back the original bala
    being built (owner, 2026-12-22). Instanced skinned enemies: an idea for Containment Breach.
 8. **Anisotropic filtering, second look** (research running): the first probe run (2026-12-22) shows that the setting in the texture words
    alone does nothing ([report](research/ANISOTROPIC_FILTERING.md)). The owner wants it followed down to the lowest level until it is clear
-   that no way works. Nothing is built into the game meanwhile; the -0.5 bias (D-173) stays.
+   that no way works. One untested difference is left (vitaGL's texture type 5; Apple's driver uses type 0 on the same chip generation): **the owner
+   runs the second probe** ([steps](../tools/aniso_probe/README.md)). Nothing is built into the game meanwhile; the -0.5 bias (D-173) stays.
 
 ## E. Housekeeping
 

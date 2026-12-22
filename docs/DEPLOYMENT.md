@@ -39,6 +39,7 @@ With the app closed and VitaShell exporting SD2Vita, run any of these from Power
 .\deploy.cmd --target graphics_probe --debug --drive E:
 .\deploy.cmd --target platform_probe --debug --drive E:
 .\deploy.cmd --target blitz_probe --debug --drive E:
+.\deploy.cmd --target aniso_probe --drive E:
 ```
 
 From WSL use `./deploy.sh` with the same options. For a build alone use `./build.sh --target
@@ -52,6 +53,7 @@ the game in the same preset build directory.
 | Graphics Probe | `E:\data\DAVG00089.vpk` |
 | Platform Probe | `E:\data\DAVG00090.vpk` |
 | [Blitz Self Test](../tools/blitz_probe/README.md) | `E:\data\DAVG00091.vpk` |
+| [Anisotropy Probe](../tools/aniso_probe/README.md) | `E:\data\DAVG00092.vpk` |
 
 For a first install, eject the drive, exit USB mode, then open the staged VPK in VitaShell.
 An **older probe installed from the first four probe commits ([`8b40199`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/8b40199b7fadaac0e7a0ad5ac4e1e33b64d6e92c) to [`7834d2e`](https://github.com/davilkus-dev/scp087b-stairway-to-vita/commit/7834d2e3e909cdcca2d2be8310824be3191c89ed))** has no owner marker. For this one-time migration,

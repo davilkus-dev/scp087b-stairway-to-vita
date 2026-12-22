@@ -1235,7 +1235,7 @@ nothing has run on the console.
 **Where things land.** `./build.sh` (game target) runs `python3 tools/assets build --out
 build/<preset>/assets` before it packages; CMake does it through the custom target `game_assets`
 that the game VPK depends on (`CMakeLists.txt`). The probe targets (`shader_baker`,
-`graphics_probe`, `platform_probe`, `blitz_probe`) do not depend on it and `build.sh` skips its
+`graphics_probe`, `platform_probe`, `blitz_probe`, `aniso_probe`) do not depend on it and `build.sh` skips its
 prerequisite checks for them. `./build.sh --clean` deletes the whole `build/<preset>` folder, so
 the packs are converted again. `build.sh` stops with a clear message if `python3` has no Pillow,
 or `ffmpeg` or `ffprobe` is missing (no fallback, D-015); the tool itself also stops on either.
