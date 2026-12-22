@@ -116,7 +116,7 @@ template <class H> inline void AmbientDim(H &h) {
 //         (`FreeEntity e\collider : FreeEntity e\obj : Delete e`, or obj first as game.bb:3632 does)
 //   ChannelId PlaySound(snd)   ChannelId EmitSound(snd, e)   void StopChannel(ch)   void ChannelVolume(ch, v)
 //   bool  ChannelPlaying(ch)   void LoopSound(snd)
-//   void  UpdateWorld()  void RenderWorld()  void UpdateBlur(float power)  float EntityHandle(e)   the loops of the
+//   void  UpdateWorld()  void RenderWorld()  void UpdateBlur(float power)   the loops of the
 //   endings void  Cls() / Flip() / Color(r, g, b) / SetFont(which) / DrawLogo() / Text(x, y, text, centreX)  int
 //   GraphicsWidth() /
 //         GraphicsHeight() / LogoWidth() / LogoHeight()   the credits' 2D commands (one frame at a time)

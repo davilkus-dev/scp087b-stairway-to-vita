@@ -123,7 +123,7 @@ chat, `UpdateLights`) is MP-only.
 | 2885–5339 | **`UpdateFloors`**: part A 2889–4379 loops over *all* floors with `FloorTimer>0`; part B 4381–5338 handles the *player's* floor | 1265 | yes | **Dispatcher ported (M5 step 5.1)**: `game/update_floors.cpp`; handlers in `game/events/act_<name>.{h,cpp}`, empty stubs filled by steps 5.3 and 5.4 (docs/ARCHITECTURE.md "UpdateFloors and the event files"). **Step 5.4 filled** ELEVATOR_START 2906-3001, 173_2 3390-3435 / 4612-4672, BIGSTAIRSROOM 3451-3500, TRANSITION 3590-3673, ILLUSIONS 3674-3748, ILLUSIONS_2 3749-3823, ENDING 3824-4081, ENDING_2 4082-4375 and ELEVATOR 5230-5301 as templates in `game/events/{elevator,room_events,ending}_loop.h` (D-145); the dispatcher got the resume hook for the endings' loops |
 | 5341–5346 | `Distance2` | everywhere | yes | **Ported (M5 step 5.1)**: `core/blitz_math.h` `Distance2` |
 | 5348–5427 | `RestartGame` | `Kill` | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `RestartGame` (template), driven by `Run::Impl::DeathPass` through `Run::Impl::RunHost` (the floors, the door and the label, `CreateMap` / `CreateGlimpses` with `Run::Impl::BuildFloors`). Resets what 5349-5426 resets and nothing else |
-| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`; **M6 step 6.1:** the quit of the loop (5527) leaves the run through `Run::QuitRequested`, the app flow goes to the main menu), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
+| 5429–5535 | `Kill` | 1269, MP | yes | **Ported (M5 step 5.2)**: `game/death_loop.h` `Kill` (the fall, the fade, the volumes; **D-180**, OB-016: 5441) and `DeathScreenPass` (one pass of the loop 5482-5530; the texts are `game/run_overlay.cpp`; **M6 step 6.1:** the quit of the loop (5527) leaves the run through `Run::QuitRequested`, the app flow goes to the main menu), `game/death.cpp`. The `PlayState=GAME_SERVER` branch (5453-5478) is ported for the server instantiation only, proven, never taken in solo (D-104) |
 | 5537–5562 | `TeleportToFloor` | events | yes | **Ported (M5 step 5.1; template since 5.2, proven against the original text)**: `game/death_loop.h` `TeleportToFloor`, `game/teleport.cpp` (also the debug floor jump) |
 | 5564–5598 | `GetINIString/Int/Float` | init | yes | `core/config` |
 | 5601–5633 | `WordWrap` | nowhere | dead | — |
@@ -132,7 +132,7 @@ chat, `UpdateLights`) is MP-only.
 | 5802–5945 | `Download` (auto-update) | only itself | dead | — |
 
 `dreamfilter.bb`: `CreateBlurImage` 3–33, `UpdateBlur` 35–39. Port target (M3 step 3.5, D-137): `Scene::CreateBlurImage`, `Scene::UpdateBlur`
-(power kept raw; OB-006) and the renderer's `DrawBlurAndCopy` (`fx_blur` draw of the history with alpha = power, blit copy of the
+(power kept raw) and the renderer's `DrawBlurAndCopy` (`fx_blur` draw of the history with alpha = power, blit copy of the
 scene into the history per rendered frame).
 
 2D commands of `game.bb` (M3 step 3.5): ported as `render/draw2d` (`Text`, `DrawImage`, `Color`, `Cls`, `ClsColor`, `Rect`, `SetFont`,
@@ -171,7 +171,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 22 | WAIT | 2368 | 2590 | 3519 | 5003 | |
 | 23 | BEHIND | 2377 | 2592 | — | 5030 | |
 | 24 | CHARGE173 | 2429 | 2588 | — | 5061 | |
-| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). |
+| 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). **D-180** (OB-016): 4002. |
 | 26 | LIGHT | 2327 | 2562 | 3119 | — | |
 | 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer`. |
 | 28 | BLUR | 2478, 2502 | 2596 | — | 5154 | |
@@ -184,7 +184,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 38–39 | ILLUSIONS, ILLUSIONS_2 | 2518, 2526 (+`Rand(0,1)`) | 2705, 2707 | 3674, 3749 | — | Second area (floors 140+). **Ported (5.4)**: `room_events_loop.h` `IllusionsBody` |
 | 40 | HALLWAYTRAP | 2514 | 2709 | — | 5302 | |
 | 41 | TRICK3 | 2522 | 2711 | — | 4926 | |
-| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. **M7 (D-159):** `DEVIATION(D-159)` the port plays the main menu's track from its start during these credits (app flow `MusicWanted`, presentation only); the original has no music there. **Post-port (D-161):** `DEVIATION(D-161)` the credits screen of 4336 shows two more lines under "Created by JackFastGame" (`RunOverlay::DrawScreen`, strings `credits.end2.*`); the pass, the timers and the colours are the original's. **Post-port C10 (D-178):** `DEVIATION(D-178)` that track now starts after a delay, quiet under the radio speech (`game/credits_music.h`); the original's `SFX\Music\Ending.ogg` (4297) is untouched. |
+| 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (**D-180** repairs OB-005, OB-006, OB-041: 4311-4312, 4369); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. **M7 (D-159):** `DEVIATION(D-159)` the port plays the main menu's track from its start during these credits (app flow `MusicWanted`, presentation only); the original has no music there. **Post-port (D-161):** `DEVIATION(D-161)` the credits screen of 4336 shows two more lines under "Created by JackFastGame" (`RunOverlay::DrawScreen`, strings `credits.end2.*`); the pass, the timers and the colours are the original's. **Post-port C10 (D-178):** `DEVIATION(D-178)` that track now starts after a delay, quiet under the radio speech (`game/credits_music.h`); the original's `SFX\Music\Ending.ogg` (4297) is untouched. |
 | 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector **Ported (5.4)**: `room_events_loop.h` `TransitionAll` (OB-040). |
 | 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
 | 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (OB-042). |

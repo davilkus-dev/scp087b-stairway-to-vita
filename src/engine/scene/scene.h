@@ -178,8 +178,8 @@ class Scene {
 
     // dreamfilter.bb:3-39. CreateBlurImage makes the history blur exist (the renderer owns the history texture);
     // UpdateBlur(power) is called once after RenderWorld with the strength of the next frame's trail: the power goes
-    // into EntityAlpha unchanged (ORIGINAL-BUG(OB-006): game.bb:4312 passes a camera handle, so 1.0 or more must give a
-    // fully opaque history; the renderer clamps, draw2d::BlurShaderPower). Simulation thread.
+    // into EntityAlpha unchanged (1.0 or more gives a fully opaque history; the renderer clamps,
+    // draw2d::BlurShaderPower). Simulation thread.
     void CreateBlurImage() { blurCreated_ = true; }
     void UpdateBlur(float power) {
         blurPower_ = power;

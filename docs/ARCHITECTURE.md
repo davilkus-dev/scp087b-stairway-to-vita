@@ -496,9 +496,8 @@ font and picture files are the packs'.
 
 **Feedback blur.** `dreamfilter.bb`: `CreateBlurImage` once (renderer: `CreateBlurImage()`), `UpdateBlur(power)` once
 per game tick while the effect is on. The renderer draws with the power of the previous copy; after the copy it takes
-the new power. Power >= 1 is clamped (fully opaque history); OB-006 `UpdateBlur(camera)` is therefore the original's
-frozen picture. The history is 960 x 544 RGBA8 without MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that
-vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
+the new power. Power >= 1 is clamped (fully opaque history: a frozen picture). The history is 960 x 544 RGBA8 without
+MSAA, black at creation, 2,040 KiB plus 2,040 KiB depth that vitaGL allocates at the first copy. **Pause screen (D-171, post-port):** the history is sampled exactly 1:1 (NEAREST, no
 offset), which makes a still picture a fixed point; while the game is paused `Snapshot::blurTexelOffset` (3/16 texel,
 `PauseBlur::kTexelOffset`; Blitz3D's D3D7 sprite is half a texel off, which smeared the Vita picture) makes the renderer
 sample it LINEAR with a `uvMap` offset of (-d / 960, +d / 544): a fraction of a texel up and left, so the

@@ -40,6 +40,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import bb_fixes_5  # noqa: E402
+import bb_fixes_1  # noqa: E402
 import bb_interp  # noqa: E402
 import hunt_twin  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -86,7 +87,7 @@ HARNESS_PRELUDE = ""   # nothing: every Global the events read is an original de
 
 
 def _lines(name):
-    return (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n")
+    return bb_fixes_1.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
 
 
 def load_source():
