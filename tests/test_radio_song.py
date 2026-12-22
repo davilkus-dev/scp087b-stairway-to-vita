@@ -124,7 +124,7 @@ class TestCredit(unittest.TestCase):
             self.assertIn('MacLeod', near, name)
             self.assertRegex(near, r'4\.0', name)
             self.assertRegex(near, r'(?i)edited|с изменениями', name)
-        self.assertIn('"ui.credits.p.music.radio"', (ROOT / 'src/app/screens/credits_screen.cpp').read_text(encoding='utf-8'))
+        self.assertIn('"ui.credits.p.music"', (ROOT / 'src/app/screens/credits_screen.cpp').read_text(encoding='utf-8'))
 
 
 if __name__ == '__main__':

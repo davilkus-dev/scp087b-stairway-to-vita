@@ -1,6 +1,6 @@
 # Licence report: where the shipped assets come from
 
-2026-12-22. Research only: nothing in the game, the notices or `reference/` was changed. Facts and risk, not legal
+2026-12-22. Research: the research itself changed nothing in the game, the notices or `reference/` (credits added later: D-192). Facts and risk, not legal
 advice. Grades: **Proven** (audio or image match, or the author's own statement), **Likely**, **Weak guess**,
 **Not found**. "w" is waveform correlation (1.00 = the same samples); the method is at the end.
 
@@ -24,7 +24,8 @@ advice. Grades: **Proven** (audio or image match, or the author's own statement)
   Elements", [clause 4(b)](https://creativecommons.org/licenses/by-sa/3.0/legalcode)), which fits this CC BY-SA 4.0
   port. Unchanged files stay 3.0.
 
-**Needs a credit line that is missing today**
+**Needs a credit line that was missing** (added 2026-12-22, D-192: the Credits screen, the e-manual, `THIRD_PARTY_NOTICES.md` and
+`README.md` now name all four below; MacLeod's tracks are named under CC BY 4.0, SCP-087-B (2012) under CC BY-SA 3.0. Not run on a Vita)
 
 - Kevin MacLeod, **"Giant Wyrm"** (it is `The Beginning.ogg`) and **"Satiate"** (inside `Ending.ogg`).
 - **SCP: Containment Breach**: material from it is in about 60 shipped files (sounds, two textures, a model), uncredited.
@@ -126,8 +127,8 @@ Russian version: Дмитрий Сазанов (audio translation, textures), Т
 Олег Сиряк (sign texture). Voices: Дмитрий Сазанов, Анатолий Кононов, Иван Бадиков, Вячеслав Калимулин.
 ```
 
-The current credits name MacLeod under CC BY **3.0**; the files were downloaded when that may have applied. Using
-4.0 follows the current page; either way all four titles need naming. CB's credits list further contributors
+The credits named MacLeod under CC BY **3.0**; the files were downloaded when that may have applied. D-192 names
+4.0, after the current page, and names all the titles. CB's credits list further contributors
 (`Credits.txt` in its repository).
 
 ## Free replacements
@@ -199,7 +200,7 @@ Transcripts of every spoken line, for later subtitles, are in [VOICE_LINES.md](V
 | Music/Ice Demon | 1 | safe | MacLeod, owner-confirmed; matcher agrees |
 | Music/Deep Hell | 1 | known | MacLeod "Gathering Darkness" from 32.9 s (w 1.00) |
 | Music/Last Seconds Of Life | 1 | known | cut-up of MacLeod "Gathering Darkness" (w 0.94-1.00) |
-| Music/The Beginning | 1 | known | **MacLeod "Giant Wyrm"** from 144.8 s (w 0.98); not credited today |
+| Music/The Beginning | 1 | known | **MacLeod "Giant Wyrm"** from 144.8 s (w 0.98); credited since D-192 |
 | Music/Ending | 1 | known | CB `GateB1` = **MacLeod "Satiate" (strings)**, then CB `Ending` |
 | Music/Elevator | 1 | unconfirmed | no match; its tag is from an unrelated recording |
 | Music/Escape | 1 | unconfirmed | no match; tag says Gathering Darkness, audio does not |

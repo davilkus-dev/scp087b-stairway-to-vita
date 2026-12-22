@@ -178,7 +178,7 @@ texts in [licenses/](../licenses/).
 - The original game (Regalis) and the Extended Edition (JackFastGame) are released under Creative
   Commons, so this port is too (CC BY-SA 4.0). The exact variants and the authors' statements are
   not recorded yet: see the licensing chain in [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
-- Music: Kevin MacLeod (incompetech.com), CC BY 3.0; main menu music: Glenn Leroi, CC BY-SA 3.0 (D-159); both credited in the e-manual. The origin of the
+- Music: Kevin MacLeod (incompetech.com), CC BY 4.0 (D-192); main menu music: Glenn Leroi, CC BY-SA 3.0 (D-159); both credited in the e-manual. The origin of the
   other textures, models and sounds is not recorded in the game files.
 - **Attribution.** If you reuse this work, credit "Davilkus Games" as the author, link here and to
   the licence, and state any changes (this is what CC BY-SA 4.0 asks for).
