@@ -1,5 +1,50 @@
 # Wall relief: why it is barely visible, and three ways to make it stronger
 
+## Decided (owner, 2026-12-22): Medium, both shared maps, nothing else
+
+The owner chose **Medium** for both brick walls: "Normals are good even in 2nd section. No need for another texture."
+`brickwall.jpg` keeps `bump.jpg`, `brickwall_a2.jpg` keeps `brickwallbump.jpg`; no new maps and no relief on any other texture.
+The port to the game is a separate pull request (branch `claude/normals-port`). Everything below the next two sections is the
+research as it stood before the choice.
+
+## Which texture each section uses, and which map it gets
+
+From `game.bb` (`CreateMap`, the events) and the converted meshes. The game loads `map9.x`, `map10.x` and `ending.x` but never
+places them.
+
+| Section | Walls | Floors, ceilings | Blocks, pillars, doors |
+|---|---|---|---|
+| Upper and lower sectors | brickwall | concretefloor | white (map0, 16, 19, 20, 21, a1_transition), marble (map14, 16, 19, 26, 27, a1_transition), map/door (start room) |
+| Second area | brickwall_a2; brickwall (first room) | concretefloor_a2; concretewall and concretewall_a2 (first and box rooms) | marble (first room), marble_a2 (map1_a2, map5_a2) |
+| Ending 1 | brickwall | concretefloor | marble, white |
+| Ending 2 | brickwall_a2 | concretefloor, concretefloor_a2 | marble_a2, white, map/door (a door cube), brickwall_a2 (a wall cube) |
+| Ending cinematic (lightmapped) | brickwall | concretefloor | marble, white, door_1 (on small round props, not a door) |
+
+| Texture | Normal map |
+|---|---|
+| brickwall.jpg | `bump.jpg` (also on the hidden doors and walls that wear this texture) |
+| brickwall_a2.jpg | `brickwallbump.jpg` (also on its two cubes) |
+| every other texture | none |
+
+The ending cinematic has no relief at all: its surfaces are lightmapped and the relief shader has no lightmap stage.
+`concretewall.jpg` and `concretefloor.jpg` are the same picture, and so are the two `_a2` ones.
+
+## How well the two maps fit their walls
+
+Measured once by finding the mortar joints in each picture and in each map (the script was not kept). Distances are in texels
+of the 1024 x 1024 wall picture, where one brick course is 36.6 high.
+
+| | Level joints: median off (worst) | Upright joints: median off | Upright joints within 8 texels (chance) |
+|---|---|---|---|
+| `bump.jpg` on brickwall | 2.0 (4) | 2.0 | 78 % (23 %) |
+| `brickwallbump.jpg` on brickwall_a2, as in the game | **13.9** (18.8) | 22 | 21 % (19 %) |
+| the same with v offset 0.004 instead of 0.0183 | 1.9 (9.6) | 22 | 20 % (19 %) |
+
+**This contradicts D-183**, which says the second map's level joints were laid on the wall's: they are about 0.4 of a course
+off. `tests/test_bump.py` checks the phase of a repeat in the map that is not its joints. The owner judged the second wall
+good as it is, so the offset is **left at 0.0183**; changing it is a separate decision.
+
+
 Research for TODO A19. **Nothing in the game is changed.** The pictures come from a Three.js copy of the Vita picture,
 rendered in a software GPU. Nothing here has been seen on a Vita.
 
@@ -152,6 +197,10 @@ comment ("a point just above the camera") stays out of date until the next bake.
 
 **Cost (estimated, not measured):** GPU the same (same program, same two texture fetches), a few multiplications per wall draw
 on the CPU, no extra memory, pack entries the same size.
+
+**Found while porting:** the `glUniform4f` line above also sets `lightPos.w` to 1.0e4, and then the normal of a
+horizontal brick face (8.5 units² of floor in map7, small ledges elsewhere) is turned one way or the other depending on where
+the camera stands, so its brightness jumps by about 4 %. The port sets `w` to 2.0e4: walls are not affected.
 
 **Check on the Vita:** that the large `lightPos` (10,000 units) gives no noise or banding on the walls (32-bit floats should be
 ample).
