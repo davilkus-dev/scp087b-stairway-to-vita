@@ -9,8 +9,9 @@
 //   EntityTexture(Vignette, VignetteTexture) : EntityBlend(Vignette, 2) : EntityOrder Vignette, -1000
 //   MoveEntity(Vignette, 0, 0, 1.0)
 //
-// ORIGINAL-BUG(OB-003): GraphicWidth and GraphicHeight are undeclared in the original, so they are 0 and the scale is
-// always 1.0 x 0.8 (draw2d::kVignetteBaseX / Y); ported as it is, not "fixed" to GraphicsWidth().
+// DEVIATION(D-184, OB-003): GraphicWidth and GraphicHeight are undeclared in the original (0), so its scale ignores the
+// resolution; ours is the same formula on GraphicsWidth() / GraphicsHeight() (draw2d::VignetteBaseX / Y), which is
+// still 1.0 x 0.8 at 960 x 544.
 // ORIGINAL-BUG(OB-043), fixed: FitVignette below (DEVIATION D-177).
 // DEVIATION(D-137): the x scale is widened by (960 / 544) / (800 / 600), the 16:9 screen over the 4:3 of the original's
 // options.ini, so that the vignette still reaches the sides (plan 7.5). The sprite is drawn by the scene renderer in

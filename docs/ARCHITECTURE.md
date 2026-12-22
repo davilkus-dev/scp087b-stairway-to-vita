@@ -469,7 +469,7 @@ Deviation from the literal step order: the 2D layer follows `post_final` (D-137 
 | `engine/render/painter.*` | Quads with `ui_text` / `ui_image` / `fx_fade`; UTF-8 text; `FillRect`, `Clear`. |
 | `engine/render/loading_screen.*` | The shared logo `gfx/scp.jpg.img` (`game.pak`, M4 step 4.2, D-140) centred, its label `loading.creating` as HUD-font text at y = 412, and a thin bar, before the packs are loaded. |
 | `engine/render/scene_renderer.*` | History target, `DrawBlurAndCopy`, `SetDisplayGamma`, the MSAA target check. |
-| `engine/scene/vignette.h` | `CreateVignette` (OB-003, Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
+| `engine/scene/vignette.h` | `CreateVignette` (OB-003 repaired, D-184; Hor+ widening). `Scene::UpdateBlur` and `CreateBlurImage` are in `scene.*`. |
 | `core/utf8.h`, `core/string_table.*` | UTF-8 decoding; `key=value` string tables with `{enter}`. |
 | `engine/assets/string_file.*` | Reads a table through `platform::FileReader`. |
 | `platform/system_settings.*` | Enter button (the only `<psp2/...>` code of this step). |

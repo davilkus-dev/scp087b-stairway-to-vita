@@ -106,8 +106,8 @@ class TestFxRules(unittest.TestCase):
         self.assertEqual(d2.blur_shader_power(-0.5), 0.0)
 
     def test_vignette_ob003(self):
-        self.assertEqual(d2.vignette_scale(), (1.0, 0.8))                            # undeclared GraphicWidth = 0
-        self.assertEqual(d2.vignette_scale(960, 544), (1.0, 0.8))                    # the fix would change nothing here
+        self.assertEqual(d2.vignette_scale(0, 0), (1.0, 0.8))                        # the original: undeclared, 0
+        self.assertEqual(d2.vignette_scale(), (1.0, 0.8))                            # repaired (D-184): the same at 960 x 544
         self.assertAlmostEqual(d2.VIGNETTE_WIDEN, 1.3235294, places=6)
 
     @unittest.skipUnless(GAME_BB.is_file(), 'reference/original not present')

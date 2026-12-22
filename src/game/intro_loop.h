@@ -96,8 +96,9 @@ template <class H> bool IntroStep(IntroState &st, GameState &s, H &h, const Soun
                 break;
             }
             h.Cls();
-            // 781: ORIGINAL-BUG(OB-013): the position is taken from introimg(4-i), not introimg(i)
-            h.DrawIntroImage(st.i, gw / 2 - h.IntroWidth(4 - st.i) / 2, gh / 2 - h.IntroHeight(4 - st.i) / 2);
+            // 781: DEVIATION(D-184, OB-013): the original centres introimg(i) by the size of introimg(4-i); we take the
+            // size of the picture that is drawn. The shipped five have one size, so nothing changes on screen.
+            h.DrawIntroImage(st.i, gw / 2 - h.IntroWidth(st.i) / 2, gh / 2 - h.IntroHeight(st.i) / 2);
             h.Flip(); // 782
             ++st.i;
             h.Delay(80); // 783
