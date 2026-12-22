@@ -107,8 +107,8 @@ beside the hardware ratios. These shaders have **never been compiled**: the comp
 
 - **Host test** (`tests/test_aniso_probe.py`): the probe's measuring code against simulated texture units. It tells trilinear, point sampling, a
   bias, "finer level with one tap" and 2x to 16x anisotropy apart.
-- **The probe in Vita3K** (built from source, commit `187b09e`, software Vulkan): all steps ran from start to exit, with the read-back levels exact
-  to 0.02. The unmodified emulator gave `SAME AS TRILINEAR` for every ratio, `POINT SAMPLING` for D-172's mode 3 and `ONLY A LOD BIAS` for D-173's
+- **The probe in Vita3K** (built from source, commit `187b09e`, software Vulkan): all steps ran from start to exit. The read-back levels
+  were right to 0.02 at whole steps and 0.04 off at 1.3:1 (0.34 for 0.38). The unmodified emulator gave `SAME AS TRILINEAR` for every ratio, `POINT SAMPLING` for D-172's mode 3 and `ONLY A LOD BIAS` for D-173's
   bias, as it should.
 - **A positive control:** the emulator, changed in a scratch copy to act on the full setting, gave `REAL ANISOTROPIC` for hardware 2x to 16x and
   `SAME AS TRILINEAR` for the partial ones. So the probe can see the effect if it is there.
@@ -120,8 +120,11 @@ beside the hardware ratios. These shaders have **never been compiled**: the comp
   SceGxmTextureFilter", and it ignores the ratio bits.
 - **On a Vita: nothing yet.** Not tested anywhere: uncompressed or linear textures (all textures of the game that matter are DXT), cube maps.
 
-Sources left out on purpose: repositories that carry leaked PowerVR driver code, a Vita port built on it, and a leaked game engine turned up in
-code search results. They were not opened, and nothing here relies on them. No emulator, firmware or disassembly file is in this repository.
+Sources left out on purpose: repositories that appear to carry leaked PowerVR driver code, a Vita port of such code, and a leaked game engine
+turned up in code search results, with a few lines of each in the result list. They were not opened, and nothing here relies on them. No
+emulator, firmware or disassembly file is in this repository.
+
+The raw numbers are in [appendix B](#appendix-b-raw-results), the dead ends in [appendix C](#appendix-c-dead-ends).
 
 ## What remains
 
@@ -133,3 +136,153 @@ code search results. They were not opened, and nothing here relies on them. No e
    - The step is listed as skipped: that value ends the app; the others still count.
 3. Risk of the run: the values are ones the chip family defines, and the unfinished forms were already drawn on the owner's Vita without harm.
    The worst realistic case is that the app or the console hangs and has to be restarted. Nothing is written outside the log folder.
+
+---
+
+## Appendix A: the evidence in detail
+
+**A1. Intel's SGX535 driver, read for this report.** `psb_dri.so`, 2,921,100 bytes, from
+`ppa.launchpadcontent.net/gma500/ppa/ubuntu/pool/main/x/xpsb-glx/`. The register holds control word 0 before the branch below:
+
+| Address | Instruction | Effect |
+|---|---|---|
+| `0x2d4dc`-`0x2d4e4` | compare the texture's maximum anisotropy with 1.0 | not above 1: go to the ordinary mag filter code at `0x2d546` |
+| `0x2d4e9` | `and ah, 0xf3` | clears bits 10-11 (min filter) |
+| `0x2d4ee` | `or dh, 0x28` | sets bits 11 and 13: min = 2, mag = 2 |
+| `0x2d506` | `or ah, 0x40` | up to the first limit: `0x4000` |
+| `0x2d51d` | `or ah, 0x80` | up to the second: `0x8000` |
+| `0x2d532` | `or ah, 0xc0` | up to the third: `0xc000` |
+| `0x2d53c` | `or eax, 0x10000` | above it: `0x10000` |
+
+All four branches jump to `0x2d55e`, past the code that would set the mag filter to linear. The three limits are
+2.0, 4.0 and 8.0, read from the file's constants. The open driver's author read the same (`docs/gl-re/textures.md`, section 1.2).
+
+**A2. The open SGX535 driver** (`rxrbln/img-sgx`, head `9d787b1`). `sgx_sampler.c`: "The ratio alone does nothing: the unit only reads ANISOCTL
+when the filter field itself names ANISO. [...] which is what this descriptor did until it was measured on hardware." One older comment in
+`sgx_pipe.c` still says "nothing here has been seen working on silicon"; the commit `e114477` is newer and reports the measurement, which is
+why hypothesis 1 has its grade. The method there was a mip chain coloured by level on a receding plane. That shows a finer level, not several
+taps, so real averaging on the SGX535 is likely but was not shown by that test.
+
+**A3. The SGX543 in the iPad mini** (`rzxvx/Project-Cascadia`, `6ea03af`). The author captured a case with anisotropy 4 from Apple's driver
+(`m22_aniso4.glsl`), but the captured words are not published. They would show directly what Apple writes for this chip.
+
+**A4. The Vita's GXM library, 3.74.** What the functions do, in words:
+
+| Function | Behaviour |
+|---|---|
+| `sceGxmTextureSetMinFilter`, `SetMagFilter` | write the two bits; any value 0 to 3 is accepted |
+| `sceGxmTextureValidate` | many checks of format, type and size; last, control word 0 AND `0x6001e807` must be 0 (`0x6001e001` for strided textures), else `0x805b0003` |
+| `sceGxmSetFragmentTexture` | checks the pointers and the unit number, copies the four words, clears bits 29-30 of word 0 |
+| `sceGxmTextureSetAnisoMode` `0xE719CBD4`, `GetAnisoMode` `0xDE9D5911` | not among the exports |
+
+For strided textures the filter bits are not in the mask, because the field at bits 9-11 has another meaning there.
+
+**A5. When Sony removed it.** The NID list of `Princess-of-Sleeping/vita-header-internal` has both functions for system software 1.000.071 to
+2.060.011. The [HENkaku wiki](https://wiki.henkaku.xyz/vita/SceGxm) lists both names. Why they were removed is not documented anywhere I found.
+
+## Appendix B: raw results
+
+All from Vita3K with a software renderer. **They describe the emulator, not the Vita.** Control words 1 to 3 of the floor texture were
+`a51ff1ff 62c2b850 80000000` throughout; the emulator's `sceGxmTextureValidate` accepted everything (it only looks at the address).
+
+**B1. Unmodified emulator, all variants.** "Finer" is the largest gain in mip levels over the reference, "square" the same for a 2 x 2
+footprint, "taps" the number found in the filter shape.
+
+| # | Variant | Word 0 | Finer | Square | Taps | Verdict |
+|---|---|---|---|---|---|---|
+| 0 | TRILINEAR (REFERENCE) | `83ee1600` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 1 | TRILINEAR, BIAS -0.5 (GAME TODAY) | `836e1600` | 0.51 | 0.49 | 1.00 | ONLY A LOD BIAS |
+| 2 | TRILINEAR, BIAS -1 | `82ee1600` | 1.02 | 1.00 | 1.00 | ONLY A LOD BIAS |
+| 3 | MIN 2 ALONE (D-172 MODE 2) | `83ee1a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 4 | MIN 3 ALONE (D-172 MODE 3) | `83ee1e00` | 0.00 | 0.00 | - | POINT SAMPLING |
+| 5 | MIN 2 + MAG 2, NO RATIO | `83ee2a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 6 | RATIO 2X ALONE | `83ee5600` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 7 | MIN 2 + RATIO 2X | `83ee5a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 8 | HARDWARE 2X | `83ee6a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 9 | HARDWARE 4X | `83eeaa00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 10 | HARDWARE 8X | `83eeea00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 11 | HARDWARE 16X | `83ef2a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 12 | PLAIN LOOKUP, TRILINEAR | `83ee1600` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 13 | PLAIN LOOKUP, HARDWARE 2X | `83ee6a00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 14 | PLAIN LOOKUP, HARDWARE 4X | `83eeaa00` | 0.00 | 0.00 | - | SAME AS TRILINEAR |
+| 15-18 | gradients, gradients + 4x, 2 taps, 4 taps | | | | | not measured: no shader compiler |
+
+**B2. The control: emulator changed to act on the full setting.** Only the rows that differ from B1.
+
+| # | Variant | Finer | Taps, at footprint | Verdict |
+|---|---|---|---|---|
+| 8 | HARDWARE 2X | 1.02 | 1.50 at 2:1 | REAL ANISOTROPIC |
+| 9 | HARDWARE 4X | 2.02 | 3.09 at 4:1 | REAL ANISOTROPIC |
+| 10 | HARDWARE 8X | 3.01 | 6.65 at 8:1 | REAL ANISOTROPIC |
+| 11 | HARDWARE 16X | 4.01 | 14.26 at 16:1 | REAL ANISOTROPIC |
+| 13 | PLAIN LOOKUP, HARDWARE 2X | 1.02 | 1.50 at 2:1 | REAL ANISOTROPIC |
+| 14 | PLAIN LOOKUP, HARDWARE 4X | 2.02 | 3.09 at 4:1 | REAL ANISOTROPIC |
+
+The software renderer weights its taps, so 2x reads as 1.5 and 4x as 3.1; equal weights would read 2 and 4. The verdict's limits were
+widened after this run (anisotropic from 1.3 taps instead of 1.5, "one tap" below 1.15 instead of 1.25), so that 2x does not sit on the edge. A
+later run with the final build gave the same verdicts; it left out 4x (9) on purpose, to test the skipping of a step.
+
+**B3. Level chosen by footprint** (long axis along the texture's v; along u and at 45 degrees the numbers were the same).
+
+| Variant | 1:1 | 1.3:1 | 2:1 | 4:1 | 8:1 | 16:1 | 2x2 | 4x4 |
+|---|---|---|---|---|---|---|---|---|
+| Exact, trilinear | 0 | 0.38 | 1 | 2 | 3 | 4 | 1 | 2 |
+| Reference | 0.00 | 0.34 | 1.00 | 1.99 | 2.99 | 4.01 | 1.00 | 1.99 |
+| Bias -0.5 (D-173) | 0.00 | 0.00 | 0.51 | 1.51 | 2.50 | 3.50 | 0.51 | 1.51 |
+| Control, 2x | 0.00 | 0.00 | 0.00 | 1.00 | 1.99 | 2.99 | 1.00 | 1.99 |
+| Control, 4x | 0.00 | 0.00 | 0.00 | 0.00 | 1.00 | 1.99 | 1.00 | 1.99 |
+| Control, 8x | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 1.00 | 1.00 | 1.99 |
+| Control, 16x | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 1.00 | 1.99 |
+
+This is the pattern to look for in the console's log: the stretched columns drop, the two square columns stay. A bias lowers both.
+
+**B4. Filter shapes** (one character per quarter texel, 0 to 9 for the brightness, `.` for none):
+
+```
+one linear tap            1:1     2579752
+point sampling (mode 3)   1.3:1   666
+control, 2x               2:1     01256665210
+control, 4x               4:1     01123333333332110
+control, 8x               8:1     0011111111111111111111111111100
+```
+
+**B5. Times.** Not given: on a software renderer they mean nothing, and one run shared the processor with a compiler. Only the console's
+count.
+
+**B6. Host test.** The simulated units and the verdicts they must get, all passing:
+
+| Simulated unit | Verdict |
+|---|---|
+| trilinear | same as trilinear |
+| point sampling, both filters or min filter only | point sampling |
+| bias -0.5, bias -1 | only a LOD bias |
+| finer level with one tap, 2x and 4x | finer level, one tap |
+| 2x, 4x, 8x, 16x with that many taps | real anisotropic, with the right ratio and taps |
+| 4x level with only two taps; 2x with point taps | real anisotropic, two taps |
+
+## Appendix C: dead ends
+
+| Tried | Outcome |
+|---|---|
+| Kernel driver sources (OpenPVRSGX for Linux, TI's OMAP5 package): `sgxdefs.h`, `sgx543defs.h` | Registers only. The published kernel headers do not define the texture control words |
+| Older user-space header `sgxdefs.h` in two Maemo Leste repositories | A search excerpt places the ratio field at bit 14 with the mask `0xFFFE3FFF`. The file is marked "all rights reserved" and was not used further |
+| Intel's open driver sources on freedesktop.org | Two guessed repository addresses did not answer; replaced by the shipped binary (A1) |
+| TI's OMAP35x manual for a statement on the SGX530 | The one copy tried did not download as a readable file; not pursued |
+| galaxy-vita as a proof of "free 4x" | `GXV_ANISO=4` is cut to the range 0-3 at start-up, so it is point sampling. Its patches write only the min filter |
+| Golden Balloon's "2x anisotropic filtering" on the Vita | It asks vitaGL through `GL_TEXTURE_MAX_ANISOTROPY_EXT`; the pinned vitaGL reports a maximum of 1, so with a vitaGL like ours nothing happens. Its own vitaGL build was not checked |
+| PlayStation Mobile, which has `Texture.SetMaxAnisotropy` | Its documentation says the call does nothing where the device does not support it. No source found says what the Vita answers |
+| Importing the removed functions | Not repeated (D-172 item 4). They are not needed: the setting is plain bits in memory |
+| Vita3K as an oracle | Useless for this question by design (see above) |
+| A switch in the sampling instruction | None visible in the wiki's or Vita3K's decoding. Hand-patched microcode was therefore not tried |
+| Compiling the shader variants without a console | Not possible here: the compiler is Sony's `libshacccg.suprx`, which is not freely available |
+
+## Appendix D: how to repeat it
+
+- Probe: `./build.sh --target aniso_probe`; host test: `python3 -m unittest tests.test_aniso_probe`.
+- Vita3K `187b09edef29b162c7d169c7aa3f30a197e218a0`, built with clang 18, the GCC 14 library and Qt 6.11.0. Two small build fixes were needed
+  for that library version. Run with `--frontend sdl -B Vulkan -r DAVG00092`, `disable-surface-sync: false` in its configuration (otherwise the
+  read-back is empty and the probe stops with a message), Mesa's llvmpipe as the Vulkan device.
+- The control changes one function of the emulator, the creation of the sampler: if min and mag filter are 2 and bits 14-16 hold 1 to 4, it
+  asks Vulkan for an anisotropy of 2, 4, 8 or 16. Bits 14-16 also had to join the key of its sampler cache.
+- System software: `PSP2UPDAT.PUP` 3.74 from the address in Sony's public update list, SHA-256
+  `6ef6dc8da6db026f28647713e473486d770087a605c52a8d751bfca7478386cf`.
