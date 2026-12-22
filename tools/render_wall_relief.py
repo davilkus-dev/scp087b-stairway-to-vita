@@ -1,8 +1,7 @@
 #!/usr/bin/env python3
 """Draws the game's wall relief (D-188) onto the port's own pictures of the stairwell (D-158, D-159).
 
-    python3 tools/render_wall_relief.py [name ...]                  # writes the pictures of PICTURES (all by default)
-    python3 tools/render_wall_relief.py --sign-font FONT.ttf OUT.png  # the floor-13 shot with its digits drawn in FONT
+    python3 tools/render_wall_relief.py [name ...]      # writes the pictures of PICTURES (all by default)
 
 The pictures were rendered with the owner's WebGL port, which has no normal maps: those renders are kept as the "flat"
 sources. This script multiplies each of their brick wall pixels by the factor world_ffp_bump applies to that wall in the
@@ -10,7 +9,8 @@ game, so nothing else of a picture changes. It is not a renderer of the game: it
 floor sign that stand in front of the walls) with the render's camera and, for every wall pixel, evaluates the two relief
 formulas of the shader with the game's tangents, packed normal maps, light and values. The fog is black and the vignette
 multiplies, so the factor goes straight onto the finished pixel. Where the web port's feedback blur smeared a shot, the
-factor is smeared the same way. Standard library and Pillow. After it: tools/make_screenshots.py and tools/make_icon.py.
+factor is smeared the same way. It also redraws the floor sign's digits in the port's sign font (D-193). Standard library
+and Pillow. After it: tools/make_screenshots.py and tools/make_icon.py.
 """
 import functools
 import math
@@ -48,7 +48,10 @@ Camera = namedtuple('Camera', 'eye yaw pitch zoom roll', defaults=(1.0,))
 # zooms, fitted to each picture's walls by least squares. A monster was still settling when it was photographed: `ghosts`
 # are ((height above its resting place, weight), ...), fitted the same way.
 Monster = namedtuple('Monster', 'skin frame position yaw ghosts')     # position: the model's origin; yaw None: faces the eye
-Picture = namedtuple('Picture', 'flat out camera weighted smear monsters', defaults=(True, (), ()))
+# `sign_font`: the floor sign's digits are redrawn in this font
+Picture = namedtuple('Picture', 'flat out camera weighted smear monsters sign_font', defaults=(True, (), (), None))
+
+SIGN_FONT = ROOT / 'tools/font_sources/floor_173/Floor173.ttf'      # "Floor 173", the port's sign font (D-193)
 
 
 def _shot(name):
@@ -74,7 +77,7 @@ PICTURES = {
                            (0.23, 0.12))),)),
     'shot_3_floor13': Picture(                                                                         # 0.11 px
         *_shot('shot_3_floor13'), Camera((0.9, -24.7074, -0.6), 95.0, -4.0, 1.0309),
-        smear=((-0.0025, 0.13), (-0.001, 0.45), (0.002, 0.38), (0.0035, 0.04))),
+        smear=((-0.0025, 0.13), (-0.001, 0.45), (0.002, 0.38), (0.0035, 0.04)), sign_font=SIGN_FONT),
     'shot_4_wanderer': Picture(                                                                        # 0.55 px
         *_shot('shot_4_wanderer'), Camera((6.0, -24.7005, -0.5), 80.0, 0.0, 1.0688),
         smear=((-0.004, 0.09), (-0.0025, 0.19), (-0.001, 0.30), (0.002, 0.27), (0.0035, 0.08), (0.006, 0.07)),
@@ -536,20 +539,12 @@ def apply(flat, factors):
     return Image.frombytes('RGB', flat.size, bytes(data))
 
 
-def render(name):
-    picture = PICTURES[name]
-    flat = Image.open(picture.flat).convert('RGB')
-    factors = weighted_factors if picture.weighted else sharp_factors
-    return apply(flat, factors(picture, *flat.size))
-
-
 # --- the digits on the floor sign ------------------------------------------------------------------------------------
-# The floor-13 shot shows the original's font, which the port replaces (D-193). This step redraws the digits in another
-# font file: the light on the sign is estimated from the face around them, the old digits are painted over with sign.jpg
-# under that light, and the new ones are drawn on the sign's canvas as the web port did (sign-atlas.ts: black, 128 px,
-# centred), which gives them the sign's perspective. The committed picture changes only when asked to.
+# The floor-13 render shows the original's font, which the port replaces (D-193). The digits are redrawn: the light on
+# the sign is estimated from the face around them, the old digits are painted over with sign.jpg under that light, and
+# the new ones are drawn on the sign's canvas as the web port did (sign-atlas.ts: black, 128 px, centred), which gives
+# them the sign's perspective.
 
-SIGN_SHOT = 'shot_3_floor13'
 SIGN_TEXT = '13'
 SIGN_EM = 128                 # sign-atlas.ts: ctx.font = '128px SCPPretext' (the game's own size is about 100 per em)
 SIGN_TEXT_AT = (256, 244)     # the anchor that puts Pillow's "13" where the picture's is, on the 512 x 512 canvas
@@ -583,10 +578,9 @@ def _solve(matrix, vector):
     return out
 
 
-def replace_sign_digits(font_path):
-    """The floor-13 shot with the sign's digits drawn in the font of `font_path`."""
-    picture = PICTURES[SIGN_SHOT]
-    image = Image.open(picture.out).convert('RGB')
+def redraw_sign_digits(picture, image, font_path):
+    """`image`, a picture of the floor sign from `picture`'s camera that shows the old digits, with them drawn in the font
+    of `font_path`."""
     width, height = image.size
     old = image.load()
     frame = room(picture, 2 * width, 2 * height)
@@ -670,12 +664,15 @@ def replace_sign_digits(font_path):
     return out
 
 
+def render(name):
+    picture = PICTURES[name]
+    flat = Image.open(picture.flat).convert('RGB')
+    factors = weighted_factors if picture.weighted else sharp_factors
+    image = apply(flat, factors(picture, *flat.size))
+    return redraw_sign_digits(picture, image, picture.sign_font) if picture.sign_font else image
+
+
 def main(arguments):
-    if arguments[:1] == ['--sign-font']:
-        font, out = arguments[1:]
-        replace_sign_digits(font).save(out, optimize=True)
-        print(f'{out}: the digits of {SIGN_SHOT} in {font}')
-        return
     for name in arguments or PICTURES:
         out = PICTURES[name].out
         render(name).save(out, optimize=True)
