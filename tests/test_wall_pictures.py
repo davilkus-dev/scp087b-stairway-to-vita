@@ -1,7 +1,7 @@
 """The walls' relief on the port's screenshots and icon (D-158, D-188; tools/render_wall_relief.py).
 
 The flat renders are kept beside the pictures made from them. The pictures are about as bright as the flat ones, what stands
-in front of a wall is not touched, the shipped LiveArea files and the icon are what the tools make of the pictures, and
+in front of a wall is not touched (but for the sign's digits, redrawn in the port's sign font), the shipped LiveArea files and the icon are what the tools make of the pictures, and
 the script still makes the committed floor-13 shot (the menu's picture: tests/test_menu_background.py).
 """
 import sys
@@ -17,9 +17,11 @@ import render_wall_relief as relief  # noqa: E402
 from PIL import Image, ImageChops, ImageStat  # noqa: E402
 
 SHOTS = [name for name in relief.PICTURES if name != 'menu']
-# boxes well inside a monster or the sign (left, top, right, bottom): no wall there
+# boxes well inside a monster (left, top, right, bottom): no wall there
 IN_FRONT = {'shot_0_scp173': (560, 380, 640, 500), 'shot_2_descent': (425, 175, 460, 240),
-            'shot_3_floor13': (460, 130, 700, 365), 'shot_4_wanderer': (345, 330, 385, 440)}
+            'shot_4_wanderer': (345, 330, 385, 440)}
+SIGN_FACE = (460, 130, 700, 365)        # inside the floor sign of shot_3_floor13
+SIGN_DIGITS = (515, 190, 650, 290)
 
 
 def picture(path):
@@ -60,13 +62,20 @@ class TestPictures(unittest.TestCase):
 
 
 class TestSignDigits(unittest.TestCase):
-    def test_only_the_digits_are_redrawn(self):
-        committed = picture(relief.PICTURES[relief.SIGN_SHOT].out)
-        made = relief.replace_sign_digits(relief.REPLACED_FONT)     # the same font: the digits are drawn again
-        left, top, right, bottom = ImageChops.difference(committed, made).getbbox()
-        self.assertTrue(500 < left < right < 660 and 180 < top < bottom < 300, (left, top, right, bottom))
-        self.assertAlmostEqual(mean(made.crop((520, 190, 640, 280))) / mean(committed.crop((520, 190, 640, 280))), 1.0,
-                               delta=0.03)
+    def test_only_the_digits_change_on_the_sign(self):
+        p = relief.PICTURES['shot_3_floor13']
+        self.assertEqual(p.sign_font, ROOT / 'tools/font_sources/floor_173/Floor173.ttf')
+        self.assertTrue(p.sign_font.is_file())
+        left, top, right, bottom = ImageChops.difference(picture(p.flat).crop(SIGN_FACE),
+                                                         picture(p.out).crop(SIGN_FACE)).getbbox()
+        x, y = SIGN_FACE[:2]
+        self.assertTrue(SIGN_DIGITS[0] < left + x and right + x < SIGN_DIGITS[2], (left + x, right + x))
+        self.assertTrue(SIGN_DIGITS[1] < top + y and bottom + y < SIGN_DIGITS[3], (top + y, bottom + y))
+        # where neither picture has ink, the repainted sign is the old one (under 1.5 grey steps on average)
+        old, new = (picture(path).crop(SIGN_DIGITS).convert('L').tobytes() for path in (p.flat, p.out))
+        bare = [abs(a - b) for a, b in zip(old, new) if a > 45 and b > 45]
+        self.assertGreater(len(bare), 8000)
+        self.assertLess(sum(bare) / len(bare), 1.5)
 
 
 if __name__ == '__main__':

@@ -31,10 +31,9 @@ shows no brick wall (the start room; its stairwell is behind the camera) and has
 and its camera, blur mix and monster ghosts in the script have to be measured again: the pictures caught the port's zoom pulse,
 its feedback blur and monsters that were still settling.
 
-**The sign's digits** still show the original's font. To draw them in another font file (the picture is written where you say,
-the committed one is not touched):
-
-    python3 tools/render_wall_relief.py --sign-font tools/font_sources/stairwell_type/StairwellType.ttf /tmp/shot_3.png
+**The sign's digits.** `flat/shot_3_floor13.png` shows the original's font; the same script draws the "13" again in the port's
+sign font, Floor 173 (`tools/font_sources/floor_173/Floor173.ttf`, D-193): the old digits are painted over under the sign's own
+light and the new ones get the sign's perspective and blur, at the size the render drew them.
 
 Derived files: `python3 tools/make_screenshots.py` (LiveArea `screenshot_0..4.png`, 280x158), `python3 tools/make_icon.py`
 (`icon0.png`). Nothing in this folder is packaged.
