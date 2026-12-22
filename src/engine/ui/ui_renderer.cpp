@@ -50,6 +50,7 @@ void Renderer::Draw(const DrawList &list) const {
         return;
     }
     painter::Begin2d();
+    const painter::TextBatch batch; // D-189: the strings of the list share draw calls where nothing comes between
     for (int i = 0; i < list.Count(); ++i) {
         const DrawCommand &c = list.At(i);
         if (c.kind == DrawCommand::Fill) {

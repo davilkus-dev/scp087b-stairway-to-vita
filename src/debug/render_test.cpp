@@ -174,9 +174,11 @@ struct Accumulator {
     std::uint64_t floorsReach = 0;
     std::uint64_t signsDrawn = 0, glyphQuads = 0;
     std::uint64_t skinnedDraws = 0, bonesUploaded = 0;
+    std::uint64_t draws2d = 0;
 
-    void Add(std::uint64_t frameUs, const render::FrameStats &st, const game::FloorStats &fl) {
+    void Add(std::uint64_t frameUs, const render::FrameStats &st, const game::FloorStats &fl, unsigned frame2d) {
         ++frames;
+        draws2d += frame2d;
         sumUs += frameUs;
         if (frameUs > maxUs) {
             maxUs = frameUs;
@@ -313,6 +315,7 @@ struct RenderTest::Impl : public Tools {
     // render-thread state
     std::uint64_t windowStartUs = 0, lastFrameUs = 0;
     Accumulator second, run;
+    unsigned painterDrawCalls = 0; // painter::DrawCalls() after the last frame
     bool runActive = false;
     // M7 step 7.3 (D-157): what the memory log watches in the HUD the render thread shows (MEM: points at a new Play's first gameplay
     // frame and at the two endings)
@@ -2191,6 +2194,7 @@ void RenderTest::Impl::RenderNumbersSecond(std::uint64_t nowUs) {
     n.frameMsAvg = a.Avg(a.sumUs) / 1000.0;
     n.frameMsMax = static_cast<double>(a.maxUs) / 1000.0;
     n.draws = a.Avg(a.draws);
+    n.draws2d = a.Avg(a.draws2d);
     n.triangles = a.Avg(a.triangles);
     n.floorsActive = a.Avg(a.floorsActive);
     n.floorsDrawn = a.Avg(a.floorsDrawn);
@@ -2218,7 +2222,7 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
     log->Write(
         "RENDER_TEST: stats mode=%s profile=%s msaa=%d vsync=%d fps=%.1f frame_ms_avg=%.2f frame_ms_max=%.2f "
         "draws=%.0f tris=%.0f | floors active=%.1f drawn=%.1f window_hidden=%.1f span=%.1f frustum=%.1f fog=%.1f "
-        "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s "
+        "| entities drawn=%.1f culled_frustum=%.1f culled_fog=%.1f | floor=%d fog_dist=%d fly=%s draws_2d=%.0f "
         "skipped=%u dropped=%u log_dropped=%u | 2d page=%d blur=%.2f gamma=%.2f picture=%d text=%d lang=%s fade=%.2f "
         "blur_drawn=%d history_copied=%d | signs drawn=%.1f glyph_quads=%.1f sign_view=%d floor=%d face=%s dist=%.2f\n",
         layerTakes ? "menu" : (shownHud.runMode ? "run" : "test"), platform::ClockProfileName(shownHud.profile),
@@ -2227,7 +2231,8 @@ void RenderTest::Impl::LogSecond(std::uint64_t nowUs) {
         static_cast<double>(a.maxUs) / 1000.0, a.Avg(a.draws), a.Avg(a.triangles), a.Avg(a.floorsActive),
         a.Avg(a.floorsDrawn), a.Avg(a.floorsWindow), a.Avg(a.floorsSpan), a.Avg(a.floorsFrustum), a.Avg(a.floorsFog),
         a.Avg(a.itemsDrawn), a.Avg(a.culledFrustum), a.Avg(a.culledFog), shownHud.playerFloor,
-        shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState), st.surfacesSkipped, st.itemsDropped,
+        shownHud.fogDistanceActive ? 1 : 0, FlyStateName(shownHud.flyState), a.Avg(a.draws2d), st.surfacesSkipped,
+        st.itemsDropped,
         logQueue.Dropped(), shownHud.overlay.open ? 1 : 0, static_cast<double>(kBlurPresets[shownHud.overlay.blur]),
         static_cast<double>(renderer.DisplayGamma()), shownHud.overlay.picture, shownHud.overlay.text,
         shownHud.overlay.russian ? "ru" : "en", static_cast<double>(shownHud.overlay.fadeAlpha), st.blurDrawn ? 1 : 0,
@@ -2341,6 +2346,9 @@ void RenderTest::Frame() {
         d.renderer.DrawFrame(d.exchange.Front(), hooks);
     }
 
+    const unsigned draws2d = painter::DrawCalls() - d.painterDrawCalls; // this frame's 2D layer (D-189)
+    d.painterDrawCalls += draws2d;
+
     d.ServiceMemoryLog();
     const std::uint64_t now = platform::MonotonicMicros();
     const render::FrameStats &st = d.renderer.Stats();
@@ -2363,9 +2371,9 @@ void RenderTest::Frame() {
     d.TrackRun(now);
     if (d.lastFrameUs != 0) {
         const std::uint64_t frameUs = now - d.lastFrameUs;
-        d.second.Add(frameUs, st, d.shownHud.floors);
+        d.second.Add(frameUs, st, d.shownHud.floors, draws2d);
         if (d.runActive) {
-            d.run.Add(frameUs, st, d.shownHud.floors);
+            d.run.Add(frameUs, st, d.shownHud.floors, draws2d);
         }
     }
     d.lastFrameUs = now;

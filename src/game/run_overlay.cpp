@@ -5,6 +5,7 @@
 #include "core/blitz_primitives.h"
 #include "engine/assets/string_file.h"
 #include "engine/render/draw2d.h"
+#include "engine/render/painter.h"
 #include "game/act.h"
 #include "game/intro_skip.h"
 
@@ -174,6 +175,7 @@ void RunOverlay::Draw(const RunHud &h) const {
     using draw2d::GraphicsWidth;
     draw2d::Reset();
     draw2d::Begin2d();
+    const painter::TextBatch batch; // D-189
     const int cx = GraphicsWidth() / 2;
     const int cy = GraphicsHeight() / 2;
     const auto text = [&](const char *key) {
