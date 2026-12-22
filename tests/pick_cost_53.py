@@ -297,15 +297,15 @@ static void Spot3(const char *name, int act, int f, float x, float z, float limi
 }
 
 static void ReportC() {
-    std::printf("C: can the player be where ACT_TRICK1 / TRICK2 / TRICK3 look? (StartX is the Int of OB-015: 8 on even floors, 0 on odd). The player stands in the room of floor f itself (CreateMap picks it at random for a floor without an event after it)\n");
+    std::printf("C: can the player be where ACT_TRICK1 / TRICK2 / TRICK3 look? (StartX 7.5 on even floors, 0.5 on odd, and the trick spots as D-182 has them, radius 0.5). The player stands in the room of floor f itself (CreateMap picks it at random for a floor without an event after it)\n");
     const Room firstRooms[] = {Room::Map, Room::Map2, Room::Map3, Room::Map4, Room::Map5, Room::Map6, Room::Map7, Room::Map12, Room::Map14, Room::Map15, Room::Map18};
     for (int f : {22, 23}) {
         const bool even = f % 2 == 0;
         const float fz = even ? -6.5f : -0.5f;        // part B's FloorZ
-        const float sx = even ? 8.0f : 0.0f;
+        const float sx = even ? 7.5f : 0.5f;   // D-182 (OB-015)
         for (Room r : firstRooms) {
-            Spot3("TRICK1", ACT_TRICK1, f, even ? sx - 1.5f : sx + 1.5f, even ? fz - 5.0f : fz + 5.0f, 0.25f, r);
-            Spot3("TRICK2", ACT_TRICK2, f, even ? sx + 0.5f : sx - 0.5f, even ? fz - 5.0f : fz + 5.0f, 0.25f, r);
+            Spot3("TRICK1", ACT_TRICK1, f, even ? sx - 1.0f : sx + 1.0f, even ? fz - 5.0f : fz + 5.0f, 0.5f, r);
+            Spot3("TRICK2", ACT_TRICK2, f, even ? sx + 1.0f : sx - 1.0f, even ? fz - 5.0f : fz + 5.0f, 0.5f, r);
         }
     }
     // second area: TRICK3 is on odd floors 153 and 155 (even(Rand(151,154))+1)

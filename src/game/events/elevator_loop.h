@@ -122,18 +122,24 @@ template <class H> void ElevatorStartAll(const Ctx<H> &c, const FloorEnv &env) {
         const float roll = h.Rnd(-cs, cs);
         const float pitch = h.Rnd(-cs, cs);
         h.TurnEntity(s.camera, pitch, yaw, roll);
-        FT = FT + 1; // 3000
+        // 3000 DEVIATION(D-182, OB-042): the original also added 1 to the 0 just set (2996), so the event ended at 1,
+        // "running", and started again (new doors, another ride) if the player climbed back to floor 92.
+        if (FT != 0) {
+            FT = FT + 1;
+        }
     }
 }
 
-// game.bb:5230-5301 Case ACT_ELEVATOR, part B: the player's floor. `FloorTimer(PlayerFloor)`, FloorY#, StartX (an Int).
+// game.bb:5230-5301 Case ACT_ELEVATOR, part B: the player's floor. `FloorTimer(PlayerFloor)`, FloorY#, StartX.
 template <class H> void ElevatorPlayer(const Ctx<H> &c, const FloorEnv &env) {
     GameState &s = c.s;
     H &h = c.h;
     const int pf = s.PlayerFloor;
     const float FloorY = env.floorY;
     const float FloorZ = env.floorZ;
-    const int startx = env.startX;
+    // DEVIATION(D-182, OB-015): the original writes StartX + 3.5 beside StartX 0 (the odd floor's mirror of the even
+    // floor's 4.5): + 3.0 beside 0.5 keeps the trigger and the mental in the middle of the alcove.
+    const float startx = env.startX;
     int &FT = s.FloorTimer(pf);
 
     if (FT == 1) {                                         // 5231
@@ -159,7 +165,7 @@ template <class H> void ElevatorPlayer(const Ctx<H> &c, const FloorEnv &env) {
             }
         } else {
             // 5253 If Distance2(startx+3.5,FloorY,2) < 1.0 And (Not EntityInView(wall, camera)) Then
-            if (c.D2(static_cast<float>(startx) + 3.5f, FloorY, 2.0f) < 1.0f && !h.EntityInView(s.wall, s.camera)) {
+            if (c.D2(startx + 3.0f, FloorY, 2.0f) < 1.0f && !h.EntityInView(s.wall, s.camera)) {
                 h.PositionEntity(s.wall, 3.7f, FloorY, 0.5f); // 5254
                 h.PlaySound(c.snd.StoneSFX);                  // 5255
                 FT = 3;                                       // 5256
@@ -178,9 +184,9 @@ template <class H> void ElevatorPlayer(const Ctx<H> &c, const FloorEnv &env) {
         if (FT == 100) { // 5267
             h.PlaySound(c.snd.WaitSFX);
         }
-        if (FT == 200) {                                                                                  // 5268
-            s.CurrEnemy = h.CreateEnemy(static_cast<float>(startx), FloorY - 0.5f, FloorZ, c.tex.mental); // 5269
-            SetSpeed(s.enemies.Get(s.CurrEnemy), 0.05f);                                                  // 5270
+        if (FT == 200) {                                                              // 5268
+            s.CurrEnemy = h.CreateEnemy(startx, FloorY - 0.5f, FloorZ, c.tex.mental); // 5269
+            SetSpeed(s.enemies.Get(s.CurrEnemy), 0.05f);                              // 5270
         }
         if (FT == 300) { // 5272 If FloorTimer(PlayerFloor) = 300 Then DO_ANIMATION = False : CurrEnemy\speed = 0.00
             s.DO_ANIMATION = false;
@@ -194,8 +200,8 @@ template <class H> void ElevatorPlayer(const Ctx<H> &c, const FloorEnv &env) {
                     h.PositionEntity(e->collider, 4.5f, FloorY - 0.5f, -7.5f); // 5277
                     h.PositionEntity(e->obj, 4.5f, FloorY - 0.5f, -7.5f);      // 5278
                 } else {
-                    h.PositionEntity(e->collider, static_cast<float>(startx) + 3.5f, FloorY - 0.5f, 1.0f); // 5280
-                    h.PositionEntity(e->obj, static_cast<float>(startx) + 3.5f, FloorY - 0.5f, 1.0f);      // 5281
+                    h.PositionEntity(e->collider, startx + 3.0f, FloorY - 0.5f, 1.0f); // 5280
+                    h.PositionEntity(e->obj, startx + 3.0f, FloorY - 0.5f, 1.0f);      // 5281
                 }
             }
             h.PositionEntity(s.wall, 0.0f, 10.0f, 0.0f); // 5283

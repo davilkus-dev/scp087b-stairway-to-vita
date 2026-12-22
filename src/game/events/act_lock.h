@@ -20,7 +20,7 @@ template <class S, class H>
 void ActLockPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(PlayerFloor) == 1) {              // 4814
         s.door = h.CreateObject();                     // 4815
@@ -33,11 +33,10 @@ void ActLockPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unus
     if (Distance2(s, h, FloorX, FloorY, FloorZ) < 2.0f && s.FloorTimer(PlayerFloor) == 2) { // 4822 (And: plain reads)
         s.wall = h.CreateObject();                                                          // 4823
         h.ScaleEntity(s.wall, 0.5f, 1.0f, 1.0f);                                            // 4824
-        if (env.even) {                                                                     // 4825
-            h.PositionEntity(s.wall, static_cast<float>(StartX) - 0.5f, FloorY, FloorZ);
-        } else {
-            h.PositionEntity(s.wall, static_cast<float>(StartX) + 0.5f, FloorY, FloorZ); // 4828
-        }
+        // 4825-4829 DEVIATION(D-182, OB-015): the original writes StartX - 0.5 (even) and + 0.5 (odd) beside StartX
+        // 8 / 0; the block stays there, at StartX 7.5 / 0.5 (with the offsets it would leave a gap the player slips
+        // through).
+        h.PositionEntity(s.wall, StartX, FloorY, FloorZ);
         h.EntityTexture(s.wall, h.TexBrickwall()); // 4830
         h.EntityType(s.wall, hit_map);             // 4831
         s.GameStarted = true;                      // 4832

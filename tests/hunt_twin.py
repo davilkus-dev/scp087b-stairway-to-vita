@@ -40,6 +40,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_3  # noqa: E402
 import bb_interp  # noqa: E402
 import generation_twin as gt  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -154,7 +155,7 @@ def load_lines():
     segments = list(gt.SEGMENTS) + [s for s in EXTRA_SEGMENTS if s not in gt.SEGMENTS]
     for name, first, last, expect in segments:
         if name not in files:
-            files[name] = (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n")
+            files[name] = bb_fixes_3.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
         lines = files[name]
         if not lines[first - 1].startswith(expect):
             raise RuntimeError(f"{name}:{first} is not '{expect}...' (the original source changed?)")
@@ -421,9 +422,9 @@ class Twin:
         enemies = it.objects("ENEMIES")
         parts.append(f"enemies={len(enemies)}")
         for e in enemies:
-            parts.append("E:" + ",".join([str(e["obj"]), str(e["collider"]), str(e["soundemitter"]), str(e["oldx"]),
-                                          str(e["oldz"]), str(e["dorotation"]), str(e["playerlastx"]),
-                                          str(e["playerlastz"]), str(e["playerlastseen"]), hx(e["speed"]),
+            parts.append("E:" + ",".join([str(e["obj"]), str(e["collider"]), str(e["soundemitter"]), hx(e["oldx"]),
+                                          hx(e["oldz"]), str(e["dorotation"]), hx(e["playerlastx"]),
+                                          hx(e["playerlastz"]), str(e["playerlastseen"]), hx(e["speed"]),
                                           hx(e["yspeed"]), hx(e["steptimer"])]))
         parts.append("G:" + ",".join(str(x["obj"]) for x in it.objects("GLIMPSES")))
         parts.append("O:" + ",".join(str(x["mesh"]) for x in it.objects("OBJECTS")))

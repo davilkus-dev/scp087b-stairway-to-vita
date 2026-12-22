@@ -294,12 +294,11 @@ acquire order. Log lines of the simulation thread go through a 64-slot single-pr
 render thread writes to `boot.log`; a full ring drops the line and counts it. No change to the split of the plan: sim on
 core 1, render on core 0, one frame of latency.
 
-**The two frusta (D-117).** Both are built from the same position, rotation and zoom. Blitz fixes the horizontal field
-of view: the near plane is `nr * 2 / zoom` wide, the height follows from the viewport (camera.cpp:60-62).
-- *Logic frustum*: the original 800 x 600 (options.ini), `h = w * 600 / 800`. Built and exposed
-  (`scene::LogicFrustum`) for `EntityInView` in M4 (OB-012: the original's view test uses the 4:3 frustum).
-- *Render frustum*: the same `h`, `w = h * 960 / 544`. So the vertical angle is the original's and the horizontal
-  angle widens (Hor+). Culling the world uses this one.
+**The view frustum (D-117, D-182).** Blitz fixes the horizontal field of view: the near plane is `nr * 2 / zoom` wide,
+the height follows from the viewport (camera.cpp:60-62). `h` is that height for the original's 800 x 600 (options.ini),
+`w = h * 960 / 544`: the vertical angle is the original's and the horizontal angle widens (Hor+). Drawing, culling and
+`EntityInView` all use it (`scene::RenderFrustum`, the same position, rotation and zoom). D-117 had kept the original's
+4:3 frustum for `EntityInView`; D-182 (OB-012) replaced it, so the game sees what the player sees.
 The projection is `gxscene.cpp:338-351` in OpenGL clip space (`m[0] = 2nr/w`, `m[5] = 2nr/h`, `m[10] = (f+n)/(f-n)`,
 `m[11] = 1`, `m[14] = -2fn/(f-n)`): clip `w` is the eye depth, which the fog needs.
 
@@ -394,8 +393,8 @@ floor 0 `map0`, floors 1-6 `map` (game.bb:2557-2559), floors 7-60 the other 35 f
 
 **Culling.** Three rules, all in `engine/scene/view_cull.{h,cpp}` (plain C++, no GL), used per entity by the renderer and per
 floor by `game/floor_stack.{h,cpp}`. They only skip work: a skipped item could not have changed a pixel.
-1. *Frustum.* Blitz's own box test (frustum.cpp:29-42) against the **render** frustum (D-117, 16:9). The 4:3 logic frustum
-   (OB-012) is not read by any of this. The far plane is the camera range, so range culling is part of this rule.
+1. *Frustum.* Blitz's own box test (frustum.cpp:29-42) against the **render** frustum (D-117, 16:9). The far plane is the
+   camera range, so range culling is part of this rule.
 2. *Fog distance.* Beyond `fog end + 0.5` the shader writes exactly the fog colour (`f` clamps to 0). If that equals the
    clear colour, the pixel was already that colour. The rule is **off** unless: fog is linear with `end > start`; fog and
    clear colour are the same 8-bit colour (the white ending fails this); there is exactly one camera and it clears colour
@@ -798,7 +797,8 @@ line ranges. **The event steps never edit a shared file:**
 - a handler gets `GameContext &g` (the Globals `g.s`, the scene, the collision world, the floors, the RNG `g.rng`, the audio
   `g.audio` with the sound handles `g.snd`, the loaded resources `g.res`) and `const FloorEnv &env`. A handler reads like the
   original: `g.s.FloorTimer(i)`, `g.audio.PlaySound(g.snd.StoneSFX)`, `g.s.collider`, `CreateObject(g)`, `TeleportToFloor(g, n)`.
-  `StartX` and `EndX` are the Ints 8 and 0 (even floors) or 0 and 8 (odd), as in the original (a Blitz trap, `floor_env.h`).
+  `StartX` and `EndX` are the floats 7.5 and 0.5 (even floors) or 0.5 and 7.5 (odd): D-182 (OB-015; the original has Ints,
+  8 and 0).
 - **Before porting a line with two or more calls that draw random numbers, read "Order of evaluation" in
   [PORTING_GUIDE.md](PORTING_GUIDE.md)**: the draws are not in the order they are written.
 
@@ -930,7 +930,7 @@ A template instead of `GameContext &g` in the handler because the same source ha
 `player_loop.h` do); `S` and `H` are template parameters so that the headers, which `state.h` includes through `event_state.h`, need nothing from
 `state.h`. No handler touches a file outside its own pair except through the host.
 
-**Reading an event.** `FloorEnv` carries the locals of 2891-2903 / 4386-4394 (`StartX`, `EndX` Ints, OB-015). `Floor(i/2.0)=Ceil(i/2.0)` is
+**Reading an event.** `FloorEnv` carries the locals of 2891-2903 / 4386-4394 (`StartX`, `EndX` floats, D-182). `Floor(i/2.0)=Ceil(i/2.0)` is
 `env.even`. A handler reads `s.FloorTimer(i)`, `s.CurrEnemy`, `h.CreateEnemy(...)`, `h.PlaySound(snd.HorrorSFX[h.Rand(0, 2)])`; every `Rand` /
 `Rnd` is drawn where the original draws it (the `And` / `Or` that hold a `Rand` evaluate both sides; the three-draw `TranslateEntity` and
 `TurnEntity` sites draw y, z, x / yaw, roll, pitch, PORTING_GUIDE 2b). `r = FloorTimer/10.0` (LOCK 4848) is an Int, so the quotient is rounded to nearest

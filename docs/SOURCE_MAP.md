@@ -173,7 +173,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 24 | CHARGE173 | 2429 | 2588 | — | 5061 | |
 | 25 | ENDING | 2494 | 2608 | 3824 | — | Fixed floor 127: first-area finale **Ported (5.4)**: `ending_loop.h` `EndingAll`, the white-out loop 4012-4017 is `EndingWhiteoutPass` (31 passes). |
 | 26 | LIGHT | 2327 | 2562 | 3119 | — | |
-| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer`. |
+| 27 | ELEVATOR | 2464 | 2594 | — | 5230 | **Ported (5.4)**: `elevator_loop.h` `ElevatorPlayer` (D-182, OB-015). |
 | 28 | BLUR | 2478, 2502 | 2596 | — | 5154 | |
 | 29 | BROKENROOM | 2442 | 2598 | 3436 | 5172 | |
 | 30 | 173_2 | 2469 | 2576, 2602 | 3390 | 4612 | **Ported (5.4)**: `room_events_loop.h` `Act173_2All` / `Act173_2Player`. |
@@ -187,7 +187,7 @@ matters for seeded reproduction). **Room** — `Select` in `CreateMap` that pick
 | 42 | ENDING_2 | 2530 | 2713 | 4082 | — | Second-area finale **Ported (5.4)**: `ending_loop.h` `Ending2All`, the credits loop 4294-4357 is `Ending2CreditsPass` (OB-005, OB-006, OB-041); **M6 step 6.1:** the credits' `QUIT = False` (4352) leaves the run through `Run::QuitRequested`, the app flow shows the state `credits` and then the main menu. **M7 (D-159):** `DEVIATION(D-159)` the port plays the main menu's track from its start during these credits (app flow `MusicWanted`, presentation only); the original has no music there. **Post-port (D-161):** `DEVIATION(D-161)` the credits screen of 4336 shows two more lines under "Created by JackFastGame" (`RunOverlay::DrawScreen`, strings `credits.end2.*`); the pass, the timers and the colours are the original's. **Post-port C10 (D-178):** `DEVIATION(D-178)` that track now starts after a delay, quiet under the radio speech (`game/credits_music.h`); the original's `SFX\Music\Ending.ogg` (4297) is untouched. |
 | 43 | TRANSITION | 2484 | 2614 | 3590 | — | Fixed floor 50: upper → lower sector **Ported (5.4)**: `room_events_loop.h` `TransitionAll` (OB-040). |
 | 44 | ATTENTION | 2416 | 2616 | 3002 | — | |
-| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (OB-042). |
+| 45 | ELEVATOR_START | 2487 | 2620 | 2906 | — | Fixed floor 92 **Ported (5.4)**: `elevator_loop.h` `ElevatorStartAll` (ends at 0: D-182, OB-042). |
 | 46 | ELEVATOR_END | 2490 | 2622 | — | — | Fixed floor 126; room only **5.4: no handler, nothing to port.** |
 | 47 | FLASH_2 | — | — | — | — | MP spook only |
 | 48 | CELL_2 | 2411 | 2580 | — | 4777 | |
@@ -210,6 +210,9 @@ Each event is a template pair `Act<Name>AllT` (part A) / `Act<Name>PlayerT` (par
 the `.cpp` (docs/ARCHITECTURE.md "The small floor events"). The lines are the original's; the Cases of ELEVATOR_START, ELEVATOR, 173_2,
 BIGSTAIRSROOM, TRANSITION, ILLUSIONS, ILLUSIONS_2, ENDING, ENDING_2 (and the multiplayer DARKNESS) are step 5.4's or not played. A dash: the
 event has no code in that part. Ported but not built, not run on a Vita.
+Original bugs repaired here (D-182): `StartX` / `EndX` are floats in every event (OB-015; CELL, LOCK, TRAP and WAIT also
+correct a literal offset by 0.5), ATTENTION, MENTAL_TRAP and WAIT keep the fraction of the last seen position (OB-017), WAIT
+counts its own floor's timer (OB-021), TRICK1 / TRICK2 have radius 0.5 (OB-022).
 
 | Event | Files | Part A (all floors) | Part B (player's floor) |
 |---|---|---|---|

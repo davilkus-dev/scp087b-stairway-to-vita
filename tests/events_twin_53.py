@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_3  # noqa: E402
 import generation_twin as gt  # noqa: E402
 import hunt_twin as ht  # noqa: E402
 from bb_interp import BlitzError, Interp, RNG_EFFECT, f32  # noqa: E402
@@ -86,6 +87,7 @@ def sound_value(name, index=0):
 def update_floors_lines():
     """The (file, line, text) of UpdateFloors with the Cases of step 5.4 emptied (line numbers are kept)."""
     text = (SOURCE_DIR / "game.bb").read_bytes().decode("cp1252").replace("\r", "").split("\n")
+    text = bb_fixes_3.apply("game.bb", text)
     if not text[UF_FIRST - 1].startswith("Function UpdateFloors()") or not text[UF_LAST - 1].startswith("End Function"):
         raise RuntimeError("game.bb: UpdateFloors is not at 2885-5339 (the original source changed?)")
     marks = []  # (line, name or None for End Select)
@@ -227,8 +229,8 @@ class EventsTwin(ht.Twin):
         parts.append(f"enemies={len(enemies)}")
         for e in enemies:
             parts.append("E:" + ",".join([str(e["__serial"]), str(e["obj"]), str(e["collider"]), str(e["soundemitter"]),
-                                          str(e["oldx"]), str(e["oldz"]), str(e["dorotation"]), str(e["playerlastx"]),
-                                          str(e["playerlastz"]), str(e["playerlastseen"]), hx(e["speed"]),
+                                          hx(e["oldx"]), hx(e["oldz"]), str(e["dorotation"]), hx(e["playerlastx"]),
+                                          hx(e["playerlastz"]), str(e["playerlastseen"]), hx(e["speed"]),
                                           hx(e["yspeed"]), hx(e["steptimer"])]))
         parts.append("O:" + ",".join(str(x["mesh"]) for x in it.objects("OBJECTS")))
         acts, timers = it.get_array("FloorActions"), it.get_array("FloorTimer")

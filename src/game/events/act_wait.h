@@ -20,7 +20,7 @@ template <class S, class H>
 void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(i) > 1) { // 3520
         if (Enemy *e = Obj(s, h, s.CurrEnemy, 3521)) {
@@ -32,18 +32,17 @@ void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
                 e->dorotation = 1;
             } else {
                 e->dorotation = 0;
-                const float angle =
-                    core::blitz::Atan2(-(static_cast<float>(e->playerlastx) - h.EntityX(e->collider)),
-                                       static_cast<float>(e->playerlastz) - h.EntityZ(e->collider)); // 3530
-                h.RotateEntity(e->collider, 0.0f, angle, 0.0f);                                      // 3531
+                const float angle = core::blitz::Atan2(-(e->playerlastx - h.EntityX(e->collider)),
+                                                       e->playerlastz - h.EntityZ(e->collider)); // 3530
+                h.RotateEntity(e->collider, 0.0f, angle, 0.0f);                                  // 3531
 
-                const float dx = static_cast<float>(e->playerlastx) - h.EntityX(e->collider); // 3533
-                const float dz = static_cast<float>(e->playerlastz) - h.EntityZ(e->collider); // 3534
-                const float distance = std::sqrt(dx * dx + dz * dz);                          // 3535
-                if (distance < 0.1f) {                                                        // 3536
-                    // ORIGINAL-BUG(OB-017): Int fields, whole units
-                    e->playerlastx = core::blitz::ToInt(h.EntityX(s.collider));
-                    e->playerlastz = core::blitz::ToInt(h.EntityZ(s.collider));
+                const float dx = e->playerlastx - h.EntityX(e->collider); // 3533
+                const float dz = e->playerlastz - h.EntityZ(e->collider); // 3534
+                const float distance = std::sqrt(dx * dx + dz * dz);      // 3535
+                if (distance < 0.1f) {                                    // 3536
+                    // DEVIATION(D-182, OB-017): the original's Int fields rounded this to whole units; a float here
+                    e->playerlastx = h.EntityX(s.collider);
+                    e->playerlastz = h.EntityZ(s.collider);
                 }
             }
         }
@@ -56,13 +55,14 @@ void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
         s.FloorTimer(i) = 0; // 3551
     }
 
-    // ORIGINAL-BUG(OB-021): the two increments below (3555, 3562) index FloorTimer by PlayerFloor, not by i (part B's
-    // text, where the two are the same, was copied). With the player on floor i nothing differs; when he is on another
-    // floor they change THAT floor's timer.
+    // DEVIATION(D-182, OB-021): the two increments below (3555, 3562) indexed FloorTimer by PlayerFloor, not by i (part
+    // B's text, where the two are the same, was copied), so from another floor they changed THAT floor's timer. They
+    // count this event's timer now, and still only with the player on floor i: part B starts the mental at exactly
+    // FloorTimer 70 on its own floor, so a timer that ran past it while he was away would leave the mental standing.
     if (s.FloorTimer(i) == 2) { // 3554
         if (Enemy *e = Obj(s, h, s.CurrEnemy, 3555)) {
-            if (DistanceTo(s, h, *e) < 2.0f) { // 3555
-                s.FloorTimer(s.PlayerFloor) = s.FloorTimer(s.PlayerFloor) + 1;
+            if (DistanceTo(s, h, *e) < 2.0f && s.PlayerFloor == i) { // 3555
+                s.FloorTimer(i) = s.FloorTimer(i) + 1;
             }
         }
     }
@@ -70,8 +70,8 @@ void ActWaitAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]
         h.PlaySound(snd.HorrorSFX[3]);
         h.PlaySound(snd.StoneSFX);
     }
-    if (s.FloorTimer(i) > 2 && s.FloorTimer(i) < 399) { // 3561
-        s.FloorTimer(s.PlayerFloor) = s.FloorTimer(s.PlayerFloor) + 1;
+    if (s.FloorTimer(i) > 2 && s.FloorTimer(i) < 399 && s.PlayerFloor == i) { // 3561
+        s.FloorTimer(i) = s.FloorTimer(i) + 1;
     }
 }
 
@@ -80,7 +80,7 @@ template <class S, class H>
 void ActWaitPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     s.DO_ANIMATION = true; // 5004
 
@@ -91,17 +91,17 @@ void ActWaitPlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unus
     if (s.FloorTimer(PlayerFloor) == 1) {              // 5010
         s.CurrObject = h.CreateObject();               // 5011
         h.ScaleEntity(s.CurrObject, 0.5f, 0.5f, 0.1f); // 5012
-        if (env.even) {                                // 5013 parillinen
-            h.PositionEntity(s.CurrObject, static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ - 1.6f); // 5014
-            s.CurrEnemy =
-                h.CreateEnemy(static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ - 2.0f, h.TexMental()); // 5015
+        // DEVIATION(D-182, OB-015): the original writes StartX -/+ 0.5 beside StartX 8 / 0, the middle of the side
+        // passage; the block and the mental stay there, at StartX 7.5 / 0.5 (with the offsets they are inside a wall).
+        if (env.even) {                                                                       // 5013 parillinen
+            h.PositionEntity(s.CurrObject, StartX, FloorY - 0.5f, FloorZ - 1.6f);             // 5014
+            s.CurrEnemy = h.CreateEnemy(StartX, FloorY - 0.5f, FloorZ - 2.0f, h.TexMental()); // 5015
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 5016)) {
                 e->speed = 0.0f;
             }
-        } else { // 5017 pariton
-            h.PositionEntity(s.CurrObject, static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ + 1.6f); // 5018
-            s.CurrEnemy =
-                h.CreateEnemy(static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ + 2.0f, h.TexMental()); // 5019
+        } else {                                                                              // 5017 pariton
+            h.PositionEntity(s.CurrObject, StartX, FloorY - 0.5f, FloorZ + 1.6f);             // 5018
+            s.CurrEnemy = h.CreateEnemy(StartX, FloorY - 0.5f, FloorZ + 2.0f, h.TexMental()); // 5019
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 5020)) {
                 e->speed = 0.0f;
             }

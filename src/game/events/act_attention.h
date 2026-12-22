@@ -20,7 +20,7 @@ template <class S, class H>
 void ActAttentionAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int i = env.floor; // `For i = 0 To flooramount-1`
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
     if (s.FloorTimer(i) == 1) {   // 3003
         if (s.PlayerFloor == i) { // 3004
@@ -30,10 +30,10 @@ void ActAttentionAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
                 e->speed = 0.013f;
             }
             if (Enemy *e = Obj(s, h, s.CurrEnemy, 3010)) {
-                // ORIGINAL-BUG(OB-017): playerlastx / playerlastz are Int fields, the store rounds to whole units
-                e->playerlastx = core::blitz::ToInt(h.EntityX(s.collider)); // 3010
-                e->playerlastz = core::blitz::ToInt(h.EntityZ(s.collider)); // 3011
-                e->dorotation = 0;                                          // 3012
+                // DEVIATION(D-182, OB-017): the original's Int fields rounded the position to whole units; a float here
+                e->playerlastx = h.EntityX(s.collider); // 3010
+                e->playerlastz = h.EntityZ(s.collider); // 3011
+                e->dorotation = 0;                      // 3012
             }
             s.FloorTimer(i) = 2; // 3013
         }
@@ -54,17 +54,16 @@ void ActAttentionAllT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
                 e->dorotation = 1;
             } else {
                 e->dorotation = 0; // 3032
-                const float angle =
-                    core::blitz::Atan2(-(static_cast<float>(e->playerlastx) - h.EntityX(e->collider)),
-                                       static_cast<float>(e->playerlastz) - h.EntityZ(e->collider)); // 3033
-                h.RotateEntity(e->collider, 0.0f, angle, 0.0f);                                      // 3034
+                const float angle = core::blitz::Atan2(-(e->playerlastx - h.EntityX(e->collider)),
+                                                       e->playerlastz - h.EntityZ(e->collider)); // 3033
+                h.RotateEntity(e->collider, 0.0f, angle, 0.0f);                                  // 3034
 
-                const float dx = static_cast<float>(e->playerlastx) - h.EntityX(e->collider); // 3036
-                const float dz = static_cast<float>(e->playerlastz) - h.EntityZ(e->collider); // 3037
-                const float distance = std::sqrt(dx * dx + dz * dz);                          // 3038
-                if (distance < 0.2f) {                                                        // 3039
-                    e->playerlastx = core::blitz::ToInt(h.EntityX(s.collider));               // 3040
-                    e->playerlastz = core::blitz::ToInt(h.EntityZ(s.collider));               // 3041
+                const float dx = e->playerlastx - h.EntityX(e->collider); // 3036
+                const float dz = e->playerlastz - h.EntityZ(e->collider); // 3037
+                const float distance = std::sqrt(dx * dx + dz * dz);      // 3038
+                if (distance < 0.2f) {                                    // 3039
+                    e->playerlastx = h.EntityX(s.collider);               // 3040
+                    e->playerlastz = h.EntityZ(s.collider);               // 3041
                 }
             }
         }

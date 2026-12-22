@@ -410,7 +410,8 @@ void TestScenes(Tally &move, Tally &recs, Tally &picks, Tally &los, Tally &invie
         const float nr = Chance(50) ? 0.001f : 0.1f, fr = Chance(50) ? 10.0f : 100.0f, zoom = Chance(50) ? 1.0f : U(0.7f, 1.6f);
         w.scene.CameraRange(pcam, nr, fr);
         w.scene.CameraZoom(pcam, zoom);
-        const float ar = (float)600 / 800, fw = nr * 2 / zoom, fh = nr * 2 / zoom * ar; // camera.cpp:60-62
+        // camera.cpp:60-62 gives the height; DEVIATION(D-182, OB-012): the port widens it to the 16:9 picture
+        const float ar = (float)600 / 800, fh = nr * 2 / zoom * ar, fw = fh * ((float)960 / 544);
         ::Frustum frustum(nr, fr, fw, fh);
         for (const Obj &o : w.objs) {
             bool b;

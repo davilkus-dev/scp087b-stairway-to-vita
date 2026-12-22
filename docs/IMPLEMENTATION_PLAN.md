@@ -313,6 +313,7 @@ default `options.ini` is 800×600 (4:3), so players saw 90° horizontal / 73.7°
 - **Logic:** `EntityInView` (22 uses: buttons, enemies, sounds) keeps the original 4:3 frustum
   at the same zoom, so every trigger fires exactly as on PC at 800×600. The logic camera and the
   render camera share position, rotation and zoom; only the aspect differs.
+  **Replaced by D-182 (OB-012):** `EntityInView` now uses the render camera's 16:9 frustum.
 
 ### 7.5 Vignette
 

@@ -589,11 +589,12 @@ def entity_visible(src, dest, obscurers):
     return True
 
 
-def logic_frustum(zoom, near, far):
-    """The camera-space 4:3 logic frustum (D-117, OB-012) as six planes, frustum.cpp:5-54."""
+def view_frustum(zoom, near, far):
+    """The camera-space frustum EntityInView tests, as six planes (frustum.cpp:5-54): the 16:9 picture the player sees, with
+    the vertical field of view of the original's 800 x 600 (D-117; DEVIATION(D-182, OB-012): the original tests its 4:3 one)."""
     ar = f(f(3.0) / f(4.0))
-    w = f(f(near * 2) / zoom)
     h = f(f(f(near * 2) / zoom) * ar)
+    w = f(h * f(960.0 / 544.0))
     v = {}
     v['tl'] = (f(w * -.5), f(h * .5), near)
     v['tr'] = (f(w * .5), f(h * .5), near)
@@ -622,4 +623,4 @@ def entity_in_view(ent_tform, rest_box, cam_tform, zoom=1.0, near=0.001, far=10.
     """bbEntityInView for a mesh with a rest box: the eight corners through -camWorld * entWorld against the frustum."""
     t = t_mul(t_inverse(cam_tform), ent_tform)
     pts = [t_apply(t, rest_box.corner(k)) for k in range(8)]
-    return frustum_cull(logic_frustum(f(zoom), f(near), f(far)), pts)
+    return frustum_cull(view_frustum(f(zoom), f(near), f(far)), pts)

@@ -22,7 +22,7 @@
 //
 // Floats are 32-bit and every expression keeps the original's operand order and the type of each operand (the build
 // uses -ffp-contract=off). A Field or variable without a `#` is an Int: a float stored there is rounded to nearest
-// even.
+// even (the four position Fields of ENEMIES are floats here: DEVIATION(D-182, OB-017), entities.h).
 
 #include "core/blitz_math.h"
 #include "core/blitz_primitives.h"
@@ -85,10 +85,10 @@ template <class H> void UpdateEnemies(GameState &s, H &h, const Sounds &snd) {
     for (int ref = s.enemies.First(); ref >= 0; ref = s.enemies.Next(ref)) { // 1944 For enemy.ENEMIES = Each ENEMIES
         Enemy &enemy = *s.enemies.Get(ref);
 
-        // 1946-1947: ORIGINAL-BUG(OB-017): Field oldX / oldZ (and playerlastx / playerlastz below) are declared without
-        // `#`, so they are Ints although every access spells them `#`: the position is rounded to a whole unit.
-        enemy.oldX = core::blitz::ToInt(h.EntityX(enemy.collider));
-        enemy.oldZ = core::blitz::ToInt(h.EntityZ(enemy.collider));
+        // 1946-1947: DEVIATION(D-182, OB-017): oldX / oldZ (and playerlastx / playerlastz below) keep the fraction; the
+        // original's undeclared `#` rounded them to whole units.
+        enemy.oldX = h.EntityX(enemy.collider);
+        enemy.oldZ = h.EntityZ(enemy.collider);
 
         enemy.steptimer = enemy.steptimer + enemy.speed; // 1949
         h.PositionEntity(enemy.soundemitter, h.EntityX(enemy.collider), h.EntityY(enemy.collider),
@@ -133,7 +133,7 @@ template <class H> void UpdateEnemies(GameState &s, H &h, const Sounds &snd) {
         // skipped.
         {
             const bool visible = h.EnemyVisible(enemy.collider, s.camera); // DEVIATION(D-163): distance limit first
-            if (visible && s.BlurTimer < 160.0f && !s.EndingSceneMod) { // 1975
+            if (visible && s.BlurTimer < 160.0f && !s.EndingSceneMod) {    // 1975
                 const float range = core::blitz::Distance2(h.EntityX(enemy.collider), h.EntityY(enemy.collider),
                                                            h.EntityZ(enemy.collider), h.EntityX(s.collider),
                                                            h.EntityY(s.collider), h.EntityZ(s.collider)); // 1976 range#
@@ -147,13 +147,12 @@ template <class H> void UpdateEnemies(GameState &s, H &h, const Sounds &snd) {
         // 1981-1987
         {
             const int notVisible = h.EnemyVisible(enemy.collider, s.camera) ? 0 : 1; // (Not EntityVisible(...))
-            if ((notVisible & enemy.playerlastseen) != 0) {                           // 1981
-                enemy.playerlastx =
-                    core::blitz::ToInt(h.EntityX(s.collider)); // 1982: ORIGINAL-BUG(OB-017), an Int Field
-                enemy.playerlastz = core::blitz::ToInt(h.EntityZ(s.collider)); // 1983
-                enemy.playerlastseen = 0;                                      // 1984 False
-            } else if (h.EnemyVisible(enemy.collider, s.camera)) {             // 1985
-                enemy.playerlastseen = 1;                                      // 1986 True
+            if ((notVisible & enemy.playerlastseen) != 0) {                          // 1981
+                enemy.playerlastx = h.EntityX(s.collider);         // 1982: DEVIATION(D-182, OB-017), a float
+                enemy.playerlastz = h.EntityZ(s.collider);         // 1983
+                enemy.playerlastseen = 0;                          // 1984 False
+            } else if (h.EnemyVisible(enemy.collider, s.camera)) { // 1985
+                enemy.playerlastseen = 1;                          // 1986 True
             }
         }
 

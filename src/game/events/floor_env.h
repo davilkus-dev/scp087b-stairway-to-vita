@@ -6,10 +6,11 @@
 // Part A runs `For i = 0 To flooramount-1` and, for a floor with FloorTimer(i) > 0, sets (2891-2903):
 //   FloorX# = 4;  FloorY# = -1-(i-1)*2;  even floor: FloorZ = -6.75, StartX = 7.5, EndX = 0.5   odd: -0.25, 0.5, 7.5
 // Part B does the same for PlayerFloor (4386-4394) with FloorZ = -6.5 / -0.5 instead.
-// WATCH OUT (a Blitz trap the event ports must keep): `StartX` and `EndX` are NOT declared in UpdateFloors (only
-// `Local FloorX#, FloorY#, FloorZ#` is), so they are implicit INTEGER variables and `StartX = 7.5` stores 8 and
-// `EndX = 0.5` stores 0 (round to nearest, ties to even). FloorX / FloorY / FloorZ are floats. The handlers read these
-// exact values; never recompute them from the floor number.
+// DEVIATION(D-182, OB-015): `StartX` and `EndX` are not declared in UpdateFloors (only `Local FloorX#, FloorY#,
+// FloorZ#` is), so the original has them as INTEGER variables: `StartX = 7.5` stores 8 and `EndX = 0.5` stores 0, which
+// are the end walls of the hallway. Here they are the written floats, the middle of its two ends. Where a literal
+// offset beside them had been placed by eye against 8 / 0, the event carries the offset corrected by 0.5 (marked). The
+// handlers read these exact values; never recompute them from the floor number.
 
 namespace game {
 
@@ -20,8 +21,8 @@ struct FloorEnv {
     float floorX = 4.0f; // FloorX#
     float floorY = 0.0f; // FloorY#
     float floorZ = 0.0f; // FloorZ#
-    int startX = 0;      // StartX (an Int variable: 8 or 0)
-    int endX = 0;        // EndX (an Int variable: 0 or 8)
+    float startX = 0.0f; // StartX: 7.5 or 0.5
+    float endX = 0.0f;   // EndX: 0.5 or 7.5
     bool even = true;    // Floor(i/2.0) = Ceil(i/2.0)
 };
 

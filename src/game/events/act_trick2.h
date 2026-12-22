@@ -20,15 +20,17 @@ template <class S, class H>
 void ActTrick2PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_unused]] const FloorEnv &env) {
     [[maybe_unused]] const int PlayerFloor = env.floor;
     [[maybe_unused]] const float FloorX = env.floorX, FloorY = env.floorY, FloorZ = env.floorZ;
-    [[maybe_unused]] const int StartX = env.startX, EndX = env.endX; // Int variables: 8 and 0 or 0 and 8
+    [[maybe_unused]] const float StartX = env.startX, EndX = env.endX; // 7.5 and 0.5 or 0.5 and 7.5 (D-182, OB-015)
 
-    // ORIGINAL-BUG(OB-022): the trigger spheres below (radius 0.25 at FloorY-0.5) leave a disc of radius 0.11 in the
-    // plane
+    // DEVIATION(D-182, OB-022, OB-015): the original tests `Distance2 < 0.25` at FloorY-0.5, which leaves a disc of
+    // radius 0.11 in the plane: the trick practically never happened. Radius 0.5, as ACT_TRICK3 (4936, 4942) writes it,
+    // catches anyone walking through the side passage (0.45 in the plane, the passage leaves 0.3 either side of its
+    // middle). The offsets from StartX are corrected by 0.5 so that the spots and the 173 stay in the middle of the
+    // passage, where the original has them beside StartX 8 / 0.
     if (s.FloorTimer(PlayerFloor) == 1) {
         if (env.even) { // parillinen
-            if (Distance2(s, h, static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ - 5.0f) < 0.25f) {
-                s.CurrEnemy =
-                    h.CreateEnemy(static_cast<float>(StartX) + 0.5f, FloorY - 0.5f, FloorZ - 2.0f, h.TexTex173());
+            if (Distance2(s, h, StartX + 1.0f, FloorY - 0.5f, FloorZ - 5.0f) < 0.5f) {
+                s.CurrEnemy = h.CreateEnemy(StartX + 1.0f, FloorY - 0.5f, FloorZ - 2.0f, h.TexTex173());
                 if (Enemy *e = Obj(s, h, s.CurrEnemy, 4907)) {
                     e->speed = 0.01f;
                     h.EntityFX(e->obj, 8);
@@ -37,9 +39,8 @@ void ActTrick2PlayerT(S &s, H &h, [[maybe_unused]] const Sounds &snd, [[maybe_un
                 h.PlaySound(snd.HorrorSFX[2]);
             }
         } else { // pariton
-            if (Distance2(s, h, static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ + 5.0f) < 0.25f) {
-                s.CurrEnemy =
-                    h.CreateEnemy(static_cast<float>(StartX) - 0.5f, FloorY - 0.5f, FloorZ + 2.0f, h.TexTex173());
+            if (Distance2(s, h, StartX - 1.0f, FloorY - 0.5f, FloorZ + 5.0f) < 0.5f) {
+                s.CurrEnemy = h.CreateEnemy(StartX - 1.0f, FloorY - 0.5f, FloorZ + 2.0f, h.TexTex173());
                 if (Enemy *e = Obj(s, h, s.CurrEnemy, 4915)) {
                     e->speed = 0.01f;
                     h.EntityFX(e->obj, 8);

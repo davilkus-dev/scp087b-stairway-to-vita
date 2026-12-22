@@ -592,7 +592,8 @@ class TestDriver(unittest.TestCase):
                         self.assertTrue(1 <= len(bytes.fromhex(sign)) <= 10)
 
     def test_glimpse_arguments_come_from_the_original_arithmetic(self):
-        # StartX = 7.5 and EndX = 0.5 are untyped ints: 8 and 0 (ties to even), so x can be 8.5 on even floors
+        # Rand(StartX, EndX) takes 7.5 and 0.5 as 8 and 0 (ties to even), so the original's x can be 8.5; the repaired text
+        # (tests/bb_fixes_3.py, D-182 OB-015) stands that glimpse at 7.5, inside the room
         xs, zs = set(), set()
         for seed in range(1, 25):
             for ln in generation_twin.generate(seed, "upper").split("\n"):
@@ -603,7 +604,7 @@ class TestDriver(unittest.TestCase):
                     self.assertEqual(float(y) % 2, 1.0)  # -(i-1)*2-1.0
                     self.assertEqual(float(x) % 1, 0.5)
         self.assertEqual(min(xs), 0.5)
-        self.assertEqual(max(xs), 8.5)
+        self.assertEqual(max(xs), 7.5)
         self.assertTrue(min(zs) >= -6.5 and max(zs) <= 5.5)
 
     def test_evaluation_order_changes_only_the_glimpse_values(self):

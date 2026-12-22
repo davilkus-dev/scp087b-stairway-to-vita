@@ -672,7 +672,9 @@ bool World::EntityInView(EntityId e, EntityId camera) {
     }
     const Transform cam = scene_.WorldTransform(camera);
     const Transform ent = scene_.WorldTransform(e);
-    const scene::Frustum frustum = scene::LogicFrustum(*cs); // the 4:3 logic frustum (D-117, OB-012)
+    // DEVIATION(D-182, OB-012): the original tests its own view; here it is the 16:9 picture the player sees (D-117 had
+    // kept the 4:3 frustum of 800 x 600 for the logic). Same zoom, range and rest-pose box (D-139).
+    const scene::Frustum frustum = scene::RenderFrustum(*cs);
     const Transform inv = cam.inverse();
     if (scene_.IsMeshModel(e)) {
         if (od->geometry.hasRestBox) {
