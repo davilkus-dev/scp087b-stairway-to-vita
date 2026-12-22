@@ -84,8 +84,8 @@ with no desktop build (D-110).
 - Logs are buffered. `platform.log` appends a launch header and flushes at startup,
   transitions, the first tick batch after a resume and every five seconds of active
   sampling. At 256 KiB it rotates to `platform.log.1` before the next event, keeping one backup.
-  Once the simulation thread runs (`platform.log`) or the main menu is up (`boot.log`), a log is
-  **deferred** (D-187): `Write` and `Flush` only copy into RAM and the `log_writer` thread writes the file.
+  From the first picture on, both logs are **deferred** (D-187): `Write` and `Flush` only copy into RAM and the
+  `log_writer` thread writes the file.
 - **The return from the system (D-187).** The clocks are set at once and read back 100 ms later while the
   loop and the render thread go on (`platform::ClockApply`); the voices are held until the readback.
   `app::ReturnReport` writes `RETURN n:`, `SLOW:` and `STALL:` lines to `platform.log`.
@@ -709,12 +709,12 @@ pos_dropped=0 refused=0 noslot=0 mixer_cb=<n>(+~43) max_gap_ms=<n> late=<n> drai
 **Streamed game music (D-176).** Ten long 2D tracks of `game.pak` are `ogg_stream` entries (type 6): the loader thread hands the bank an empty blob
 (`PackLoader::Run`, nothing read) and `SoundBank::Add` makes the mixer source with `SoundData::stream`. `Mixer` keeps, per streamed source, one or
 more **lanes** (`StreamLane`: a `PackStreamFile` over a `StreamCache`, and a `WavStream` over that). The sound's `StreamEntry` (its own `assets::Pack`
-handle and the entry's first 64 KiB) is shared by the lanes; the first lane parses the Ogg at the load and later ones copy the result, so a new lane
+handle and the entry's first 128 KiB) is shared by the lanes; the first lane parses the Ogg at the load and later ones copy the result, so a new lane
 needs no card access. `Mixer::Play` takes an idle lane of the source (its last voice is no longer a valid SoLoud handle) or makes another one for an
 overlapping voice (the game does that: `ChaseSFX` on the chase channel and the music channel), up to 4 per source; everything above the mixer
 (channels, volume, `LoopSound`, `ChannelPlaying`, the end mark) is the same code as for a sound in RAM. `AUDIO: game streams (...)` counts the reads.
 
-**Read-ahead (D-187).** Each lane has a ring of 4 x 32 KiB that the `audio_reader` thread keeps filled with what follows the decoder's position (and,
+**Read-ahead (D-187).** Each lane has a ring of 5 x 32 KiB that the `audio_reader` thread keeps filled with what follows the decoder's position (and,
 past the end, what follows the head, for a loop). The decoder runs behind a gate (`GatedStreamInstance`): it is called only with 16 KiB in RAM,
 otherwise the voice is silent, keeps its place and fades back in once 48 KiB are there. SoLoud's `getAudio` loops for ever on a short read, so it
 must never see one.

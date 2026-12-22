@@ -15,11 +15,13 @@ namespace {
 
 constexpr char kDataDirectory[] = "ux0:data/DAVG00087";
 constexpr long kRotationBytes = 256 * 1024;
-constexpr std::uint32_t kWriterPeriodUs = 100000;
+// Short: a line not yet written when the app crashes or is killed is lost.
+constexpr std::uint32_t kWriterPeriodUs = 10000;
 constexpr int kMaxDeferred = 4;
 
 // The writer of the deferred logs: it starts with the first and ends with the last.
-std::mutex gWriterLock; // the list; held by the writer while it writes, so that a log cannot go away under it
+std::mutex gListLock;  // the list; held only to read or change it, so that Defer never waits for the card
+std::mutex gWriteLock; // held by the writer for a whole pass, so that a log cannot go away under it
 Log *gDeferred[kMaxDeferred] = {};
 int gDeferredCount = 0;
 std::atomic<bool> gWriterStop{false};
@@ -28,9 +30,17 @@ Thread gWriter;
 void WriterEntry(void *) {
     while (!gWriterStop.load(std::memory_order_acquire)) {
         {
-            const std::lock_guard<std::mutex> lock(gWriterLock);
-            for (int i = 0; i < gDeferredCount; ++i) {
-                gDeferred[i]->Drain();
+            const std::lock_guard<std::mutex> writing(gWriteLock);
+            Log *logs[kMaxDeferred];
+            int count = 0;
+            {
+                const std::lock_guard<std::mutex> list(gListLock);
+                for (; count < gDeferredCount; ++count) {
+                    logs[count] = gDeferred[count];
+                }
+            }
+            for (int i = 0; i < count; ++i) {
+                logs[i]->Drain();
             }
         }
         SleepMicros(kWriterPeriodUs);
@@ -50,7 +60,8 @@ Log::~Log() {
         Sync();
         bool last = false;
         {
-            const std::lock_guard<std::mutex> lock(gWriterLock);
+            const std::lock_guard<std::mutex> writing(gWriteLock);
+            const std::lock_guard<std::mutex> list(gListLock);
             for (int i = 0; i < gDeferredCount; ++i) {
                 if (gDeferred[i] == this) {
                     gDeferred[i] = gDeferred[--gDeferredCount];
@@ -168,7 +179,7 @@ void Log::Defer() {
         return;
     }
     Flush();
-    const std::lock_guard<std::mutex> list(gWriterLock);
+    const std::lock_guard<std::mutex> list(gListLock);
     if (gDeferredCount >= kMaxDeferred) {
         return;
     }

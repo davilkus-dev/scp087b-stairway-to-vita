@@ -26,30 +26,51 @@ HARNESS = r'''
 #include <psp2/power.h>
 
 #include <atomic>
+#include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
 #include <sstream>
 #include <string>
+#include <thread>
+#include <fcntl.h>
 #include <sys/stat.h>
+#include <unistd.h>
 
 #define CHECK(x) do { if (!(x)) { std::printf("FAIL line %d: %s\n", __LINE__, #x); std::fflush(stdout); std::_Exit(1); } } while (0)
 
 static std::atomic<std::uint64_t> nowUs{1000000};
-static bool writerStarted = false; // the fake never runs the writer: the test calls Drain
+static bool writerStarted = false;
+static bool runThreads = false; // only the stalled-card scenario runs the writer; elsewhere the test calls Drain
 static int delays = 0;
 static int wrongReadbacks = 0;
 static int arm = 0, bus = 0, gpu = 0, xbar = 0;
 
 namespace platform {
 std::uint64_t MonotonicMicros() { return nowUs.load(); }
-bool Thread::Start(const char *, int, ThreadEntry, void *) {
+static std::thread *writerThread = nullptr;
+bool Thread::Start(const char *, int, ThreadEntry entry, void *user) {
     writerStarted = true;
     id_ = 1;
+    if (runThreads) {
+        writerThread = new std::thread(entry, user);
+    }
     return true;
 }
-void Thread::Join() { id_ = -1; }
-void SleepMicros(std::uint32_t us) { nowUs += us; }
+void Thread::Join() {
+    if (id_ >= 0 && writerThread != nullptr) {
+        writerThread->join();
+        delete writerThread;
+        writerThread = nullptr;
+    }
+    id_ = -1;
+}
+void SleepMicros(std::uint32_t us) {
+    nowUs += us;
+    if (runThreads) {
+        std::this_thread::sleep_for(std::chrono::microseconds(us));
+    }
+}
 } // namespace platform
 
 namespace audio { // the report is run without an engine: these are only linked
@@ -110,13 +131,14 @@ static void deferred_log() {
         log.Drain();                           // the writer's pass
         CHECK(Read("a.log") == "before 1\nafter 2\n");
         const std::string line(900, 'x');
-        for (int i = 0; i < 40; ++i) { // more than the buffer holds: dropped and said so, never waited for
+        for (int i = 0; i < 80; ++i) { // more than the buffer holds: dropped and said so, never waited for
             log.Write("%s\n", line.c_str());
         }
         CHECK(Read("a.log") == "before 1\nafter 2\n");
         log.Drain();
         CHECK(Count(Read("a.log"), line) == static_cast<int>(platform::Log::kDeferredBytes / 901));
-        CHECK(Count(Read("a.log"), "LOG: 22 lines dropped") == 1);
+        const std::string dropped = "LOG: " + std::to_string(80 - platform::Log::kDeferredBytes / 901) + " lines dropped";
+        CHECK(Count(Read("a.log"), dropped) == 1);
         const std::string longer(3000, 'y');
         log.Write("%s\n", longer.c_str()); // cut, and still a line
         log.Drain();
@@ -211,12 +233,102 @@ static void report() {
     CHECK(Count(Read("r.log"), "cut short by the next pause") == 1);
 }
 
+static double SecondsSince(std::chrono::steady_clock::time_point from) {
+    return std::chrono::duration<double>(std::chrono::steady_clock::now() - from).count();
+}
+
+// platform.log is a pipe of one page that nobody reads: a card that does not answer a write. It answers after `stall`
+// seconds (the reader drains it). The log lines of a resume, as main.cpp writes them, then 100 passes of the loop.
+// Returns the longest that any of those calls took.
+static double ResumeOverAStalledCard(bool deferred, double stall) {
+    const char *path = "ux0:data/DAVG00087/pipe.log";
+    ::unlink(path);
+    CHECK(::mkfifo(path, 0666) == 0);
+    const int reader = ::open(path, O_RDONLY | O_NONBLOCK);
+    CHECK(reader >= 0);
+    runThreads = deferred;
+    std::string got;
+    double longest = 0.0;
+    {
+        platform::Log log("pipe.log");
+        platform::Log other("other.log");
+        CHECK(::fcntl(reader, F_SETPIPE_SZ, 4096) >= 4096);
+        if (deferred) {
+            log.Defer();
+        }
+        std::atomic<bool> done{false};
+        std::thread card([&] { // answers only after `stall` seconds
+            std::this_thread::sleep_for(std::chrono::duration<double>(stall));
+            char buffer[4096];
+            for (;;) {
+                const long n = ::read(reader, buffer, sizeof buffer);
+                if (n > 0) {
+                    got.append(buffer, static_cast<std::size_t>(n));
+                } else if (done.load()) {
+                    break;
+                } else {
+                    std::this_thread::sleep_for(std::chrono::milliseconds(1));
+                }
+            }
+        });
+        const auto timed = [&](auto &&call) {
+            const auto start = std::chrono::steady_clock::now();
+            call();
+            longest = std::max(longest, SecondsSince(start));
+        };
+        const std::string fill(900, 'f');
+        for (int i = 0; i < 8; ++i) { // more than the pipe holds: the next write to the card does not return
+            timed([&] {
+                log.Write("%s\n", fill.c_str());
+                log.Flush();
+            });
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(deferred ? 100 : 0)); // the writer is now stuck in it
+        platform::ClockApply clocks;
+        std::uint64_t at = 8952000000ull;
+        timed([&] { clocks.Begin(platform::ClockProfile::Performance, "resume", at); });
+        timed([&] {
+            log.Write("tick event=resume time_us=%llu\n", static_cast<unsigned long long>(at));
+            log.Flush();
+        });
+        for (int i = 0; i < 100; ++i) {
+            timed([&] {
+                clocks.Step(at += 16667, log);
+                log.Write("pass %d\n", i);
+                log.Flush();
+            });
+        }
+        if (deferred) {
+            timed([&] { other.Defer(); }); // a log deferred meanwhile does not wait for the writer either
+        }
+        const auto wait = std::chrono::steady_clock::now();
+        while (deferred && SecondsSince(wait) < stall + 1.0) {
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        }
+        log.Sync();
+        done = true;
+        card.join();
+    }
+    ::close(reader);
+    CHECK(Count(got, "tick event=resume time_us=8952000000\n") == 1);
+    CHECK(Count(got, "pass 99\n") == 1);
+    CHECK(got.find("pass 0\n") < got.find("pass 99\n"));
+    CHECK(Count(got, "clocks event=resume set_us=8952000000 time_us=8952100002 attempt=1") == 1);
+    return longest;
+}
+
 int main(int argc, char **argv) {
     CHECK(argc == 2);
     ::mkdir("ux0:data", 0777);
     ::mkdir("ux0:data/DAVG00087", 0777);
     const std::string name = argv[1];
-    if (name == "deferred_log") {
+    if (name == "stalled_card") {
+        for (double stall : {2.0, 5.0}) {
+            CHECK(ResumeOverAStalledCard(true, stall) < 0.5);
+        }
+    } else if (name == "stalled_card_direct") { // the same lines written on the calling thread: the scenario sees the wait
+        CHECK(ResumeOverAStalledCard(false, 2.0) > 1.5);
+    } else if (name == "deferred_log") {
         deferred_log();
     } else if (name == "clock_apply") {
         clock_apply();
@@ -258,6 +370,12 @@ class TestHost(unittest.TestCase):
     def test_a_deferred_log_never_touches_the_card_on_the_calling_thread(self):
         self.scenario('deferred_log')
 
+    def test_the_resume_does_not_wait_for_a_card_that_answers_after_2_to_5_s(self):
+        self.scenario('stalled_card')
+
+    def test_the_scenario_sees_a_write_that_waits(self):
+        self.scenario('stalled_card_direct')
+
     def test_the_clocks_are_read_back_without_waiting(self):
         self.scenario('clock_apply')
 
@@ -280,10 +398,14 @@ def function_body(source, signature):
 class TestWiring(unittest.TestCase):
     main = (SRC / 'main.cpp').read_text()
 
-    def test_logs_are_deferred_before_the_threads_that_must_not_wait_use_them(self):
-        self.assertLess(self.main.index('platformLog.Defer();'), self.main.index('sceKernelCreateThread("game_simulation"'))
-        self.assertLess(self.main.index('bootLog.Defer();'),
-                        self.main.index('simulation.sceneReady.store(true, std::memory_order_release);'))
+    def test_both_logs_are_deferred_from_the_first_picture_on(self):
+        first = self.main.index('boot_screens::PresentLogo();')
+        for call in ('bootLog.Defer();', 'platformLog.Defer();'):
+            at = self.main.index(call)
+            self.assertLess(first, at)
+            self.assertLess(at, self.main.index('saveData.Load()'))
+            self.assertLess(at, self.main.index('sceKernelCreateThread("game_simulation"'))
+        self.assertIn('log.Sync();', function_body(self.main, '[[noreturn]] void FatalBootFailure('))
 
     def test_the_resume_does_not_wait_for_the_clocks(self):
         loop = function_body(self.main, 'int RunSimulation(')

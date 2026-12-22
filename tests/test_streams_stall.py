@@ -48,6 +48,9 @@ class TestStreams(unittest.TestCase):
     def test_quick_trips_in_a_row(self):
         self.harness.run('quick_trips')
 
+    def test_waking_with_a_card_that_answers_after_2_to_5_s(self):
+        self.harness.run('wake')
+
     def test_lanes_are_reused(self):
         self.harness.run('stop_and_replay')
 
