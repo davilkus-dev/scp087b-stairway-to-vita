@@ -222,7 +222,7 @@ The software renderer weights its taps, so 2x reads as 1.5 and 4x as 3.1; equal 
 widened after this run (anisotropic from 1.3 taps instead of 1.5, "one tap" below 1.15 instead of 1.25), so that 2x does not sit on the edge. A
 later run with the final build gave the same verdicts; it left out 4x (9) on purpose, to test the skipping of a step.
 
-**B3. Level chosen by footprint** (long axis along the texture's v; along u and at 45 degrees the numbers were the same).
+**B3. Level chosen by footprint** (long axis along the texture's v; along u the numbers were the same, at 45 degrees within 0.03).
 
 | Variant | 1:1 | 1.3:1 | 2:1 | 4:1 | 8:1 | 16:1 | 2x2 | 4x4 |
 |---|---|---|---|---|---|---|---|---|
