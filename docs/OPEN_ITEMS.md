@@ -77,7 +77,8 @@ the first ending is close to impossible. A setting brings back the original bala
    merged, compare all of `game.bb` with the port in one Ultracode run, every finding checked by a second agent; report only, no fixes.
    The owner gives the go right before it starts.
 7. **Batching and GPU instancing** (research running, 2026-12-22): what could be batched or instanced here, skinned enemies included.
-8. **Anisotropic filtering, second look** (research running, 2026-12-22): free experiments with the emulator, vitaGL and GXM (follows D5).
+8. **Anisotropic filtering, second look** (follows D5): research done 2026-12-22, [report](research/ANISOTROPIC_FILTERING.md). December's pictures never
+   had the full setting; whether it works on the Vita is decided by one run of the [Anisotropy Probe](../tools/aniso_probe/README.md).
 
 ## E. Housekeeping
 
