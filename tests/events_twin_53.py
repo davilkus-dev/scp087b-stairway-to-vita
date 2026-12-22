@@ -35,6 +35,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
+import bb_fixes_2  # noqa: E402
 import generation_twin as gt  # noqa: E402
 import hunt_twin as ht  # noqa: E402
 from bb_interp import BlitzError, Interp, RNG_EFFECT, f32  # noqa: E402
@@ -53,7 +54,7 @@ NOT_MINE = {"ELEVATOR_START", "ELEVATOR", "173_2", "BIGSTAIRSROOM", "TRANSITION"
 # The sound handles: one number per name and index, the same formula in the C++ harness (the Sounds struct).
 SOUND_SCALARS = ["StoneSFX", "BreathSFX", "RoarSFX", "BehindSFX", "DontlookSFX", "DontlookSFXReverb", "EyeKillerSFX",
                  "SpiderSFX", "FireOn", "FireOff", "RadioMusic", "Music", "PDExplosionSFX", "MetalSFX", "YouAreBraveSFX",
-                 "loudstepsound"]
+                 "loudstepsound", "SoundSFX", "SoundSFXReverb"]
 SOUND_ARRAYS = {"HorrorSFX": 6, "RadioSFX": 6, "GoRightSFX": 4, "AmbientSFX": 32}
 TEXTURES = {"mental": 501, "tex173": 502, "eyekiller": 503, "clothwandertex": 504, "unknownTex": 505,
             "brickwalltexture": 506, "brickwalltexture_a2": 507}
@@ -73,6 +74,7 @@ Global spider, Radio
 Global mental, tex173, eyekiller, clothwandertex, unknownTex, brickwalltexture, brickwalltexture_a2
 Global StoneSFX, BreathSFX, RoarSFX, BehindSFX, DontlookSFX, DontlookSFXReverb, EyeKillerSFX, SpiderSFX, FireOn, FireOff
 Global RadioMusic, Music, PDExplosionSFX, MetalSFX, YouAreBraveSFX, loudstepsound
+Global SoundSFX, SoundSFXReverb
 Global BEHAVIOUR_HOOK
 Dim HorrorSFX(5), RadioSFX(5), GoRightSFX(3), AmbientSFX(31)
 """
@@ -88,6 +90,7 @@ def update_floors_lines():
     text = (SOURCE_DIR / "game.bb").read_bytes().decode("cp1252").replace("\r", "").split("\n")
     if not text[UF_FIRST - 1].startswith("Function UpdateFloors()") or not text[UF_LAST - 1].startswith("End Function"):
         raise RuntimeError("game.bb: UpdateFloors is not at 2885-5339 (the original source changed?)")
+    text = bb_fixes_2.apply(text)  # original-plus-repair (D-181)
     marks = []  # (line, name or None for End Select)
     for n in range(UF_FIRST, UF_LAST + 1):
         m = re.match(r"\s*Case ACT_(\w+)", text[n - 1])

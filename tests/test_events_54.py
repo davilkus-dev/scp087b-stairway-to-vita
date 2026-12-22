@@ -327,7 +327,7 @@ static void SetSound(const std::string &n, int id) {
 #define S(x) if (n == #x) { gSnd.x = id; return; }
     S(StoneSFX) S(MusicElevator) S(AmbientCaveSFX) S(RoarSFX) S(TransitionSFX) S(WaitSFX) S(DontlookSFX) S(DontlookSFXReverb)
     S(LightSFX) S(ColumnmoveSFX) S(ChaseSFX) S(Crush1SFX) S(Crush2SFX) S(FireOff) S(FireOn) S(MusicSecondArea) S(EscapeSFX)
-    S(LastSecondsOfLifeSFX) S(BellEndingSFX) S(LightsOnSFX) S(EndingSFX) S(RadioEndingSFX) S(intro1SFX) S(intro2SFX)
+    S(LastSecondsOfLifeSFX) S(BellEndingSFX) S(LightsOnSFX) S(EndingSFX) S(RadioEndingSFX) S(intro1SFX) S(intro2SFX) S(SoundSFX) S(SoundSFXReverb)
 #undef S
     std::fprintf(stderr, "sound %s?\n", n.c_str());
     std::exit(3);
@@ -876,7 +876,9 @@ class SetPiecesProof(unittest.TestCase):
             cpp = self.compare(f'transition_{seed}', lines, trace)
             joined = '\n'.join(cpp)
             self.assertIn('PutINIValue sector Lower', joined)  # 3647
-            self.assertIn('ChannelVolume 11 00000000', joined)  # the integer division of 3641 (OB-040): 0 at every pass
+            # 3641 with the float division of D-181 (OB-040): the passes FloorTimer 402 .. 460 fade from 58/60 to 0
+            fade = [x.split()[2] for x in cpp if x.startswith('ChannelVolume 11 ')]
+            self.assertEqual(fade, [et.hx(f32((460 - ft) / 60)) for ft in range(402, 461)])
 
     def test_illusions(self):
         for seed in (1, 2, 3):

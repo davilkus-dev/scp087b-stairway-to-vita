@@ -332,9 +332,9 @@ port has it. Which sound plays when is M5 (`game/`); the engine only offers the 
 - `PlaySound` 107 lines, `StopChannel` 5, `ChannelPlaying` 14 (775, 795, 1008, 1025, 3371-3372, 3417-3418, 3729, 3804, 4064-4065, 4197, 5169),
   `ChannelVolume` 29 lines (713, 1030, 2937, 3098 ...; 3877 is commented out): `Engine::PlaySound` / `StopChannel` / `ChannelPlaying` / `ChannelVolume`.
   `PlaySound(0)` at 539 returns 0. The `While ChannelPlaying(...)` loops at 775 and 795 become sequence states in M5 (plan 5).
-  3D-loaded sounds started with `PlaySound` (4165, 4863, 4869, 4872): OB-014, D-141 A6.
+  3D-loaded sounds started with `PlaySound` (4165, 4863, 4869, 4872): emitted with a position in the port (OB-014, D-181).
 - `EmitSound` 38 lines: `SoundScene::EmitSound(sound, scene, entity)` (follows its entity at each `RenderWorld`). Eight 2D-loaded sounds
-  are emitted (D-128: no positioning). `SoundEmitter` (504) is a plain pivot.
+  are emitted by the original (D-128: no positioning; the port emits the 3D copies of the two `dontlook` files, D-181). `SoundEmitter` (504) is a plain pivot.
 - `CreateListener(camera)` 478: `SoundScene::CreateListener(scene, camera)`; `RenderWorld` sends its pose.
 - Never called (not ported): `FreeSound`, `SoundPitch`, `SoundPan`, `ChannelPitch`, `ChannelPan`, `PauseChannel`, `ResumeChannel`, `PlayMusic`,
   `PlayCDTrack`. There is no master-volume option in `options.ini` (the settings screen of M6 uses `Engine::SetMasterVolume`).

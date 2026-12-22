@@ -337,8 +337,8 @@ uses the plain average (L+R)/2, as the task and plan 12.2 specify.
 
 * **A file can be loaded both ways.** `SFX/Monsters/dontlook.ogg` and `dontlook_reverb.ogg` are
   loaded by `LoadSound` (`game.bb:557-558`) and by `Load3DSound` (`585-586`): one entry per use.
-  Only the 2D copies are ever played; `SoundSFX` and `SoundSFXReverb` (the 3D copies) are never
-  used (`game.bb:3371-3372, 3417-3418, 4065`). They ship because the inventory marks the files as
+  The original only ever plays the 2D copies; `SoundSFX` and `SoundSFXReverb` (the 3D copies) are never
+  used (`game.bb:3371-3372, 3417-3418, 4065`); the port emits them at 3371-3372 and 3417-3418 (OB-011, D-181). They ship because the inventory marks the files as
   used; all four files are above 5 s, so the extra entries are two more copies of Ogg bytes (0.16
   MiB English, 0.30 MiB Russian).
 * **The load command decides, not the play command.** Eight 2D-loaded sounds are played with

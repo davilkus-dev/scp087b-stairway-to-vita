@@ -13,14 +13,6 @@ namespace {
 constexpr std::uint32_t kWorkerPeriodUs = 4000; // the control thread looks for a published tick every 4 ms
 constexpr unsigned kReapEvery = 4;              // and for finished voices every 16 ms
 constexpr float kGainEpsilon = 1.0e-4f;
-// A6 in D-141: a 3D-loaded sound started with PlaySound has no position; FMOD 3 is assumed to put such a channel at the
-// world origin (so it is attenuated by the listener's distance to the origin). If the owner's ear says the PC game
-// plays those sounds at full volume next to the listener (game.bb:4165, 4863, 4869, 4872), set this to false: they are
-// then placed at the listener (no attenuation, centred). A compile-time choice of the decision, not a runtime switch
-// (D-015).
-constexpr bool kPlain3dAtOrigin = true;
-constexpr float kOrigin[3] = {0.0f, 0.0f, 0.0f};
-
 } // namespace
 
 Engine::Engine() = default;
@@ -83,6 +75,12 @@ void Engine::SoundVolume(SoundId sound, float volume) {
     }
 }
 
+void Engine::SoundNoFalloff(SoundId sound) {
+    if (SoundInfo *info = bank_.Mutable(sound)) {
+        info->noFalloff = true;
+    }
+}
+
 void Engine::LoopSound(SoundId sound) {
     SoundInfo *info = bank_.Mutable(sound);
     if (info == nullptr) {
@@ -120,6 +118,9 @@ ChannelId Engine::StartChannel(SoundId sound, const float *position) {
         c.v[0] = position[0];
         c.v[1] = position[1];
         c.v[2] = position[2];
+    }
+    if (info->noFalloff) {
+        c.flags |= kPlayNoFalloff;
     }
     if (!queue_.Push(c)) {
         table_.Release(channel);
@@ -459,13 +460,15 @@ void Engine::Play(const Command &c) {
     channel.is3d = info->is3d;
     channel.group = info->group;
     channel.volume = static_cast<float>(c.volume255) / 255.0f;
-    const float *position = (c.flags & kPlayHasPosition) != 0 ? c.v : (kPlain3dAtOrigin ? kOrigin : listener_.pos);
-    std::memcpy(channel.position, position, sizeof(float) * 3);
+    // A play without a position leaves v at 0: a 3D-loaded sound started with PlaySound sits at the world origin (A6,
+    // D-141; the game no longer does that, D-181).
+    std::memcpy(channel.position, c.v, sizeof(float) * 3);
+    channel.falloff = (c.flags & kPlayNoFalloff) == 0;
 
     float volume = channel.volume * GroupGain(channel.group), left = 1.0f, right = 1.0f;
     if (channel.is3d) {
         const Gains3d g = Compute3d(listener_, channel.position, options_);
-        volume *= g.attenuation;
+        volume *= channel.falloff ? g.attenuation : 1.0f;
         left = g.left;
         right = g.right;
     }
@@ -597,7 +600,7 @@ void Engine::ApplyGains(AudioChannel &channel) {
     float volume = channel.volume * GroupGain(channel.group), left = 1.0f, right = 1.0f;
     if (channel.is3d) {
         const Gains3d g = Compute3d(listener_, channel.position, options_);
-        volume *= g.attenuation;
+        volume *= channel.falloff ? g.attenuation : 1.0f;
         left = g.left;
         right = g.right;
     }

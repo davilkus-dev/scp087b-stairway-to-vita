@@ -39,8 +39,9 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-import bb_fixes_5  # noqa: E402
 import bb_fixes_1  # noqa: E402
+import bb_fixes_2  # noqa: E402
+import bb_fixes_5  # noqa: E402
 import bb_interp  # noqa: E402
 import hunt_twin  # noqa: E402
 from bb_interp import Interp, RNG_EFFECT, f32  # noqa: E402
@@ -62,6 +63,7 @@ SOUND_IDS = {
     "DontlookSFX": 207, "DontlookSFXReverb": 208, "LightSFX": 209, "ColumnmoveSFX": 210, "ChaseSFX": 211, "Crush1SFX": 212,
     "Crush2SFX": 213, "FireOff": 214, "FireOn": 215, "MusicSecondArea": 216, "EscapeSFX": 217, "LastSecondsOfLifeSFX": 218,
     "BellEndingSFX": 219, "LightsOnSFX": 220, "EndingSFX": 221, "RadioEndingSFX": 222, "intro1SFX": 223, "intro2SFX": 224,
+    "SoundSFX": 225, "SoundSFXReverb": 226,
 }
 SOUND_ARRAYS = {"HorrorSFX": (230, 6), "AmbientSFX": (240, 32)}   # base id, length
 TEXTURES = {"mental": 301, "tex173": 302, "clothwandertex": 303, "unknownTex": 304, "brickwalltexture": 305,
@@ -87,7 +89,8 @@ HARNESS_PRELUDE = ""   # nothing: every Global the events read is an original de
 
 
 def _lines(name):
-    return bb_fixes_1.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
+    lines = bb_fixes_1.apply(name, (SOURCE_DIR / name).read_bytes().decode("cp1252").replace("\r", "").split("\n"))
+    return bb_fixes_2.apply(lines) if name == "game.bb" else lines  # original-plus-repair (D-180, D-181)
 
 
 def load_source():

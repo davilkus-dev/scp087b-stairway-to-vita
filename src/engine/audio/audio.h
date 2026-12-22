@@ -114,6 +114,9 @@ class Engine {
     SoundId Load3DSound(const char *path) const { return bank_.Find(path, true); }
     // bbaudio.cpp:45-49, gxsound.cpp:41-44: the volume of the NEXT plays of the sound (0..1, truncated to 1/255 steps).
     void SoundVolume(SoundId sound, float volume);
+    // NOT a Blitz command: the later plays of this 3D-loaded sound are panned from their position but not attenuated by
+    // the distance. For a sound whose loudness the game already sets by distance itself (D-181, OB-011).
+    void SoundNoFalloff(SoundId sound);
     // bbaudio.cpp:33-37, gxsound.cpp:32-34: the loop mode of the sample; its later channels loop, and so do the ones
     // playing now (assumption A8: FMOD reads the mode from the sample while mixing).
     void LoopSound(SoundId sound);
@@ -209,6 +212,7 @@ class Engine {
         Voice voice = 0;
         int source = -1;
         bool is3d = false;
+        bool falloff = true; // false: SoundNoFalloff (panned, not attenuated)
         SoundGroup group = SoundGroup::Effects;
         float volume = 1.0f;    // ChannelVolume as 0..1
         float position[3] = {}; // 3D sounds

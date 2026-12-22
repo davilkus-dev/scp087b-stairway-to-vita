@@ -49,12 +49,14 @@ template <class H> void Act173_2All(const Ctx<H> &c, const FloorEnv &env) {
         const float dist = c.D2Of(red->collider); // 3414 dist# = Distance2(...)
 
         if (dist < 13.0f && s.PlayerFloor < i + 1) { // 3416
+            // DEVIATION(D-181, OB-011): the original emits the 2D copies (DontlookSFX, DontlookSFXReverb) and never
+            // plays the 3D ones loaded for this (585-586); we emit the 3D copies.
             if (!h.ChannelPlaying(
                     s.SoundChannel)) { // 3417 If Not ChannelPlaying(SoundChannel) Then SoundChannel = EmitSound(...)
-                s.SoundChannel = h.EmitSound(c.snd.DontlookSFX, red->collider);
+                s.SoundChannel = h.EmitSound(c.snd.SoundSFX, red->collider);
             }
             if (!h.ChannelPlaying(s.SoundChannelReverb)) { // 3418
-                s.SoundChannelReverb = h.EmitSound(c.snd.DontlookSFXReverb, red->obj);
+                s.SoundChannelReverb = h.EmitSound(c.snd.SoundSFXReverb, red->obj);
             }
             h.ChannelVolume(s.SoundChannel, core::blitz::Max(0.0f, 25.0f / (dist * dist)));       // 3419
             h.ChannelVolume(s.SoundChannelReverb, core::blitz::Max(0.2f, 0.01f * (dist * dist))); // 3420
@@ -281,9 +283,10 @@ template <class H> void TransitionAll(const Ctx<H> &c, const FloorEnv &env) {
         if (FT > 400 && FT < 460) {                   // 3638
             FT = FT + 1;                              // 3639
             h.MoveEntity(s.btn, 0.0f, -0.003f, 0.0f); // 3640
-            // 3641 ChannelVolume MusicChannel,(460-FloorTimer(i))/60: both operands are Ints, so this is an INTEGER
-            // division and the volume is 0 for every pass but the last: ORIGINAL-BUG(OB-040)
-            h.ChannelVolume(s.MusicChannel, static_cast<float>((460 - FT) / 60));
+            // 3641 ChannelVolume MusicChannel,(460-FloorTimer(i))/60. DEVIATION(D-181, OB-040): both operands are Ints
+            // in the original, so the integer division gives 0 on every pass and the music is cut; we divide by 60.0,
+            // so it fades from 58/60 to 0 over the 60 ticks.
+            h.ChannelVolume(s.MusicChannel, static_cast<float>(460 - FT) / 60.0f);
         }
 
         if (FT == 460) {          // 3644

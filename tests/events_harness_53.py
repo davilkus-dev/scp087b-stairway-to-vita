@@ -25,7 +25,7 @@ CXX = shutil.which("c++") or shutil.which("g++") or shutil.which("clang++")
 # The names of the sound handles the events use (tests/events_twin_53.py has the same lists and the same formula).
 SOUND_SCALARS = ["StoneSFX", "BreathSFX", "RoarSFX", "BehindSFX", "DontlookSFX", "DontlookSFXReverb", "EyeKillerSFX",
                  "SpiderSFX", "FireOn", "FireOff", "RadioMusic", "Music", "PDExplosionSFX", "MetalSFX", "YouAreBraveSFX",
-                 "loudstepsound"]
+                 "loudstepsound", "SoundSFX", "SoundSFXReverb"]
 SOUND_ARRAYS = {"HorrorSFX": 6, "RadioSFX": 6, "GoRightSFX": 4, "AmbientSFX": 32}
 
 
