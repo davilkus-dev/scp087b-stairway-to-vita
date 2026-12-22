@@ -31,6 +31,8 @@ SOURCES = [
     'src/engine/ui/page.cpp', 'src/engine/ui/screen.cpp', 'src/engine/assets/font_entry.cpp',
     'src/core/string_table.cpp', 'src/core/save_data.cpp', 'src/app/screen_registry.cpp',
     'src/game/run_overlay.cpp', 'src/game/act.cpp', 'src/debug/debug_overlay.cpp',
+    'src/game/debug_rules.cpp', 'src/game/event_floors.cpp', 'src/game/events/event_debug.cpp',
+    'src/game/generation.cpp', 'src/core/blitz_primitives.cpp',
 ]
 
 

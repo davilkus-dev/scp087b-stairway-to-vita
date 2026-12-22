@@ -356,17 +356,18 @@ class Tools : public debug::Tools {
     void FreezeRun(bool) override {}
     bool RunLive() const override { return true; }
     bool TestMode() const override { return false; }
-    void EnterTestMode() override {}
-    void LeaveTestMode() override {}
+    game::DebugReply EnterTestMode() override { return {}; }
+    game::DebugReply LeaveTestMode() override { return {}; }
     debug::TestView View() const override { return debug::TestView::Free; }
-    void SetView(debug::TestView) override {}
+    game::DebugReply SetView(debug::TestView) override { return {}; }
     void DisableDebug() override {}
     bool Noclip() const override { return false; }
-    void SetNoclip(bool) override {}
+    game::DebugReply SetNoclip(bool) override { return {}; }
     int PlayerFloor() const override { return 12; }
     int FloorCount() const override { return 168; }
-    void JumpToFloor(int) override {}
+    game::DebugReply JumpToFloor(int) override { return {}; }
     void Restart() override {}
+    void RestartThen(int, const game::DebugRequest &) override {}
     int SeedCount() const override { return 2; }
     const char *SeedName(int) const override { return "MilliSecs"; }
     int Seed() const override { return 0; }
@@ -379,24 +380,24 @@ class Tools : public debug::Tools {
     const char *EnemyPresetName(int) const override { return "mental"; }
     int EnemyPreset() const override { return 0; }
     void SetEnemyPreset(int) override {}
-    void SpawnEnemy() override {}
-    void KillPlayer() override {}
+    game::DebugReply SpawnEnemy() override { return {}; }
+    game::DebugReply KillPlayer() override { return {}; }
     int EventCount() const override { return 38; }
     const char *EventName(int) const override { return "BREATH"; }
     int Event() const override { return 0; }
     void SetEvent(int) override {}
-    void ForceEvent() override {}
+    game::DebugReply ForceEvent() override { return {}; }
     int SetPieceCount() const override { return 11; }
     const char *SetPieceName(int) const override { return "TROLL"; }
     int SetPiece() const override { return 0; }
     void SetSetPiece(int) override {}
-    void ForceSetPiece() override {}
-    void JumpToEnding(int) override {}
-    void AdvanceEvent() override {}
-    void PlayIntro() override {}
+    game::DebugReply ForceSetPiece() override { return {}; }
+    game::DebugReply JumpToEnding(int) override { return {}; }
+    game::DebugReply AdvanceEvent() override { return {}; }
+    game::DebugReply PlayIntro() override { return {}; }
     bool PicturesRussian() const override { return false; }
     void SetPicturesRussian(bool) override {}
-    void SkipSequence() override {}
+    game::DebugReply SkipSequence() override { return {}; }
 };
 
 class Services : public app::Services {
