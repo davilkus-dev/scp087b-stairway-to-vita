@@ -573,6 +573,16 @@ Expected `boot.log` (the owner's check): the existing `SHADER:` lines (all eight
 `SIGN: view on floor=1 face=-Z dist=1.00 text="2" glyphs=1 fog="game 1..2.8 black (3166)" ...`, then a `SIGN:` line per
 button press; every second `RENDER_TEST: stats ... | signs drawn=<n> glyph_quads=<n> sign_view=1 floor=<n> face=<f> dist=<d>`.
 
+## Overlapping surfaces: depth layers (D-191 proposed)
+
+Drawing only; host-tested (`tests/test_zfight_fix.py`), not yet run on a Vita.
+
+- `render/scene_renderer.cpp` places models and sprites relative to the eye (`core::RotationOnly`, `RelativeToEye`).
+- `core/depth_layers.h`: what each entity gets (`scene::Scene::SetDepthLayer`, copied into the snapshot's `DrawItem`):
+  its floor number (rooms, signs, door, label), a fixed amount (event cubes), or nothing; `core::DepthPull` applies it
+  to the mvp as a fraction of the eye distance. One rule for every world program. The glyphs' `DepthBias` goes on top.
+- A new model that can lie in the plane of a room's face needs a layer, or it ties with it.
+
 ## Collision, picks and the walker (M4 step 4.1, D-139 accepted)
 
 Nothing here has been built or run on a Vita: syntax-checked with the host clang, the rules tested on the host

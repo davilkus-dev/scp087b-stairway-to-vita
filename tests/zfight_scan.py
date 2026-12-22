@@ -300,10 +300,6 @@ EVENT_OBJECTS = [
     ('trap block', 9, 4972, (.5, 1, .5), lambda o: (_ex(o) + .5 if o else _ex(o) - .5, 0, _fz(o)), ['gfx/map.x']),
     ('wait block', 22, 5014, (.5, .5, .1), lambda o: ((_sx(o) - .5, -.5, _fz(o) - 1.6) if o else
                                                       (_sx(o) + .5, -.5, _fz(o) + 1.6)), ['gfx/map11.x']),
-    ('darkness wall 1', 21, 5117, (.5, 1, .5), lambda o: (_sx(o) - .5 if o else _sx(o) + .5, 0, _fz(o)),
-     ['gfx/map.x']),
-    ('darkness wall 2', 21, 5127, (.5, 1, .5), lambda o: (_ex(o) + .5 if o else _ex(o) - .5, 0, _fz(o)),
-     ['gfx/map.x']),
     ('elevator wall', 27, 5236, (.5, 1, .5), lambda o: (3.5, 0, -7.5) if o else (4.5, 0, 0.5), ['gfx/elevator.x']),
     ('173_2 door', 30, 4624, (1, 1, 1), lambda o: (0, 0, -9) if o else (8, 0, 2), ['gfx/map22.x']),
     ('173_2 button', 30, 4635, (.1, .1, .1), lambda o: (2.5, .3, -14.9) if o else (5.2, .3, 7.9), ['gfx/map22.x']),
@@ -313,6 +309,8 @@ EVENT_OBJECTS = [
     ('transition button', 43, 3621, (.1, .1, .1), lambda o: (9.0, .1, -12.9), ['gfx/map_a1_transition.x']),
     ('elevator-start door 1', 45, 2913, (.5, 1, .1), lambda o: (6.3, 0, -7.2), ['gfx/map_elevator.x']),
     ('elevator-start door 2', 45, 2919, (.5, 1, .1), lambda o: (4.3, 0, -7.2), ['gfx/map_elevator.x']),
+    ('elevator-end door 1', 45, 2969, (.5, 1, .1), lambda o: (6.3 - 0.4995, 0.1, -7.2), ['gfx/map_elevator_end.x']),
+    ('elevator-end door 2', 45, 2975, (.5, 1, .1), lambda o: (4.3 + 0.4995, 0.1, -7.2), ['gfx/map_elevator_end.x']),
     ('trick3 door', 41, 4929, (1, 1, 1), lambda o: (3.001, 0, 1.5), ['gfx/map2_a2.x']),
     ('ending platform 1', 25, 3835, (1, .2, 1), lambda o: (-7.7, -2.0, 12), ['gfx/mapending.x']),
     ('ending platform 2', 25, 3841, (.5, 2.2, .5), lambda o: (7.5, -2.9, 15.5), ['gfx/mapending.x']),
@@ -325,6 +323,34 @@ EVENT_OBJECTS = [
     ('ending-2 button 1', 42, 4110, (.1, .1, .1), lambda o: (-1.5, -1.6, 7.9), ['gfx/mapending_a2.x']),
     ('ending-2 button 2', 42, 4116, (.1, .1, .1), lambda o: (1.5, -1.6, 7.9), ['gfx/mapending_a2.x']),
     ('ending-2 wall', 42, 4122, (1, 1, 1), lambda o: (0, -4.0, 9.5), ['gfx/mapending_a2.x']),
+]
+
+
+def _path(start, end, n):
+    return [tuple(start[i] + (end[i] - start[i]) * k / n for i in range(3)) for k in range(n + 1)]
+
+
+def _moved(label, path):
+    """(label, f(room is odd) -> [(x, dy, z)]): where the event's later lines take that object."""
+    def positions(odd):
+        x, dy, z = next(e for e in EVENT_OBJECTS if e[0] == label)[4](odd)
+        return path(odd, x, dy, z)
+    return (label, positions)
+
+
+# The positions the events move their cubes to (MoveEntity / PositionEntity; game.bb lines), sampled along the way. A
+# cube teleported away (the trick3 door and the ending-2 wall to y 20, the elevator's wall to y 10) is not listed. The
+# ACT_DARKNESS walls (5117, 5127) are multiplayer only: solo never sets that act and the port does not make them.
+EVENT_MOVES = [
+    _moved('lock door', lambda o, x, dy, z: _path((x, dy, z), (x, dy + 0.007 * 247, z), 40)),          # 4843
+    _moved('wait block', lambda o, x, dy, z: _path((x, dy, z), (x, dy - 1.5, z), 30)),                 # 5007
+    _moved('173_2 door', lambda o, x, dy, z: _path((x, dy, z), (x, dy + 2.2, z), 40)),                 # 4669
+    _moved('bigstairs door', lambda o, x, dy, z: [(x, dy + 1.6, z)]),                                  # 3478
+    _moved('elevator wall', lambda o, x, dy, z: [(3.7, dy, z) if o else (4.3, dy, z)]),                # 5248, 5254
+    _moved('elevator-start door 1', lambda o, x, dy, z: _path((x, dy, z), (x - 0.0185 * 27, dy, z), 27)),   # 2935
+    _moved('elevator-start door 2', lambda o, x, dy, z: _path((x, dy, z), (x + 0.0185 * 27, dy, z), 27)),   # 2936
+    _moved('elevator-end door 1', lambda o, x, dy, z: _path((x, dy, z), (6.3, dy, z), 56)),            # 2990
+    _moved('elevator-end door 2', lambda o, x, dy, z: _path((x, dy, z), (4.3, dy, z), 56)),            # 2991
 ]
 
 
@@ -502,6 +528,7 @@ def load_meshes():
         meshes[it.path] = [{'tex': [t[1] for t in s['textures']], 'fx': s['fx'], 'blend': s['blend'],
                             'pos': [tuple(float(c) for c in p) for p in s['positions']],
                             'uv': [tuple(float(c) for c in p) for p in s['uv0']] if s.get('uv0') else None,
+                            'uv1': [tuple(float(c) for c in p) for p in s['uv1']] if s.get('uv1') else None,  # lightmaps
                             'idx': [tuple(int(i) for i in t) for t in s['indices']]} for s in m['surfaces']]
     return meshes
 
@@ -709,20 +736,21 @@ def run(args):
     findings = []
     stats = {'pairs': 0, 'degenerate': sum(i.degenerate for i in insts.values())}
 
-    def add(kind, an, bn, pa, pb, k, same, extra=None):
+    def add(kind, an, bn, pa, pb, k, same, inst=None):
         """Scan instance A (parity pa, at floor f) against B (parity pb) k floors below it (dy = -2 k)."""
-        a, b = insts[(an, pa)], insts[(bn, pb)]
+        a, b = inst or insts[(an, pa)], insts[(bn, pb)]
         dy = -2.0 * k
         recs = scan_pair(a, b, dy, same=same)
         stats['pairs'] += 1
         if not recs:
             return
-        tag_records(recs, a, idmaps[(an, pa)])
+        tag_records(recs, a, {tid: i for i, tid in enumerate(a.ids)} if inst else idmaps[(an, pa)])
         for c in cluster(recs):
-            c.update(kind=kind, a=an, b=bn, pa=pa, pb=pb, k=k, dy=dy)
+            c.update(kind=kind, a=an, b=bn, pa=pa, pb=pb, k=k, dy=dy, inst_a=a, inst_b=b)
             c['free'] = free_path(c, a, b, dy)
             findings.append(c)
 
+    run.insts, run.meshes = insts, meshes
     # 1. every model alone (even placement; the odd one is the same picture turned)
     print('scanning each model alone ...', flush=True)
     for name in rooms:
@@ -752,12 +780,19 @@ def run(args):
             for k in (-3, -2, -1, 0, 1, 2, 3):
                 add(nm, nm, rn, 0, (k) % 2, k, False)
 
-    # 4. event objects against the room of their act (k = 0), both parities
+    # 4. event objects, where they are made and where they are moved to, against the room of their act (k = 0) and the
+    #    plain stairwell one floor above and below it, both parities
     print('scanning event objects against their rooms ...', flush=True)
-    for (lbl, act, line, _half, _fn, rrooms) in EVENT_OBJECTS:
-        for rn in rrooms:
-            for odd in (0, 1):
-                add('event', lbl, rn, odd, odd, 0, False)
+    moves = dict(EVENT_MOVES)
+    for (lbl, act, line, half, fn, rrooms) in EVENT_OBJECTS:
+        for odd in (0, 1):
+            positions = [fn(odd)] + (moves[lbl](odd) if lbl in moves else [])
+            for (x, dy, z) in positions:
+                ins = Inst(lbl, box_triangles((x, -1.0 + dy, z), half), 0)
+                for rn in rrooms:
+                    add('event', lbl, rn, odd, odd, 0, False, ins)
+                for k in (-1, 1):
+                    add('event', lbl, 'gfx/map.x', odd, (odd + k) % 2, k, False, ins)
     for c in findings:
         if c['kind'] == 'event':
             c['act'] = next(e[1] for e in EVENT_OBJECTS if e[0] == c['a'])

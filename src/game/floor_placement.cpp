@@ -1,6 +1,7 @@
 #include "game/floor_placement.h"
 
 #include "core/blitz_primitives.h"
+#include "core/depth_layers.h"
 #include "game/collision_types.h"
 
 #include <cmath>
@@ -79,6 +80,12 @@ DoorAndLabel CreateDoorAndLabel(scene::Scene &scene, const render::Mesh *cube, c
     scene.EntityType(r.label, hit_map);                  // game.bb:2283
     scene.PositionEntity(r.label, 0.34f, -0.7f, -1.49f); // game.bb:2284
     scene.EntityTexture(r.label, labelTexture);          // game.bb:2287
+    // DEVIATION(D-191): both take floor 0's depth layer and stay in front of its walls up to the far plane.
+    core::DepthLayer layer;
+    layer.floor = 0;
+    layer.units = core::kOnWallDepthUnits;
+    scene.SetDepthLayer(r.door, layer);
+    scene.SetDepthLayer(r.label, layer);
     return r;
 }
 

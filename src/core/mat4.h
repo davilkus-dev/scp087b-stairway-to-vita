@@ -48,6 +48,34 @@ inline Mat4 DepthBias(const Mat4 &a, float bias) {
     return r;
 }
 
+// The same in eye distance (D-191): clip z loses the constant `pull` (not pull * w), so the normalised depth is pull / w
+// smaller: with the game's near plane, the depth of a point a fixed fraction of its distance nearer
+// (core::DepthUnitsPull). x, y and w are unchanged, so the picture and the fog are too; negative pushes away.
+inline Mat4 DepthPull(const Mat4 &a, float pull) {
+    Mat4 r = a;
+    r.m[14] -= pull;
+    return r;
+}
+
+// Camera-relative matrices (D-191). p' = P * V * M * p is computed as (P * Vr) * Mr * p, where Vr is the view without
+// its translation and Mr is the model moved by minus the eye: the same product, but no term carries the world
+// coordinates. Down the stairwell (y = -250 and below) the world-space product loses so many bits that the depth of one
+// room against another's is off by hundreds of depth steps, about 1 cm at 1 m; here the eye is subtracted from the
+// model's position first, which is exact for nearby floats, and the error stays at a few steps on every floor.
+inline Mat4 RotationOnly(const Mat4 &view) {
+    Mat4 r = view;
+    r.m[12] = r.m[13] = r.m[14] = 0.0f;
+    return r;
+}
+
+inline Mat4 RelativeToEye(const Mat4 &model, float eyeX, float eyeY, float eyeZ) {
+    Mat4 r = model;
+    r.m[12] -= eyeX;
+    r.m[13] -= eyeY;
+    r.m[14] -= eyeZ;
+    return r;
+}
+
 inline Mat4 Translation(float x, float y, float z) {
     Mat4 r = Identity();
     r.m[12] = x;
