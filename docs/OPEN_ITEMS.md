@@ -13,8 +13,7 @@ was taken out (the old list with every fixed item: `git show 6378b6f:docs/OPEN_I
 1. **Release work:** version number, changelog, release notes, final VPK. Install the new VPK once over the old version and check that the
    progress survives. For the notes: "Install the new version over the old one. Deleting the game's bubble deletes your progress."
 2. **Blitz string and number functions:** research into every difference and how to make them 1:1.
-3. **Small code cleanup:** the unused sensitivity input and texts.
-4. **Subtitles:** you check the voice lines by ear, then a worker builds them.
+3. **Subtitles:** you check the voice lines by ear, then a worker builds them.
 
 ## Later, when you say so
 
