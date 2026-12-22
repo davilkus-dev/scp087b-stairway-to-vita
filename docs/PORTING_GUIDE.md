@@ -29,7 +29,7 @@ so you can re-check.
 | `Not expr` | `(expr) = 0`, and `Not` takes **the whole rest of the expression** (`compiler/parser.cpp:535`) | `Not a = b` is `!(a == b)`; `Not a And b` is `!(a & b)`. |
 | Comparisons | Yield int `1` / `0` | `x = (a > b) * 3` style arithmetic is legal and used. |
 | Float → int (assignment to `%` var, `Int()`, int parameter) | **Round to nearest, ties to even** (x87 `FISTP`, `compiler/exprnode.cpp`) | C++ casts truncate. Use a `bb_int(float)` helper (`std::lrintf` with default rounding mode), never `(int)`. `Floor()`/`Ceil()` are explicit. |
-| `/` with two ints | Integer division (truncates toward zero) | Same as C++. But `i/2.0` is float. |
+| `/` with two ints | Integer division: toward zero, **but by a constant 2, 4, 8, ... it rounds down** (the compiler emits `sar`: `-7 / 2` with a variable is -4; [research/BLITZ_TEXT_NUMBERS.md](research/BLITZ_TEXT_NUMBERS.md), row 1) | Same as C++ for values that are never negative; else `a >> k` for a constant power of two. `i/2.0` is float. |
 | `Mod` | Remainder with the sign of the dividend | Same as C++ `%` for ints; `fmodf` for floats. |
 | Untyped / `%` variables | 32-bit int | |
 | `#` variables | 32-bit **float** | Use `float`, not `double`, everywhere game math happens. Accumulated timers depend on float rounding. |

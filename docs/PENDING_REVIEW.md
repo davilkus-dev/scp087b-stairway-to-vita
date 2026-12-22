@@ -8,3 +8,4 @@ are tested on the console before they are merged (see AGENTS.md, "Maintainer dut
 
 | Change | Commit | What to check | Added |
 |---|---|---|---|
+| Research report: Blitz text and number functions, and the porting guide's rule for dividing negative whole numbers corrected (docs only) | [PR 137](https://github.com/davilkus-dev/scp087b-stairway-to-vita/pull/137) | Nothing on the console. When it suits you: run `probe.bb` once in Blitz3D 1.108 | 2026-12-22 |
