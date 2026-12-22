@@ -43,11 +43,19 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 22. **Debug menu, floor jump into empty space** (small): the two storeys below the first ending (jumps to 128 and 129) and below the second (164 and 165)
     are empty shafts in the original too. A normal game never goes there, but the debug menu jumps there without a word and you fall to your death.
     It should say so and refuse.
+23. **The first 173 (floors 31-35, every map) cannot be passed. Blocks every run; must be fixed before the next release.** Our own mistake: the OB-015
+    repair (D-182, PR #102) moved it 0.5 units closer to the only way past, inside its 2.3-unit attack radius. Release 1.0.0 does not have this (older than the
+    repair). Found by the simulator of [research/BALANCE.md](research/BALANCE.md) and repeated by the maintainer on other maps: 0 of 144 simulated players pass
+    today; with the original's place, 24 of 24 near-perfect, 40 of 40 experienced, 28 of 40 average and 4 of 40 first-time ones do. Not yet seen on a Vita.
+    Repair: `StartX -/+ 1.8` becomes `1.3` in `src/game/events/act_173.h`.
 
 ## B. Bugs of the original game
 
 ✅ **All repaired** and passed on your Vita on 2026-12-22 (PR #102). OB-001 and OB-007 had nothing to repair in the port. The multiplayer ones
 (OB-008 to OB-010) are written down as repaired lines for a later multiplayer port. The list is in [ORIGINAL_BUGS.md](ORIGINAL_BUGS.md).
+
+**New, waiting for your decision (simulated, not yet seen on a Vita):** about 3 % of the maps cannot be finished, in the original too: the pit of `map12` closes the
+big stairs room two floors below it (floors 52-80). Details and a debug-menu recipe: [research/BALANCE.md](research/BALANCE.md), sections A and B.
 
 ## C. Improvements over the original (your ideas)
 
