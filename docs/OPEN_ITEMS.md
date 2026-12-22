@@ -42,7 +42,8 @@ A short, plain list of everything still open after release 1.0.0. The full notes
 20. ✅ ~~**Section 2 unlocked without section 1.**~~ Fixed (D-186, PR #120).
 21. ✅ ~~**Broken sound and a freeze on return from the home screen.**~~ Fixed (D-187, PR #120); if it ever comes back, `platform.log` now shows what stood still.
 22. ✅ ~~**Debug menu, floor jump into empty space.**~~ Fixed (D-194, PR #131): 128, 129, 164, 165, and also 0, 126, 140 and 49 (lower sector) are refused.
-    Left: the debug set pieces `ELEVATOR_END` and `NOTHING` probably drop the player to death the same way (not tried).
+    The debug set pieces `ELEVATOR_END` and `NOTHING` dropped the player to death the same way (proven by the drop test): the menu refuses
+    them too now (in the rebalance pull request, not yet seen on a Vita).
 23. ✅ ~~**The first 173 (floors 31-35, every map) could not be passed.**~~ Fixed (D-182, PR #131; both balances). Our own mistake in the OB-015 repair of
     PR #102; release 1.0.0 never had it. Found by the simulator of [research/BALANCE.md](research/BALANCE.md).
 

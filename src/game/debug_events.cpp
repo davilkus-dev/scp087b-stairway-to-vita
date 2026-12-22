@@ -160,6 +160,8 @@ int DebugForceEvent(GameContext &g, int k, DebugRefusal *why) {
         return refuse(place.refusal, "is a first-area event: it is not forced in the second area");
     case DebugRefusal::FloorNotInRun:
         return refuse(place.refusal, "the floor is not part of this run's map");
+    case DebugRefusal::FallsToDeath:
+        return refuse(place.refusal, "would drop the player to death: there is no floor under the landing point");
     default:
         return refuse(place.refusal,
                       "has no floor of CreateMap's range below the player (ELEVATOR, 173_2: 52..90, BIGSTAIRSROOM: "
