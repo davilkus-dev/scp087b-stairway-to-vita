@@ -125,7 +125,9 @@ void LoadGameSounds(GameAudio &audio, Sounds &out, platform::Log &log) {
     out.YouAreBraveSFX = l.Load2d("SFX\\Monsters\\youarebrave.ogg");
     out.AmbientCaveSFX = l.Load2d("SFX\\Events\\ambient_cave.ogg");
 
-    // 733-734: the intro sounds (loaded although the intro is skipped: OB-004)
+    // 732-733: the intro sounds. DEVIATION(D-183, OB-004): game.bb:730 loads them even when the intro is skipped (it tests the
+    // undeclared `introskip`); the port leaves them out with `skipintro` on: the ids exist, the sounds are read by a later Play
+    // that wants the intro (game/intro_assets.h, app/game_set.cpp).
     out.intro1SFX = l.Load2d("SFX\\intro1.ogg");
     out.intro2SFX = l.Load2d("SFX\\intro2.ogg");
 

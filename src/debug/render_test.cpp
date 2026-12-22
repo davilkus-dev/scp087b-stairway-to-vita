@@ -20,6 +20,7 @@
 #include "game/events/event_debug.h"
 #include "game/floor_placement.h"
 #include "game/floor_sign.h"
+#include "game/intro_assets.h"
 #include "game/run.h"
 #include "game/run_overlay.h"
 #include "platform/runtime.h"
@@ -1461,9 +1462,16 @@ void RenderTest::Impl::AdvanceEvent() {
 }
 
 void RenderTest::Impl::PlayIntro() {
-    if (RunLive()) {
-        gameRun->DebugPlayIntro();
+    if (!RunLive()) {
+        return;
     }
+    // With Skip intro on the set was loaded without the intro's assets (game/intro_assets.h, D-183).
+    const render::Texture *picture = resources != nullptr ? resources->FindTexture(game::kIntroPictureEntries[0]) : nullptr;
+    if (picture == nullptr || !picture->Valid()) {
+        logQueue.Push("DEBUG: the intro is not loaded (Skip intro is on): turn it off and press Play again");
+        return;
+    }
+    gameRun->DebugPlayIntro();
 }
 
 void RenderTest::Impl::SetPicturesRussian(bool russian) {

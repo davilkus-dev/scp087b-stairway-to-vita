@@ -8,7 +8,7 @@ fails silently.
 import sys
 from pathlib import Path
 
-from . import fonts, mesh, paths, port_images, port_streams, sounds, uses
+from . import fonts, mesh, normal_maps, paths, port_images, port_streams, sounds, uses
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
@@ -76,9 +76,13 @@ def build_plan(game_dir=GAME_DIR, overlay_dir=OVERLAY_DIR):
                 overlay_files[paths.normalise(rel)] = (rel, p)
     excluded = []
     for rel in asset_inventory.shipped(game_dir):
-        if rel in unused:
-            continue
         key = paths.normalise(rel)
+        if rel in unused:
+            # OB-002 (D-183): the original never loads its two normal maps (they stay in report['unused']); the port's
+            # bump shader draws them, so they ship, in game.pak.
+            if key in normal_maps.NORMAL_MAPS:
+                items.append(Item('game', key, game_dir / rel, rel, False))
+            continue
         if key in NOT_SHIPPED or key in LOGO_REPLACED:
             excluded.append(rel)
             continue

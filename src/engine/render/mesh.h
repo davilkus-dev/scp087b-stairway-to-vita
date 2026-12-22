@@ -14,6 +14,8 @@
 //    [uv1]         2 x f32          -> attribute 2 of world_ffp_lm (lightmap)
 //    [skin]        4 x u8 + 4 x u8  (kVertexSkin; mental.b3d only) -> attributes 2 (bone numbers) and 3 (weights) of
 //                                    world_skinned, read as normalised bytes (M4 step 4.2, D-140)
+//    [tangents]    4 x u8 + 4 x u8  NOT in the pack: appended at load to every surface of a collapsed mesh and of the cube
+//                                    (core/tangent_basis.h) -> attributes 2 and 3 of world_ffp_bump (OB-002, D-183)
 // Indices are u16 triangle lists in Blitz order (clockwise seen from the front; the renderer uses
 // glFrontFace(GL_CW)).
 //
@@ -65,6 +67,7 @@ struct MeshSurface {
     std::uint16_t colorOffset = 0;
     std::uint16_t uv1Offset = 0;
     std::uint16_t skinOffset = 0;
+    std::uint16_t tangentOffset = 0; // 0: none (skinned and hierarchy meshes)
     std::uint8_t color[4] = {}; // brush colour and alpha
     std::uint8_t blend = 0;     // effective brush blend
     std::uint8_t vertexFlags = 0;
@@ -138,6 +141,9 @@ void BindSurface(const MeshSurface &surface, bool withUv1);
 void BindSkinnedSurface(const MeshSurface &surface);
 // Turns attributes 2 and 3 off again after a skinned draw, so that no other draw sees them enabled.
 void UnbindSkinnedSurface();
+// For world_ffp_bump (OB-002): position at 0, uv0 at 1, tangent at 2, bitangent at 3 (normalised unsigned bytes). The surface
+// must have tangents (surface.tangentOffset != 0). Undo with UnbindSkinnedSurface (the same two attributes).
+void BindBumpSurface(const MeshSurface &surface);
 // Draws the bound surface as indexed triangles.
 void DrawSurface(const MeshSurface &surface);
 

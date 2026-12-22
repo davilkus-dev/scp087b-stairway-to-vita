@@ -169,6 +169,95 @@ bool SoundBank::Add(unsigned packIndex, const assets::Pack &pack, std::uint32_t 
     return true;
 }
 
+bool SoundBank::AddDeferred(unsigned packIndex, const char *name) {
+    if (failed_) {
+        return false;
+    }
+    const std::size_t length = std::strlen(name);
+    if (length == 0 || length >= sizeof(SoundInfo::name) || count_ >= kMaxSounds) {
+        return Fail("(entry)", "name too long or too many sounds");
+    }
+    const bool is3d = EndsWith(name, length, ".3d");
+    if (!is3d && !EndsWith(name, length, ".2d")) {
+        return Fail(name, "sound entry without a .2d or .3d suffix");
+    }
+    for (unsigned k = 0; k < count_; ++k) {
+        if (std::strcmp(sounds_[k].name, name) == 0) {
+            return Fail(name, "duplicate sound entry across the packs");
+        }
+    }
+    SoundInfo &info = sounds_[count_];
+    info = SoundInfo{};
+    std::memcpy(info.name, name, length + 1);
+    info.is3d = is3d;
+    info.group = GroupOfSoundName(name);
+    info.pack = static_cast<std::uint8_t>(packIndex);
+    info.deferred = true;
+    blobs_[count_].reset();
+    (is3d ? stats_.sounds3d : stats_.sounds2d)++;
+    ++count_;
+    return true;
+}
+
+bool SoundBank::LoadDeferred(assets::Pack &pack, unsigned packIndex, Mixer &mixer, platform::Log &log) {
+    const std::uint64_t startUs = platform::MonotonicMicros();
+    const auto fail = [&](const char *name, const char *reason) {
+        log.Write("AUDIO: FAIL late load %s: %s\n", name, reason);
+        log.Flush();
+        return false;
+    };
+    unsigned made = 0;
+    std::uint64_t bytes = 0;
+    for (unsigned k = 0; k < count_; ++k) {
+        SoundInfo &info = sounds_[k];
+        if (!info.deferred || info.pack != packIndex) {
+            continue;
+        }
+        const std::uint32_t index = pack.Find(info.name);
+        const assets::Entry *e = index == assets::Pack::kNotFound ? nullptr : pack.At(index);
+        if (e == nullptr || (e->type != kEntryPcm && e->type != kEntryOgg)) {
+            return fail(info.name, "no such sound in the pack");
+        }
+        std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[e->dataSize]);
+        if (!blob) {
+            return fail(info.name, "out of memory");
+        }
+        const assets::Status status = pack.Read(index, blob.get(), e->dataSize);
+        if (status != assets::Status::Ok) {
+            return fail(info.name, assets::StatusText(status));
+        }
+        SoundData data;
+        std::uint8_t sourceChannels = 0;
+        const char *error = nullptr;
+        if (!Describe(*e, blob.get(), info.is3d, data, sourceChannels, error)) {
+            return fail(info.name, error != nullptr ? error : "bad entry");
+        }
+        SourceInfo sourceInfo;
+        const int source = mixer.CreateSource(data, sourceInfo, error);
+        if (source < 0) {
+            return fail(info.name, error != nullptr ? error : "the mixer refused the sound");
+        }
+        if (info.loop) { // LoopSound was called while the sound was not there yet
+            mixer.LoopSource(source);
+        }
+        info.source = source;
+        info.pcm = data.pcm;
+        info.rate = sourceInfo.rate;
+        info.frames = sourceInfo.frames;
+        info.ramBytes = e->dataSize;
+        info.sourceChannels = data.pcm ? sourceChannels : sourceInfo.channels;
+        info.playChannels = !data.pcm && data.forceMono ? 1 : sourceInfo.channels;
+        info.deferred = false;
+        blobs_[k] = std::move(blob);
+        ++made;
+        bytes += e->dataSize;
+    }
+    log.Write("AUDIO: %u deferred sounds loaded (%.2f MiB) in %" PRIu64 " ms\n", made, static_cast<double>(bytes) / 1048576.0,
+              (platform::MonotonicMicros() - startUs) / 1000);
+    log.Flush();
+    return true;
+}
+
 bool SoundBank::End(platform::Log &log, std::uint64_t readMicros) {
     if (failed_) {
         log.Write("AUDIO: FAIL %s\n", error_);
@@ -254,6 +343,9 @@ bool SoundBank::ReloadPack(assets::Pack &pack, unsigned packIndex, Mixer &mixer,
             continue;
         }
         SoundInfo &info = sounds_[slotOf[entryNo++]];
+        if (info.deferred) { // not loaded yet: LoadDeferred reads it from the new language's pack when it is needed
+            continue;
+        }
         std::unique_ptr<std::uint8_t[]> blob(new (std::nothrow) std::uint8_t[e->dataSize]);
         if (!blob) {
             return fail(info.name, "out of memory");

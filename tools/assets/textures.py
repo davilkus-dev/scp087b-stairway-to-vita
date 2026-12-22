@@ -222,6 +222,9 @@ def convert_file(job):
     flags, kind, source_width, source_height.
     """
     source, base, wanted = job
+    if wanted and wanted[0][0] == 'normalmap':   # a normal map for the port's bump shader (normal_maps.py, OB-002)
+        from . import normal_maps
+        return [normal_maps.convert(source, base)]
     if wanted and wanted[0][0] == 'port':   # a picture made for the port (port_images.py), not one the game loads
         from . import port_images
         return [port_images.convert(source, base)]

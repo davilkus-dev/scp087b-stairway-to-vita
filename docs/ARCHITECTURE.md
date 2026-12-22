@@ -310,6 +310,12 @@ then the swap. `FrameHooks::afterWorld` is called with the scene target still bo
 blur and the fades there. Only the 8 baked programs are used for the world: `world_ffp` for a surface with one
 texture, `world_ffp_lm` for two, and `post_final`.
 
+**Wall relief (OB-002, D-183).** A surface whose only texture has a normal map (`Texture::normalMap`, set from
+`game/bump_maps.h` after the load; the two brick walls) is drawn with `world_ffp_bump` instead of `world_ffp`,
+whether the texture is the mesh's own or an `EntityTexture`. Not lightmapped, skinned or full-bright surfaces. The
+light is a point 0.3 above the camera; the tangent vectors are appended to the vertex block at load
+(`core/tangent_basis.h`, 8 bytes per vertex).
+
 **Render order (world.cpp:599-677).** Cameras: highest `EntityOrder` first. Per camera: clear (its `CameraClsColor`,
 packed like the ambient), then (1) models with order > 0, highest first, depth test and writes off, each followed by
 the flush of the transparent queue; (2) the unordered models in tree order with depth on: an opaque surface is drawn

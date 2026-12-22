@@ -89,6 +89,11 @@ class Engine {
         return bank_.Add(packIndex, pack, entry, std::move(blob), mixer_);
     }
     bool EndSoundLoad(platform::Log &log, std::uint64_t readMicros) { return bank_.End(log, readMicros); }
+    // A sound that is left out of the load but keeps its place (sound_bank.h AddDeferred / LoadDeferred).
+    bool AddDeferredSound(unsigned packIndex, const char *name) { return bank_.AddDeferred(packIndex, name); }
+    bool LoadDeferredLanguageSounds(assets::Pack &languagePack, platform::Log &log) {
+        return bank_.LoadDeferred(languagePack, kLanguagePackIndex, mixer_, log);
+    }
     const char *SoundLoadError() const { return bank_.Error(); }
     void Shutdown();
     bool Running() const { return running_.load(std::memory_order_acquire); }

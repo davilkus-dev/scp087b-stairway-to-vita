@@ -452,12 +452,16 @@ struct AppFlow::Impl : public Services {
         // behind the loading screen. Later Plays find the set resident and only regenerate the map.
         if (gameSet != nullptr) {
             const bool needLoad = !gameSet->Loaded();
-            if (needLoad || gameSet->LoadedRussian() != Russian()) {
+            // game.bb:730 loads the intro's sounds and pictures unless the option meant there, `skipintro`, is on (OB-004)
+            const bool wantIntro = core::Save().Settings().skipIntro == 0;
+            const bool needIntro = !needLoad && wantIntro && !gameSet->IntroLoaded();
+            if (needLoad || gameSet->LoadedRussian() != Russian() || needIntro) {
                 if (!gameSetRequested) {
                     gameSetRequested = true;
                     gameSetWaitTicks = 0;
-                    Logf(needLoad ? "APP: the first Play: loading the game set (%s)" : "APP: Play with the language changed to %s: loading its pictures and sounds",
+                    Logf(needLoad ? "APP: the first Play: loading the game set (%s)" : "APP: Play after a setting changed: loading pictures and sounds (%s)",
                          Russian() ? "ru" : "en");
+                    gameSet->SetIntroWanted(wantIntro);
                     gameSet->Request(Russian());
                 }
                 if (!gameSet->Finished() && ++gameSetWaitTicks < kGameSetWaitMaxTicks) {
