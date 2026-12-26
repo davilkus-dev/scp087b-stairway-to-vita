@@ -110,6 +110,8 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 | [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs |
 | [D-196](#d-196-licence-questions-closed-as-accepted-risk) | Licence questions closed as accepted risk |
+| [D-204](#d-204-two-multiplayer-modes-original-and-co-op) | Two multiplayer modes: original and co-op |
+| [D-205](#d-205-the-save-icon-is-a-turning-3d-scp-emblem) | The save icon is a turning 3D SCP emblem |
 
 ## Accepted
 
@@ -1931,6 +1933,33 @@ exception to D-126 (logic exact).
 2. **The 56 shipped files of unknown source** (34 sounds, 20 textures, the spider model, the old font, since replaced by D-193) stay as they are.
 
 If a rights holder ever asks, the file is credited or replaced, as `radioMusic.ogg` (D-190) and the sign font (D-193) were.
+
+### D-204 Two multiplayer modes: original and co-op
+**Accepted 2026-12-26 (owner). Not built.** (D-197 to D-203 are reserved for the branches in work: saving, audit, optimisation, multiplayer.)
+
+| Way to connect | Original mode | Co-op mode |
+|---|---|---|
+| An original Blitz3D server (LAN) | **always**, nothing else | no |
+| LAN, our own players | yes | yes |
+| Ad-hoc between Vitas | yes | yes |
+| Our online server ("global multiplayer") | no | **yes** |
+
+1. **Original mode** is the original game's multiplayer: no events, no monsters of the game's own, no endings; players can play the monsters. An original client can
+   only join this mode. The compatibility rules for the original program stay as ordered.
+2. **Co-op is the main mode: exactly like the solo game, together.** The same stairwell, events, monsters, both areas and both endings. The balance
+   (rebalanced or classic, D-195) is a setting of the session, chosen by the host.
+3. The solo game stays unchanged bit for bit.
+4. Still to be designed and written down before building: whom monsters and events choose when players stand on different floors, death and
+   respawn, the endings with several players, random numbers and who simulates, joining a run that is under way. Co-op runs are not saved (D-197's rule for multiplayer).
+
+### D-205 The save icon is a turning 3D SCP emblem
+**Accepted 2026-12-26 (owner). Not built.** While the game saves, a small SCP emblem turns in the corner, sideways like a coin (about its upright
+axis), as a real 3D model with thickness and light, so that one sees it is 3D.
+1. The shape is the round emblem of the loading screen's logo (`reference/original/scp087b-ee-v4.1/GFX/scp.jpg`: outer ring with three notches, inner ring,
+   three arrows), as a small low-polygon mesh made by a script in the repository. No lettering.
+2. Drawn over the finished picture in the menu's 2D layer, readable at about 64 x 64, with baked shaders only (D-101). It costs next to nothing and never delays a frame.
+3. The launch notice ("do not turn off the console while this icon is shown") shows the same turning emblem.
+4. The first icon (a figure on the stairs) is kept in [ideas/save_icon_stairs](ideas/save_icon_stairs/README.md).
 
 ## Inconsistencies to settle
 
