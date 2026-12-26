@@ -45,6 +45,24 @@ constexpr int kMaxTextures = 64;
 // Equal to scene::kMaxSkinned, the number of bone palettes of a snapshot.
 constexpr int kMaxAnimInstances = static_cast<int>(kMaxSkinned);
 
+// Everything of an entity without an animator, without a parent and with a mesh, a sprite or nothing to draw, that a
+// later command or collision reads: the exact numbers, not the angles (D-197, the saved run).
+struct EntityState {
+    bool visible = true;
+    core::b3d::Vec3 pos, scl{1, 1, 1};
+    core::b3d::Quat rot;
+    float color[3] = {1, 1, 1};
+    float alpha = 1;
+    int blend = 0, fx = 0;
+    TextureId texture[kBrushTextures] = {kNoTexture, kNoTexture};
+    int collisionType = 0;
+    core::b3d::Vec3 radii{1, 1, 1};
+    int pickGeometry = 0;
+    bool obscurer = false;
+    core::b3d::Transform prevTform; // where the next sweep starts (object.cpp:48-52)
+    core::b3d::Vec3 velocity;
+};
+
 class Scene {
   public:
     Scene();
@@ -107,6 +125,9 @@ class Scene {
     void RotateEntity(EntityId e, float pitch, float yaw, float roll, bool global = false);
     void ScaleEntity(EntityId e, float x, float y, float z, bool global = false);
     void PointEntity(EntityId e, EntityId target, float roll = 0);
+    // D-197: reads and puts back the state above. Not a Blitz command; no other command follows from it.
+    bool ReadState(EntityId e, EntityState &out) const;
+    void WriteState(EntityId e, const EntityState &in);
     // bbblitz3d.cpp:1573-1601. Angles in degrees.
     float EntityX(EntityId e, bool global = false);
     float EntityY(EntityId e, bool global = false);
@@ -179,6 +200,7 @@ class Scene {
     // bbblitz3d.cpp:257-261: packs r, g, b (0..255) as gxScene::setAmbient does, without clamping.
     void AmbientLight(float r, float g, float b);
     std::uint32_t Ambient() const { return ambient_; }
+    void RestoreAmbient(std::uint32_t packed) { ambient_ = packed; } // D-197: what Ambient() gave
 
     // dreamfilter.bb:3-39. CreateBlurImage makes the history blur exist (the renderer owns the history texture);
     // UpdateBlur(power) is called once after RenderWorld with the strength of the next frame's trail: the power goes

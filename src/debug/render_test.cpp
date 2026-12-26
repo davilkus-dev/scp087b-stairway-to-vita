@@ -2001,6 +2001,30 @@ void RenderTest::BeginPlay(game::Section section, bool playIntro, bool russian) 
     d.PublishRunHud();                // the HUD of the new run before the app says "run"
 }
 
+bool RenderTest::BeginContinue(bool russian) {
+    Impl &d = *impl_;
+    if (!ready_ || d.gameRun == nullptr || !d.gameRun->Ready() || !core::RunSave().HasRun()) {
+        return false;
+    }
+    const unsigned section = core::RunSave().Info().section;
+    if (section < static_cast<unsigned>(game::kSectionCount)) {
+        d.runSection = static_cast<game::Section>(section); // what the debug menu's restart starts
+    }
+    d.quitToMenu = false;
+    d.pendingRequest = game::DebugRequest{};
+    d.inputLogCountdown = 0;
+    d.EnterRunMode();
+    d.logQueue.Push("GAME: continue (main menu): the saved run, section=%s floor=%u", game::SectionName(d.runSection),
+                    static_cast<unsigned>(core::RunSave().Info().floor));
+    if (!d.gameRun->ContinueSavedRun()) {
+        d.logQueue.Push("GAME: FAIL the saved run was refused");
+        return false;
+    }
+    d.gameRun->SetRussian(russian);
+    d.PublishRunHud();
+    return true;
+}
+
 void RenderTest::EndPlay() {
     Impl &d = *impl_;
     d.pendingRequest = game::DebugRequest{};

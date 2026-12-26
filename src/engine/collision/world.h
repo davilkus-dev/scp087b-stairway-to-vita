@@ -109,6 +109,10 @@ class World {
     // The first collision whose partner has collision type `type`, else kNoEntity.
     scene::EntityId EntityCollided(scene::EntityId e, int type) const;
 
+    // D-197 (the saved run): gives `e` the collision list an UpdateWorld left it with, of which only the y of each contact is
+    // kept (the one thing the game reads, game.bb:1222-1225). For the first tick after a load. Not a Blitz command.
+    void RestoreContacts(scene::EntityId e, const float *y, int count);
+
     // --- picks (bbblitz3d.cpp:955-1065, world.cpp:121-139) ----------------------------------------------------------
     // The floor window (D-136) hides the floors far from the player with HideEntity, which takes them out of every
     // sweep. The original has no window: its picks and line-of-sight tests see all floors. SetPickWhenHidden(e, true)

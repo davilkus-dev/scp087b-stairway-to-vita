@@ -42,6 +42,11 @@ class FloorWindow {
         }
     }
     bool Valid() const { return valid_; }
+    void Restore(int lo, int hi) { // D-197 (the saved run): what Lo() and Hi() gave
+        lo_ = lo;
+        hi_ = hi;
+        valid_ = true;
+    }
     int Lo() const { return lo_; }
     int Hi() const { return hi_; }
     bool Contains(int floornum) const { return valid_ && floornum >= lo_ && floornum <= hi_; }

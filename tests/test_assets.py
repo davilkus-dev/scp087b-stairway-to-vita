@@ -134,6 +134,7 @@ class TestSyntheticBuild(unittest.TestCase):
                 ('menu', 'gfx/scp_emblem.png.img'),                          # the credits card's emblem (M6 step 6.6)
                 ('menu', 'gfx/menu_background.png.img'),                     # the main menu's background (M7, D-159)
                 ('menu', 'gfx/calibration_smiler.png.img'),                  # the calibration screen's Smiler (post-port batch 2, D-170)
+                ('menu', 'gfx/save_icon.png.img'),                           # the save icon (tests/test_save_icon.py)
                 ('menu', 'music/menu_endless_staircase.ogg.stream'),         # the main menu's music, streamed (M7, D-159)
                 ('game', 'gfx/pretext.ttf.f18'), ('game', 'sfx/step1.ogg.2d'),
                 ('game', 'sfx/step2.ogg.2d'), ('game', 'sfx/long.ogg.3d'),

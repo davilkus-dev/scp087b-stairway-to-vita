@@ -15,7 +15,8 @@ struct AppView {
     bool russian = false; // the language of the HUD font's texts (the loading label)
     bool debugMenu = false; // M6 step 6.3 (D-153): `ui` is the debug menu's stack (over the world, or alone in the main menu)
     bool hints = false;   // M6 step 6.6 (D-154): `ui` holds the first-run control hints, drawn over the run
-    ui::DrawList ui;      // MainMenu, Pause, debugMenu or the hints: the screen stack; empty otherwise
+    bool saveIcon = false; // D-197: `ui` ends with the save icon (over whatever else it holds), over the run
+    ui::DrawList ui;      // MainMenu, Pause, debugMenu or the hints: the screen stack; then the save icon; empty otherwise
 };
 
 } // namespace app

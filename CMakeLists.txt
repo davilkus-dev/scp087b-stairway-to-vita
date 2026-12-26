@@ -69,6 +69,7 @@ set(GAME_SOURCES
   src/app/boot_sequence.cpp
   src/app/game_set.cpp
   src/app/screen_registry.cpp
+  src/app/screens/autosave_notice_screen.cpp
   src/app/screens/calibration_screen.cpp
   src/app/screens/controls_screen.cpp
   src/app/screens/credits_screen.cpp
@@ -86,6 +87,7 @@ set(GAME_SOURCES
   src/engine/ui/screen.cpp
   src/engine/ui/ui_renderer.cpp
   src/core/fixed_tick.cpp
+  src/core/run_save.cpp
   src/core/save_data.cpp
   src/core/string_table.cpp
   src/debug/anim_view.cpp
@@ -145,6 +147,7 @@ set(GAME_SOURCES
   src/game/resources.cpp
   src/game/run.cpp
   src/game/run_overlay.cpp
+  src/game/run_snapshot.cpp
   src/game/sounds.cpp
   src/game/teleport.cpp
   src/game/update_floors.cpp

@@ -690,6 +690,64 @@ void Scene::EntityTexture(EntityId e, TextureId t, int index) {
     p->texture[index] = t;
 }
 
+bool Scene::ReadState(EntityId id, EntityState &out) const {
+    const Entity *e = Get(id);
+    if (e == nullptr) {
+        return false;
+    }
+    out.visible = e->visible;
+    out.pos = e->localPos;
+    out.scl = e->localScl;
+    out.rot = e->localRot;
+    for (int k = 0; k < 3; ++k) {
+        out.color[k] = e->brush.color[k];
+    }
+    out.alpha = e->brush.alpha;
+    out.blend = e->brush.blend;
+    out.fx = e->brush.fx;
+    for (int k = 0; k < kBrushTextures; ++k) {
+        out.texture[k] = e->texture[k];
+    }
+    out.collisionType = e->object.collisionType;
+    out.radii = e->object.radii;
+    out.pickGeometry = e->object.pickGeometry;
+    out.obscurer = e->object.obscurer;
+    out.prevTform = e->object.prevTform;
+    out.velocity = e->object.velocity;
+    return true;
+}
+
+void Scene::WriteState(EntityId id, const EntityState &in) {
+    Entity *e = Get(id);
+    if (e == nullptr) {
+        return;
+    }
+    if (in.visible) {
+        ShowEntity(id);
+    } else {
+        HideEntity(id);
+    }
+    SetLocalPosition(id, in.pos);
+    SetLocalScale(id, in.scl);
+    SetLocalRotation(id, in.rot);
+    e->localRot = in.rot; // the very bits: SetLocalRotation normalises
+    for (int k = 0; k < 3; ++k) {
+        e->brush.color[k] = in.color[k];
+    }
+    e->brush.alpha = in.alpha;
+    e->brush.blend = in.blend;
+    e->brush.fx = in.fx;
+    for (int k = 0; k < kBrushTextures; ++k) {
+        EntityTexture(id, in.texture[k], k);
+    }
+    e->object.collisionType = in.collisionType;
+    e->object.radii = in.radii;
+    e->object.pickGeometry = in.pickGeometry;
+    e->object.obscurer = in.obscurer;
+    e->object.prevTform = in.prevTform;
+    e->object.velocity = in.velocity;
+}
+
 TextureId Scene::AddTexture(const render::Texture *gpu, std::uint16_t flags) {
     for (TextureId i = 0; i < kMaxTextures; ++i) {
         if (!textures_[i].used) {

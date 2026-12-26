@@ -8,6 +8,7 @@
 #include <psp2/io/fcntl.h>
 #include <psp2/kernel/threadmgr.h>
 
+#include <atomic>
 #include <cinttypes>
 #include <cstdio>
 #include <cstring>
@@ -18,7 +19,13 @@ namespace {
 // The two files of plan section 19, relative to the save data directory (mounted as savedata0:).
 constexpr const char *kRelativePath[core::kSlotCount] = {"save_a.bin", "save_b.bin"};
 constexpr const char *kMountedPath[core::kSlotCount] = {"savedata0:/save_a.bin", "savedata0:/save_b.bin"};
+// The two files of the saved run (D-197, core/run_save.h).
+constexpr const char *kRunRelativePath[core::kRunSlotCount] = {"run_a.bin", "run_b.bin"};
+constexpr const char *kRunMountedPath[core::kRunSlotCount] = {"savedata0:/run_a.bin", "savedata0:/run_b.bin"};
 constexpr char kMountPoint[] = "savedata0:";
+// A removal of the saved run that failed is tried again this many times, this far apart, then at every later wake.
+constexpr int kDropQuickRetries = 3;
+constexpr unsigned kDropRetryUs = 500000;
 constexpr unsigned kSlotId = 0; // the one slot of the save data (title, subtitle and detail shown by the system)
 // sceIoOpen's result for a file that does not exist: the Vita's ENOENT, 0x80010000 | 2 (ARM errno numbering of the SCE
 // kernel; the VitaSDK headers have no name for it).
@@ -28,7 +35,7 @@ constexpr char kTestMarker[] = "ux0:data/DAVG00087/save_test.txt";
 // What the saved-data manager shows for the slot.
 constexpr char kSlotTitle[] = "SCP-087-B Extended Edition";
 constexpr char kSlotSubTitle[] = "Settings and progress";
-constexpr char kSlotDetail[] = "Your settings and the sections and endings you have reached.";
+constexpr char kSlotDetail[] = "Your settings, progress and saved run.";
 
 template <std::size_t N> void CopyUtf16(SceWChar16 (&out)[N], const char *ascii) {
     std::size_t i = 0;
@@ -54,7 +61,7 @@ void FillMountPoint(SceAppUtilSaveDataMountPoint &mount) {
 
 } // namespace
 
-struct SaveData::Impl : core::SaveStorage {
+struct SaveData::Impl : core::SaveStorage, core::RunStorage {
     explicit Impl(SaveData &owner) : owner(owner), log("save.log", Log::Mode::AppendRotating) {}
 
     SaveData &owner;
@@ -74,13 +81,47 @@ struct SaveData::Impl : core::SaveStorage {
     bool running = false;
     unsigned submitted = 0, written = 0, failed = 0;
 
+    // The saved run: what waits (under `mutex`) ...
+    bool runWaiting = false; // runInfo, runPayload, runSize are to be stored
+    bool runStoring = false; // the writer is storing one now
+    bool dropOwed = false;   // the saved run is to be removed
+    int dropFailures = 0;    // of the removal that is owed, since it was asked for
+    core::RunInfo runInfo;
+    std::size_t runSize = 0;
+    std::uint8_t runPayload[core::kRunPayloadCapacity];
+    unsigned runsWritten = 0, runsFailed = 0, runsRemoved = 0;
+    std::atomic<bool> runPending{false}; // RunWritePending: written under `mutex`, read by any thread
+    // ... and what only the thread that writes uses (the main thread at boot, then the writer): no thread of the game has
+    // room for these on its stack
+    core::RunSlots runSlots;
+    std::uint8_t runWriting[core::kRunFileSize];
+    std::uint8_t readBack[core::kRunFileSize + 16]; // the verify of every write; larger than any file, to see a longer one
+
     void Lock() { sceKernelLockMutex(mutex, 1, nullptr); }
     void Unlock() { sceKernelUnlockMutex(mutex, 1); }
 
     // --- core::SaveStorage -------------------------------------------------------------------------------------------
     core::ReadStatus Read(int slot, std::uint8_t *buffer, std::size_t capacity, std::size_t &got) override {
+        return ReadFile(kMountedPath[slot], buffer, capacity, got);
+    }
+    bool Write(int slot, const std::uint8_t *data, std::size_t size) override {
+        return WriteFile(kRelativePath[slot], kMountedPath[slot], data, size);
+    }
+
+    // --- core::RunStorage --------------------------------------------------------------------------------------------
+    ReadStatus ReadRun(int slot, std::uint8_t *buffer, std::size_t capacity, std::size_t &got) override {
+        const core::ReadStatus read = ReadFile(kRunMountedPath[slot], buffer, capacity, got);
+        return read == core::ReadStatus::Ok ? ReadStatus::Ok
+                                            : (read == core::ReadStatus::Missing ? ReadStatus::Missing : ReadStatus::Failed);
+    }
+    bool WriteRun(int slot, const std::uint8_t *data, std::size_t size) override {
+        return WriteFile(kRunRelativePath[slot], kRunMountedPath[slot], data, size);
+    }
+
+    // --- one file of the save data -----------------------------------------------------------------------------------
+    core::ReadStatus ReadFile(const char *path, std::uint8_t *buffer, std::size_t capacity, std::size_t &got) {
         got = 0;
-        const SceUID fd = sceIoOpen(kMountedPath[slot], SCE_O_RDONLY, 0);
+        const SceUID fd = sceIoOpen(path, SCE_O_RDONLY, 0);
         if (fd < 0) {
             lastReadError = fd;
             return fd == kErrorNoEntry ? core::ReadStatus::Missing : core::ReadStatus::Failed;
@@ -95,7 +136,8 @@ struct SaveData::Impl : core::SaveStorage {
         return core::ReadStatus::Ok;
     }
 
-    bool Write(int slot, const std::uint8_t *data, std::size_t size) override {
+    // Replaces the whole file and reads it back.
+    bool WriteFile(const char *relativePath, const char *mountedPath, const std::uint8_t *data, std::size_t size) {
         SceAppUtilSaveDataMountPoint mount;
         FillMountPoint(mount);
         SceAppUtilSaveDataSlotParam param;
@@ -114,7 +156,7 @@ struct SaveData::Impl : core::SaveStorage {
         fileSlot.slotParam = &param;
         SceAppUtilSaveDataFile file;
         std::memset(&file, 0, sizeof(file));
-        file.filePath = kRelativePath[slot];
+        file.filePath = relativePath;
         file.buf = const_cast<std::uint8_t *>(data);
         file.bufSize = static_cast<SceSize>(size);
         file.offset = 0;
@@ -122,18 +164,17 @@ struct SaveData::Impl : core::SaveStorage {
         SceSize requiredKb = 0;
         const int status = sceAppUtilSaveDataDataSave(&fileSlot, &file, 1, &mount, &requiredKb);
         if (status < 0) {
-            log.Write("SAVE: DataSave %s FAILED status=0x%08X required_kb=%u\n", kRelativePath[slot],
+            log.Write("SAVE: DataSave %s FAILED status=0x%08X required_kb=%u\n", relativePath,
                       static_cast<unsigned>(status), static_cast<unsigned>(requiredKb));
             return false;
         }
         // Read the file back: what the system reports is not enough, the next launch must be able to read it.
-        std::uint8_t back[core::kFileSize + 16];
         std::size_t got = 0;
-        const core::ReadStatus read = Read(slot, back, sizeof(back), got);
-        const bool same = read == core::ReadStatus::Ok && got == size && std::memcmp(back, data, size) == 0;
+        const core::ReadStatus read = ReadFile(mountedPath, readBack, sizeof(readBack), got);
+        const bool same = read == core::ReadStatus::Ok && got == size && std::memcmp(readBack, data, size) == 0;
         if (!same) {
             log.Write("SAVE: verify %s FAILED read=%d got=%u (DataSave said 0x%08X, read error 0x%08X)\n",
-                      kRelativePath[slot], static_cast<int>(read), static_cast<unsigned>(got),
+                      relativePath, static_cast<int>(read), static_cast<unsigned>(got),
                       static_cast<unsigned>(status), static_cast<unsigned>(lastReadError));
             return false;
         }
@@ -143,7 +184,8 @@ struct SaveData::Impl : core::SaveStorage {
     int lastReadError = 0;
 
     // The developer marker (see Load): ux0:data/DAVG00087/save_test.txt holding "a", "b" or "ab" overwrites those slots
-    // with garbage (through the same API), once, then the file is removed. For the owner's damaged-save test.
+    // with garbage (through the same API), once, then the file is removed. For the owner's damaged-save test. "c" and "d"
+    // do the same to run_a.bin and run_b.bin, the saved run (D-197); all four can be combined.
     void ApplyTestMarker() {
         char text[16] = {};
         const SceUID fd = sceIoOpen(kTestMarker, SCE_O_RDONLY, 0);
@@ -156,14 +198,18 @@ struct SaveData::Impl : core::SaveStorage {
         if (n <= 0) {
             return;
         }
-        std::uint8_t garbage[core::kFileSize];
-        std::memset(garbage, 0xA5, sizeof(garbage));
+        std::memset(runWriting, 0xA5, sizeof(runWriting));
         for (int i = 0; i < n; ++i) {
             const int slot = text[i] == 'a' || text[i] == 'A' ? 0 : (text[i] == 'b' || text[i] == 'B' ? 1 : -1);
             if (slot >= 0) {
-                const bool ok = Write(slot, garbage, sizeof(garbage));
+                const bool ok = Write(slot, runWriting, core::kFileSize);
                 log.Write("SAVE: test marker: slot %c overwritten with garbage ok=%d\n", slot == 0 ? 'A' : 'B',
                           ok ? 1 : 0);
+            }
+            const int runSlot = text[i] == 'c' || text[i] == 'C' ? 0 : (text[i] == 'd' || text[i] == 'D' ? 1 : -1);
+            if (runSlot >= 0) {
+                const bool ok = WriteRun(runSlot, runWriting, core::kRunFileSize);
+                log.Write("SAVE: test marker: %s overwritten with garbage ok=%d\n", kRunRelativePath[runSlot], ok ? 1 : 0);
             }
         }
         log.Flush();
@@ -172,45 +218,159 @@ struct SaveData::Impl : core::SaveStorage {
     // --- the writer thread -------------------------------------------------------------------------------------------
     static void Entry(void *user) { static_cast<Impl *>(user)->WriterLoop(); }
 
+    // Every Submit sets its work under the lock BEFORE it signals, and a wake takes work until none is left. So the
+    // semaphore's count of at most 1 loses nothing: a signal that finds it already at 1 belongs to a wake that is still to
+    // come and that sees all of the work. (A wake that finds nothing goes back to sleep.)
     void WriterLoop() {
         for (;;) {
-            sceKernelWaitSema(wake, 1, nullptr);
             Lock();
-            if (!hasPending) {
-                const bool quit = stop;
-                Unlock();
-                if (quit) {
-                    return;
-                }
-                continue;
-            }
-            const core::SavePayload payload = pending;
-            hasPending = false;
-            busy = true;
+            const bool retrySoon = dropOwed && dropFailures <= kDropQuickRetries;
             Unlock();
-
-            const std::uint64_t t0 = MonotonicMicros();
-            const bool ok = slots.Write(*this, payload);
-            const std::uint64_t us = MonotonicMicros() - t0;
-            NoteFileAccess("write", "savedata0: (save commit)", static_cast<std::uint32_t>(core::kFileSize), t0);
-            log.Write("SAVE: write slot=%d seq=%u ok=%d us=%" PRIu64 "\n", ok ? slots.CurrentSlot() : slots.NextSlot(),
-                      static_cast<unsigned>(slots.Sequence() + (ok ? 0 : 1)), ok ? 1 : 0, us);
-            log.Flush();
-
-            Lock();
-            busy = false;
-            if (ok) {
-                ++written;
-            } else {
-                ++failed;
+            SceUInt timeout = kDropRetryUs;
+            sceKernelWaitSema(wake, 1, retrySoon ? &timeout : nullptr);
+            bool dropTried = false; // at most one attempt per wake
+            while (WriteNext(dropTried)) {
             }
-            const bool quit =
-                stop && !hasPending; // Flush() sets `stop` after its own wait; a late payload is written first
+            Lock();
+            const bool quit = stop && !hasPending && !runWaiting; // a late payload is written first
             Unlock();
             if (quit) {
                 return;
             }
         }
+    }
+
+    // Does one piece of the waiting work, the saved run's first. False if there is none.
+    bool WriteNext(bool &dropTried) {
+        Lock();
+        if (runWaiting) {
+            StoreRun(); // unlocks
+            return true;
+        }
+        if (dropOwed && !dropTried) {
+            dropTried = true;
+            RemoveRun(); // unlocks
+            return true;
+        }
+        if (hasPending) {
+            WriteSettings(); // unlocks
+            return true;
+        }
+        Unlock();
+        return false;
+    }
+
+    // Locked on entry, unlocked on return.
+    void StoreRun() {
+        const core::RunInfo info = runInfo;
+        const std::size_t size = runSize;
+        std::memcpy(runWriting, runPayload, size);
+        const bool owed = dropOwed; // the run that is to go is older than this one: storing this one settles it
+        dropOwed = false;
+        runWaiting = false;
+        runStoring = true;
+        busy = true;
+        Unlock();
+
+        const std::uint64_t t0 = MonotonicMicros();
+        const bool ok = runSlots.Store(*this, info, runWriting, size);
+        const std::uint64_t us = MonotonicMicros() - t0;
+        NoteFileAccess("write", "savedata0: (saved run)", static_cast<std::uint32_t>(core::kRunFileSize), t0);
+        log.Write("SAVE: run write %s seq=%u ok=%d us=%" PRIu64 " section=%u floor=%u classic=%u payload=%u%s\n",
+                  kRunRelativePath[ok ? runSlots.CurrentSlot() : runSlots.NextSlot()],
+                  static_cast<unsigned>(runSlots.Sequence() + (ok ? 0 : 1)), ok ? 1 : 0, us, info.section, info.floor,
+                  info.classicBalance, static_cast<unsigned>(size),
+                  ok ? "" : (owed ? " (the older run is removed next)" : " (the save before it stays)"));
+        log.Flush();
+
+        Lock();
+        busy = false;
+        runStoring = false;
+        runPending.store(runWaiting, std::memory_order_release);
+        if (ok) {
+            ++runsWritten;
+        } else {
+            ++runsFailed;
+            dropOwed = dropOwed || owed;
+        }
+        Unlock();
+    }
+
+    // Locked on entry, unlocked on return.
+    void RemoveRun() {
+        dropOwed = false; // taken; a removal asked for from here on is another one
+        busy = true;
+        Unlock();
+
+        const std::uint64_t t0 = MonotonicMicros();
+        const std::uint32_t before = runSlots.Sequence();
+        const bool ok = runSlots.Drop(*this);
+        const std::uint64_t us = MonotonicMicros() - t0;
+        NoteFileAccess("write", "savedata0: (saved run)", static_cast<std::uint32_t>(core::kRunFileSize), t0);
+        log.Write("SAVE: run removed ok=%d marks=%u seq=%u us=%" PRIu64 "%s\n", ok ? 1 : 0,
+                  static_cast<unsigned>(runSlots.Sequence() - before), static_cast<unsigned>(runSlots.Sequence()), us,
+                  ok ? "" : " (it is tried again)");
+        log.Flush();
+
+        Lock();
+        busy = false;
+        if (ok) {
+            ++runsRemoved;
+        } else {
+            dropOwed = true;
+            ++dropFailures;
+        }
+        Unlock();
+    }
+
+    // Locked on entry, unlocked on return.
+    void WriteSettings() {
+        const core::SavePayload payload = pending;
+        hasPending = false;
+        busy = true;
+        Unlock();
+
+        const std::uint64_t t0 = MonotonicMicros();
+        const bool ok = slots.Write(*this, payload);
+        const std::uint64_t us = MonotonicMicros() - t0;
+        NoteFileAccess("write", "savedata0: (save commit)", static_cast<std::uint32_t>(core::kFileSize), t0);
+        log.Write("SAVE: write slot=%d seq=%u ok=%d us=%" PRIu64 "\n", ok ? slots.CurrentSlot() : slots.NextSlot(),
+                  static_cast<unsigned>(slots.Sequence() + (ok ? 0 : 1)), ok ? 1 : 0, us);
+        log.Flush();
+
+        Lock();
+        busy = false;
+        if (ok) {
+            ++written;
+        } else {
+            ++failed;
+        }
+        Unlock();
+    }
+
+    // Boot, main thread, before the writer starts: the two files of the saved run into core::RunSave(). True if they are
+    // to be replaced by "no run" marks: nothing in them can be continued, and something is there that is no such mark (a
+    // damaged file, another version's, or the older copy of a run whose removal was cut short).
+    bool LoadRun() {
+        core::RunRecord record;
+        const core::RunLoad outcome = runSlots.Load(*this, record);
+        static const char *const kOutcome[] = {"no saved run", "a saved run", "DAMAGED", "OTHER VERSION"};
+        log.Write("SAVE: run load outcome=%s current=%s seq=%u section=%u floor=%u classic=%u payload=%u\n",
+                  kOutcome[static_cast<int>(outcome)],
+                  runSlots.CurrentSlot() < 0 ? "-" : kRunRelativePath[runSlots.CurrentSlot()],
+                  static_cast<unsigned>(runSlots.Sequence()), record.info.section, record.info.floor,
+                  record.info.classicBalance, static_cast<unsigned>(record.payloadSize));
+        bool replace = false;
+        for (int i = 0; i < core::kRunSlotCount; ++i) {
+            const core::RunSlots::Report &r = runSlots.SlotReport(i);
+            const bool ok = r.read == ReadStatus::Ok;
+            log.Write("SAVE:   %s read=%s bytes=%u %s%s seq=%u\n", kRunRelativePath[i],
+                      ok ? "ok" : (r.read == ReadStatus::Missing ? "missing" : "FAILED"), static_cast<unsigned>(r.bytes),
+                      ok ? "decode=" : "", ok ? core::RunDecodeText(r.decode) : "", static_cast<unsigned>(r.sequence));
+            replace = replace || (r.read != ReadStatus::Missing && !(ok && r.decode == core::RunDecode::NoRun));
+        }
+        core::RunSave().Reset(outcome, record.info, runSlots.File() + core::kRunHeaderSize, record.payloadSize);
+        return replace && outcome != core::RunLoad::Run;
     }
 };
 
@@ -250,6 +410,8 @@ core::LoadResult SaveData::Load() {
 
     core::Save().Reset(payload);
     core::Save().SetSink(this);
+    const bool replaceRun = d.LoadRun();
+    core::RunSave().SetSink(this);
 
     d.mutex = sceKernelCreateMutex("save_mutex", 0, 0, nullptr);
     d.wake = sceKernelCreateSema("save_wake", 0, 0, 1, nullptr);
@@ -264,6 +426,9 @@ core::LoadResult SaveData::Load() {
             "SAVE: repaired: the second area was unlocked without the lower sector; the lower sector is unlocked "
             "now%s\n",
             d.running ? " (written back)" : "");
+    }
+    if (replaceRun) {
+        SubmitRunDrop();
     }
     if ((result.outcome != core::LoadOutcome::Loaded || result.repaired) && d.running) {
         // A first launch creates the files (silently); a damaged load replaces them with the defaults, so the player
@@ -288,15 +453,50 @@ void SaveData::Submit(const core::SavePayload &payload) {
     sceKernelSignalSema(d.wake, 1);
 }
 
+void SaveData::SubmitRun(const core::RunInfo &info, const std::uint8_t *payload, std::size_t payloadSize) {
+    Impl &d = *impl_;
+    if (!d.running || payload == nullptr || payloadSize == 0 || payloadSize > core::kRunPayloadCapacity) {
+        return;
+    }
+    d.Lock();
+    d.runInfo = info;
+    d.runSize = payloadSize;
+    std::memcpy(d.runPayload, payload, payloadSize);
+    d.runWaiting = true;
+    d.runPending.store(true, std::memory_order_release);
+    d.Unlock();
+    sceKernelSignalSema(d.wake, 1);
+}
+
+void SaveData::SubmitRunDrop() {
+    Impl &d = *impl_;
+    if (!d.running) {
+        return;
+    }
+    d.Lock();
+    d.runWaiting = false; // it never reaches the card
+    d.dropOwed = true;
+    d.dropFailures = 0;
+    d.runPending.store(d.runStoring, std::memory_order_release);
+    d.Unlock();
+    sceKernelSignalSema(d.wake, 1);
+}
+
+bool SaveData::RunWritePending() const {
+    return impl_->runPending.load(std::memory_order_acquire);
+}
+
 void SaveData::Flush() {
     Impl &d = *impl_;
     if (!d.running) {
         return;
     }
-    // Wait for the pending and the running write (the writer's own order: it takes the pending payload when woken).
+    // Wait for the pending and the running write (the writer's own order: it takes the pending payload when woken). A
+    // removal of the saved run that keeps failing is waited for only while its quick retries last; `stop` below wakes the
+    // writer, which tries it once more before it ends.
     for (int i = 0; i < 2000; ++i) {
         d.Lock();
-        const bool idle = !d.hasPending && !d.busy;
+        const bool idle = !d.hasPending && !d.busy && !d.runWaiting && !(d.dropOwed && d.dropFailures <= kDropQuickRetries);
         d.Unlock();
         if (idle) {
             break;
@@ -309,7 +509,9 @@ void SaveData::Flush() {
     sceKernelSignalSema(d.wake, 1);
     d.thread.Join();
     d.running = false;
-    d.log.Write("SAVE: stopped submitted=%u written=%u failed=%u\n", d.submitted, d.written, d.failed);
+    d.log.Write("SAVE: stopped submitted=%u written=%u failed=%u | runs written=%u failed=%u removed=%u%s\n", d.submitted,
+                d.written, d.failed, d.runsWritten, d.runsFailed, d.runsRemoved,
+                d.dropOwed ? " (A REMOVAL IS STILL OWED)" : "");
     d.log.Flush();
 }
 

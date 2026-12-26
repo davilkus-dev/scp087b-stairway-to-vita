@@ -31,8 +31,10 @@ ui.no = No
 ui.on = On
 ui.off = Off
 ui.back = Back
+ui.ok = OK
 # The main menu (step 6.4).
 ui.menu.title = SCP-087-B Extended Edition
+ui.menu.continue = Continue
 ui.menu.play = Play
 ui.menu.multiplayer = Multiplayer
 ui.menu.multiplayer.hint = Not available in this version.
@@ -86,6 +88,19 @@ ui.pause.controls = Controls
 ui.pause.quit = Quit to main menu
 ui.pause.quit.title = Quit to main menu?
 ui.pause.quit.text = The game in progress is lost. Your settings and unlocked sections are kept.
+# D-197, saving between floors. ".saved" is followed by the floor's number, a full stop and ".after"; the hint of Continue is
+# "<the section's name>, <floor> 57, <classic>" in one line.
+ui.pause.quit.saved = You can continue from floor
+ui.pause.quit.after = Anything after that is lost.
+ui.continue.floor = floor
+ui.continue.classic = classic balance
+ui.newgame.title = Start a new game?
+ui.newgame.text = Your saved game will be deleted.
+ui.autosave.text = This game saves automatically between floors. Do not turn off the console while this icon is shown.
+ui.saved.title = Saved game
+ui.saved.failed = The saved game could not be loaded.
+ui.saved.damaged = The saved game is damaged and cannot be continued. Settings and progress are safe.
+ui.saved.version = The saved game was made by another version of the game and cannot be continued.
 ui.prompt.resume = {start} Resume
 ui.controls.title = Controls
 ui.controls.move = Move: {stick} or {dpad}

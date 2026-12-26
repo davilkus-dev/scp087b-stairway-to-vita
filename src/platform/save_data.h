@@ -13,14 +13,22 @@
 // waits for a write). The writer encodes, writes the slot that is not the current one through
 // sceAppUtilSaveDataDataSave, reads the file back and checks it, and logs one line to save.log. If more commits arrive
 // while a write runs, only the newest payload is written next (coalesced). Flush() at quit waits for the last write.
+//
+// THE SAVED RUN (D-197, core/run_save.h) goes the same way through the same thread: run_a.bin and run_b.bin, always
+// core::kRunFileSize bytes. Load() reads them too and fills core::RunSave(). The writer does the run's work BEFORE a
+// waiting settings / progress write, so that a death removes the saved run first. A removal that fails is tried again:
+// three times half a second apart, then at every later wake; a run that could not be stored is not (the save before it
+// stays, the next safe point writes again). A removal that is still owed when a newer run arrives is settled by that
+// run once it is stored (the newest record wins), and carried out if the store fails.
 
+#include "core/run_save.h"
 #include "core/save_data.h"
 #include "platform/log.h"
 #include "platform/thread.h"
 
 namespace platform {
 
-class SaveData final : public core::SaveSink {
+class SaveData final : public core::SaveSink, public core::RunSaveSink {
   public:
     SaveData();
     ~SaveData() override;
@@ -29,11 +37,18 @@ class SaveData final : public core::SaveSink {
 
     // Boot, main thread, once. Initialises SceAppUtil, applies the developer marker file (below), reads both slots,
     // fills core::Save() (defaults on a first launch or when no slot is valid), connects it to this writer and starts
-    // the writer thread. Logs to save.log. The caller shows the notice when the outcome is Damaged.
+    // the writer thread. Logs to save.log. The caller shows the notice when the outcome is Damaged. The saved run's two
+    // files are read as well (core::RunSave(), which keeps its own notice for the main menu); files that hold no readable
+    // run are replaced by "no run" marks, so that the player is told once.
     core::LoadResult Load();
 
     // core::SaveSink: called by core::Save().Commit() on the simulation thread; copies, signals, returns.
     void Submit(const core::SavePayload &payload) override;
+
+    // core::RunSaveSink: called by core::RunSave() on the simulation thread; copies, signals, returns.
+    void SubmitRun(const core::RunInfo &info, const std::uint8_t *payload, std::size_t payloadSize) override;
+    void SubmitRunDrop() override;
+    bool RunWritePending() const override; // any thread
 
     // Waits (at most about 2 s) for the pending and the running write, then stops the writer thread. Main thread, at
     // quit. Safe to call twice.

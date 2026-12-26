@@ -28,19 +28,20 @@ struct Color {
 enum class FontId : std::uint8_t { Large, Small };
 
 // The pictures a menu may ask for (D-170): each is an entry of the menu pack that the renderer resolves once.
-enum class ImageId : std::uint8_t { CalibrationSmiler, Count };
+enum class ImageId : std::uint8_t { CalibrationSmiler, SaveIcon, Count };
 
 struct DrawCommand {
-    enum Kind : std::uint8_t { Fill, Text, Image };
+    enum Kind : std::uint8_t { Fill, Text, Image, Picture };
     Kind kind = Fill;
     FontId font = FontId::Large;
     Color color;
-    std::int16_t x = 0, y = 0; // Fill, Image: top left; Text: the pen (the line's top left, Blitz Text)
-    std::int16_t w = 0, h = 0; // Fill, Image: size
+    std::int16_t x = 0, y = 0; // Fill, Image, Picture: top left; Text: the pen (the line's top left, Blitz Text)
+    std::int16_t w = 0, h = 0; // Fill, Image, Picture: size
     std::uint16_t text = 0;    // Text: offset of the zero-terminated UTF-8 text in the character pool
     // Image (D-170): which picture, and the display gamma in hundredths (100 = 1.00) it is drawn with. The menus are drawn
     // after post_final, so the display gamma never reaches them (D-137 item 4); a picture that is there to show the
     // gamma is drawn THROUGH the post_final program (rgb ^ (1 / gamma)), whatever the scene's own gamma is.
+    // Picture (D-197): the same pictures, as they are: blended with their own alpha times `color`, no gamma.
     ImageId image = ImageId::CalibrationSmiler;
     std::uint16_t gammaX100 = 100;
 };
@@ -82,6 +83,15 @@ class DrawList {
         c.w = static_cast<std::int16_t>(w);
         c.h = static_cast<std::int16_t>(h);
         c.gammaX100 = static_cast<std::uint16_t>(gammaX100);
+    }
+    // A menu picture with its own (soft) alpha, multiplied by `tint` (D-197).
+    void Picture(ImageId image, int x, int y, int w, int h, Color tint) {
+        const int before = count_;
+        Image(image, x, y, w, h, 100);
+        if (count_ != before) {
+            commands_[before].kind = DrawCommand::Picture;
+            commands_[before].color = tint;
+        }
     }
     // Copies `text` (UTF-8) into the pool. An empty text draws nothing and costs nothing.
     void Text(FontId font, int x, int y, const char *text, Color color) {

@@ -3,8 +3,10 @@
 #include "app/app_draw.h"
 #include "app/app_view.h"
 #include "app/language.h"
+#include "app/save_icon.h"
 #include "app/screen_registry.h"
 #include "app/services.h"
+#include "core/run_save.h"
 #include "core/save_data.h"
 #include "core/string_table.h"
 #include "debug/debug_combo.h"
@@ -106,6 +108,8 @@ struct AppFlow::Impl : public Services {
     int playFadeTicks = 0;
     char playReason[64] = {};
     game::Section playSection = game::Section::Upper;
+    bool playContinues = false; // D-197: the Play under way is the saved run's Continue
+    SaveIcon saveIcon;          // D-197
     int loadingTicks = 0;
     float loadingProgress = 0.0f;
     std::uint32_t ticks = 0;
@@ -124,7 +128,14 @@ struct AppFlow::Impl : public Services {
     // --- Services (what the screens may ask)
     void RequestPlay(game::Section section) override {
         playRequested = true;
+        playContinues = false;
         playSection = section;
+    }
+    void RequestContinue() override {
+        if (core::RunSave().HasRun()) {
+            playRequested = true;
+            playContinues = true;
+        }
     }
     debug::DebugAccess DebugApi() override { return host.DebugApi(); }
     // The language of the menus is the Language setting of the save data (core::Save(), step 6.2): the one copy lives
@@ -242,6 +253,19 @@ struct AppFlow::Impl : public Services {
         stack.Push(kMainMenuScreen);
         stack.ApplyPending(ctx);
         playRequested = false;
+    }
+
+    // D-197: one short message about the saved run over the main menu (`text`: a string-table key), closed with OK.
+    void PushSavedRunMessage(const char *text) {
+        Logf("APP: message on the main menu: %s", text);
+        ui::Context ctx = MakeContext();
+        ui::ConfirmSpec spec;
+        spec.title = "ui.saved.title";
+        spec.text = text;
+        spec.yes = "ui.ok";
+        spec.no.clear(); // a notice: one button
+        ui::PushConfirm(stack, std::move(spec));
+        stack.ApplyPending(ctx);
     }
 
     // --- the pad as the menu's input: the enter button decides confirm and cancel (D-105)
@@ -417,7 +441,12 @@ struct AppFlow::Impl : public Services {
         }
         if (playRequested) {
             playRequested = false;
-            std::snprintf(playReason, sizeof playReason, "Play: section %s", game::SectionName(playSection));
+            if (playContinues) {
+                std::snprintf(playReason, sizeof playReason, "Continue: the saved run, floor %u",
+                              static_cast<unsigned>(core::RunSave().Info().floor));
+            } else {
+                std::snprintf(playReason, sizeof playReason, "Play: section %s", game::SectionName(playSection));
+            }
             if (audioEngine != nullptr && !audioEngine->MenuMusicSilent()) {
                 playFadeTicks = kPlayFadeMaxTicks; // M7 (D-159): MusicWanted() is Off from now on
                 Logf("APP: Play: the menu music fades out before the loading screen");
@@ -437,8 +466,10 @@ struct AppFlow::Impl : public Services {
     bool FirstLaunchCalibrationUp() const {
         return core::Save().Settings().calibrationDone == 0 && std::strcmp(stack.TopId(), kCalibrationScreen) == 0;
     }
+    // D-197: so is the notice about the save icon, which every launch shows first.
+    bool AutosaveNoticeUp() const { return std::strcmp(stack.TopId(), kAutosaveNoticeScreen) == 0; }
     audio::MusicMode MusicWanted() const {
-        if (state == AppState::MainMenu && playFadeTicks == 0 && !playRequested && !FirstLaunchCalibrationUp()) {
+        if (state == AppState::MainMenu && playFadeTicks == 0 && !AutosaveNoticeUp() && !playRequested && !FirstLaunchCalibrationUp()) {
             return audio::MusicMode::Menu;
         }
         return state == AppState::Credits && CreditsCue().play ? audio::MusicMode::Credits : audio::MusicMode::Off;
@@ -494,10 +525,25 @@ struct AppFlow::Impl : public Services {
                     Logf("APP: the game set did not finish (%s)", gameSet->Finished() ? "failed" : "timed out");
                     if (needLoad || !gameSet->Loaded()) { // nothing to play with: back to the menu
                         Transition(AppState::MainMenu, "the game set could not be loaded");
+                        if (playContinues) {
+                            PushSavedRunMessage("ui.saved.failed");
+                        }
                         return;
                     }
                 }
             }
+        }
+        if (playContinues) { // D-197: no map generation, no intro, no control hints: the saved run goes on
+            ApplySettings(true);
+            if (!host.BeginContinue(Russian())) {
+                host.EndPlay();
+                Transition(AppState::MainMenu, "the saved run could not be continued");
+                PushSavedRunMessage("ui.saved.failed");
+                return;
+            }
+            loadingProgress = 1.0f;
+            ObservePhase("loaded: the saved run goes on");
+            return;
         }
         // The map generation of game.bb:707-849 (Run::StartRun, a second or so on this thread): the bar shows 0 until
         // it is done, then 1 (it is one step; the per-step progress of the boot's loading is step 6.6's)
@@ -661,8 +707,8 @@ struct AppFlow::Impl : public Services {
             // is behind those).
             draw.DrawMenuBackground(platform::MonotonicMicros());
         }
-        if (shown->debugMenu || shown->hints || shown->state == AppState::MainMenu ||
-            shown->state == AppState::Pause) { // Pause: over the run's own frame; hints: over the run
+        if (shown->debugMenu || shown->hints || shown->saveIcon || shown->state == AppState::MainMenu ||
+            shown->state == AppState::Pause) { // Pause: over the run's own frame; hints, save icon: over the run
             uiRenderer.Draw(shown->ui);
         } else if (shown->state == AppState::Loading) {
             draw.DrawLoading(shown->loading, shown->russian);
@@ -746,6 +792,12 @@ struct AppFlow::Impl : public Services {
             v.hints = true;
             BuildHints(v.ui);
         }
+        v.saveIcon = ShowsWorld(state) && saveIcon.Visible();
+        if (v.saveIcon) { // D-197: last, over the hints, the pause menu or the debug menu, in the corner none of them uses
+            constexpr int kSize = SaveIcon::kSize, kMargin = SaveIcon::kMargin;
+            v.ui.Picture(ui::ImageId::SaveIcon, ui::kScreenWidth - kMargin - kSize, ui::kScreenHeight - kMargin - kSize,
+                         kSize, kSize, ui::Color{255, 255, 255, static_cast<std::uint8_t>(saveIcon.Alpha())});
+        }
         view.Publish();
     }
 };
@@ -826,6 +878,13 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
 
     // Boot -> the main menu. The run is built at the first Play (game_set.h), so there is nothing to wait for here.
     d.Transition(AppState::MainMenu, "boot finished: the main menu is the first screen");
+    // What a launch shows over the main menu before it can be used; the LAST one pushed is seen first: the notice about
+    // the save icon (every launch), the display gamma calibration (the first launch), then what the boot found out about
+    // a saved run that cannot be continued (once: the files have been replaced, platform/save_data.cpp).
+    const core::RunLoad savedRun = core::RunSave().TakeNotice();
+    if (savedRun == core::RunLoad::Damaged || savedRun == core::RunLoad::OtherVersion) {
+        d.PushSavedRunMessage(savedRun == core::RunLoad::Damaged ? "ui.saved.damaged" : "ui.saved.version");
+    }
     // Post-port batch 2 (D-170, TODO C2): the display-gamma calibration screen opens ONCE, over the main menu, before the
     // player can do anything else: `calibrationDone` is 0 on a first launch and in every save written before this screen
     // existed (the byte was in the layout since version 1 and never set). Leaving it with Continue sets and commits the flag.
@@ -835,6 +894,11 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
         d.stack.ApplyPending(ctx);
         log.Write("APP: calibrationDone is 0: the display gamma calibration screen opens over the main menu\n");
     }
+    {
+        ui::Context ctx = d.MakeContext();
+        d.stack.Push(kAutosaveNoticeScreen);
+        d.stack.ApplyPending(ctx);
+    }
     d.PublishView();
     log.Flush();
     return true;
@@ -843,6 +907,7 @@ bool AppFlow::Init(const render::ResourceSet &resources, platform::EnterButton e
 void AppFlow::Tick(const debug::TestInput &rawInput) {
     Impl &d = *impl_;
     ++d.ticks;
+    d.saveIcon.Tick(core::RunSave().Writing()); // D-197: also while the debug menu holds the run
     d.ApplySettings(false); // M6 step 6.5: every Settings row is applied at once, whichever screen changed it
     if (d.audioEngine != nullptr) {
         d.audioEngine->SetMusicLevel(d.MusicLevel()); // C10; before SetMusic: a pass from silence starts at this level

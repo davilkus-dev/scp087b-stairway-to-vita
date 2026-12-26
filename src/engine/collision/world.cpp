@@ -470,6 +470,21 @@ const World::Record *World::RecordAt(EntityId e, int index) const {
     return r >= 0 ? &records_[r] : nullptr;
 }
 
+void World::RestoreContacts(EntityId e, const float *y, int count) {
+    scene::ObjectData *o = scene_.Object(e);
+    if (o == nullptr) {
+        return;
+    }
+    ++epoch_;
+    recordCount_ = 0;
+    o->collFirst = o->collLast = -1;
+    o->collCount = 0;
+    o->collEpoch = epoch_;
+    for (int i = 0; i < count; ++i) {
+        AddRecord(e, AllocRecord(scene::kNoEntity, Vec3(0, y[i], 0), Collision{}));
+    }
+}
+
 int World::CountCollisions(EntityId e) const {
     const ObjectData *o = scene_.Object(e);
     return o != nullptr && o->collEpoch == epoch_ ? o->collCount : 0;

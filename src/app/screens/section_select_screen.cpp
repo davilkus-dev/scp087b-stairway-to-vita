@@ -1,13 +1,15 @@
 // The section selector (M6 step 6.4, D-151; plan 15.2, D-119): what the launcher's Area and Sector buttons of
 // game.bb:96-190 become. Three sections; one that was not reached yet shows as "???" and cannot be started, unless
 // Settings > Unlock all sections is on (P-06). The cursor starts on the section of the last run when that one is
-// available. Starting one is Services::RequestPlay(section): menu -> loading -> intro (upper sector) -> run.
+// available. Starting one is Services::RequestPlay(section): menu -> loading -> intro (upper sector) -> run. While a run is
+// saved (D-197) it asks first: the new run takes the saved one's place (game::Run::StartRun removes it).
 //
 // What "reached" means is the original's own progress: the transition to the lower sector (game.bb:3646-3647, the
 // launcher's `sector$ = "Lower"`) and the end of the first area (game.bb:4040-4041, `area$ = "The Second"`); step 6.2
 // keeps both flags in core::Save().Progress() and the run sets them (game/progress.cpp).
 
 #include "app/screen_registry.h"
+#include "core/run_save.h"
 #include "core/save_data.h"
 
 #include <string>
@@ -48,6 +50,7 @@ class SectionSelectScreen : public ui::Screen {
     explicit SectionSelectScreen(app::Services &services) : services_(services) {}
 
     void OnPush(ui::Context &ctx) override {
+        stack_ = &ctx.stack;
         ui::PageLayout &layout = page_.layout();
         layout.left = 180;
         layout.width = 600;
@@ -66,6 +69,18 @@ class SectionSelectScreen : public ui::Screen {
     void OnResume(ui::Context &ctx) override { Build(ctx, page_.Focus()); }
 
   private:
+    void Start(game::Section section) {
+        if (!core::RunSave().HasRun()) {
+            services_.RequestPlay(section);
+            return;
+        }
+        ui::ConfirmSpec spec; // the focus is on No
+        spec.title = "ui.newgame.title";
+        spec.text = "ui.newgame.text";
+        spec.onYes = [this, section]() { services_.RequestPlay(section); };
+        ui::PushConfirm(*stack_, std::move(spec));
+    }
+
     void Build(ui::Context &ctx, int focus) {
         page_.Clear();
         for (const Entry &entry : kEntries) {
@@ -73,7 +88,7 @@ class SectionSelectScreen : public ui::Screen {
             const game::Section section = entry.section;
             ui::Item &item = page_.AddButton(available ? entry.label : "ui.section.locked", [this, section]() {
                 if (Available(section)) {
-                    services_.RequestPlay(section);
+                    Start(section);
                 }
             });
             item.hint = available || entry.lockedHint == nullptr ? entry.hint : entry.lockedHint;
@@ -93,6 +108,7 @@ class SectionSelectScreen : public ui::Screen {
     }
 
     app::Services &services_;
+    ui::ScreenStack *stack_ = nullptr;
     std::string subtitle_;
 };
 

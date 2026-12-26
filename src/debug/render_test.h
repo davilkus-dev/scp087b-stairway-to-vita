@@ -189,6 +189,9 @@ class RenderTest {
     // screen and, if `playIntro`, the intro (game.bb:742-801), and makes the run the mode that ticks. `russian`: the language of
     // the run's pictures. Blocks for the time of the map generation (the debug restart does too).
     void BeginPlay(game::Section section, bool playIntro, bool russian);
+    // Simulation thread. Continue (D-197): the saved run of core::RunSave() goes on where it was saved, no intro; otherwise as
+    // BeginPlay. False if there is no run to go on with (nothing runs then; game::Run::ContinueSavedRun has removed the save).
+    bool BeginContinue(bool russian);
     // Simulation thread. Leaves the run: its entities are freed and its channels stopped (game::Run::EndRun).
     void EndPlay();
     // Simulation thread, after Tick: what the run is doing (Idle also while the debug render test is up), and whether it asked

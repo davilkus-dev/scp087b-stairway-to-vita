@@ -102,6 +102,7 @@ class FloorStack {
     bool IsActive(int floornum) const;
     bool IsRenderCulled(int floornum) const;
     const FloorWindow &Window() const { return window_; }
+    void RestoreWindow(int lo, int hi) { window_.Restore(lo, hi); } // D-197: before the first Update of a loaded run
 
   private:
     struct Floor {

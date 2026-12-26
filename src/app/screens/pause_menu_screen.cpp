@@ -7,11 +7,14 @@
 //
 // Start closes it as it opened it; so does the back button (the cancel button of the system's pair). Resume does what
 // Start did in the original: the run's own `KeyHit(1)` ends the pause loop (Services::ResumeGame). Quit asks first
-// (default answer No); on Yes the run takes the quit through its own loop (Services::QuitToMenu) and the app goes to
+// (default answer No) and says what is lost: the whole game, or, with a saved run (D-197), what came after it; on Yes the run takes the quit through its own loop (Services::QuitToMenu) and the app goes to
 // the main menu.
 
 #include "app/app_state.h"
 #include "app/screen_registry.h"
+#include "core/run_save.h"
+
+#include <string>
 
 namespace {
 
@@ -30,10 +33,11 @@ class PauseMenuScreen : public ui::Screen {
         page_.AddButton("ui.pause.resume", [this]() { services_.ResumeGame(); });
         page_.AddButton("ui.pause.settings", [this]() { stack_->Push("settings"); });
         page_.AddButton("ui.pause.controls", [this]() { stack_->Push("controls"); });
+        strings_ = &ctx.strings;
         page_.AddButton("ui.pause.quit", [this]() {
             ui::ConfirmSpec spec;
             spec.title = "ui.pause.quit.title";
-            spec.text = "ui.pause.quit.text";
+            spec.text = QuitText();
             spec.onYes = [this]() { services_.QuitToMenu(); };
             ui::PushConfirm(*stack_, std::move(spec));
         });
@@ -64,7 +68,16 @@ class PauseMenuScreen : public ui::Screen {
     }
 
   private:
+    std::string QuitText() const {
+        const char *saved = strings_->Get("ui.pause.quit.saved"), *after = strings_->Get("ui.pause.quit.after");
+        if (!core::RunSave().HasRun() || saved == nullptr || after == nullptr) {
+            return "ui.pause.quit.text";
+        }
+        return std::string(saved) + " " + std::to_string(core::RunSave().Info().floor) + ". " + after;
+    }
+
     app::Services &services_;
+    const core::StringTable *strings_ = nullptr; // the language cannot change while the game is paused
     ui::ScreenStack *stack_ = nullptr;
 };
 

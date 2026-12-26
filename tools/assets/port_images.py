@@ -15,6 +15,8 @@ M7 (D-159): the main menu's background, a render of the game's own hallway (tool
 like the LiveArea screenshots, D-158), is the second picture made for the port. Its source is a PNG: read with Pillow (as the texture
 converter reads JPG / PNG), area-averaged to the stored size with the converter's own shrink and stored the same way (opaque DXT1
 ``.img``, no mips).
+
+The save icon (drawn by tools/make_save_icon.py) is the first picture with a soft alpha channel: it is stored as DXT5 with its own alpha.
 """
 import math
 import re
@@ -28,7 +30,9 @@ from . import resize
 
 ROOT = Path(__file__).resolve().parents[2]
 # ``on_black``: the source has an alpha channel that is the picture's shape (a sprite); the stored image is that sprite over opaque black.
-PortImage = namedtuple('PortImage', 'source size what on_black', defaults=(False,))
+# ``alpha``: the source's alpha channel is kept (soft edges, blended by the 2D painter): a DXT5 entry instead of an opaque DXT1 one. The source
+# must have the stored size already (the area average does not weight colour by alpha).
+PortImage = namedtuple('PortImage', 'source size what on_black alpha', defaults=(False, False))
 
 # key (normalised pack path without the ".img" suffix) -> how it is made; ``source`` is relative to the repository root
 PORT_IMAGES = {
@@ -49,6 +53,12 @@ PORT_IMAGES = {
         size=(224, 224),
         what='port: calibration screen picture, the original\'s glimpse1.png (the Smiler) over black (post-port batch 2, D-170)',
         on_black=True),
+    # The save icon: shown in a corner while a save is written, at 1:1, over the running picture. Port-made artwork.
+    'gfx/save_icon.png': PortImage(
+        source='tools/art_sources/save_icon.png',
+        size=(64, 64),
+        what='port: save icon, stairs to a lit doorway with soft alpha, drawn by tools/make_save_icon.py',
+        alpha=True),
 }
 
 SUPERSAMPLE = 8
@@ -192,6 +202,8 @@ def derive(source, spec):
         rgba = flat
     w, h = rgba.size
     dw, dh = spec.size
+    if spec.alpha and (w, h) != (dw, dh):
+        raise ValueError(f'{source}: a picture with alpha must be {dw}x{dh} already, it is {w}x{h}')
     return resize.resample_area(rgba.tobytes(), w, h, dw, dh), dw, dh
 
 
@@ -201,7 +213,8 @@ def convert(source, base):
     spec = PORT_IMAGES[base]
     rgba, dw, dh = derive(source, spec)
     src_size = _source_size(source)   # the SVG's width / height (512 x 512), or the PNG's own size
-    data = textures.build_entry(dxt.FORMAT_DXT1, textures.IMAGE_FLAG, src_size, [(rgba, dw, dh)])
-    return {'data': data, 'width': dw, 'height': dh, 'format': dxt.FORMAT_DXT1, 'mips': 1,
-            'flags': textures.IMAGE_FLAG, 'source_width': src_size[0], 'source_height': src_size[1],
+    fmt, flags = (dxt.FORMAT_DXT5, textures.IMAGE_FLAG | uses.TEX_ALPHA) if spec.alpha else (dxt.FORMAT_DXT1, textures.IMAGE_FLAG)
+    data = textures.build_entry(fmt, flags, src_size, [(rgba, dw, dh)])
+    return {'data': data, 'width': dw, 'height': dh, 'format': fmt, 'mips': 1,
+            'flags': flags, 'source_width': src_size[0], 'source_height': src_size[1],
             'path': f'{base}.img', 'kind': 'image'}

@@ -11,6 +11,7 @@ class Random {
   public:
     void Seed(std::int32_t seed);
     std::int32_t SeedValue() const;
+    void Restore(std::int32_t seedValue) { state_ = seedValue; } // D-197: what SeedValue() gave, unchanged
     std::int32_t Rand(std::int32_t from, std::int32_t to = 1);
     float Rnd(float from, float to = 0.0f);
 

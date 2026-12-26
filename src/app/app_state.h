@@ -33,6 +33,8 @@ constexpr const char *kPauseMenuScreen = "pause_menu";
 // The display-gamma calibration screen (post-port batch 2, D-170): pushed over the main menu on the first launch and by the
 // Settings row "Calibrate display gamma".
 constexpr const char *kCalibrationScreen = "calibration";
+// The notice about the save icon (D-197): pushed over the main menu at every launch.
+constexpr const char *kAutosaveNoticeScreen = "autosave_notice";
 
 constexpr const char *StateName(AppState state) {
     switch (state) {

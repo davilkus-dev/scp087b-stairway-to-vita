@@ -49,7 +49,9 @@ bool LoadAssets(const std::string &dir) {
         e.meta0 = a;
         e.meta1 = b;
         const char *err = nullptr;
-        if (!render::CreateMesh(e, d.data(), d.size(), meshes[name], err)) {
+        render::PreparedMesh prepared; // D-194: a mesh is made in two steps
+        if (!render::PrepareMesh(e, d.data(), d.size(), prepared, err) ||
+            !render::UploadMesh(prepared, meshes[name], err)) {
             if (d.size() && a)
                 std::fprintf(stderr, "mesh %s: %s\n", name.c_str(), err ? err : "?");
         }

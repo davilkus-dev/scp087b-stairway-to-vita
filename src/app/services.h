@@ -19,6 +19,8 @@ class Services {
     // Play: the main menu -> loading -> intro (the upper sector's) -> the run. Step 6.4's section selector passes the
     // section it chose.
     virtual void RequestPlay(game::Section section) = 0;
+    // D-197: Continue: the same way (loading screen, game set), then the saved run (core::RunSave()) goes on; no intro.
+    virtual void RequestContinue() = 0;
     // M6 step 6.3 (D-153): the debug mode's state and tools, for the screens of the debug menu (src/app/screens/debug_*.cpp). The app
     // flow owns when the menu is open; nothing else of the app uses these.
     virtual debug::DebugAccess DebugApi() = 0;
