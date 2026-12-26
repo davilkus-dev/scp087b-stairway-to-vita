@@ -15,11 +15,10 @@ was taken out (the old list with every fixed item: `git show 6378b6f:docs/OPEN_I
 
 ## Later, when you say so
 
-1. Full audit of the port against the original (report only).
-2. Saving between floors, with a save icon; deleted when you die.
-3. Statistics screen.
-4. Multiplayer.
-5. Turning CI for pull requests on again.
+1. **Paused, continue on "resume":** saving between floors (turning 3D SCP emblem as the icon, D-205); the audit with the optimisation pass;
+   multiplayer with two modes, original and co-op (D-204).
+2. Statistics screen.
+3. Turning CI for pull requests on again.
 
 ## Ideas for after this game
 

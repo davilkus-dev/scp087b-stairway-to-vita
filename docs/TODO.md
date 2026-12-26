@@ -6,11 +6,14 @@ What is still planned, with the notes needed to build it. The owner's one-page o
 
 ## Later, each on the owner's word
 
-1. **Full audit of the port against the original.** One Ultracode run over all of `game.bb`, every finding checked by a second agent; report only.
+1. **Full audit of the port against the original**, with the optimisation pass (in work, paused: branch `claude/audit-and-optimise`, state in its
+   `docs/research/audit_2026/STATE.md`). One Ultracode run over all of `game.bb`, every finding checked by a second agent; report only.
    Known deliberate differences are the entries of DECISIONS.md, the repaired bugs (ORIGINAL_BUGS.md) and the rebalance (D-195).
-2. **Saving between floors** (section below): a short plan for the owner's approval first.
+2. **Saving between floors** (section below): in work, paused: branch `claude/saving-between-floors`, state in its `docs/research/SAVING_BETWEEN_FLOORS.md`. The icon is
+   the turning 3D SCP emblem of D-205, not the one drawn first.
 3. **Statistics screen.** The save already counts runs, deaths, the deepest floor and the endings seen (`core::SaveProgress`).
-4. **Multiplayer** (plan section 21). The original's bugs in it (OB-008 to OB-010) are written down as repaired lines in ORIGINAL_BUGS.md.
+4. **Multiplayer**, two modes: original and co-op (D-204). In work, paused: branch `claude/multiplayer`, state in its `docs/research/multiplayer/STATE.md`;
+   its first design knows only the original mode, so the co-op mode has to be added. The original's bugs in it (OB-008 to OB-010) are written down as repaired lines in ORIGINAL_BUGS.md.
 5. **Subtitles**, EN and RU, from [VOICE_LINES.md](VOICE_LINES.md): the owner checks the lines by ear first, then one worker builds them.
 6. **Logic speed-ups with identical results** (D-126): only if a slowdown is ever noticed.
 7. **Shader anisotropic filtering** (D-174, Proposed): a cheap version cost 73 % more and looked bad.
