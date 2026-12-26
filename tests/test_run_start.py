@@ -67,6 +67,20 @@ int main() {
             s.RotateEntity(c, 0.0f, s.EntityYaw(c) + 11.5f, 0.0f);
         }
     }
+    // D-198: the world of a new run after an ending, an ambient sound, a radio (with a child) and a spider
+    scene::Scene s;
+    const scene::EntityId cam = s.CreateCamera(), col = s.CreatePivot(), em = s.CreatePivot(), vig = s.CreateSprite(cam);
+    s.CameraRange(cam, 0.001f, 30.0f);
+    s.CameraFogColor(cam, 255.0f, 255.0f, 255.0f);
+    s.PositionEntity(em, 3.0f, -90.0f, -7.0f);
+    const scene::EntityId radio = s.CreatePivot(), child = s.CreatePivot(radio), spider = s.CreatePivot();
+    int heard = 0;
+    const int freed = FreeEntitiesExcept(s, {cam, col, em, vig}, [&](scene::EntityId) { ++heard; });
+    ResetCameraAndEmitterAtRunStart(s, cam, em);
+    const scene::CameraSettings &cs = *s.Camera(cam);
+    std::printf("world 0 %d %d %d %d %g %g %g %g %g\n", freed, heard, s.EntityCount(),
+                s.Alive(radio) + s.Alive(child) + s.Alive(spider), cs.farRange, cs.fogColor[0],
+                s.EntityX(em), s.EntityY(em), s.EntityZ(em));
     return 0;
 }
 '''
@@ -120,6 +134,11 @@ class TestRunStart(unittest.TestCase):
             for vals in self.runs(0, section):
                 for got, w in zip((f(v) for v in vals[3:]), pos):
                     self.assertAlmostEqual(got, w, places=3)
+
+    def test_the_world_of_a_new_run_is_that_of_a_new_launch(self):
+        freed, heard, left, stale, far, fog, *emitter = (float(v) for v in self.rows[(0, 'world')])
+        self.assertEqual((freed, heard, left, stale), (2, 2, 4, 0), 'radio and spider freed, the four kept')
+        self.assertEqual((far, fog, emitter), (10.0, 0.0, [0.0, 0.0, 0.0]))
 
     def test_control_the_old_code_drifts(self):
         first = self.rows[(1, 'run0_0')]

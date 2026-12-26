@@ -326,8 +326,10 @@ void Run::Impl::TearDown() {
     state.enemies.Clear();
     FreeFloorsOnly();
     FreeDoorAndLabel();
+    const int left = FreeEntitiesExcept(*scene, {state.camera, state.collider, state.SoundEmitter, state.vignette},
+                                        [this](scene::EntityId e) { audio.EntityFreed(*scene, e); });
     const unsigned stopped = audio.StopAllChannels();
-    log.Write("GAME: run torn down: %u sounds stopped (every channel of the run)", stopped);
+    log.Write("GAME: run torn down: %u sounds stopped (every channel of the run), %d left-over entities freed", stopped, left);
 }
 
 // game.bb:2271-2288 (the door and the label) and the CreateFloor calls of 2554-2745, from the plan.
@@ -457,6 +459,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     // 486, 678: the lights and the fog before the first tick
     scene->AmbientLight(static_cast<float>(cfg.Brightness + 34), static_cast<float>(cfg.Brightness + 34),
                         static_cast<float>(cfg.Brightness + 34));
+    ResetCameraAndEmitterAtRunStart(*scene, state.camera, state.SoundEmitter); // 474-477, 504 (D-198)
     scene->CameraFogRange(state.camera, 1.0f, 6.3f);
     scene->CameraZoom(state.camera, 1.0f);
     // 489-491 (and RestartGame 5376-5379): the pivot of the player at the pre-run place

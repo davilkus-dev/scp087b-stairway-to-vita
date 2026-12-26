@@ -6,7 +6,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 (proposal, corrections, hardware results); where an older line inside an entry is superseded, the later line wins and
 [Inconsistencies to settle](#inconsistencies-to-settle) lists what is not yet cleaned up.
 
-## Index (all Accepted except D-172 (Rejected, closed) and D-174 (Proposed); none Open)
+## Index (all Accepted except D-172 (Rejected, closed), D-174 and D-198 (Proposed); none Open)
 
 | ID | Decision |
 |---|---|
@@ -110,6 +110,7 @@ original cites an entry: `// DEVIATION(D-xxx): …`. The resulting stack: [STACK
 | [D-194](#d-194-loading-time-and-frame-hitches-a-loader-worker-the-language-switch-through-the-loader-slow-frame-lines) | Loading time and frame hitches: a loader worker, the language switch through the loader, slow-frame lines |
 | [D-195](#d-195-rebalanced-numbers-the-classic-balance-setting-and-two-repairs) | Rebalanced numbers, the Classic balance setting and two repairs |
 | [D-196](#d-196-licence-questions-closed-as-accepted-risk) | Licence questions closed as accepted risk |
+| [D-198](#d-198-fixes-of-the-full-audit-against-the-original) | **Proposed:** Fixes of the full audit against the original |
 
 ## Accepted
 
@@ -1931,6 +1932,13 @@ exception to D-126 (logic exact).
 2. **The 56 shipped files of unknown source** (34 sounds, 20 textures, the spider model, the old font, since replaced by D-193) stay as they are.
 
 If a rights holder ever asks, the file is credited or replaced, as `radioMusic.ogg` (D-190) and the sign font (D-193) were.
+
+### D-198 Fixes of the full audit against the original
+**Proposed 2026-12-26 (audit ordered by the owner; [research/AUDIT_2026.md](research/AUDIT_2026.md)). Host-tested, not run on a Vita.** Places where the port did not do what
+the original does and no decision said so.
+1. **A new run starts like a new launch** (`game/run_start.h`, `Run::Impl::TearDown`; as D-160 item 1). The original's program ends with every run; the port
+   kept the camera's far plane (20 or 30 after an ending, not 10; `EntityInView` uses it), the fog colour, the place of `SoundEmitter` (loudness of
+   floor 7's roar), and the radio (solid) and spider models of the run before. A death's `RestartGame` still resets none of these, as in the original.
 
 ## Inconsistencies to settle
 
