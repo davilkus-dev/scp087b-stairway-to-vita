@@ -17,7 +17,8 @@
 //                                     xor 0xFFFFFFFF; Python zlib.crc32)
 //                        20  u8[12]   reserved, zero
 //   payload 105 bytes    32  settings (41 bytes), 73  progress (64 bytes); the offsets of every field are the kOff*
-//                        constants of save_data.cpp and the table in docs/ARCHITECTURE.md "Save data"
+//                        constants of save_data.cpp and the table in docs/ARCHITECTURE.md "Save data". The LAST 31 bytes
+//                        (file 106..136, reserved in the progress block before) are the multiplayer settings (D-200)
 //
 // Two files alternate (save_a.bin, save_b.bin): a write goes to the slot that is NOT the newest valid one, so a power
 // loss in the middle of a write leaves the other slot whole. A load takes the valid slot with the higher sequence.
@@ -60,9 +61,20 @@ struct SaveProgress {
     std::uint32_t deepestFloor = 0;
 };
 
+// D-200: what the Multiplayer pages remember (options.ini "multiplayer": name, ip, scare cooldown; game.bb:226-236).
+// All zero in a file written before the fields existed: no name yet, no address yet, the original's 30 seconds.
+constexpr std::size_t kPlayerNameBytes = 24; // 12 characters (game.bb:214) of at most 2 bytes; no zero when full
+struct SaveMultiplayer {
+    char name[kPlayerNameBytes + 1] = {}; // UTF-8, always ends with a zero here; empty: the default name
+    std::uint32_t address = 0;            // the last address joined by hand, a.b.c.d as (a << 24 | ... | d); 0: none
+    std::uint16_t port = 0;
+    std::uint8_t scareCooldown = 0; // seconds between two scares in a game we host, 5..240; 0: 30, the original's
+};
+
 struct SavePayload {
     SaveSettings settings;
     SaveProgress progress;
+    SaveMultiplayer multiplayer;
 };
 
 bool operator==(const SaveSettings &a, const SaveSettings &b);
@@ -73,6 +85,10 @@ bool operator==(const SaveProgress &a, const SaveProgress &b);
 inline bool operator!=(const SaveProgress &a, const SaveProgress &b) {
     return !(a == b);
 }
+bool operator==(const SaveMultiplayer &a, const SaveMultiplayer &b);
+inline bool operator!=(const SaveMultiplayer &a, const SaveMultiplayer &b) {
+    return !(a == b);
+}
 
 // The defaults of every field (the values above): what a first launch and a damaged save start with.
 SavePayload DefaultPayload();
@@ -80,7 +96,8 @@ SavePayload DefaultPayload();
 // True if `progress` broke that and was repaired. Sanitize calls it.
 bool RepairProgress(SaveProgress &progress);
 // Clamps every field to its range (booleans to 0/1, enums to a known value, brightness 10..150, gamma 80..160,
-// sensitivity 0.1..10 and a NaN to 0.75, volumes 0..100, lastSection 0..2, endingsSeen to its two bits). A loaded
+// sensitivity 0.1..10 and a NaN to 0.75, volumes 0..100, lastSection 0..2, endingsSeen to its two bits; the player's
+// name: valid UTF-8 without control characters, cut on a character; scareCooldown 0 or 5..240). A loaded
 // file passes through it, so a value from a newer or corrupted-but-valid file never breaks the game.
 void Sanitize(SavePayload &payload);
 
@@ -187,6 +204,8 @@ class SaveState {
 
     // Settings: the whole struct, sanitized.
     void SetSettings(const SaveSettings &settings);
+    const SaveMultiplayer &Multiplayer() const { return payload_.multiplayer; }
+    void SetMultiplayer(const SaveMultiplayer &multiplayer); // the whole struct, sanitized (D-200)
 
     // Progress; each marks dirty only when it changes something.
     void MarkReachedLowerSector();

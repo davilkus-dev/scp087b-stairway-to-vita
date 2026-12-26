@@ -128,6 +128,36 @@ class SaveDataTest(unittest.TestCase):
         self.assertEqual(s[16:], bytes(25))                               # flags 0 (classic balance too), reserved zero
         self.assertEqual(got[73:], bytes(64))
 
+    # --- the multiplayer settings (D-200): the last 31 bytes of the payload
+
+    def mp_file(self, name=b'', address=0, port=0, seconds=0):
+        """An independent encoder of the same bytes over the default file."""
+        payload = bytearray(settings_bytes(DEFAULTS) + progress_bytes(DEFAULTS))
+        payload[74:105] = bytes([seconds]) + name.ljust(24, b'\0') + struct.pack('<IH', address, port)
+        header = b'S087' + struct.pack('<HHIII', 1, HEADER_SIZE, PAYLOAD_SIZE, 1, zlib.crc32(payload)) + bytes(12)
+        return header + bytes(payload)
+
+    def test_the_multiplayer_fields_take_the_last_bytes(self):
+        name = 'Дима'.encode()
+        got = self.run_lines(f'mp_encode {name.hex()} {0xC0A8010A} 8730 45')[0]
+        self.assertEqual(got, self.mp_file(name, 0xC0A8010A, 8730, 45).hex())
+        self.assertEqual(self.run_lines(f'mp_decode {got}')[0], f'ok [{name.hex()}] {0xC0A8010A} 8730 45')
+        full = 'Константинов'.encode()                                        # 12 Cyrillic letters: every byte used
+        self.assertEqual(len(full), 24)
+        self.assertEqual(self.run_lines('mp_decode ' + self.mp_file(full).hex())[0], f'ok [{full.hex()}] 0 0 0')
+
+    def test_a_file_from_before_multiplayer_still_loads(self):
+        old = py_encode(sample(), 3)                                          # zeros where the new fields are
+        self.assertEqual(self.run_lines(f'mp_decode {old.hex()}')[0], 'ok [] 0 0 0')
+        self.assertEqual(self.run_lines('mp_state')[0], '0 1')                # setting the same values writes nothing
+
+    def test_wild_multiplayer_values_are_sanitized(self):
+        for name, kept in ((b'ab\ncd', b'ab'), (b'ok\xd0', b'ok'), (b'\xff\xfe', b''), (b'x\xe2\x82\xac', b'x'),
+                           (b'a' * 23 + b'\xd0', b'a' * 23)):
+            self.assertEqual(self.run_lines('mp_decode ' + self.mp_file(name).hex())[0], f'ok [{kept.hex()}] 0 0 0')
+        for seconds, kept in ((1, 5), (255, 240), (30, 30)):
+            self.assertEqual(self.run_lines('mp_decode ' + self.mp_file(seconds=seconds).hex())[0], f'ok [] 0 0 {kept}')
+
     def test_crc_matches_zlib(self):
         blobs = [b'123456789', bytes(range(256)), b'\xff' * 1000, py_encode(sample(), 9)]
         answers = self.run_lines(*(f'crc {b.hex()}' for b in blobs))

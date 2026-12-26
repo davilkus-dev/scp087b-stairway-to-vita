@@ -23,6 +23,8 @@ Stream rules are from `reference/blitz3d/bbruntime/bbstream.cpp` and `bbsockets.
    player in the packet wins. See section 9.
 7. The chat count byte can be larger than the number of chat entries that follow (`server.bb:704`, `978-980`).
    A client must treat reads past the end as 0 and "".
+8. The original host never trims its chat list (`2053-2061`), and the count is one byte. See 9.3.
+9. The client must send its first input packet within the timeout after the join reply, loading included. See section 9.9.
 
 ## 2. Stream types
 
@@ -49,12 +51,14 @@ Read at `server.bb:1405-1687`, written at `server.bb:931-991`.
 | # | Type | Value | Client use |
 |---|---|---|---|
 | 1 | Int | message id | 100000: closed, 100001: kicked, else must be `> LastMsgID` (`1406-1416`) |
-| 2 | 32 slots, `i` = 0..31 | see below | `1417-1664` |
+| 2 | 32 slots, `i` = 0..31, slot `i` always describes player `i` | see below | `1417-1664` |
 | 3 | Int | `LastSpookSent` | sets `SpookTimer = 40` if newer (`1666-1671`); `SpookTimer` is read nowhere else |
 | 4 | Byte | chat count `n` | loop 1..n (`1673-1674`); can be too large, section 9 |
 | 5 | n times | Int id, Line text, Byte R, Byte G, Byte B | added if `id > RecvChatID` (`1675-1683`) |
 
-One slot is a single Byte 0 (empty) or, for a present player:
+One slot is a single Byte 0 (empty) or the record below, for every non-null player of the host (`933`).
+This includes a player that is still loading (not `Connected` on the host). The client marks it `Connected` (`1423`), so
+it already stands at the spawn point and is in the lists.
 
 | # | Type | Value | Client variable |
 |---|---|---|---|
@@ -74,7 +78,7 @@ One slot is a single Byte 0 (empty) or, for a present player:
 - The key bits differ from the input packet: here 16 is shift; in the input packet 16 and 32 are clicks and 64 is shift.
 - Size (computed): `41 + players * (38 + name length) + chat`, chat entry `9 + text length`.
   With 12-letter names 29 players pass 1472 bytes, so the datagram is fragmented. 20 waiting chat lines of 200
-  characters add 4180 bytes. A new player gets the whole chat backlog at once.
+  characters add 4180 bytes. A new player gets the whole chat backlog of the session at once (section 9.3).
 - The server keeps sending chat until the client's `RecvChatID` acknowledges it (`977-989`, `896`).
 - An own-body Y of the server is present in the packet but is applied only on a snap or on death.
 
@@ -94,7 +98,11 @@ Written every tick at `server.bb:1714-1734`, even if nothing was received.
 
 - Size (computed): 318 bytes for ID 1-9, 319 for 10-31. About 19 kB/s up at 60 Hz, without UDP/IP headers.
 - Key byte: 1 forward, 2 back, 4 left, 8 right, 16 left click, 32 right click, 64 shift (`game.bb:1214`).
-- `MouseHit` is a count, not a flag (`server.bb:599-600`). Two left clicks in one tick give 32 = a right click.
+- `MouseHit` is a count, not a flag (`server.bb:599-600`). Two left clicks in one tick give 32 = a right click;
+  two right clicks give 64 = shift.
+- A click on a menu button uses the same `MouseHit1` (`server.bb:546`), so it is also sent as bit 16.
+- The shift bit is set without looking at `ChatOpened`, `CanMove` or death (`game.bb:1042-1045`). It has no effect on the
+  server without a movement bit (`server.bb:1043`), but it drains the client's own stamina.
 - A command packet carries the full body, but the server does not read it as input: `Int("act3")` = 0 selects
   slot 0, whose IP is 0 (`707`, `866-867`). The next packet fills the gap, because the list holds 60 ticks.
 - Commands are sent **once, without acknowledgement**. Two commands in one tick: the later one overwrites
@@ -105,7 +113,7 @@ Separate short datagrams through `SendToServer` (`481-487`): Line text, Byte ID.
 | Text | When | Source |
 |---|---|---|
 | `chat<message>` | Enter in the chat box | `game.bb:1312` |
-| `fly` | Space as a monster; a **toggle**, so a lost packet inverts the state | `server.bb:602-604`, `771` |
+| `fly` | Space as a monster, **also while typing in the chat** (no check); a toggle on the server | `server.bb:602-604`, `771` |
 | `disconnect` | Quit button, once, then `Delay 200` | `game.bb:1412-1417` |
 
 Commands through `MessageSendToServer`:
@@ -116,6 +124,9 @@ Commands through `MessageSendToServer`:
 | `kick<slot>` | kick | `game.bb:1509` |
 | `teleport<slot>` | move me to that player | `game.bb:1526` |
 | `rights_admin<slot>`, `rights_monster<slot>`, `rights_classd<slot>` | change rights | `game.bb:1576`, `1585`, `1593` |
+
+A lost `fly` is not a lasting inversion: the client's flag is overwritten by the next state packet (`1433`).
+For the same reason the local toggle flips back for one round trip until the echo arrives.
 
 The server does not check the sender's rights for any of these (`server.bb:710-766`). Only the menu hides them.
 
@@ -131,12 +142,12 @@ The server does not check the sender's rights for any of these (`server.bb:710-7
    6. Animate the remote players, once per tick (`1688-1713`).
    7. Send the input packet, `SentMsgID + 1` (`1714-1735`). It holds input up to the **previous** tick.
    8. Timeout check (`1736-1752`).
-   9. Shared code: `IsFlying` off while visible (`1756-1758`); ambient light, collider type and alpha of the others
+   9. Shared code: own `IsFlying` off while the timer is > 0 (`1756-1758`), see 9.4; ambient light, collider type and alpha of the others
       (`1760-1801`); `CanMove` and own act sounds (`1803-1896`); `SpookTimer` (`1898`); own click handling
       (`1899-2005`); clear `MoveForw/Back/Left/Right` (`2007-2010`). `updatelight` is always False (`2013-2041`).
 2. Pause key: only toggles the menu, the loop goes on (`game.bb:963-970`; the pause loop `887` is solo only).
 3. `PlayerFloor`, speed, stamina (`1032-1122`).
-4. Move from the keys if alive, `CanMove`, chat closed, not AFK (`1124-1207`).
+4. Move from the keys if alive, `CanMove`, chat closed, not AFK (`1124-1207`). An open menu does **not** stop movement.
 5. `DirListShift + 1`, store keys and yaw in `DirList` / `DirListAngle` (`1213-1215`).
 6. Gravity, `MoveEntity`, `UpdateWorld`, floor test, fall death (`1216-1254`).
 7. Store the result in `MemX/Y/Z[DirListShift]` (`1256-1258`).
@@ -157,8 +168,9 @@ Set `Connected`, `Act`, `Name`, key flags; count `PlayerCount` (`1422-1460`).
 ### 6.3 A remote player (`ttmp-1 <> ID`, `1465-1516`)
 1. `PositionEntity` pivot, mesh at Y - 0.7, yaw, `ResetEntity` (`1475-1478`).
 2. If the character changed: texture and collision type; Class D `hit_friendly`, others `hit_invisible` (`1479-1495`).
-   A visible monster is `hit_monster` on the server (`1128`) but stays `hit_invisible` here. So the client walks
-   through it and the server may block it (`Collisions`, `game.bb:644-652`).
+   Only the host's own body stays `hit_monster` on the server while visible (`1773`). It blocks Class D there
+   (`game.bb:649`), while this client has it as `hit_invisible` and walks through. A client monster is `hit_monster` on
+   the server only from the right click to its next input step (`1128`, reset at `1112`).
 3. Alpha 0.5 or 1.0 (`1496-1504`). Overwritten in the same tick by the shared code (6.6).
 4. Copy rights, character, `KillTimer = isDead` (0/1) (`1506-1508`).
 5. Local `VisibilityTimer`: if > 0 subtract 1 **per accepted packet**, else copy; copy again if it is more than 20
@@ -166,21 +178,28 @@ Set `Connected`, `Act`, `Name`, key flags; count `PlayerCount` (`1422-1460`).
 
 ### 6.4 The own player (`1518-1578`)
 1. Monster: if own `VisibilityTimer <= 0` copy the server's; Class D: 0. Then copy if more than 20 apart (`1519-1528`).
+   The test uses the old `PlayingAs`. The own timer counts down once per tick (`1403`), not per packet. For Class D the
+   server's timer runs down to -10000 (`1376`), so the client's is soon negative too.
 2. Dead: `Kill()` and set the collider to the server position (`1530-1532`).
    Alive but `KillTimer > 0`: set the position, `UpdateLights()`, `KillTimer = 0` (`1533-1536`). This is the respawn.
+   Neither calls `ResetEntity`, so the next `UpdateWorld` may sweep the body from the old place; normally the
+   reconciliation of the same packet (`1569-1571`) resets it.
 3. Rights changed: chat line "You have been promoted / demoted to ..." (`1538-1552`).
 4. Became Class D: ambient and fog reset (`1553-1556`).
 5. Take over `Rights`, `PlayingAs`, `SpookCount` (`1558-1564`). The global `Act` is **not** taken from the server.
 6. Reconcile (section 7).
 
-### 6.5 Acts, for every present player (`1580-1655`)
-`dist` = distance from the own collider. Triggers are **exact equality** on the local timer, so a lost packet can skip
-the sound.
+### 6.5 Acts of the remote players (`1580-1655`)
+`dist` = 3D distance from the own collider (`game.bb:5341-5346`). The code also runs for the own slot, but the own pivot
+is never moved from (-200.5, ..) (`server.bb:463-464`), so nothing is in range. Own act sounds are at `1809-1896`.
+Triggers are **exact equality** on the local timer of that player. The start value (30, 60, 300, 360) is seen only if the
+packet that carries it arrives. Later values are reached by local counting, one per accepted packet; only a jump of the
+"more than 20 apart" rule can skip them. With lost packets they come late.
 
 | Act | Range | Effect |
 |---|---|---|
 | FLASH (3) | 4 | sound at 30; ambient 255; lights back at 1 (`1590-1594`) |
-| FLASH_2 (47) | 8 | sound at 60; mesh FX 8; FX 0 at 1 (`1596-1600`) |
+| FLASH_2 (47) | 8 | sound at 60; mesh FX 8 (`EntityFX`); FX 0 at 1 (`1596-1600`) |
 | WALK (4) | 8 | sound at 300; ambient `max(Brightness-50,10)`; lights back at 1 (`1603-1607`) |
 | RUN (34) | 8 | 360/240/120 dark, fog 2.8; 300/170/50 ambient 255, fog 10; sounds at 360, 300; reset at 1 (`1609-1629`) |
 | 173 (11) | 8 | `DontlookSFX` loop while > 120; FX 8 (`1631-1636`) |
@@ -192,7 +211,7 @@ the sound.
 
 ### 6.6 Absent slots and alpha
 - Byte 0: `Connected = False`, pivot to (0, 100, 0) (`1658-1663`). There is no leave event; the text comes as chat.
-- Every tick (`1775-1799`): a monster with timer **< 0** gets alpha 0.4 if I am a monster, 0.0 if I am Class D.
+- Every tick, for all 32 slots (`1775-1799`): a monster with timer **< 0** gets alpha 0.4 if I am a monster, 0.0 if I am Class D.
   Everyone else gets 1.0. A timer of exactly 0 is visible.
 
 ### 6.7 Animation of remote players (`1688-1713`)
@@ -234,6 +253,7 @@ Consequences (computed from the source):
   The 0.3 tolerance hides this: 2 ticks of sprint are 0.068.
 - **Bursts cause false snaps.** n input packets in one server tick give an offset of n+1 ticks. Straight along an axis
   the limit is reached at n = 8 when sprinting (0.034 per tick), 7 as an invisible monster (0.04), about 4 at speed 3.0.
+  Forward plus sideways can add up to 0.040 per tick on one axis when sprinting, then n = 7.
 - **No replay.** After a snap the body is at an old position (about one round trip back). `Mem` is not corrected, so
   the next packets compare old entries again and snap again until the wrong entries are older than the round trip.
 - **Round trip limit 60 ticks (1 s).** Above it there is no correction at all, only the warning text.
@@ -241,17 +261,21 @@ Consequences (computed from the source):
   so the client is snapped to the spawn point every packet. Harmless.
 - Input reaches the server one tick late (sent before the move) and is run one entry late.
 
-Known differences between the two simulations (each one ends in snaps):
+Known differences between the two simulations (each one can end in snaps, except the order of moves):
 
 | Topic | Client | Server |
 |---|---|---|
 | Stamina, sprint | -1.0, +0.35 per tick (`game.bb:1046`, `1121`) | -1, +0.25 (`server.bb:1053`, `1198`) |
 | Stamina empty | clamped to 0, speed 1.0 (`game.bb:1050-1053`) | keeps falling below 0 while shift is held (`1045-1053`) |
 | Invisible RUN monster + shift | 2.0 (`game.bb:1102-1104`) | 1.7 replaces 2.0 (`1039-1047`) |
-| Landing death limit | drop speed < -0.11 (`game.bb:1242`) | < -0.09 (`1256`) |
-| Order of moves | back, forward, left, right (`game.bb:1126-1201`) | forward, back, left, right (`1194-1197`) |
-| Collision type of a visible monster | `hit_invisible` (`1487-1493`) | `hit_monster` (`1128`) |
-| Back to Class D | collider type is not reset (no line does it; join sets it at `475`) | `hit_friendly` (`717`) |
+| Landing death limit | drop speed < -0.11 (`game.bb:1242`) | < -0.09 and Y < -1 (`1256`) |
+| Death in free fall | < -0.18 (`game.bb:1238`) | < -0.18 and Y < -1 (`1240`) |
+| Order of moves | back, forward, left, right (`game.bb:1126-1201`) | forward, back, left, right (`1194-1197`); harmless, collisions run later |
+| Own body as a visible monster | `hit_monster` (`1773`): blocked by the Class D pivots (`game.bb:650`) | `hit_invisible` again from the next input step (`1112`): passes through them |
+| Host as a visible monster | `hit_invisible`: I walk through (`1487-1493`) | `hit_monster` (`1773`): blocks me (`game.bb:649`) |
+| Back to Class D | collider type is not reset (no line does it; join sets it at `475`); after flying it stays `hit_map` = no collisions | `hit_friendly` (`717`) |
+| Flying while visible | off locally (`1756-1758`) | cleared only if the host itself plays a monster (`1783`, inside `1760-1787`) |
+| Act, own scare timer | own `Act` and own timer set the speed (`game.bb:1054-1109`) | its own copies; a lost `act` packet leaves them different |
 
 With 230 stamina (`game.bb:425`) a held sprint ends after about 354 ticks on the client and 307 on the server (computed).
 
@@ -264,7 +288,7 @@ With 230 stamina (`game.bb:425`) a held sprint ends after about 354 ticks on the
 | Own yaw | client only; the received yaw is ignored for the own player |
 | Death | server. A local fall death starts `Kill()` but the next packet with `dead = 0` cancels it (`1534-1535`) |
 | Respawn | server (`1343-1366`, after about 95 ticks); no client action |
-| Killing by click | server (`1065-1105`). The client also shows its own chat line and sets a one-packet flag (`1904-1929`) |
+| Killing by click | server (`1065-1105`). The client also shows its own chat line, so the killer sees two, and sets a flag that the next packet overwrites (`1904-1929`) |
 | Scare start | server. Local copy at `1931-2003`, but see below |
 | Character, rights, spook count | server |
 | Act | client sets it in the menu; server echo is used only in `Players()` |
@@ -293,10 +317,22 @@ then "old", and the client ends after 30 s. A late map string (ASCII digits) doe
 - Possible when the reply takes over 200 ms, because `map...` is repeated every 200 ms (`202-216`). Likely in remote play.
 - Port client: check the sender, the length and the slot structure; drain the socket after joining.
 
-**9.3 Chat count too large.** `messagesToSend` is set to 0 only when a packet arrives (`704`), not per player (`978`).
-- Port client: stop at the end of the datagram. Port host: reset it per player.
+**9.3 Chat count wrong.** Two separate faults.
+- Too large: `messagesToSend` starts at 0 each tick and is set to 0 when a packet arrives (`700-704`), but not per player
+  (`978`). With two or more clients a later slot gets its own count plus the counts of the earlier slots. The original
+  client reads id 0 for the missing entries and ignores them (`1680`).
+- Wrapped: the limit of 20 lines does not work on the host. Every host line has `SendTo[0]` set (`2080`, the host's `ID`
+  is 0), and such lines are counted as 0 (`2053-2056`). The list grows for the whole session (join, kill and death lines
+  too). A player who joins after 256 or more lines for everybody gets the count modulo 256. The client reads that many,
+  acknowledges, and then a multiple of 256 is left: the count is 0 and its chat stays 256 lines behind, while every
+  packet carries all of them (over 2 kB plus the text, computed).
+- Port client: stop at the end of the datagram. Port host: count per player, trim the list to 20, never above 255.
 
 **9.4 `IsFlying`.** Line `1433` writes the client's own flag from every record; the highest present slot wins.
+- While its own timer is > 0 the client clears the flag each tick (`1756`), but the server keeps its flag set unless the
+  host plays a monster. The flag comes back when the scare ends.
+- Nothing clears the server's flag on "Become a Class D" (`714-717`), and Space no longer works then (`602`). A monster
+  that was flying becomes a Class D without gravity on both sides.
 - Effect: a Class D client with the flag set has no gravity (`game.bb:1216-1217`), and Y is never corrected. A flying
   monster in a lower slot loses its flight locally and is then snapped.
 - Port client: take the flag only from the own slot. Original clients on our host keep the bug.
@@ -313,6 +349,14 @@ OB-009 (`1853`, `1879`, `1917`): angles >= 180 are never wrapped on the client. 
 
 **9.8 Session globals.** `LastMsgID`, `SentMsgID`, `RecvChatID`, `DirListShift`, `Mem*` are never reset; the original
 process ends after a session. A port that returns to the menu must reset them on join.
+
+**9.9 Loading time.** `Players(0)\LastMsgTime` is set when the first reply arrives (`173`) and next by the first state
+packet (`1415`). The host sends state only after the first input packet (`911`, `871`), and drops a silent player after
+its own `AUTO_DISCONNECT_TIME`, loading players included (`838`, `1383`; `map...` does not refresh it).
+- Original client: loading longer than its timeout ends in "Lost connection" in the first tick (`1736`). Longer than 5 s
+  shows the red text for a moment.
+- Port client: restart the timer when loading ends, and be in the second tick within 30 s of the join reply (id 0 does
+  not refresh the host's timer, `873-874`), or load before joining.
 
 ## 10. Ends of a session
 
@@ -334,7 +378,8 @@ process ends after a session. A port that returns to the menu must reset them on
 
 **Chat.** Enter opens, Enter sends and closes (`game.bb:1308-1323`). While open, movement stops (`1124`). Text is cut to
 100 characters (`1334`). The sender sees its own line only when the server echoes it.
-`AddChatMsg` (`server.bb:2045-2091`): over 200 characters becomes 188 + `- [REDACTED]`; 20 lines are kept; a line lives 15 s.
+`AddChatMsg` (`server.bb:2045-2091`): over 200 characters becomes 188 + `- [REDACTED]`; a line lives 15 s.
+The client keeps 20 lines; the host keeps all of them (section 9.3).
 `UpdateChatMsgs` (`2093-2148`): bottom left, x 5, 20 px per line, black shadow at +1,+1, oldest on top.
 Colour fades to black in the last 3 s. With the menu or chat open all lines show, unfaded; chat open moves them up 25 px.
 There are no typed slash commands.
@@ -368,3 +413,18 @@ Monsters: fog 1-30. The camera range is always 0.001-20 in the end (`2172`).
 - How often false snaps happen on real Wi-Fi.
 - Behaviour of the shipped exe if it was built from other source than this snapshot.
 - Whether a debug or release build was shipped (null-object checks exist only in debug, `varnode.cpp:112-117`).
+
+## 13. Checked
+
+Second pass, line by line against `server.bb:1335-2177`, the host's writer (`700-1264`) and `game.bb:852-1864`.
+Every byte layout, type and size in sections 3 and 4 was confirmed. Corrected or added:
+
+- **Corrected:** a client monster is not `hit_monster` on the server for the whole scare, only until its next input step
+  (`1112`). The real collision differences are in the table of section 7.
+- **Corrected:** the 20-line chat limit holds on the client only; the host never trims, and the count byte can wrap (9.3).
+- **Corrected:** a lost `fly` does not invert the state for good (section 4).
+- **Corrected:** a lost packet skips a sound only at the start value of an act; the own slot never triggers 6.5.
+- **Corrected:** the order of moves causes no snaps. The server's death limits also need Y < -1.
+- **Added:** loading players are in the packet; when the count is too large; `fly` from a space typed in the chat; flying
+  kept as Class D and during a scare; double kill line; walking with the menu open; menu clicks sent as bit 16; no
+  `ResetEntity` on death and respawn; loading time limit (9.9).

@@ -137,6 +137,26 @@ int main() {
             SavePayload p; std::uint32_t seq = 0;
             const DecodeStatus st = DecodeSave(b.data(), b.size(), p, seq);
             std::printf("status=%s seq=%u %s\n", DecodeStatusText(st), seq, st == DecodeStatus::Ok ? Fields(p).c_str() : "");
+        } else if (cmd == "mp_encode") { // D-200: name bytes in hex ("-": none), address, port, seconds
+            std::string h; unsigned address, port, seconds; in >> h >> address >> port >> seconds;
+            SavePayload p; const auto b = Unhex(h == "-" ? "" : h);
+            std::memcpy(p.multiplayer.name, b.data(), b.size() < kPlayerNameBytes ? b.size() : kPlayerNameBytes);
+            p.multiplayer.address = address; p.multiplayer.port = (std::uint16_t)port;
+            p.multiplayer.scareCooldown = (std::uint8_t)seconds;
+            std::uint8_t out[kFileSize]; EncodeSave(p, 1, out);
+            std::printf("%s\n", Hex(out, kFileSize).c_str());
+        } else if (cmd == "mp_decode") {
+            std::string h; in >> h; const auto b = Unhex(h);
+            SavePayload p; std::uint32_t seq = 0;
+            const DecodeStatus st = DecodeSave(b.data(), b.size(), p, seq);
+            const SaveMultiplayer &m = p.multiplayer;
+            std::printf("%s [%s] %u %u %u\n", DecodeStatusText(st),
+                        Hex((const std::uint8_t *)m.name, std::strlen(m.name)).c_str(), (unsigned)m.address,
+                        (unsigned)m.port, (unsigned)m.scareCooldown);
+        } else if (cmd == "mp_state") {
+            SaveState st; SaveMultiplayer m = st.Multiplayer(); st.SetMultiplayer(m);
+            const int before = st.Dirty(); m.port = 8730; st.SetMultiplayer(m);
+            std::printf("%d %d\n", before, st.Dirty() ? 1 : 0);
         } else if (cmd == "sanitize") {
             SavePayload p = ReadFields(in); Sanitize(p);
             std::printf("%s\n", Fields(p).c_str());

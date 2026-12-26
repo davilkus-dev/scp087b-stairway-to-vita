@@ -49,7 +49,7 @@ bool LoadAssets(const std::string &dir) {
         e.meta0 = a;
         e.meta1 = b;
         const char *err = nullptr;
-        if (!render::CreateMesh(e, d.data(), d.size(), meshes[name], err)) {
+        render::PreparedMesh pm; if (!render::PrepareMesh(e, d.data(), d.size(), pm, err) || !render::UploadMesh(pm, meshes[name], err)) {
             if (d.size() && a)
                 std::fprintf(stderr, "mesh %s: %s\n", name.c_str(), err ? err : "?");
         }

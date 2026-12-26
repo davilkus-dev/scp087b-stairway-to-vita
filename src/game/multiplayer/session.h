@@ -34,7 +34,7 @@ enum class EndReason : std::uint8_t {
 struct HostOptions {
     net::Name playerName;
     int maxPlayers = kMaxHostedPlayers;
-    int scareCooldownSeconds = 60;
+    int scareCooldownSeconds = 30; // options.ini "scare cooldown"
 };
 
 // One player as the menus and the player list show them.

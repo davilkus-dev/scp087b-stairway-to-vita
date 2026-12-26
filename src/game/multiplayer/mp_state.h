@@ -18,7 +18,7 @@ enum : int { RIGHTS_ADMIN = 0, RIGHTS_MONSTER = 1, RIGHTS_CLASSD = 2, RIGHTS_HOS
 constexpr int kSlots = net::kMaxPlayers;    // Players(0..31)
 constexpr int kMaxHostedPlayers = 8;        // places of our own host, itself included (docs/research/multiplayer/DESIGN.md)
 constexpr float kAnimStandTime = 301.0f;    // 52 AnimStandTime
-constexpr int kDefaultScareCooldown = 60 * 60; // ticks; the owner of a game sets seconds (options.ini "scare cooldown")
+constexpr int kDefaultScareCooldown = 30 * 60; // ticks (options.ini "scare cooldown" = 30 seconds)
 constexpr std::uint32_t kAutoDisconnectMs = 30000; // options.ini "autodisconnect time" = 30
 
 // Type Player (82-112). `used` stands for `Players(i) <> Null`.

@@ -18,9 +18,12 @@ constexpr std::size_t kSLanguage = 0, kSPowerMode = 1, kSInvertLookY = 2, kSSkip
                       kSGamma = 6, kSLookSensitivity = 8, kSDeadZoneUnused = 12, kSVolMaster = 13, kSVolMusic = 14,
                       kSVolEffects = 15, kSUnlockAll = 16, kSControlHints = 17, kSCalibration = 18,
                       kSClassicBalance = 19;
-// Progress fields (offset from kProgressAt); reserved bytes 20..63.
+// Progress fields (offset from kProgressAt); reserved bytes 20..32.
 constexpr std::size_t kPReachedLower = 0, kPReachedSecond = 1, kPLastSection = 2, kPIntroSeen = 3, kPEndings = 4,
                       kPDeaths = 8, kPRuns = 12, kPDeepest = 16;
+// Multiplayer fields (D-200): the last 31 bytes of the payload, offset from kProgressAt too.
+constexpr std::size_t kMScareCooldown = 33, kMName = 34, kMAddress = kMName + kPlayerNameBytes, kMPort = kMAddress + 4;
+static_assert(kMPort + 2 == kProgressSize, "the multiplayer fields end with the payload");
 
 constexpr char kMagic[4] = {'S', '0', '8', '7'};
 
@@ -51,6 +54,24 @@ float BitsFloat(std::uint32_t bits) {
     return f;
 }
 
+// Cuts `name` at the first byte that is not part of a printable UTF-8 character of one or two bytes (the menu font has
+// ASCII and Cyrillic) or that has no room for the whole character, and clears the rest.
+void SanitizeName(char (&name)[kPlayerNameBytes + 1]) {
+    std::size_t n = 0;
+    while (n < kPlayerNameBytes) {
+        const unsigned char c = static_cast<unsigned char>(name[n]);
+        if (c >= 0x20 && c < 0x7F) {
+            ++n;
+        } else if (c >= 0xC2 && c < 0xE0 && n + 1 < kPlayerNameBytes &&
+                   (static_cast<unsigned char>(name[n + 1]) & 0xC0) == 0x80) {
+            n += 2;
+        } else {
+            break;
+        }
+    }
+    std::memset(name + n, 0, sizeof(name) - n);
+}
+
 } // namespace
 
 bool operator==(const SaveSettings &a, const SaveSettings &b) {
@@ -66,6 +87,11 @@ bool operator==(const SaveProgress &a, const SaveProgress &b) {
     return a.reachedLowerSector == b.reachedLowerSector && a.reachedSecondArea == b.reachedSecondArea &&
            a.lastSection == b.lastSection && a.introSeen == b.introSeen && a.endingsSeen == b.endingsSeen &&
            a.deaths == b.deaths && a.runsStarted == b.runsStarted && a.deepestFloor == b.deepestFloor;
+}
+
+bool operator==(const SaveMultiplayer &a, const SaveMultiplayer &b) {
+    return std::strcmp(a.name, b.name) == 0 && a.address == b.address && a.port == b.port &&
+           a.scareCooldown == b.scareCooldown;
 }
 
 SavePayload DefaultPayload() {
@@ -111,6 +137,11 @@ void Sanitize(SavePayload &payload) {
     p.introSeen = p.introSeen != 0;
     p.endingsSeen &= 3u;
     RepairProgress(p);
+    SaveMultiplayer &m = payload.multiplayer;
+    SanitizeName(m.name);
+    if (m.scareCooldown != 0) {
+        m.scareCooldown = m.scareCooldown < 5 ? 5 : (m.scareCooldown > 240 ? 240 : m.scareCooldown);
+    }
 }
 
 std::uint32_t Crc32(const std::uint8_t *data, std::size_t size) {
@@ -153,6 +184,11 @@ void EncodeSave(const SavePayload &payload, std::uint32_t sequence, std::uint8_t
     Put32(p + kPDeaths, pr.deaths);
     Put32(p + kPRuns, pr.runsStarted);
     Put32(p + kPDeepest, pr.deepestFloor);
+    const SaveMultiplayer &mp = payload.multiplayer;
+    p[kMScareCooldown] = mp.scareCooldown;
+    std::memcpy(p + kMName, mp.name, kPlayerNameBytes);
+    Put32(p + kMAddress, mp.address);
+    Put16(p + kMPort, mp.port);
 
     std::memcpy(out + kOffMagic, kMagic, sizeof(kMagic));
     Put16(out + kOffVersion, kVersion);
@@ -234,6 +270,11 @@ DecodeStatus DecodeSave(const std::uint8_t *data, std::size_t size, SavePayload 
     pr.deaths = Get32(p + kPDeaths);
     pr.runsStarted = Get32(p + kPRuns);
     pr.deepestFloor = Get32(p + kPDeepest);
+    SaveMultiplayer &mp = out.multiplayer;
+    mp.scareCooldown = p[kMScareCooldown];
+    std::memcpy(mp.name, p + kMName, kPlayerNameBytes);
+    mp.address = Get32(p + kMAddress);
+    mp.port = Get16(p + kMPort);
     if (repaired != nullptr) {
         *repaired = pr.reachedSecondArea != 0 && pr.reachedLowerSector == 0; // as read, before Sanitize repairs it
     }
@@ -318,6 +359,16 @@ void SaveState::SetSettings(const SaveSettings &settings) {
     Sanitize(next);
     if (next.settings != payload_.settings) {
         payload_.settings = next.settings;
+        Touch();
+    }
+}
+
+void SaveState::SetMultiplayer(const SaveMultiplayer &multiplayer) {
+    SavePayload next = payload_;
+    next.multiplayer = multiplayer;
+    Sanitize(next);
+    if (next.multiplayer != payload_.multiplayer) {
+        payload_.multiplayer = next.multiplayer;
         Touch();
     }
 }

@@ -31,7 +31,7 @@ Short names: `sock:N` = `bbruntime/bbsockets.cpp:N`, `stream:N` = `bbruntime/bbs
 | `CreateUDPStream(port=0)` | IPv4 UDP socket bound to all interfaces. Port 0: the system picks a free one. Returns 0 if the bind fails | sock:312-325, 487 |
 | `CloseUDPStream` | Closes the socket. Sends nothing to the other side | sock:327-331, 11-17 |
 | `WriteXxx` | Appends to a growing output buffer. Nothing is sent yet | sock:70-74 |
-| `SendUDPMsg(s,ip,port=0)` | Sends the whole output buffer as one datagram, then empties it. Port 0 means "my own port number" | sock:114-123 |
+| `SendUDPMsg(s,ip,port=0)` | Sends the whole output buffer as one datagram, then empties it. Port 0: see below | sock:114-123 |
 | `RecvUDPMsg(s)` | Takes one datagram. Returns the sender's IP as an integer, 0 if there is none | sock:86-111 |
 | `UDPMsgIP`, `UDPMsgPort` | Sender of the last datagram. Before the first one: the socket's own address | sock:133-139, 54 |
 | `UDPStreamIP` | Local address from `getsockname`; 0 here, since the bind is to all interfaces | sock:51-55, 125, 316 |
@@ -50,12 +50,19 @@ files and TCP. No page for a UDP command was found in that folder. The source is
 `0xC0A80005`, a **negative** Blitz integer. `While getconn` (server.bb:703, 1405) tests non-zero, so that is fine.
 Never test `ip > 0`. Ports are plain numbers 0..65535 (sock:118, 138).
 
+**Port 0 does not mean "my own port".** `htons( port ? port : addr.sin_port )` (sock:118) swaps a value that is already in
+network order. The datagram goes to the **byte-swapped** own port: own port 8730 (`0x221A`) sends to 6690 (`0x1A22`). The
+game always passes a port. The value is 0 only for player 0 on the host (server.bb:575), for example `kick0`
+(server.bb:752). Never rely on port 0.
+
 **Consequences in the original game**
 
 | Case | Result |
 |---|---|
 | Port 8730 already in use on the host | `CreateUDPStream` returns 0. server.bb:572 does not check it. The next `RecvUDPMsg(0)` uses a null pointer (sock:333-336): crash expected, not verified |
 | Unknown host name on the client | `CountHostIPs` returns 0, its result is ignored, then `HostIP(1)` reads an empty list (server.bb:138-139, sock:309): crash expected in a release build, not verified |
+| Empty address field | `CountHostIPs("")`: Winsock is said to return the local machine. Not verified |
+| Server address | The client uses only the first address (`HostIP(1)`, server.bb:139). It then adopts the IP **and port** of whoever answers first (server.bb:171-172), and never checks a sender again (server.bb:1402-1406) |
 | Client port | Any free port (server.bb:122). The host must answer to `UDPMsgPort`, never to 8730 |
 
 ## 3. Receiving, step by step (sock:86-111)
@@ -72,7 +79,7 @@ Never test `ip > 0`. Ports are plain numbers 0..65535 (sock:118, 138).
 | Several datagrams waiting | One per call, in arrival order. The game loops until 0 (server.bb:703/901, 1405/1686) | read |
 | Datagram larger than the buffer (`WSAEMSGSIZE`) | Should not happen: the buffer follows `FIONREAD`, which covers at least the first datagram. If it did: error, datagram lost, loop goes on | read + Windows |
 | ICMP port unreachable (`WSAECONNRESET`) | Reported by `recvfrom` after a send to a closed port. Skipped by `continue`. The stream survives | read + Windows |
-| After such an error with nothing else waiting | Returns 0, but the buffer was already resized: old unread bytes are gone, and `FIONREAD` stale bytes may be readable | read |
+| After such an error with nothing else waiting | Returns 0, but the buffer was already resized: old unread bytes are gone. Up to `FIONREAD` bytes of old or zero data can then be read as if they were a message | read |
 | Error that never clears | Endless loop, the game hangs (`continue`, sock:106) | read; no known trigger |
 | `select` or `FIONREAD` fails | `e=-1`: stream dead | read |
 | Empty datagram (0 bytes) | Counts as a message (returns the IP); every read gives 0 or "" | read; Winsock with a 0-byte buffer not verified |
@@ -89,8 +96,11 @@ A burst is limited only by the system's socket buffer; the game never sets `SO_R
 - If `sendto` does not take all bytes, `e=-1`. It is never reset. From then on `RecvUDPMsg` returns 0, reads return 0,
   writes do nothing, `Eof` returns -1 (sock:62, 71, 77, 82, 87, 115). The game never checks `Eof` on this stream.
 - So one failed send ends the session in the original: the client then hits its own timeout (server.bb:1736-1737).
-- Causes on Windows (not verified): no route or cable pulled, more than 65,507 bytes, a send to a broadcast address
-  (`SO_BROADCAST` is never set, so the original cannot search the LAN itself).
+- Causes on Windows (not verified): no route or cable pulled, more than 65,507 bytes, IP 0 as the target, a send to a
+  broadcast address (`SO_BROADCAST` is never set, so the original cannot search the LAN itself). Microsoft also lists
+  `WSAECONNRESET` for `sendto`; whether a departed client can kill the host's stream this way was not checked.
+- The output buffer is **not** emptied on a failed send (sock:120-121), but nothing can be sent any more anyway.
+- The socket stays in blocking mode. Only the receive side is protected by `select`; `sendto` could block (sock:119).
 - **Do not copy this.** Our code should drop the datagram and go on. DEVIATION entry needed (D-126 presentation or
   D-127 bug: the owner decides).
 
@@ -164,7 +174,7 @@ A negative count (the default is -1) means "to the end". `start <= 0` raises a r
 | `temp = Mid(TempRead,4,2)` (server.bb:711, also 738-762) | At most 2 digits. `"act"` with no number is 0 |
 | `IsFlying = ReadLine(Server)` (server.bb:1433), written at 945 and 960 | An integer sent as text: `"0"` or `"1"` + CR LF |
 | `WriteByte(Server, x > 0)` (server.bb:940) | 1 or 0 |
-| `WriteByte(Server, giveID)` (server.bb:851) | -1 arrives as 255 |
+| `WriteByte(Server, giveID)` (server.bb:851) | The byte after `version...`. `giveID` is a local: 0 normally, else left over from an earlier join in the same tick (-1 arrives as 255). The client ignores it |
 
 Our `src/core/blitz_primitives.h` already has `ToInt`, `Mid`, `Left`, `IntToString` and `StringToInt`. `StringToInt` clamps
 beyond 32 bits where `atoi` is assumed to wrap (`blitz_primitives.cpp:177-178`). No valid message reaches that.
@@ -173,7 +183,9 @@ beyond 32 bits where `atoi` is assumed to wrap (`blitz_primitives.cpp:177-178`).
 
 1. **A command replaces the whole update.** The client puts `kick3`, `act2` and so on in the first line instead of its ID
    (server.bb:1714-1720). The host then gets `TempID = 0`, and player 0 has IP 0 (server.bb:574), so the test at 867
-   fails and the 300 bytes of movement behind it are never read. Unread bytes are dropped by the next receive. Harmless.
+   fails and the message number, movement, chat and chat confirmation behind it are never read. Unread bytes are dropped
+   by the next receive. Harmless. `fly`, `chat...` and `disconnect` are different: they go out at once as a **short**
+   datagram of their own, text + CR LF + ID byte, nothing behind it (server.bb:481-487, 604; game.bb:1312, 1412).
 2. **Short messages are normal.** `"KICK"` on join has no ID byte (server.bb:846); `ReadByte` at 175 returns 0. Our reader
    must not reject a message only because it is short.
 3. **A cut snapshot is accepted.** The client applies it field by field; missing players read as ID 0, "empty slot"
@@ -183,9 +195,22 @@ beyond 32 bits where `atoi` is assumed to wrap (`blitz_primitives.cpp:177-178`).
    `"1"` for the first request arrives now, the loop ends with an empty map (server.bb:202, 219). So an original client
    with a round trip near or above 200 ms can join with a broken map. This matters for remote play. Found by reading,
    not reproduced. Our client must ignore "no datagram" and keep the map text.
+   A **lost** packet heals itself: the bare `map` is answered with the full map, the next request with `"1"`.
+   A **late or doubled** answer is worse. It is read by the main loop as a snapshot (server.bb:1405-1416):
+   - Late `"1"` CR LF: `ReadInt` gives `0x000A0D31` = 658,737. That becomes `LastMsgID`. Every real snapshot with a lower
+     number is then ignored, and the client ends with "Lost connection" after the time-out (30 s in `options.ini:16`).
+   - Late map text: the first integer is up to 960,051,513 (`"9999"`), and the fifth byte is a digit, so the client
+     uses `Players(47..56)` before its Null test (server.bb:1423). No such player exists: crash expected in a release build.
+   - Help for our host: count snapshots from a high number such as `0x40000000`. The host uses `SentMsgID` only as that
+     label (server.bb:931, 1398), so a late `"1"` no longer blocks anything. This does not repair the empty map.
+   - Our client: a snapshot has at least 41 bytes. Drop anything shorter that is not exactly a 4-byte 100000 or 100001.
 5. **Retry of `connected`.** The client repeats it every 3 s until answered (server.bb:153-159). A repeat that finds a
    slot not yet `Connected` leaves the loop with that slot number, then looks for a new free slot
    (server.bb:783-799). So a repeat takes a **second** slot. Send it again only after a real wait.
+   A repeat from a player already `Connected`, and a join on a full server, both give `giveID = -1`. The test
+   `Players(-1)=Null` (server.bb:798) then reads memory in front of the array: a release build has no index check
+   (`compiler/varnode.cpp:91-94`) and the comparison follows the pointer (basic.cpp `_bbObjCompare`). So the `"KICK"`
+   answer is what the code intends; a crash of the original host is possible. Not verified.
 6. **A free probe for LAN search and ping.** Any first line that starts with `connected` but is not exactly
    `connectedv4.1` is answered with `version` + the host's version + CR LF + one byte, and takes no slot
    (server.bb:782, 849-852; version at game.bb:12). Example to send: `connected?` CR LF, byte 0, empty line. An original
@@ -193,7 +218,8 @@ beyond 32 bits where `atoi` is assumed to wrap (`blitz_primitives.cpp:177-178`).
    be answered the same way by our host.
 7. **Who is the sender?** Updates are checked by IP only, not port (server.bb:867); `disconnect` by IP and port (856);
    commands (`kick`, `rights_...`, `act`) not at all (710-780). Several players behind one relay address would pass each
-   other's IP test. A relay should give each player an own address or keep the check itself.
+   other's IP test. A relay should give each player an own address or keep the check itself. A relay must also answer an
+   original client from one fixed IP and port, since the client sends everything to the address of the first answer.
 8. **Bad IDs.** The ID byte is used as an array index (server.bb:712, 768). `Dim Players(60)` (server.bb:114) has room for
    0..60, the byte goes to 255. Our host must check the range and the null slot.
 
@@ -201,6 +227,7 @@ beyond 32 bits where `atoi` is assumed to wrap (`blitz_primitives.cpp:177-178`).
 
 | Rule | Why |
 |---|---|
+| Check the size of a message before applying it (section 7, items 3 and 4) | A late text answer looks like a snapshot |
 | One `sceNetSendto` per message, one `sceNetRecvfrom` per message, loop until "would block" | Same as the original |
 | Non-blocking: flag `SCE_NET_MSG_DONTWAIT` or option `SCE_NET_SO_NBIO` (`psp2common/net.h:340`, `:322`) | Timeout 0 |
 | Fixed receive buffer of 65,536 bytes, allocated once | No `FIONREAD` was found in the Vita headers; a snapshot has no fixed upper size |
@@ -313,6 +340,7 @@ Bytes to test against:
 
 | Message | Bytes (hex) |
 |---|---|
+| Late `"1"` read as an integer | `31 0D 0A` gives 658737 |
 | Join, name `Player` | `63 6F 6E 6E 65 63 74 65 64 76 34 2E 31 0D 0A 00 50 6C 61 79 65 72 0D 0A` |
 | Kick, 100001 (server.bb:19, 751) | `A1 86 01 00` |
 | Host closed, 100000 (server.bb:18) | `A0 86 01 00` |
@@ -325,3 +353,20 @@ Bytes to test against:
 - The crashes in section 2 and the join bug in section 7.4: read, not reproduced.
 - All Vita network behaviour. Whether the shipped `.exe` uses exactly this runtime.
 - One capture of an original host and client (Wireshark on a LAN) would settle most wire questions at once.
+
+## 11. Checked
+
+Second reading, 2026-12-26, against `bbsockets.cpp`, `bbstream.cpp`, `bbstring.cpp`, `basic.cpp`, `stdutil.cpp`, the code
+generator, `server.bb` and `game.bb`. The C++ of section 9 was extracted, compiled and run again on Linux with address and
+undefined-behaviour checks: join bytes, sizes of section 4 (318, 319, 141, 441, 1,441, 1,491, 1,641), short reads and
+the `Int` table all agree. Nothing was run on Windows or on a Vita.
+
+Corrected or added:
+
+1. `SendUDPMsg` with port 0 goes to the byte-swapped own port, not to the own port (section 2).
+2. The byte after `version...` is normally 0, not -1 (section 6).
+3. A late or doubled map answer blocks or crashes an original client (section 7, item 4). New.
+4. A full server or a repeated join reads `Players(-1)` in the original host (section 7, item 5). New.
+5. `fly`, `chat` and `disconnect` are short datagrams of their own; the other commands ride on an update (item 1).
+6. The client adopts the address of the first answer and never checks a sender (sections 2 and 7, item 7). New.
+7. Wording: stale bytes after a failed receive, buffer after a failed send, `sendto` can block (sections 3, 4).

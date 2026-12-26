@@ -11,12 +11,14 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
    to 8730 (server.bb:139, 157). There is no port field in the launcher (game.bb:206).
 2. The join is three steps: `connected` -> map string + id + cooldown; `map` + string -> `1`; first in-game tick.
 3. The client takes the server address from **whoever answered first** (server.bb:171-172). Nobody checks the sender.
-4. The map confirmation loop breaks when a round trip is longer than about **one loop pass (200 ms + one `Flip`)**. See 5.2.
+4. Against a host that answers like the original, the map confirmation loop breaks when a round trip is longer than about
+   **one loop pass (200 ms + one `Flip`)**. See 5.2. **Our host can avoid it completely** with 3 extra bytes. See 6.2.
 5. A handshake answer that arrives after the loop has ended ruins or crashes the session. See 5.3.
 6. The server's packet counter starts at 0 and collides with the magic numbers 100000 and 100001 after 100000 ticks:
-   **27.8 minutes at 60 Hz**. Clients then stop with "The host has closed the server". See 6.3.
+   **27.8 minutes at 60 Hz** with at least one client. Clients then stop with "The host has closed the server". See 6.3.
 7. The client has 30 s (default) from the join answer to its second in-game tick. Loading counts. See 5.4.
-8. The level is sent as 272 digits. The client builds one more floor than the host and another room at floor 91. See 7.
+8. Bytes behind the join answer are **not** always ignored by an original client: it may read them as the map. See 2.
+9. The level is sent as 272 digits. The client builds one more floor than the host and another room at floor 91. See 7.
 
 ## 2. Encoding rules (Blitz runtime)
 
@@ -31,8 +33,12 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
 - Text has no length and no encoding mark. It is raw 8-bit (the Windows code page of the sender).
 - **Missing bytes:** reads past the end give 0, 0.0 or "" (bbsockets.cpp:61-68). A partial int fills only its low bytes.
   Nothing reports an error.
-- **Extra bytes:** ignored. The next `RecvUDPMsg` replaces the buffer (bbsockets.cpp:103). If there is no new packet, the
-  old buffer stays, with its read position (bbsockets.cpp:99).
+- **Extra bytes:** the next datagram replaces the buffer (bbsockets.cpp:103). But if there is **no** new packet, `RecvUDPMsg`
+  returns 0 before it touches the buffer (bbsockets.cpp:99): the old one stays, with its read position. So extra bytes are
+  ignored only where the code tests the result of `RecvUDPMsg` first: the server (server.bb:703, 901) and the client in the game
+  (1405, 1686).
+- **The confirmation loop does not test it** (server.bb:216-217). A pass without a new packet reads on in the last datagram. Bytes
+  behind the join answer are then taken as the map answer. So never send a trailer of our own to an original client there.
 - `RecvUDPMsg` does not wait (timeout 0, bbsockets.cpp:468). One call = one datagram. It returns the sender's IP, 0 if none.
 - `SendUDPMsg` sends the whole write buffer as one datagram and clears it (bbsockets.cpp:114-123).
 - If `sendto` fails once, the stream is dead for good: `e=-1`, all reads and writes return 0 (bbsockets.cpp:120, 62, 71, 87).
@@ -55,7 +61,8 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
 - Sent at once, then again when more than 3000 ms passed since the last one (server.bb:153). The loop polls every 100 ms.
   It never gives up; `waitForCo` (server.bb:124) is not used. Only "Cancel" ends it (server.bb:149).
 - Name: the launcher cuts it to 12 characters on the next frame (game.bb:214-218), so 13 can slip out. Empty names,
-  duplicate names and any typed character from 32 to 255 pass (game.bb:5755-5772). The server checks nothing (server.bb:839).
+  duplicate names and any typed character from 32 to 255 pass (game.bb:5755-5772). Codes 7, 10-12 and 14-26 pass too: they are
+  possible with Ctrl + key (gxinput.cpp:303-334), so a name can hold a line feed. The server checks nothing (server.bb:839).
 - Server: reads the command and the byte for every packet (server.bb:705-706), compares the full command (server.bb:782),
   reads the name only on success (server.bb:839). A missing name becomes "".
 
@@ -69,7 +76,9 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
 
 - 279 bytes. Goes to the sender's IP and port.
 - Client: server.bb:174-175, 198. `SCARE_COOLDOWN` of the client is overwritten. No check of the length, id or map.
-- No player list, no names, no positions, no server name, no version. Those come with the first in-game packet.
+- No player list, no names, no positions, no server name, no version. The first in-game packet brings the players with names
+  and positions; server name and version never come.
+- Extra bytes here are dangerous: see section 2.
 
 ### 3.3 Refusals (S -> C)
 
@@ -78,14 +87,17 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
 | full | `KICK\r\n` (6 bytes, **no id byte**) | server.bb:845-847 | id reads 0; "You have been kicked from the server." (server.bb:176, 188-189) |
 | other version | `versionv4.1\r\n` + 1 byte | server.bb:849-852 | shows the text after `version` (server.bb:186-187) |
 
-- The byte after `version` is `giveID`, a leftover local (normally 0). The client reads and ignores it.
+- The byte after `version` is `giveID`, a local of `UpdateServer`: 0, or the value left by an earlier `connected` in the same
+  call (an id, or 255 for -1). The client reads it into `ID` and does not use it.
 - "Other version" = the line starts with `connected` but is not equal to `connectedv4.1` (server.bb:849). No slot is used.
 - In both cases the client closes the stream, deletes `Players(0)`, sets `GAME_SOLO`, waits for "Back" and returns to the
   launcher (server.bb:176-197).
 - Any join answer whose map is not `KICK` and does not start with `version` counts as success, also "".
 - **The full case may crash the original server.** Full sets `giveID=-1` (server.bb:793), then `Players(-1)` is read
   (server.bb:798). Blitz checks array bounds only in debug builds (varnode.cpp:91-94); a release build reads the word before
-  the array and follows it (basic.cpp:321-323). What the real program does is **not verified**.
+  the array and follows it as an object pointer (basic.cpp:315-323). That word belongs to the heap manager (`bbMalloc`,
+  basic.cpp:218-219). Three outcomes are possible: crash, `KICK`, or, if it looks like Null, a player in slot -1 and a normal
+  join answer with **id byte 255** (server.bb:800, 841). What the real program does is **not verified**.
 
 ### 3.4 `map` (C -> S), server.bb:203-206
 
@@ -97,6 +109,7 @@ Not covered here: the contents of the in-game packets (only what leaving, kickin
 
 - Server: `Mid(line, 4) = MapString`? (server.bb:773-780). It then also runs the last `Else` with `Int("map...")` = 0; slot 0
   is the host with IP 0, so nothing happens (server.bb:866-867).
+- The comparison is of the whole line, case-sensitive. `map` alone compares "" with the map: always "different".
 - The answer needs **no joined player**. Any address may ask.
 
 ### 3.5 Map answer (S -> C), server.bb:775-779
@@ -116,6 +129,8 @@ one-digit id. This packet, not the map answer, makes the server set `Connected` 
 
 - The player is looked up from the **text line** (server.bb:707, 866). The sender's **IP must match, the port is not
   checked** (server.bb:867).
+- When the line is a command instead (`kick3`, `chat...`), the lookup gives slot 0, the IP does not match, and the **rest of this
+  packet is dropped** (keys, chat, counter). The id byte alone names the sender, without an IP check (server.bb:706-772).
 - The first tick has counter 0; `LastClientMsg<newMsg` is false (server.bb:873), so it does not refresh the timeout.
   The second one does.
 
@@ -140,10 +155,11 @@ one-digit id. This packet, not the map answer, makes the server set `Connected` 
 | LAUNCHER | "JOIN SERVER": saves name and ip, calls `ConnectToServer` (game.bb:234-237) | CONNECTING |
 | CONNECTING (server.bb:135-160) | any datagram arrives | REPLY |
 | | "Cancel" (149); the stream is not closed | LAUNCHER |
+| | "Cancel" in the one frame after the answer (166); the server keeps the reserved slot | LAUNCHER |
 | REPLY (169-198) | `KICK` or `version...` | REFUSED -> LAUNCHER |
 | | anything else | CONFIRM |
 | CONFIRM (200-252), one pass: send `map`, wait 200 ms, read **at most one** datagram | line = `1` | LOADING |
-| | more than 50 passes (237), about 11 s: "Could not join due to high packet lose." | see below |
+| | pass 51 (237), about 11 s, even if it read `1`: "Could not join due to high packet lose." | see below |
 | | "Cancel" (211) | see below |
 | LOADING: the launcher ends (game.bb:238), assets, `JoinServer` -> `LoadMap` (game.bb:832-834, server.bb:442-479) | done; sends nothing | IN GAME |
 | IN GAME | 100000, 100001, or no state packet for `autodisconnect time` (server.bb:1736-1737) | program ends |
@@ -153,6 +169,8 @@ one-digit id. This packet, not the map answer, makes the server set `Connected` 
   (game.bb:238). After the timeout the stream is already closed (238), so a crash is likely (not verified). After "Cancel" the
   client plays on with an unconfirmed map.
 - "Connection lost." (server.bb:221-235) needs the answer `0`. The original server never sends it: dead code.
+- An unknown host name: `CountHostIPs` gives 0 (138) and `HostIP(1)` reads an empty list without a check (bbsockets.cpp:303-310).
+  A crash is likely (not verified).
 - `JoinToServer` is always False (game.bb:30, 725); the real call is at game.bb:833.
 - A new attempt opens a new socket, so it has a new port and gets a new slot.
 
@@ -161,7 +179,7 @@ one-digit id. This packet, not the map answer, makes the server set `Connected` 
 | State | Event | Result |
 |---|---|---|
 | NOT LISTENING | "HOST SERVER" (game.bb:226-232), then assets and `CreateMap` (game.bb:716) | no socket until the first `UpdateServer`; joiners retry every 3 s |
-| LISTENING | first `UpdateServer`: `CreateUDPStream(8730)`, host = slot 0 (server.bb:570-596) | all waiting packets are read each tick (703, 901) |
+| LISTENING | first `UpdateServer`: `CreateUDPStream(8730)`, host = slot 0 (server.bb:570-596). No check that it worked (572) | all waiting packets are read each tick (703, 901) |
 
 Per slot (1..31):
 
@@ -176,6 +194,8 @@ Per slot (1..31):
 
 - Limits: 31 clients + host. Slot 32 is refused (server.bb:793). Arrays have 61 slots (114), the client reads 32.
 - Reserved slots count in `PlayerCount`, so the server's counter runs (server.bb:1398) before anybody is in.
+- Reserved slots and ghosts are in **every state packet** (server.bb:932-934 test only Null). Clients show them as players who stand
+  at the spawn (1422-1423). The packet has no "is loading" mark.
 - The port is stored once, at join (server.bb:802). If a NAT changes the port later, input is still accepted (IP only), but
   state goes to the old port.
 
@@ -202,7 +222,8 @@ Model (host behaves like the original, no loss):
 | 230, 300, 420 ms | empty map + 1 stray answer |
 | 450, 700, 1000 ms | empty map + 2, 3, 4 stray answers |
 
-So an original client over the internet needs the handshake answered **near the client**, under about 200 ms.
+So with the original's answers an original client needs a round trip under about 200 ms, jitter included. Section 6.2 removes
+this limit for our host. An original client on an original host over a slow link stays broken, unless our relay answers for the host.
 The same happens on a LAN if the host stalls longer than one pass (an avatar mesh is loaded on every join, server.bb:813).
 
 ### 5.3 Stray answers after the loop
@@ -215,6 +236,8 @@ The in-game client reads the first 4 bytes of any datagram as the packet counter
 | `1\r\n` | 658737 | all later state is "old" and ignored; the client ends after 30 s with "Lost connection to the server" |
 | map string (`0099...`) | 960049200 | same; also the next byte `9` = 57 makes it write to `Players(56)`, which is Null (1418-1423): a crash is likely |
 | join answer | same as the map string | same |
+
+A pass that reads a duplicate join answer and is followed by a pass without a packet sets `MapString` to the 5 bytes id + cooldown.
 
 A **duplicate join answer** does it too, even on a fast LAN: pass 1 reads the duplicate, pass 2 the `1` of pass 1, and the `1`
 of pass 2 stays in the queue (model: 1 stray at every round trip from 20 to 420 ms). It needs two `connected` in the server's queue,
@@ -239,14 +262,22 @@ so a server that did not answer for over 3 s.
 - **Load the level's meshes before `connected`**, or be sure to load in under 30 s. If loading is slow, tick packets sent
   during loading keep the slot (counter must grow: server.bb:873).
 - Tell the kick and close messages from state packets **by size: exactly 4 bytes**.
-- Send `disconnect` a few times on quit; repeats are harmless while the slot is empty (server.bb:855).
+- Send `disconnect` a few times on quit; repeats are harmless, id, IP and port must all match (server.bb:855-856).
+- A trailer behind our `connected` is safe on an original server: it reads three fields, and its next read needs a new packet.
 
 ### 6.2 Our host with original clients
 
 - One slot per IP + port. A second `connected` from a reserved slot gets the **same id** again.
 - Read the whole queue first, then answer only the **last** handshake packet per address. This stops the strays of 5.3.
-- Answer `1` only to the second equal request in a row, then stay silent until a different request comes. Model, no loss: correct at
-  all round trips from 20 to 1000 ms. With 5 % loss: always correct up to 210 ms, 86 % at 230-420 ms, 63 % at 1000 ms.
+- **Put `1\r\n` behind the join answer** (282 bytes: map line, id, cooldown, `31 0D 0A`) and **do not answer an equal `map`
+  request**. The first pass finds no packet, reads on in the join answer, gets `1` and leaves the loop with the right map
+  (server.bb:216-219, 202; bbsockets.cpp:99). No round trip is needed, so no delay limit and no stray.
+- Answer a **different** `map` request with the full map line + `1\r\n` (277 bytes). This repairs a client that read a duplicate.
+- New model (one pass 216.7 ms, host tick 16.7 ms), 5 to 2000 ms, with and without a duplicate join answer; 5 % loss, 0 or 80 ms jitter,
+  4000 runs each at 20, 150, 300, 700, 1000 ms: always the right map, 0 strays. The original's answers in the same model: 26 % good at
+  150 ms + 80 ms jitter, under 1 % from 300 ms.
+- This rests on the runtime source, **not tested with the original program**. Test it first. As a net, answer `1` like the original
+  after about 10 `map` requests from one address.
 - Full: send `KICK\r\n`. Check ids (1..31), the sender's port and rights; the original does not.
 
 ### 6.3 Packet counter
@@ -275,9 +306,11 @@ state packet (931). At 100000 every original client stops (1407). The loop is pa
 - Generator: `state = A*(state mod Q) - R*(state / Q)`, `Rand` from the low 16 bits (bbmath.cpp:29-42).
 - Step 1 (2290-2537): `Rand` calls put events into `FloorActions` / `FloorTimer`. The draws do not depend on solo or host.
 - Step 2 (2554-2695): for `i = 0..135` a room is chosen from `FloorActions(i+1)`; for no event or `ACT_FLASH` by `Rand(0,30)` (2625).
-  Each choice calls `CreateFloor` **and** adds two digits. `CreateFloor` itself draws `Rand` for the signs (2061-2095), in between.
+  Each choice calls `CreateFloor` **and** adds two digits. `CreateFloor` itself draws `Rand` for the signs (2060-2096), in between:
+  `Rand(700)` only above floor 40, but `Rand(6)` and `Rand(3)` for **every** floor except 0 (`And` does not short-circuit, 2091).
 - The host always starts at floor 0; the sector and area options count only in solo (2542-2545). The Second Area is solo only (2697).
-- `MapString` starts empty (24), is only appended to, and is never cleared. In multiplayer `CreateMap` runs once.
+- `MapString` starts empty (24), is only appended to, and is never cleared. In multiplayer `CreateMap` runs once at the start;
+  the second call, in `RestartGame` (5399), is reached only in solo (5480, 5531).
 
 Format: **136 floors x 2 digits = 272 characters**, floor 0 first, no separator. It always starts `00999999999999`:
 `00`, then `99` for floors 1..6 (2556-2559).
@@ -300,7 +333,9 @@ Format: **136 floors x 2 digits = 272 characters**, floor 0 first, no separator.
 Fixed floors: 49 = `84`, 91 = `80` (map_elevator), 125 = `85`, 126 = `82`, 127 and 128 = `83` (2484-2499 with `i+1` at 2561).
 
 Port: `src/game/generation.cpp` already builds this string (`plan.mapString`, `CreateMap` with the upper section). By reading, the
-draws up to floor 135 are the same for a host. The host path itself was not tested.
+draws up to floor 135 are the same for a host. The host path itself was not tested. One difference: the OB-044 repair (D-195) writes
+`99` for a `map12` two floors above `16`. As a host this is fine, the string is data for the client. As a client of an original
+host, build `12` as sent.
 
 ### 7.2 What each side makes itself
 
@@ -325,3 +360,17 @@ The server moves each player in its own world (server.bb:1194-1248), so a wall t
 - Behaviour of the real program for `Players(-1)`, `Players(56)` and a closed stream (section 3.3, 4.1, 5.3).
 - Whether the shipped program was built with debug checks.
 - Broadcast to an original server, NAT behaviour, and real `Flip` times (they move the 216 ms limit).
+
+## Checked
+
+Second pass over every line reference, against `server.bb`, `game.bb` and `bbruntime`. Corrected or added:
+
+- Section 2: "extra bytes are ignored" was wrong for the client's confirmation loop. This also affects any trailer of ours.
+- Section 6.2: the old advice (answer only the second equal request in a row) **fails**: requests alternate between the map and "",
+  so there are never two equal ones in a row, and the client gives up after 51 passes even at 5 ms. Replaced by the `1\r\n` tail.
+- Section 3.3: the byte after `version`; the possible third outcome of a full server (id 255).
+- Section 3.6: a command line drops the rest of its packet; the id byte is trusted. Section 3.1: control characters in names.
+- Section 4: Cancel right after the answer, unknown host names, a failed bind, reserved slots and ghosts in state packets.
+- Section 7.1: which sign draws happen on every floor; the solo-only restart call; the OB-044 difference of our generator.
+- Confirmed as written: all byte layouts and sizes of section 3, slots 1..31, the timeouts, the stray values 658737 and 960049200,
+  the counter collision, 272 digits, the fixed floors, the code table, floor 91 and floor 136.
