@@ -1,0 +1,278 @@
+diff --git a/tests/events_harness_53.py b/tests/events_harness_53.py
+index 080b981..025743a 100644
+--- a/tests/events_harness_53.py
++++ b/tests/events_harness_53.py
+@@ -124,12 +124,14 @@ struct Fake {
+     GameState *s = nullptr;
+     core::blitz::Random rng;
+     unsigned salt = 0;
++    unsigned bias = 5;     // of 8 hashes answer True
++    bool skipNull = false; // NullObject: the port's own behaviour (D-144) instead of the STOP
+     int nextId = 100, nextChannel = 1;
+     float px[kIds] = {}, py[kIds] = {}, pz[kIds] = {}, yawv[kIds] = {}, rollv[kIds] = {}, animv[kIds] = {};
+     bool stopped = false;
+ 
+     int Id() { return nextId++; }
+-    int Oracle(int a, int b, int k) const { return ((Mix({salt, (unsigned)a, (unsigned)b, (unsigned)k}) >> 7) & 7) < 5 ? 1 : 0; }
++    int Oracle(int a, int b, int k) const { return ((Mix({salt, (unsigned)a, (unsigned)b, (unsigned)k}) >> 7) & 7) < bias ? 1 : 0; }
+ 
+     // --- the RNG
+     int Rand(int a, int b) { const int v = rng.Rand(a, b); std::printf("Rand %d %d %d\n", a, b, v); return v; }
+@@ -202,7 +204,7 @@ struct Fake {
+     int TexBrickwallA2() const { return 507; }
+     int Brightness() const { return 80; }
+     // A field of a deleted enemy: the original stops here, so does the harness (the twin prints STOP at the same place).
+-    void NullObject(int line) { std::printf("STOP %d\n", line); std::fflush(stdout); std::exit(0); }
++    void NullObject(int line) { if (skipNull) return; std::printf("STOP %d\n", line); std::fflush(stdout); std::exit(0); }
+ };
+ 
+ @TICK@
+@@ -212,7 +214,7 @@ struct Fake {
+ static int Ent(int e) { return e < 0 ? 0 : e; }
+ static int Var(const GameState &s, int h) { return s.enemies.Alive(h) ? h : -1; }
+ 
+-static void StateLine(const GameState &s, int rngState) {
++static void StateLine(const GameState &s, int rngState, bool floors = true) {
+     std::printf("STATE %d %d %d %d %d %d %d %d %d %d %d %d %08x", s.PlayerFloor, s.KillTimer, (int)s.GameStarted,
+                 (int)s.DO_ANIMATION, s.MusicChannel, s.SoundChannel, s.SoundChannelReverb, Ent(s.spider), Ent(s.Radio),
+                 Ent(s.door), Ent(s.wall), s.CurrObject, Bits(s.BlurTimer));
+@@ -228,6 +230,10 @@ static void StateLine(const GameState &s, int rngState) {
+     }
+     std::printf(" O:");
+     for (int k = 0; k < s.objects.Size(); ++k) std::printf("%s%d", k ? "," : "", s.objects[k].mesh);
++    if (!floors) {
++        std::printf(" rng=%d\n", rngState);
++        return;
++    }
+     std::string text;
+     char buf[64];
+     for (int i = 0; i < 211; ++i) {
+@@ -244,6 +250,16 @@ static Enemy &Live(GameState &s, int k) {
+     return *s.enemies.Get(h);
+ }
+ 
++static int &EnemyVar(GameState &s, const std::string &n) {
++    if (n == "CurrEnemy") return s.CurrEnemy;
++    if (n == "EnemyMental") return s.EnemyMental;
++    if (n == "EnemyRedmist") return s.EnemyRedmist;
++    if (n == "EnemyClothwander") return s.EnemyClothwander;
++    if (n == "EnemyClothwander2") return s.EnemyClothwander2;
++    std::fprintf(stderr, "enemy variable %s?\n", n.c_str());
++    std::exit(3);
++}
++
+ static void SetInt(GameState &s, const std::string &n, int v) {
+     if (n == "PlayerFloor") s.PlayerFloor = v;
+     else if (n == "KillTimer") s.KillTimer = v;
+@@ -285,6 +301,8 @@ int main(int, char **argv) {
+             h.nextId = 100;
+             h.nextChannel = 1;
+             h.salt = 0;
++            h.bias = 5;
++            h.skipNull = false;
+             ticks = 0;
+             std::memset(h.px, 0, sizeof h.px);
+             std::memset(h.py, 0, sizeof h.py);
+@@ -340,12 +358,52 @@ int main(int, char **argv) {
+             int tex;
+             ls >> tex;
+             const int hdl = h.CreateEnemy(x, y, z, tex);
+-            if (var == "CurrEnemy") s.CurrEnemy = hdl;
+-            else if (var == "EnemyMental") s.EnemyMental = hdl;
+-            else if (var == "EnemyRedmist") s.EnemyRedmist = hdl;
+-            else if (var == "EnemyClothwander") s.EnemyClothwander = hdl;
+-            else if (var == "EnemyClothwander2") s.EnemyClothwander2 = hdl;
+-            else { std::fprintf(stderr, "spawn %s?\n", var.c_str()); return 3; }
++            EnemyVar(s, var) = hdl;
++        } else if (c == "keep") {
++            std::string var; int tex; ls >> var;
++            const float x = hexf(), y = hexf(), z = hexf();
++            ls >> tex;
++            if (!s.enemies.Alive(EnemyVar(s, var))) {
++                const int hdl = h.CreateEnemy(x, y, z, tex);
++                EnemyVar(s, var) = hdl;
++            }
++        } else if (c == "drop") {
++            std::string var; ls >> var;
++            s.enemies.Delete(EnemyVar(s, var));
++        } else if (c == "at") {
++            std::string var; ls >> var;
++            const float x = hexf(), y = hexf(), z = hexf();
++            if (const Enemy *e = s.enemies.Get(EnemyVar(s, var))) {
++                h.px[e->collider] = x; h.py[e->collider] = y; h.pz[e->collider] = z;
++            }
++        } else if (c == "speed") {
++            std::string var; ls >> var;
++            const float v = hexf();
++            if (Enemy *e = s.enemies.Get(EnemyVar(s, var))) e->speed = v;
++        } else if (c == "edge") {
++            std::string var; ls >> var;
++            const float dx = hexf(), dy = hexf(), dz = hexf();
++            if (const Enemy *e = s.enemies.Get(EnemyVar(s, var))) {
++                const int c2 = e->collider;
++                const float x = h.px[c2] + dx, y = h.py[c2] + dy, z = h.pz[c2] + dz;
++                h.px[s.collider] = x; h.py[s.collider] = y; h.pz[s.collider] = z;
++                h.px[s.camera] = x; h.py[s.camera] = y + 0.58f; h.pz[s.camera] = z;
++            }
++        } else if (c == "last") {
++            std::string var; ls >> var;
++            const float dx = hexf(), dz = hexf();
++            if (Enemy *e = s.enemies.Get(EnemyVar(s, var))) {
++                e->playerlastx = h.px[e->collider] + dx; e->playerlastz = h.pz[e->collider] + dz;
++            }
++        } else if (c == "trim") {
++            int n; ls >> n;
++            while (s.enemies.Size() > n) s.enemies.Delete(s.enemies.First());
++        } else if (c == "bias") {
++            ls >> h.bias;
++        } else if (c == "skipnull") {
++            int on; ls >> on; h.skipNull = on != 0;
++        } else if (c == "short") {
++            StateLine(s, (int)h.rng.SeedValue(), false);
+         } else if (c == "show") {
+             int i;
+             ls >> i;
+diff --git a/tests/events_twin_53.py b/tests/events_twin_53.py
+index bb0840a..ad3a662 100644
+--- a/tests/events_twin_53.py
++++ b/tests/events_twin_53.py
+@@ -20,6 +20,16 @@ Script (one command per line; floats as 8 hex digits of the IEEE-754 single):
+     enemy <k> <x> <y> <z>         places the k-th live enemy's collider
+     tick                          one call of UpdateFloors
+     spawn <Var> <x> <y> <z> <tex> an enemy made by CreateEnemy and held by the object variable <Var>
++    keep <Var> <x> <y> <z> <tex>  the same, only when the variable holds no live enemy
++    drop <Var>                    deletes the enemy of the variable without a trace line (as another event would)
++    at <Var> <x> <y> <z>          puts the variable's enemy there          speed <Var> <v>    sets its speed
++    edge <Var> <dx> <dy> <dz>     the player goes to that enemy + (dx, dy, dz), the camera 0.58 above
++    last <Var> <dx> <dz>          its playerlastx / playerlastz become its own position + (dx, dz)
++    trim <n>                      deletes the oldest enemies until n are left (the port's pool holds 16)
++    bias <n>                      EntityVisible / EntityInView / ChannelPlaying are true for n of 8 hashes (default 5)
++    skipnull <0|1>                1: a statement that reads a field of Null is left out (D-144) instead of the STOP;
++                                  only with an interpreter that has `skip_null` (tests/events_fuzz_53.py)
++    short                         the STATE line without the digest of all floors
+     show <i>                      a line FT <i> <FloorActions(i)> <FloorTimer(i)>
+     state                         a STATE line (the Globals the events touch, the enemies, the objects, the floors)
+ 
+@@ -110,10 +120,11 @@ def update_floors_lines():
+ class EventsTwin(ht.Twin):
+     """The interpreter over the original text of UpdateFloors, the model world and the trace."""
+ 
+-    def __init__(self):
++    def __init__(self, interp=Interp):
+         self.trace = []
+         self.on = True
+         self.salt = 0
++        self.bias = 5
+         self.pos, self.yaw, self.roll, self.anim = {}, {}, {}, {}
+         self.next_channel = 1
+         self.keyhit_pass = self.keyhit_calls = self.keydown_pass = self.keydown_calls = 0
+@@ -126,10 +137,13 @@ class EventsTwin(ht.Twin):
+         for k, t in enumerate(PRELUDE.split("\n"), 1):
+             lines.append(("<harness53>", k, t))
+         lines += update_floors_lines()
+-        self.it = Interp(lines, extra_builtins=regs + [("$GetINIString$file$section$parameter", self._ini)])
++        self.it = interp(lines, extra_builtins=regs + [("$GetINIString$file$section$parameter", self._ini)])
+         self.it.rt.new_handle()  # handle 0 is Null
+         self.options = {}
+ 
++    def oracle(self, a, b, k):
++        return 1 if ((mix(self.salt, a, b, k) >> 7) & 7) < self.bias else 0
++
+     # -- the commands this step adds ---------------------------------------------------------------------------------
+     def _more_builtins(self):
+         it_new = lambda: self.it.rt.new_handle()  # noqa: E731
+@@ -189,6 +203,7 @@ class EventsTwin(ht.Twin):
+         self.pos, self.yaw, self.roll, self.anim = {}, {}, {}, {}
+         self.next_channel = 1
+         self.salt = 0
++        self.bias = 5
+         self.ticks = 0
+         self.options = dict(area="The First", sector="Upper")
+         it.run_main(lambda f, n: (f, n) not in gt.SEEDED_LINES and f != "<harness>")
+@@ -219,7 +234,7 @@ class EventsTwin(ht.Twin):
+         o = self.it.get_global(name)
+         return o["__serial"] if (o is not None and o["__live"]) else -1
+ 
+-    def state_line(self):
++    def state_line(self, floors=True):
+         it = self.it
+         g = it.get_global
+         ints = ["PlayerFloor", "KillTimer", "GameStarted", "DO_ANIMATION", "MusicChannel", "SoundChannel",
+@@ -237,10 +252,47 @@ class EventsTwin(ht.Twin):
+                                           hx(e["yspeed"]), hx(e["steptimer"])]))
+         parts.append("O:" + ",".join(str(x["mesh"]) for x in it.objects("OBJECTS")))
+         acts, timers = it.get_array("FloorActions"), it.get_array("FloorTimer")
+-        parts.append("floors=%08x" % ht.fnv("".join(f"{i} {acts[i]} {timers[i]};" for i in range(211))))
++        if floors:
++            parts.append("floors=%08x" % ht.fnv("".join(f"{i} {acts[i]} {timers[i]};" for i in range(211))))
+         parts.append("rng=%d" % it.rng)
+         return " ".join(parts)
+ 
++    def _var(self, name):
++        """The live enemy an object variable holds, or None."""
++        o = self.it.get_global(name)
++        return o if o is not None and o["__live"] else None
++
++    def _spawn(self, name, x, y, z, tex):
++        # set-up: an enemy made by the original CreateEnemy and held by one of the object variables
++        self.it.G[self.it.gdecls[name.lower()][1]] = self.it.call("CreateEnemy", x, y, z, tex)
++
++    def _delete(self, o):
++        o["__live"] = False
++        o["__type"].objs.remove(o)
++
++    def fuzz_command(self, w):
++        """The commands of tests/events_fuzz_53.py that act on the enemy of an object variable."""
++        c, o = w[0], self._var(w[1])
++        v = [from_bits(int(x, 16)) for x in w[2:5]]
++        if c == "keep":
++            if o is None:
++                self._spawn(w[1], *v, int(w[5]))
++        elif o is None:
++            return
++        elif c == "drop":
++            self._delete(o)
++        elif c == "at":
++            self.pos[o["collider"]] = tuple(v)
++        elif c == "speed":
++            o["speed"] = v[0]
++        elif c == "edge":
++            px, py, pz = (f32(a + b) for a, b in zip(self.p(o["collider"]), v))
++            self.pos[self.COLLIDER] = (px, py, pz)
++            self.pos[self.CAMERA] = (px, f32(py + f32(0.58)), pz)
++        elif c == "last":
++            ex, _ey, ez = self.p(o["collider"])
++            o["playerlastx"], o["playerlastz"] = f32(ex + v[0]), f32(ez + v[1])
++
+     def run(self, script_lines):
+         it = self.it
+         for raw in script_lines:
+@@ -275,15 +327,23 @@ class EventsTwin(ht.Twin):
+                 dx, dy, dz = (from_bits(int(x, 16)) for x in w[2:5])
+                 px, py, pz = f32(ex + dx), f32(ey + dy), f32(ez + dz)
+                 self.pos[self.COLLIDER] = (px, py, pz)
+-                self.pos[self.CAMERA] = (px, f32(py + 0.58), pz)
++                self.pos[self.CAMERA] = (px, f32(py + f32(0.58)), pz)
+             elif c == "enemy":
+                 if 1 <= int(w[1]) <= len(it.objects("ENEMIES")):
+                     self.pos[self._live(int(w[1]))["collider"]] = tuple(from_bits(int(x, 16)) for x in w[2:5])
+             elif c == "spawn":
+-                # set-up: an enemy made by the original CreateEnemy and held by one of the object variables
+-                x, y, z = (from_bits(int(v, 16)) for v in w[2:5])
+-                enemy = it.call("CreateEnemy", x, y, z, int(w[5]))
+-                it.G[it.gdecls[w[1].lower()][1]] = enemy
++                self._spawn(w[1], *(from_bits(int(v, 16)) for v in w[2:5]), int(w[5]))
++            elif c in ("keep", "drop", "at", "speed", "edge", "last"):
++                self.fuzz_command(w)
++            elif c == "trim":
++                while len(it.objects("ENEMIES")) > int(w[1]):
++                    self._delete(it.objects("ENEMIES")[0])
++            elif c == "bias":
++                self.bias = int(w[1])
++            elif c == "skipnull":
++                it.skip_null = w[1] == "1"
++            elif c == "short":
++                self.out(self.state_line(floors=False))
+             elif c == "show":
+                 self.out(f"FT {w[1]} {it.get_array('FloorActions')[int(w[1])]} {it.get_array('FloorTimer')[int(w[1])]}")
+             elif c == "tick":

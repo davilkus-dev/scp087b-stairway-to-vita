@@ -1,0 +1,387 @@
+diff --git a/tests/test_generation_sweep.py b/tests/test_generation_sweep.py
+new file mode 100644
+index 0000000..189c40c
+--- /dev/null
++++ b/tests/test_generation_sweep.py
+@@ -0,0 +1,381 @@
++"""Map generation, wider than tests/test_generation.py: restarts, a change of section, left-over arrays, more seeds.
++
++One case is a CHAIN of lives on one generator: the start of the program (AmbientTimer, CreateMap, CreateGlimpses,
++MatchTimer), then restarts. Before each restart both sides fill FloorActions / FloorTimer with the same rubbish, draw a
++few numbers (as a life does) and may change the section, as the events do (game.bb:3646 sector = "Lower", 4040 area =
++"The Second"); then the ORIGINAL's text runs its reset loop (5369-5372) and CreateMap / CreateGlimpses (5399-5400) and
++the port runs CreateMap / CreateGlimpses over the plan of the life before. Compared per life: everything of
++generation_twin's dump. MapString is only ever read in multiplayer; the original goes on appending to it over a restart, the port
++starts it again, so the part of this life is compared.
++
++Also recorded from the original's text: every write to FloorActions, to prove that no event overwrites a fixed one.
++
++    python3 tests/test_generation_sweep.py --chains 20000 --start 1000        # a long run; seeds from a fixed generator
++    python3 tests/test_generation_sweep.py --unrepaired 2000                  # the text WITHOUT the repairs OB-015 / 044
++    python3 tests/test_generation_sweep.py --port-invariants 3000000          # the port alone: the fixed floors
++
++Host only, nothing runs on a Vita.
++"""
++import argparse
++import re
++import subprocess
++import sys
++import tempfile
++import time
++import unittest
++from collections import Counter
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / 'tests'))
++import generation_twin as twin  # noqa: E402
++import test_generation  # noqa: E402
++from bb_interp import Interp, _vec  # noqa: E402
++
++SRC, CXX = ROOT / 'src', test_generation.CXX
++AMBIENT, MATCH = {('game.bb', 707)}, {('game.bb', 847)}
++RESET = {('game.bb', n) for n in range(5369, 5373)}     # RestartGame: For i = 0 To flooramount-1 ...
++MAKE = {('game.bb', n) for n in (5399, 5400)}           # RestartGame: CreateMap(flooramount), CreateGlimpses()
++SEGMENTS = (('game.bb', 5369, 5372, '\tFor i = 0 To flooramount-1'), ('game.bb', 5399, 5400, '\tCreateMap(flooramount)'))
++RUBBISH = 57                                            # FloorActions 0..56, FloorTimer 0..56
++
++# The last assignment of these floors is the original's own constant one: floor -> (action, timer) (game.bb:2293-2535).
++FIXED = {1: (8, 1), 7: (13, 1), 50: (43, 1), 92: (45, 1), 126: (46, 1), 127: (25, 1), 128: (33, 2), 129: (33, 2),
++         163: (42, 1), 164: (33, 2), 165: (33, 2)}
++
++HARNESS = r'''
++#include "game/generation.h"
++#include <cstdio>
++#include <cstring>
++#include <string>
++
++static game::Section Parse(const char *s) {
++    return std::strcmp(s, "lower") == 0 ? game::Section::Lower
++         : std::strcmp(s, "second") == 0 ? game::Section::Second : game::Section::Upper;
++}
++static game::MapPlan plan;
++static char out[1 << 16];
++
++static int Invariants(long long count) { // the port alone, seeds 1..count: the fixed floors of the first area
++    static const int fixed[][3] = {{1, 8, 1}, {7, 13, 1}, {50, 43, 1}, {92, 45, 1}, {126, 46, 1}, {127, 25, 1},
++                                   {128, 33, 2}, {129, 33, 2}, {163, 42, 1}, {164, 33, 2}, {165, 33, 2}};
++    long long bad = 0;
++    int longest = 0;
++    for (long long seed = 1; seed <= count; ++seed) {
++        core::blitz::Random rng;
++        rng.Seed(static_cast<std::int32_t>(seed * 715));      // spread over the 2^31 seeds
++        rng.Rand(500, 2000);
++        game::CreateMap(rng, game::Section::Upper, plan);
++        bool ok = true;
++        for (const auto &f : fixed) ok = ok && plan.floorActions[f[0]] == f[1] && plan.floorTimer[f[0]] == f[2];
++        int big = 0, trap = 0, illusions = 0, trick3 = 0;
++        for (int i = 0; i < game::kFloorSlots; ++i) {
++            const int a = plan.floorActions[i];
++            big += a == game::ACT_BIGSTAIRSROOM && i % 2 == 0 && i >= 52 && i <= 80 &&
++                   plan.floorActions[i - 2] != game::ACT_BLUR;
++            trap += a == game::ACT_HALLWAYTRAP;
++            illusions += a == game::ACT_ILLUSIONS || a == game::ACT_ILLUSIONS_2;
++            trick3 += a == game::ACT_TRICK3;
++            longest = plan.floors[i].signLength > longest ? plan.floors[i].signLength : longest;
++        }
++        if (!ok || big != 1 || trap != 1 || illusions != 2 || trick3 != 1) {
++            if (bad++ == 0) std::printf("BAD seed %lld\n", seed * 715);
++        }
++    }
++    std::printf("%lld maps, %lld bad, longest sign %d\n", count, bad, longest);
++    return bad != 0;
++}
++
++// argv: --invariants <n>, or stdin: "S seed section" starts a program, "R section burn salt" is a restart.
++int main(int argc, char **argv) {
++    if (argc == 3) return Invariants(std::atoll(argv[2]));
++    char op, section[16];
++    core::blitz::Random rng;
++    game::DumpHeader h;
++    while (std::scanf(" %c", &op) == 1) {
++        game::Section s;
++        if (op == 'S') {
++            long long seed;
++            if (std::scanf("%lld %15s", &seed, section) != 2) return 3;
++            s = Parse(section);
++            plan = game::MapPlan{};
++            h = game::DumpHeader{};
++            h.seed = static_cast<std::int32_t>(seed);
++            rng.Seed(h.seed);
++            h.ambientTimer = rng.Rand(500, 2000);
++        } else {
++            int burn, salt;
++            if (std::scanf("%15s %d %d", section, &burn, &salt) != 3) return 3;
++            s = Parse(section);
++            for (int i = 0; i < game::kFloorSlots - 1; ++i) { // 0..209: 210 is never used
++                plan.floorActions[i] = (i * 7 + salt) % 57;
++                plan.floorTimer[i] = (i * 11 + salt) % 57;
++            }
++            while (burn-- > 0) rng.Rand(700);
++        }
++        game::CreateMap(rng, s, plan);
++        h.rngAfterMap = rng.SeedValue();
++        game::CreateGlimpses(rng, s, plan);
++        h.rngAfterGlimpses = rng.SeedValue();
++        if (op == 'S') h.matchTimer = rng.Rand(15600, 30000);
++        h.rngFinal = rng.SeedValue();
++        if (game::GenerationDump(h, s, plan, out, sizeof out) >= static_cast<int>(sizeof out)) return 2;
++        std::fputs(out, stdout);
++        std::puts("---");
++    }
++    return 0;
++}
++'''
++
++
++class RecordingList(list):
++    """FloorActions of the interpreter, remembering the order of the writes."""
++    def __init__(self, values):
++        super().__init__(values)
++        self.writes = []
++
++    def __setitem__(self, index, value):
++        self.writes.append((index, value))
++        super().__setitem__(index, value)
++
++
++class Original:
++    """The original's text for a chain of lives; `repaired` applies the edits of bb_fixes_3 / bb_fixes_6."""
++    def __init__(self, repaired=True):
++        lines = twin.load_source_lines()
++        source = (twin.SOURCE_DIR / 'game.bb').read_bytes().decode('cp1252').replace('\r', '').split('\n')
++        if not repaired:
++            files = {'game.bb': source}
++            files['server.bb'] = (twin.SOURCE_DIR / 'server.bb').read_bytes().decode('cp1252').replace('\r', '').split('\n')
++            lines = [(name, n, files[name][n - 1]) for name, n, _ in lines]
++        for name, first, last, expect in SEGMENTS:
++            if not source[first - 1].startswith(expect):
++                raise RuntimeError(f'{name}:{first} is not {expect!r}')
++            lines += [(name, n, source[n - 1]) for n in range(first, last + 1)]
++        ini = [('$GetINIString$file$section$parameter', lambda *_: '')]
++        self.it = it = Interp(lines, extra_builtins=ini)
++        it.hook('CreateFloor', self.before_floor, self.after_floor)
++        it.hook('CreateGlimpse', lambda a: self.glimpses.append((a[0], a[1], a[2], self.textures.index(a[3]))))
++        it.hook('CreateMap', None, lambda *_: self.after_map())
++        self.write_faults, self.lost = 0, Counter()
++
++    def before_floor(self, args):
++        name = self.it.handle_name(args[0])
++        self.floors.append([args[1], name.lower().replace('\\', '/'), len(self.it.rt.text_log)])
++
++    def after_floor(self, _args, _result):
++        texts = self.it.rt.text_log[self.floors[-1][2]:]
++        self.floors[-1][2] = texts[-1].encode('latin-1').hex() if texts else '-'
++
++    def after_map(self):
++        self.rng_after_map = self.it.rng
++
++    def life(self, head, section, lines, sector=None):
++        it = self.it
++        self.floors, self.glimpses = [], []
++        area, default_sector = twin.SECTIONS[section]
++        it.set_global('area', area)
++        it.set_global('sector', sector or default_sector)
++        before = len(it.get_global('MapString'))
++        it.run_main(lambda f, n: (f, n) in lines)
++        after_glimpses = it.rng
++        if head is None:
++            it.run_main(lambda f, n: (f, n) in MATCH)
++            self.head = (self.seed, it.get_global('AmbientTimer'), it.get_global('MatchTimer'))
++        self.check_writes(section)
++        seed, ambient, match = self.head
++        out = [f'seed={seed} section={section}', f'ambient_timer={ambient}', f'match_timer={match}',
++               f'rng_after_map={self.rng_after_map}', f'rng_after_glimpses={after_glimpses}', f'rng_final={it.rng}']
++        out += [f'act {i} {a} {t}' for i, (a, t) in enumerate(zip(it.get_array('FloorActions'), it.get_array('FloorTimer')))
++                if i < twin.FLOORS_DUMPED]
++        out += [f'floor {n} {room} {sign}' for n, room, sign in self.floors]
++        out += ['glimpse %.9g %.9g %.9g %d' % g for g in self.glimpses]
++        return '\n'.join(out + ['mapstring ' + it.get_global('MapString')[before:]]) + '\n'
++
++    def record(self):
++        slot = self.it.gdecls['flooractions'][1]
++        self.it.G[slot] = self.actions = RecordingList(self.it.G[slot])
++
++    def check_writes(self, section):
++        """After the fixed action of a floor is written nothing else is, but for the zeroes below a later start."""
++        done, held = set(), {}
++        for index, value in self.actions.writes:
++            if index in done and not (section != 'upper' and value == 0):
++                self.write_faults += 1
++            if index in FIXED and value == FIXED[index][0]:
++                done.add(index)
++            if held.get(index) and value and held[index] != value:
++                self.lost[held[index]] += 1             # an ordinary event replaced by a later one (the original's way)
++            held[index] = value
++        if done != set(FIXED):
++            self.write_faults += 1
++        self.actions.writes.clear()
++
++    def run(self, chain):
++        """The dumps of one chain: (seed, section, [(section, burn, salt, sector), ...])."""
++        it = self.it
++        self.seed, section, restarts = chain
++        it.reset()
++        seeded = twin.SEEDED_LINES | RESET | MAKE
++        it.run_main(lambda f, n: (f, n) not in seeded)
++        it.set_global('PlayState', it.get_global('GAME_SOLO'))
++        self.textures = it.get_array('GlimpseTextures')[:4]
++        self.record()
++        it.seed_rnd(self.seed)
++        dumps = [self.life(None, section, twin.SEEDED_LINES - MATCH)]
++        for section, burn, salt, sector in restarts:
++            timers = it.get_array('FloorTimer')
++            for i in range(210):
++                list.__setitem__(self.actions, i, (i * 7 + salt) % RUBBISH)
++                timers[i] = (i * 11 + salt) % RUBBISH
++            for _ in range(burn):
++                it.rt.rng, _ = _vec.rand(it.rt.rng, 700, 1)
++            it.run_main(lambda f, n: (f, n) in RESET)
++            self.actions.writes.clear()
++            dumps.append(self.life(self.head, section, MAKE, sector))
++        return dumps
++
++
++def build(workdir):
++    main = Path(workdir) / 'sweep.cpp'
++    main.write_text(HARNESS)
++    exe = Path(workdir) / 'sweep'
++    subprocess.run([CXX, '-std=c++17', '-O2', '-ffp-contract=off', f'-I{SRC}', '-include', 'cstdlib', str(main),
++                    str(SRC / 'game/generation.cpp'), str(SRC / 'core/blitz_primitives.cpp'), '-o', str(exe)], check=True)
++    return exe
++
++
++EDGE_SEEDS = (0, 1, 2, -1, -2, 2 ** 31 - 1, -2 ** 31, -2 ** 31 + 1, 2 ** 31 - 2, 44487, 44488, 65535, 65536)
++# timeGetTime: a PC on for a minute, an hour, a day, 24.8 days (the sign changes), 49 days
++MILLISECS = tuple(base + k * 16 for base in (60000, 3600000, 86400000, 2147483000, -2147483000, -90000) for k in range(4))
++
++
++def chains(count, start=0):
++    """Edge and clock seeds first (start = 0), then seeds of a fixed generator; every start section and every change."""
++    seeds = list(EDGE_SEEDS + MILLISECS) if start == 0 else []
++    state = 71993 + 40503 * start
++    while len(seeds) < count:
++        state = (state * 1103515245 + 12345) & 0xffffffff
++        seeds.append(((state >> 8) * 1000003 + state) % 2 ** 32 - 2 ** 31)
++    out = []
++    for k, seed in enumerate(seeds[:count]):
++        first = test_generation.SECTIONS[k % 3]
++        burn, salt = seed % 97, seed % 1009
++        # restart in the same section, then the next section of the game (upper -> lower -> second), then that again;
++        # the second area is reached with sector = "Lower" in the ini or, from the launcher, with "Upper"
++        later = {'upper': 'lower', 'lower': 'second', 'second': 'second'}[first]
++        sector = {'second': ('Lower', 'Upper')[k % 2]}
++        out.append((seed, first, [(first, burn, salt, sector.get(first)), (later, burn + 5, salt + 3, sector.get(later)),
++                                  ('second', 3, salt + 8, 'Lower')][:3 if first == 'upper' else 2]))
++    return out
++
++
++def port_dumps(exe, batch):
++    text = []
++    for seed, section, restarts in batch:
++        text.append(f'S {seed} {section}')
++        text += [f'R {name} {burn} {salt}' for name, burn, salt, _ in restarts]
++    run = subprocess.run([str(exe)], input='\n'.join(text) + '\n', capture_output=True, text=True, check=True)
++    return run.stdout.split('---\n')[:-1]
++
++
++def compare(original, exe, batch, normalise=lambda twin_dump, port_dump: twin_dump):
++    """The first difference as a text, or None; the number of lives."""
++    port, k = port_dumps(exe, batch), 0
++    for chain in batch:
++        for life, dump in enumerate(original.run(chain)):
++            dump = normalise(dump, port[k])
++            if dump != port[k]:
++                a, b = dump.splitlines(), port[k].splitlines()
++                first = next((pair for pair in zip(a, b) if pair[0] != pair[1]), (len(a), len(b)))
++                return f'{chain} life {life}: original {first[0]!r}, port {first[1]!r}', k
++            k += 1
++    if k != len(port):
++        return f'{k} lives against {len(port)}', k
++    return None, k
++
++
++def apply_repairs(dump, port_dump):
++    """What OB-015 (x 8.5 -> 7.5) and OB-044 (map12 two floors above the big stairs) change, done to a dump of the text
++    without them: the draws, and with them everything else, have to be the same."""
++    dump = re.sub(r'^glimpse 8\.5 ', 'glimpse 7.5 ', dump, flags=re.M)
++    acts = {int(i): int(a) for i, a in re.findall(r'^act (\d+) (\d+) ', dump, re.M)}
++    first = int(re.search(r'^floor (\d+) ', dump, re.M).group(1))
++    for floor in map(int, re.findall(r'^floor (\d+) gfx/map12\.x ', dump, re.M)):
++        if acts.get(floor + 3) == 31:                   # ACT_BIGSTAIRSROOM
++            dump = dump.replace(f'\nfloor {floor} gfx/map12.x ', f'\nfloor {floor} gfx/map.x ')
++            if acts[floor + 1] == 44:                   # ACT_ATTENTION
++                dump = dump.replace(f'\nact {floor + 1} 44 1\n', f'\nact {floor + 1} 44 0\n')
++            head, text = dump.rsplit('mapstring ', 1)
++            at = 2 * (floor - first)
++            dump = f'{head}mapstring {text[:at]}99{text[at + 2:]}'
++    return dump
++
++
++@unittest.skipIf(CXX is None, 'no host C++ compiler')
++class GenerationSweep(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp = tempfile.TemporaryDirectory()
++        cls.exe = build(cls.tmp.name)
++
++    @classmethod
++    def tearDownClass(cls):
++        cls.tmp.cleanup()
++
++    def test_lives_after_a_restart_and_a_change_of_section_are_the_originals(self):
++        original = Original()
++        difference, lives = compare(original, self.exe, chains(100))
++        self.assertIsNone(difference)
++        self.assertGreater(lives, 200)
++        self.assertEqual(original.write_faults, 0, 'an event was written over a fixed one')
++        self.assertGreater(sum(original.lost.values()), 0, 'the recorder sees no write')
++
++    def test_the_draws_are_those_of_the_text_without_the_repairs(self):
++        self.assertIsNone(compare(Original(repaired=False), self.exe, chains(60), apply_repairs)[0])
++
++    def test_the_fixed_floors_of_many_maps(self):
++        run = subprocess.run([str(self.exe), '--invariants', '30000'], capture_output=True, text=True)
++        self.assertEqual(run.returncode, 0, run.stdout)
++
++
++def main():
++    ap = argparse.ArgumentParser(description='long runs of the generation comparison')
++    ap.add_argument('--chains', type=int, default=0)
++    ap.add_argument('--start', type=int, default=0, help='another number gives other seeds')
++    ap.add_argument('--unrepaired', type=int, default=0)
++    ap.add_argument('--port-invariants', type=int, default=0)
++    ap.add_argument('--minutes', type=float, default=9.0)
++    args = ap.parse_args()
++    failed = 0
++    with tempfile.TemporaryDirectory() as tmp:
++        exe = build(tmp)
++        for count, repaired in ((args.chains, True), (args.unrepaired, False)):
++            if not count:
++                continue
++            original, todo, begin = Original(repaired), chains(count, args.start), time.time()
++            done = lives = 0
++            for k in range(0, len(todo), 200):
++                batch = todo[k:k + 200]
++                difference, n = compare(original, exe, batch, *(() if repaired else (apply_repairs,)))
++                lives += n
++                if difference:
++                    failed = 1
++                    print('DIFFERENCE', difference)
++                    break
++                done += len(batch)
++                if time.time() - begin > 60 * args.minutes:
++                    break
++            print(f'{"with" if repaired else "without"} the repairs: {done} chains, {lives} maps the same; writes over a '
++                  f'fixed event: {original.write_faults}; ordinary events replaced, by id: {sorted(original.lost.items())}; '
++                  f'{time.time() - begin:.0f} s')
++            failed |= original.write_faults != 0
++        if args.port_invariants:
++            run = subprocess.run([str(exe), '--invariants', str(args.port_invariants)], capture_output=True, text=True)
++            print('port alone:', run.stdout.strip())
++            failed |= run.returncode
++    return failed
++
++
++if __name__ == '__main__':
++    sys.exit(main() if len(sys.argv) > 1 and sys.argv[1].startswith('--') else unittest.main())

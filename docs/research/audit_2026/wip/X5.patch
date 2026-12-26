@@ -1,0 +1,551 @@
+diff --git a/tests/test_events_54_random.py b/tests/test_events_54_random.py
+new file mode 100644
+index 0000000..4703524
+--- /dev/null
++++ b/tests/test_events_54_random.py
+@@ -0,0 +1,545 @@
++"""Random runs of the set pieces and the intro (M5 step 5.4), on top of tests/test_events_54.py.
++
++The scripted scenarios of test_events_54.py walk each event the way a player does. Here the same twin (the original's text
++in tests/bb_interp.py) and the same C++ harness (the real templates and update_floors.cpp) get stimuli nobody planned:
++
++  * one to five set pieces at once, on their own floors or on any floor, so that they share btn1, btn3, door2, CurrEnemy ...;
++  * the player on the event's floor, a floor away, at another event, at floor 100 or 200, with PlayerFloor of the collider or not;
++  * the player and the monsters exactly at a distance or wall threshold of the text, one ulp to either side, inside and out;
++  * the button held or not, on the right button, a wrong one or none; visibility, view and playing channels from the hash;
++  * the FloorTimer moved to every number the text compares with, one before, one after, or anywhere, forwards and backwards (only
++    past the FloorTimers whose monsters and buttons exist: Blitz has no answer for an entity that was never made);
++  * UpdateEnemies between the ticks, Kill while KillTimer > 0, RestartGame after the death and at any other moment.
++
++`UpdateEnemies`, `Kill` and `RestartGame` are the original's text too and run here only as the neighbours of the events
++(test_hunt_loop.py proves them); CreateMap and CreateGlimpses are empty: the script sets the floors after a restart.
++The original stops on a field of a deleted monster ("Object does not exist"); the port leaves the statement out (D-144). Such a run
++ends there: the trace up to the stop must be equal and the port's next line must be its NULL_ENEMY.
++
++    python3 tests/test_events_54_random.py --seeds 400 [--start 1] [--ticks 300]     the random runs
++    python3 tests/test_events_54_random.py --sweep 1                                 every FloorTimer value of every event
++    python3 tests/test_events_54_random.py --intro 40                                every key and voice length below 40
++"""
++
++import argparse
++import collections
++import math
++import random
++import re
++import shutil
++import struct
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++ROOT = Path(__file__).resolve().parents[1]
++sys.path.insert(0, str(ROOT / 'tests'))
++import bb_interp  # noqa: E402
++import events_twin_54 as et  # noqa: E402
++import test_events_54 as t54  # noqa: E402
++from events_twin_54 import COLLIDER, f32, fb  # noqa: E402
++
++CXX, SRC = t54.CXX, t54.SRC
++
++# ---- the C++ side: the harness of test_events_54.py plus UpdateEnemies, Kill, RestartGame and three stimuli ----------
++
++EXTRA_HOST = r'''
++    bool EntityCollided(int e, int t) { return Oracle(e, t, 3) != 0; }
++    void PointEntity(int e, int t) { yawv[e] = (px[t] - px[e]) * 7.0f + (pz[t] - pz[e]); std::printf("PointEntity %d %d\n", e, t); }
++    bool LinePick(float, float, float, float, float, float) { return false; }
++    float PickedY() { return 0.0f; }
++    void FreeEnemyEmitter(int e) { std::printf("DEVIATION FreeEntity %d\n", e); }
++    void FreeFloors() {}
++    void FreeDoorAndLabel() {}
++    void CreateMap() { std::printf("CreateMap\n"); }
++    void CreateGlimpses() { std::printf("CreateGlimpses\n"); }
++
++    // enemies: the templates'''
++EXTRA_COMMANDS = r'''} else if (c == "update_enemies") {
++            std::printf("CALL UpdateEnemies\n");
++            UpdateEnemies(gState, gFake, gSnd);
++        } else if (c == "kill") {
++            std::printf("CALL Kill\n");
++            Kill(gState, gFake, gSnd, gBrightness);
++        } else if (c == "restart") {
++            std::printf("CALL RestartGame\n");
++            RestartGame(gState, gFake, gState.section, gBrightness);
++        } else if (c == "enemy_last") {
++            int k; ls >> k;
++            int h = gState.enemies.First();
++            for (int i = 1; i < k; ++i) h = gState.enemies.Next(h);
++            Enemy &e = *gState.enemies.Get(h);
++            e.playerlastx = hexf(); e.playerlastz = hexf();
++        } else if (c == "tick") {'''
++EXTRA_SOUNDS = 'gSnd = Sounds();\n            gSnd.DeathSFX = 70;\n            ' \
++               'for (int k = 0; k < 4; ++k) gSnd.MonsterStepSFX[k] = 60 + k;'
++EXTRA_FLOATS = 'if (n == "EndingFogRange") s.EndingFogRange = v;\n    else if (n == "SpeedLimit") s.SpeedLimit = v;\n' \
++               '    else if (n == "BlurTimer")'
++
++
++def harness_source():
++    text = t54.HARNESS.replace('@OTHERS@', t54.other_handlers())
++    for old, new in (('\n    // enemies: the templates', EXTRA_HOST), ('} else if (c == "tick") {', EXTRA_COMMANDS),
++                     ('gSnd = Sounds();', EXTRA_SOUNDS), ('if (n == "BlurTimer")', EXTRA_FLOATS)):
++        if text.count(old) != 1:
++            raise RuntimeError(f'the harness of test_events_54.py has changed: {old!r}')
++        text = text.replace(old, new)
++    return text
++
++
++def build(folder):
++    source = Path(folder) / 'harness.cpp'
++    source.write_text(harness_source())
++    exe = Path(folder) / 'harness'
++    cmd = [CXX, '-std=c++17', '-O1', '-ffp-contract=off', f'-I{SRC}', str(source), str(SRC / 'game/update_floors.cpp'),
++           str(SRC / 'game/events/floor_env.cpp'), str(SRC / 'core/blitz_primitives.cpp'), '-o', str(exe)]
++    result = subprocess.run(cmd, capture_output=True, text=True)
++    if result.returncode != 0:
++        raise RuntimeError('compiling the harness failed:\n' + result.stderr[-5000:])
++    return exe
++
++
++# ---- the twin: the original's UpdateEnemies, Kill and RestartGame beside UpdateFloors --------------------------------
++
++NEIGHBOURS = (('game.bb', 1943, 2000, 'Function UpdateEnemies()'), ('game.bb', 5348, 5427, 'Function RestartGame()'),
++              ('game.bb', 5429, 5535, 'Function Kill()'))
++STUBS = 'Function CreateMap(n)\nHarnessNote "CreateMap"\nEnd Function\n' \
++        'Function CreateGlimpses()\nHarnessNote "CreateGlimpses"\nEnd Function'
++
++
++class RandomTwin(et.EventsTwin):
++    def __init__(self):
++        saved = et.FUNCTIONS, et.HARNESS_PRELUDE
++        et.FUNCTIONS, et.HARNESS_PRELUDE = NEIGHBOURS + et.FUNCTIONS, STUBS
++        try:
++            super().__init__()
++        finally:
++            et.FUNCTIONS, et.HARNESS_PRELUDE = saved
++
++    def _builtins54(self):
++        return super()._builtins54() + [('HarnessNote$text', self.out)]
++
++    def reset54(self, section):
++        super().reset54(section)
++        self.it.set_global('DeathSFX', 70)
++        for k in range(4):
++            self.it.get_array('MonsterStepSFX')[k] = 60 + k
++
++    def exec_line(self, line):
++        w = line.split()
++        if w[0] in ('update_enemies', 'kill', 'restart'):
++            name = {'update_enemies': 'UpdateEnemies', 'kill': 'Kill', 'restart': 'RestartGame'}[w[0]]
++            self.out('CALL ' + name)
++            self.it.call(name)
++        elif w[0] == 'enemy_last':
++            e = self.live(int(w[1]))
++            e['playerlastx'], e['playerlastz'] = (et.from_bits(int(x, 16)) for x in w[2:4])
++        else:
++            super().exec_line(line)
++
++
++# ---- the events: what a stimulus has to know about each (data read off the text, not logic) --------------------------
++
++Event = collections.namedtuple('Event', 'act cases made points buttons floors')
++# act: the Const. cases: the lines of its Cases. made: the FloorTimers at which it makes what later ones use: a timer is
++# only moved beyond one of them after the event has passed it. points: (x, y - FloorY, z, distance) of its Distance2 tests.
++EVENTS = {
++    'ELEVATOR_START': Event(45, ((2906, 3001),), (1,), ((5.4, None, -8.5, 0.4),), (), (92,)),
++    'ELEVATOR': Event(27, ((5230, 5301),), (1, 199), ((4.5, 0, -9, 1.0), (3.5, 0, 2, 1.0)), (), tuple(range(52, 91))),
++    '173_2': Event(30, ((3390, 3435), (4612, 4672)), (1,), (), (('btn1', 1.6),), tuple(range(52, 91))),
++    'BIGSTAIRSROOM': Event(31, ((3451, 3500),), (1, 2), (), (('btn3', 1.0),), tuple(range(52, 81, 2))),
++    'TRANSITION': Event(43, ((3590, 3673),), (1, 299), ((4, 0, -10, 2.0),), (('btn', 0.6),), (50,)),
++    'ILLUSIONS': Event(38, ((3674, 3748),), (2,), ((7.5, -0.5, 5.5, 2.0),), (), (149, 151, 157, 159, 161)),
++    'ILLUSIONS_2': Event(39, ((3749, 3823),), (2,), ((0.5, -0.5, 11.0, 2.0),), (), (149, 151, 157, 159, 161)),
++    'ENDING': Event(25, ((3824, 4081),), (1, 260), ((2.5, 0, -0.25, 3.0), (9.5, 0, -6.75, 3.0)),
++                    (('btn1', 1.0), ('btn2', 1.0), ('btn3', 1.0), ('btn4', 1.0), ('btn5', 1.0)), (127,)),
++    'ENDING_2': Event(42, ((4082, 4373),), (1, 2920), ((0, -4, 14, 1.0),), (('btn1', 1.0), ('btn2', 1.0)), (163,)),
++}
++BY_ACT = {e.act: name for name, e in EVENTS.items()}
++UPPER = ('ELEVATOR_START', 'ELEVATOR', '173_2', 'BIGSTAIRSROOM', 'TRANSITION', 'ENDING')
++ENEMY_DISTANCES = (0.7, 0.8, 1.4, 1.9, 3.0, 8.0, 13.0)
++WALLS_X, WALLS_Z = (5.5, -0.5, 4.5, -3.5), (8.5, 0.5, 6.0)
++
++
++def timer_numbers():
++    """Every number the text of an event compares its FloorTimer with."""
++    lines = et._lines('game.bb')
++    out = {}
++    for name, event in EVENTS.items():
++        found = set()
++        for lo, hi in event.cases:
++            for text in lines[lo - 1:hi]:
++                found.update(int(x) for x in re.findall(r'timer\([^)]*\)\s*[<>=]+\s*(\d+)', text, re.I))
++        out[name] = sorted(found)
++    return out
++
++
++LAST = {'ELEVATOR_START': 2000, 'ELEVATOR': 470, '173_2': 201, 'BIGSTAIRSROOM': 500, 'TRANSITION': 460, 'ILLUSIONS': 124,
++        'ILLUSIONS_2': 124, 'ENDING': 5020, 'ENDING_2': 5500}
++
++
++def ulp(x, n):
++    """The float n steps away from the 32-bit float x."""
++    u = struct.unpack('<i', struct.pack('<f', x))[0]
++    return struct.unpack('<f', struct.pack('<i', u + n if x != 0 else 0))[0]
++
++
++class Run:
++    """One script: the lines go to the twin as they are made, and later to the harness."""
++
++    def __init__(self, twin, numbers, seed):
++        self.twin, self.numbers, self.r = twin, numbers, random.Random(seed)
++        self.lines, self.floors, self.passed = [], {}, {}
++        self.dead = None    # the original stopped here: the BlitzRuntimeError
++        self.ticks = 0
++        self.seen = collections.Counter()
++        section = self.r.choice(('upper', 'upper', 'lower', 'second'))
++        self.emit(f'section {section}')
++        self.emit(f'rng {seed}')
++        for name, v in et.SOUND_IDS.items():
++            self.lines.append(f'sound {name} {v}')
++        for name, (base, n) in et.SOUND_ARRAYS.items():
++            self.lines.extend(f'sound_arr {name} {k} {base + k}' for k in range(n))
++        self.lines.extend(f'tex {name} {v}' for name, v in et.TEXTURES.items())
++
++    def emit(self, line):
++        self.lines.append(line)
++        try:
++            self.twin.exec_line(line)
++        except bb_interp.BlitzRuntimeError as error:
++            self.dead = error
++
++    def g(self, name):
++        return self.twin.it.get_global(name)
++
++    def timer(self, floor):
++        return self.twin.it.get_array('FloorTimer')[floor]
++
++    # -- the floors ---------------------------------------------------------------------------------------------------
++    def layout(self, names=None, wild=False):
++        """Put the events on floors: the original's own ones, or any (`wild`)."""
++        r = self.r
++        names = names or r.sample(sorted(EVENTS), r.choice((1, 1, 1, 2, 3, 5)))
++        self.floors, self.passed = {}, {}
++        for name in names:
++            free = [f for f in (range(3, 199) if wild else EVENTS[name].floors) if f not in self.floors]
++            if free:
++                floor = r.choice(free)
++                self.floors[floor] = name
++                self.passed[floor] = set()
++                self.emit(f'floor {floor} {EVENTS[name].act} 1')
++        if r.random() < 0.3:                    # ACT_NOTHING below the endings (CreateMap): a timer that nothing reads
++            floor = r.choice([f for f in range(3, 199) if f not in self.floors])
++            self.emit(f'floor {floor} 33 2')
++
++    def move_timer(self, floor, v):
++        """FloorTimer(floor) = v, or the first FloorTimer on the way whose monsters and buttons are not made yet."""
++        name = self.floors[floor]
++        for made in EVENTS[name].made:
++            if v > made and made not in self.passed[floor]:
++                if self.timer(floor) == 2 and name == 'BIGSTAIRSROOM':
++                    return                      # only the button goes on from here
++                v = made
++                break
++        self.emit(f'floor {floor} {EVENTS[name].act} {v}')
++
++    def jump(self, floor):
++        name, r = self.floors[floor], self.r
++        if r.random() < 0.7:
++            v = r.choice(self.numbers[name]) + r.randint(-2, 2)
++        else:
++            v = r.randint(1, LAST[name])
++        # the credits' While runs to 9260 in one tick, and only with QUIT True (beyond 9260 it would never end)
++        limit = 9260 if name == 'ENDING_2' and r.random() < 0.15 else LAST[name]
++        self.move_timer(floor, max(1, min(v, limit)))
++
++    # -- the player ---------------------------------------------------------------------------------------------------
++    def stand(self, x, y, z, floor):
++        r = self.r
++        x, y, z = f32(x), f32(y), f32(z)
++        self.emit(f'pos {COLLIDER} {fb(x)} {fb(y)} {fb(z)}')
++        self.emit(f'pos {et.CAMERA} {fb(x)} {fb(y + 0.58)} {fb(z)}')
++        natural = et.player_floor_at(y)
++        self.emit(f'set_int PlayerFloor {natural if r.random() < 0.3 and 0 <= natural <= 210 else floor}')
++
++    def beside(self, x, y, z, distance, floor):
++        """At the distance from the point: on one axis (so that the float distance is the number itself), an ulp off, or near."""
++        r = self.r
++        kind = r.random()
++        if kind < 0.35:
++            d = ulp(f32(distance), r.randint(-3, 3))
++            axis = r.randrange(3)
++            p = [f32(x), f32(y), f32(z)]
++            p[axis] = f32(p[axis] + r.choice((-d, d)))
++            if r.random() < 0.5:
++                p[axis] = ulp(p[axis], r.randint(-3, 3))
++        else:
++            d = distance * (r.uniform(0.0, 0.9) if kind < 0.8 else r.uniform(0.9, 1.6))
++            a, b = r.uniform(0, 2 * math.pi), r.uniform(-1.0, 1.0)
++            flat = math.sqrt(1 - b * b)
++            p = [x + d * flat * math.cos(a), y + d * b, z + d * flat * math.sin(a)]
++        self.stand(p[0], p[1], p[2], floor)
++
++    def move_player(self):
++        r = self.r
++        floor = r.choice(sorted(self.floors))
++        event = EVENTS[self.floors[floor]]
++        floor_y = -1 - (floor - 1) * 2
++        here = floor if r.random() < 0.8 else r.choice((floor - 1, floor + 1, floor + 2, 100, 200, r.randint(0, 209)))
++        kind = r.random()
++        enemies = self.twin.it.objects('ENEMIES')
++        if kind < 0.35 and event.buttons:
++            name, distance = r.choice(event.buttons)
++            entity = self.g(name)
++            if entity:
++                self.beside(*self.twin.p(entity), distance, here)
++                return
++        if kind < 0.55 and event.points:
++            x, dy, z, distance = r.choice(event.points)
++            y = f32(floor_y + dy) if dy is not None else f32(floor_y + r.uniform(-0.5, 0.5))
++            self.beside(x, y, z, distance, here)
++        elif kind < 0.75 and enemies:
++            self.beside(*self.twin.p(r.choice(enemies)['collider']), r.choice(ENEMY_DISTANCES), here)
++        elif kind < 0.85 and self.floors[floor] == 'ENDING':      # the edges of the lift (3967) and of 4075
++            x, z = ulp(f32(r.choice((7.0, 8.0))), r.randint(-1, 1)), ulp(f32(15.0), r.randint(-1, 1))
++            self.stand(r.choice((x, 7.5)), floor_y - r.uniform(0, 3), r.choice((z, 15.5)), here)
++        else:
++            self.stand(r.uniform(-8, 14), floor_y + r.uniform(-5, 1), r.uniform(-15, 18), here)
++
++    def move_monster(self):
++        r = self.r
++        n = len(self.twin.it.objects('ENEMIES'))
++        if n:
++            k = r.randint(1, n)
++            enemy = self.twin.live(k)
++            x, y, z = self.twin.p(enemy['collider'])
++            kind = r.random()
++            if kind < 0.3:
++                x = ulp(f32(r.choice(WALLS_X)), r.randint(-1, 1))
++            elif kind < 0.6:
++                z = ulp(f32(r.choice(WALLS_Z)), r.randint(-1, 1))
++            elif kind < 0.75:       # 3665: at the place where it last saw the player
++                x, z = f32(enemy['playerlastx'] + r.choice((0.0, 0.05, 0.1, -0.1, 0.2))), enemy['playerlastz']
++            elif kind < 0.85:       # 4075: its height against the player's
++                y = f32(self.twin.p(COLLIDER)[1] - 0.3 + r.choice((0.0, 0.01, -0.01)))
++            else:
++                self.emit(f'enemy_last {k} {fb(r.uniform(-3, 9))} {fb(r.uniform(-13, 9))}')
++            self.emit(f'move_enemy {k} {fb(x)} {fb(y)} {fb(z)}')
++
++    def set_something(self):
++        r = self.r
++        name = r.choice(('KillTimer', 'CanMove', 'DO_ANIMATION', 'MUSIC_ON', 'AmbientTimer', 'MatchTimer', 'EndingFogLight',
++                         'BlurTimer', 'MusicTimer', 'Stamina', 'DropSpeed', 'ZoomTimer', 'shakeZ', 'side', 'EndingFogRange',
++                         'SpeedLimit', 'camshake'))
++        whole = {'KillTimer': (0, 0, 1, 2, 88, 150, 239), 'AmbientTimer': (0, 1000), 'MatchTimer': (1, 20000),
++                 'EndingFogLight': (0, 1, 2, 253, 254, 255, 300)}
++        if name in ('CanMove', 'DO_ANIMATION', 'MUSIC_ON'):
++            self.emit(f'set_int {name} {r.randint(0, 1)}')
++        elif name in whole:
++            self.emit(f'set_int {name} {r.choice(whole[name])}')
++        else:
++            self.emit(f'set_flt {name} {fb(r.choice((0.0, 0.0005, 0.1, 0.5, 1.0, 4.8, 200.0, r.uniform(-2, 2))))}')
++
++    # -- one pass of the main loop, as far as the events see it ---------------------------------------------------------
++    def tick(self, enemies=True):
++        r = self.r
++        self.emit(f'salt {r.getrandbits(30)}')
++        if enemies:
++            self.emit('update_enemies')
++        before = {f: self.timer(f) for f in self.floors}
++        for f, v in before.items():
++            if v > 0:
++                self.seen[(self.floors[f], v)] += 1
++        self.emit('tick')
++        self.ticks += 1
++        if self.dead:
++            return
++        for f, v in before.items():
++            now = self.timer(f)
++            if now == 0:
++                self.passed[f] = set()
++            else:
++                self.passed[f].update(m for m in EVENTS[self.floors[f]].made if 0 < v <= m < now)
++        if not self.g('QUIT'):
++            self.emit('set_int QUIT 1')         # the credits are over: another run in the same process
++        if self.g('KillTimer') > 0:
++            if self.g('KillTimer') >= 240:
++                self.restart()
++            else:
++                self.emit('kill')
++
++    def restart(self):
++        self.emit('restart')
++        self.layout(wild=self.r.random() < 0.3)
++
++    def full(self):
++        """Near the port's pools (16 monsters, 128 objects) or the harness' ids: no original limit, nothing to compare."""
++        return len(self.twin.it.objects('ENEMIES')) > 11 or len(self.twin.it.objects('OBJECTS')) > 105
++
++    def random_ticks(self, n):
++        r = self.r
++        self.layout(wild=r.random() < 0.3)
++        self.move_player()
++        while self.ticks < n and not self.dead and self.twin.it.rt.next_handle < 8000:
++            roll = r.random()
++            if roll < 0.35:
++                self.move_player()
++            if r.random() < 0.15:
++                self.move_monster()
++            if r.random() < 0.2:
++                self.emit(f'mouse {r.choice((0, 1, 1))}')
++            if r.random() < 0.05:
++                self.set_something()
++            if r.random() < 0.25:
++                self.jump(r.choice(sorted(self.floors)))
++            if self.g('KillTimer') and r.random() < 0.2:
++                self.emit(f"set_int KillTimer {r.choice((0, 0, 239, 240))}")
++            if self.full() or r.random() < 0.004 or (r.random() < 0.05 and not any(self.timer(f) for f in self.floors)):
++                self.restart()
++            self.tick(enemies=r.random() < 0.8)
++            if not self.dead and r.random() < 0.3:
++                self.emit('state')
++        return self
++
++    def sweep(self, name, step):
++        """Every `step`-th FloorTimer of one event and every number of its text with its neighbours, each for one tick."""
++        r = self.r
++        self.layout([name])
++        (floor,) = [f for f in self.floors if self.floors[f] == name]
++        near = {n + d for n in self.numbers[name] for d in (-1, 0, 1)}
++        for v in range(1, LAST[name] + 1):
++            if (v % step and v not in near) or self.dead:
++                continue
++            for attempt in range(200):
++                if self.full() or not self.timer(floor) or self.twin.it.objects('ENEMIES')[4:]:
++                    self.emit('restart')
++                    self.floors, self.passed = {floor: name}, {floor: set()}
++                    self.emit(f'floor {floor} {EVENTS[name].act} 1')
++                if r.random() < 0.7 or attempt:
++                    self.move_player()
++                    self.emit(f'set_int PlayerFloor {floor}')
++                self.emit(f'mouse {r.randint(0, 1) or min(attempt, 1)}')
++                if r.random() < 0.2:
++                    self.move_monster()
++                self.emit('set_int KillTimer 0')
++                self.move_timer(floor, v)
++                arrived = self.timer(floor) == v
++                self.tick(enemies=False)
++                if arrived or self.dead:
++                    break
++            if not self.dead and r.random() < 0.2:
++                self.emit('state')
++        return self
++
++
++def compare(exe, folder, name, run):
++    """None if the port's trace is the original's, else the difference as text."""
++    path = Path(folder) / f'{name}.txt'
++    path.write_text('\n'.join(run.lines) + '\n')
++    out = subprocess.run([str(exe), str(path)], capture_output=True, text=True)
++    if out.returncode != 0:
++        return f'{name}: the harness ended with {out.returncode}: {out.stderr[-500:]}'
++    port, twin = t54.normalised(out.stdout.splitlines()), run.twin.trace
++    for k, (a, b) in enumerate(zip(twin, port)):
++        if a != b:
++            return f'{name}: line {k}\n  original: {a}\n  port:     {b}\n  before:\n    ' + '\n    '.join(twin[max(0, k - 12):k])
++    if run.dead:
++        rest = port[len(twin):]
++        if not rest or not rest[0].startswith('NULL_ENEMY'):
++            return f'{name}: the original stops ({run.dead}), the port goes on with {rest[:3]}\n    ' + '\n    '.join(twin[-12:])
++    elif len(twin) != len(port):
++        return f'{name}: {len(twin)} lines of the original, {len(port)} of the port'
++    path.unlink()
++    return None
++
++
++def intro_run(twin, play, keyhit, polls):
++    run = Run(twin, {}, 1)
++    for line in (f'keyhit {keyhit}', f'playing {polls}', f'intro {int(play)}', 'state'):
++        run.emit(line)
++    return run
++
++
++@unittest.skipIf(CXX is None, 'no host C++ compiler')
++class RandomSetPieces(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp = tempfile.mkdtemp(prefix='events54r_')
++        cls.exe, cls.twin, cls.numbers = build(cls.tmp), RandomTwin(), timer_numbers()
++
++    @classmethod
++    def tearDownClass(cls):
++        shutil.rmtree(cls.tmp, ignore_errors=True)
++
++    def check(self, name, run):
++        self.assertIsNone(compare(self.exe, self.tmp, name, run))
++
++    def test_the_numbers_are_read_from_the_text(self):
++        self.assertEqual(self.numbers['ELEVATOR'], [1, 2, 3, 80, 100, 200, 300, 400, 470])
++        self.assertTrue({201, 260, 299, 3500, 3800, 4980, 5020} <= set(self.numbers['ENDING']))
++
++    def test_random_runs(self):
++        for seed in range(1, 25):
++            self.check(f'random_{seed}', Run(self.twin, self.numbers, seed).random_ticks(120))
++
++    def test_the_timers_around_every_number_of_the_text(self):
++        for name in EVENTS:
++            self.check(f'sweep_{name}', Run(self.twin, self.numbers, 1).sweep(name, 97))
++
++    def test_the_intro_with_every_short_wait(self):
++        for keyhit in (1, 2, 7):
++            for polls in (0, 1, 2, 5):
++                for play in (True, False):
++                    self.check(f'intro_{keyhit}_{polls}_{play}', intro_run(self.twin, play, keyhit, polls))
++
++
++def main():
++    parser = argparse.ArgumentParser()
++    parser.add_argument('--seeds', type=int, default=0)
++    parser.add_argument('--start', type=int, default=1)
++    parser.add_argument('--ticks', type=int, default=300)
++    parser.add_argument('--sweep', type=int, default=0, metavar='STEP')
++    parser.add_argument('--intro', type=int, default=0)
++    parser.add_argument('--keep', default=None, help='folder for the harness and the scripts that differ')
++    a = parser.parse_args()
++    folder = a.keep or tempfile.mkdtemp(prefix='events54r_')
++    Path(folder).mkdir(parents=True, exist_ok=True)
++    exe, twin, numbers = build(folder), RandomTwin(), timer_numbers()
++    total, bad, stops, seen = collections.Counter(), 0, collections.Counter(), collections.Counter()
++
++    def one(name, run):
++        nonlocal bad
++        total['runs'] += 1
++        total['ticks'] += run.ticks
++        total['lines'] += len(run.twin.trace)
++        seen.update(run.seen)
++        if run.dead:
++            stops[str(run.dead)] += 1
++        difference = compare(exe, folder, name, run)
++        if difference:
++            bad += 1
++            print(difference, flush=True)
++
++    for seed in range(a.start, a.start + a.seeds):
++        one(f'random_{seed}', Run(twin, numbers, seed).random_ticks(a.ticks))
++    if a.sweep:
++        for name in EVENTS:
++            one(f'sweep_{name}', Run(twin, numbers, a.start).sweep(name, a.sweep))
++    for keyhit in range(1, a.intro):
++        for polls in range(a.intro):
++            for play in (True, False):
++                one(f'intro_{keyhit}_{polls}_{int(play)}', intro_run(twin, play, keyhit, polls))
++    print(dict(total), 'different:', bad)
++    print('FloorTimer values seen:', {n: f'{len({v for e, v in seen if e == n})} ({sum(c for (e, _), c in seen.items() if e == n)} ticks)'
++                                      for n in EVENTS})
++    print('the original stopped:', dict(stops))
++    sys.exit(1 if bad else 0)
++
++
++if __name__ == '__main__':
++    if any(x.startswith('--') for x in sys.argv[1:]):
++        main()
++    else:
++        unittest.main()

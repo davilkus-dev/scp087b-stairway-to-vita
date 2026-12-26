@@ -1,0 +1,731 @@
+diff --git a/tests/player_text_twin.py b/tests/player_text_twin.py
+new file mode 100644
+index 0000000..3a60e25
+--- /dev/null
++++ b/tests/player_text_twin.py
+@@ -0,0 +1,602 @@
++"""The main loop of game.bb as the ORIGINAL TEXT, run by tests/bb_interp.py beside the port's real tick (host test tool).
++
++tests/player_loop_port.py is a transcription by hand; here nothing is transcribed. One iteration of `While QUIT` is the
++text of game.bb 870-885 (the match lights up), 887-961 (the pause loop), 963-983 (Esc), 985-1006 (the frame limit),
++1008-1302 (the player, the fall, the blur) and 1843-1864 (the "can't pause" text, MouseLook, the camera), with
++MouseLook (1886-1941), min# and max#. The multiplayer-only blocks (852-857, 1303-1842) are left out. UpdateEnemies,
++UpdateFloors, UpdateGlimpses and Kill are stand-ins that change Globals as the script says, at the place in the tick where the
++events change them.
++
++The port's side is not a copy either: Run::Impl::Tick, AfterFloors, AfterKill, PauseStep and EndPauseBlur are cut out of
++src/game/run.cpp and compiled over recording stand-ins, with the real player_loop.h, so the ORDER of the tick is compared too.
++
++Model world, the same on both sides: MoveEntity adds, TurnEntity adds to the yaw, RotateEntity and PositionEntity set;
++UpdateWorld puts the collider and its collisions where the script says (as the engine's collision response would).
++
++Not compared: D-171's blur powers in and after a pause (the original's are put in the port's place), the keys - and = of the
++pause loop (D-152), the pause's quit, FrameLimit 45 (D-108).
++"""
++import random
++import re
++import struct
++from pathlib import Path
++
++import bb_interp
++from bb_interp import Interp, f32
++
++ROOT = Path(__file__).resolve().parents[1]
++SOURCE_DIR = ROOT / 'reference/original/scp087b-ee-v4.1/source'
++KILL_TICKS = 40  # the stand-in of Kill: a death lasts this many ticks, then KillTimer = 0
++
++# (file, first line, last line, text the first line must start with)
++SEGMENTS = (
++    ('server.bb', 4, 11, 'Const GAME_SOLO'),
++    ('server.bb', 25, 27, 'Global flooramount'),
++    ('server.bb', 29, 29, 'Global isFlying'),
++    ('server.bb', 40, 40, 'Global Server%'),
++    ('server.bb', 49, 50, 'Global PlayingAs%'),
++    ('server.bb', 56, 63, 'Global MoveForw%'),
++    ('game.bb', 33, 33, 'Global MouseHit1%'),
++    ('game.bb', 392, 393, 'Global font1'),
++    ('game.bb', 410, 420, 'Global mouselook_x_inc#'),
++    ('game.bb', 423, 430, 'Global user_camera_pitch#'),
++    ('game.bb', 436, 442, 'Global DropSpeed#'),
++    ('game.bb', 484, 484, 'Global PlayerFloor'),
++    ('game.bb', 507, 514, 'Const ACT_STEPS'),
++    ('game.bb', 567, 567, 'Global MUSIC_ON'),
++    ('game.bb', 677, 678, 'Global SpeedLimit#'),
++    ('game.bb', 685, 688, 'Global GameStarted'),
++    ('game.bb', 692, 704, 'Global IsPaused'),
++    ('game.bb', 706, 706, 'Global collider_oldy#'),
++    ('game.bb', 708, 708, 'Global DeepMusicON'),
++    ('game.bb', 825, 825, 'Global introtimer'),
++    ('game.bb', 830, 830, 'Global CanMove'),
++    ('game.bb', 840, 845, 'Local SensTimer%'),
++    ('game.bb', 870, 885, '\tIf IntroTimer > 0'),
++    ('game.bb', 887, 961, '\tWhile IsPaused'),
++    ('game.bb', 963, 983, '\tIf KeyHit(1) Then'),
++    ('game.bb', 985, 1006, ''),
++    ('game.bb', 1008, 1302, '\tIf (Not ChannelPlaying'),
++    ('game.bb', 1843, 1864, '\tIf PauseTimer > 0'),
++    ('game.bb', 1870, 1876, 'Function min#'),
++    ('game.bb', 1886, 1941, 'Function MouseLook()'),
++)
++LOOP_FROM = 852  # the main program's lines from here on are the iteration
++
++# The declarations of lines that read options.ini, load sounds or draw a random number, with the same names and types;
++# the numbers are the sound ids and entities of the harness. Not original text.
++PRELUDE = '''
++Global Brightness, InvertMouse, framelimit, viewport_center_x, viewport_center_y, Act%
++Global Sensitivity# = 0.75
++Global AmbientTimer, MatchTimer
++Global collider = 2, camera = 3, SoundEmitter = 4
++Global MusicChannel, BreathChannel
++Global MusicIntro = 1, MusicDeep = 2, MusicSecondArea = 3, Music = 4, FireOn = 5, FireOff = 6
++Dim RunBreathSFX(3), StepSFX(8), RunSFX(8), AmbientSFX(31)
++For i = 0 To 3 : RunBreathSFX(i) = 10 + i : Next
++For i = 0 To 8 : StepSFX(i) = 20 + i : RunSFX(i) = 40 + i : Next
++For i = 0 To 31 : AmbientSFX(i) = 100 + i : Next
++'''
++
++# Every variable the script may set and the state line prints, by its name in both languages.
++FLOATS = ('Stamina StaminaOverload StaminaTimer STAMINA_MAX BlurTimer FogTimer MusicTimer ZoomTimer shake shakeZ shakeX '
++          'shake2coeff up side user_camera_pitch DropSpeed collider_oldy SpeedLimit Sensitivity mouselook_x_inc '
++          'mouselook_y_inc').split()
++INTS = ('PlayerFloor KillTimer steptimer breathtimer crouchtimer AmbientTimer MatchTimer introtimer DirListShift MoveForw '
++        'MoveBack MoveLeft MoveRight MoveShift MouseHit1 MouseHit2 MusicChannel BreathChannel PauseTimer elapsedloops '
++        'SensTimer').split()
++BOOLS = 'IsPaused PauseBool CanMove IsCrouched isFlying EndingSceneMod GameStarted DeepMusicON MUSIC_ON'.split()
++NAMES = FLOATS + INTS + BOOLS + ['FloorTimer']  # FloorTimer: the one of PlayerFloor
++INDEX = {n: k for k, n in enumerate(NAMES)}
++DIRLIST = {'dirlist': '%', 'dirlistangle': '#', 'memx': '#', 'memy': '#', 'memz': '#'}
++
++
++def bits(x):
++    return struct.unpack('<I', struct.pack('<f', x))[0]
++
++
++def ulps(x, n):
++    """The float `n` steps away from `x`."""
++    x = f32(x)
++    if x == 0.0:
++        return x
++    return struct.unpack('<f', struct.pack('<I', bits(x) + n))[0]
++
++
++# --- the original --------------------------------------------------------------------------------------------------
++
++def load_lines(patch=None):
++    files, out = {}, [('<harness>', n, t) for n, t in enumerate(PRELUDE.split('\n'), 1)]
++    for name, first, last, start in SEGMENTS:
++        if name not in files:
++            files[name] = (SOURCE_DIR / name).read_bytes().decode('cp1252').replace('\r', '').split('\n')
++            if patch:
++                files[name] = patch(name, files[name])
++        if not files[name][first - 1].startswith(start):
++            raise RuntimeError(f'{name}:{first} is not {start!r} (the original source changed?)')
++        for n in range(first, last + 1):
++            text = files[name][n - 1]
++            # Blitz's own array syntax `name[i]`, which the interpreter does not parse, as the equal Dim array
++            text = re.sub(r'^Global (\w+[%#])\[60\]', r'Dim \1(60)', text)
++            text = re.sub(r'\b(DirList|DirListAngle|Mem[XYZ])\[DirListShift\]', r'\1(DirListShift)', text)
++            out.append((name, n, text))
++    return out
++
++
++class Original:
++    """The interpreted main loop over the model world."""
++
++    def __init__(self, patch=None):
++        self.trace, self.tick, self.rng_start = [], None, 1
++        self.pos, self.yaw, self.coll = [0.0, 0.0, 0.0], 0.0, []
++        self.next_channel = 1
++        self.passes = 0
++        self.it = Interp(load_lines(patch), extra_builtins=self._commands())
++        lines = self.it.main
++        self.loop = [fn for name, n, fn in lines if name == 'game.bb' and n >= LOOP_FROM]
++        self.setup = [fn for name, n, fn in lines if not (name == 'game.bb' and n >= LOOP_FROM)]
++        for fn in self.setup:
++            fn(self.it.mainf)
++        self.slots = []  # how to reach each of NAMES: (list, index, is float)
++        for n in NAMES[:-1]:
++            local = self.it.main_scope.locals.get(n.lower())
++            where = (self.it.mainf, local[1]) if local else (self.it.G, self.it.gdecls[n.lower()][1])
++            self.slots.append(where + (n in FLOATS,))
++        self.state_slots = [(f, k) for f, k, _ in self.slots]
++        self.nfloat = len(FLOATS)
++        self.shift = self.slots[INDEX['DirListShift']][1]
++        self.floor = self.slots[INDEX['PlayerFloor']][1]
++        self.kill = self.slots[INDEX['KillTimer']][1]
++        self.paused = self.slots[INDEX['IsPaused']][1]
++        self.speeds = [self.it.gdecls[f'mouse_{a}_speed_{k}'][1] for a in 'xy' for k in range(1, 6)]
++
++    def _commands(self):
++        out = self.trace.append
++
++        def fmt(name, n):
++            text = name + ' %d' + ' %08x' * n
++            pack, unpack = struct.Struct('<%df' % n).pack, struct.Struct('<%dI' % n).unpack
++            return lambda e, *a: out(text % ((e,) + unpack(pack(*a[:n]))))
++        t_move, t_turn, t_rotate, t_position = (fmt(n, 3) for n in ('Move', 'Turn', 'Rotate', 'Position'))
++
++        def move(e, x, y, z):
++            t_move(e, x, y, z)
++            if e == 2:
++                p = self.pos
++                self.pos = [f32(p[0] + x), f32(p[1] + y), f32(p[2] + z)]
++
++        def turn(e, p, y, r, _g):
++            t_turn(e, p, y, r)
++            if e == 2:
++                self.yaw = f32(self.yaw + y)
++
++        def rotate(e, p, y, r, _g):
++            t_rotate(e, p, y, r)
++            if e == 2:
++                self.yaw = y
++
++        def play(sound):
++            ch = self.next_channel if sound else 0
++            self.next_channel += 1 if sound else 0
++            out(f'PlaySound {sound} {ch}')
++            return ch
++
++        def rand(a, b):
++            v = self.rand(a, b)
++            out(f'Rand {min(a, b)} {max(a, b)} {v}')  # bbRand swaps them itself: Rand(7) is Rand(1, 7)
++            return v
++
++        def key_hit(_key):
++            if self.it.G[self.paused]:  # the pause loop asks once in every pass
++                self.passes += 1
++                return int(self.passes == self.tick['passes'])
++            return int(self.tick['esc'] and self.passes == 0)
++
++        def update_world(_e):
++            out('UpdateWorld')
++            self.pos, self.yaw, self.coll = list(self.tick['pos']), self.tick['yaw'], self.tick['coll']
++
++        def light(r, g, b):
++            assert r == g == b
++            out('Light %08x' % bits(r))
++
++        def kill():
++            out('Kill')
++            n = self.it.G[self.kill] + 1
++            self.it.G[self.kill] = 0 if n > KILL_TICKS else n
++
++        def stand_in(name, site):
++            def run():
++                out(name)
++                self.poke(self.tick['set'][site])
++            return run
++        one = struct.Struct('<f').pack
++        word = struct.Struct('<I').unpack
++        silent = [(d, lambda *a: 0) for d in (
++            'SetFont%font', 'Color%r%g%b', 'Text%x%y$text%cx=0%cy=0', 'Flip%vwait=1', 'Delay%ms', 'Cls', 'RenderWorld#tween=1',
++            '%GraphicsWidth', '%GraphicsHeight', 'MoveMouse%x%y', '%MouseX', '%MouseY', '%MilliSecs', 'WaitTimer%timer',
++            '%CreateTimer%hertz', 'PutINIValue$file$section$name$value')]
++        return silent + [
++            ('%KeyDown%key', lambda k: self.tick['keys'].get(k, 0)), ('%KeyHit%key', key_hit),
++            ('#MouseXSpeed', lambda: self.tick['mouse'][0]), ('#MouseYSpeed', lambda: self.tick['mouse'][1]),
++            ('%Rand%from%to=1', rand, 1), ('%PlaySound%sound', play),
++            ('%ChannelPlaying%channel', lambda c: self.tick['playing']),
++            ('ChannelVolume%channel#volume', fmt('Volume', 1)), ('LoopSound%sound', lambda s: out(f'LoopSound {s}')),
++            ('%EmitSound%sound%entity', lambda s, e: out(f'EmitSound {s} {e}') or 0),
++            ('MoveEntity%entity#x#y#z', move), ('TurnEntity%entity#p#y#r%global=0', turn),
++            ('RotateEntity%entity#p#y#r%global=0', rotate),
++            ('PositionEntity%entity#x#y#z%global=0', lambda e, x, y, z, g: t_position(e, x, y, z)),
++            ('#EntityX%entity%global=0', lambda e, g: self.pos[0]), ('#EntityY%entity%global=0', lambda e, g: self.pos[1]),
++            ('#EntityZ%entity%global=0', lambda e, g: self.pos[2]), ('#EntityYaw%entity%global=0', lambda e, g: self.yaw),
++            ('%CountCollisions%entity', lambda e: len(self.coll)),
++            ('#CollisionY%entity%index', lambda e, i: self.coll[i - 1]),
++            ('CameraZoom%camera#zoom', fmt('Zoom', 1)), ('CameraFogRange%camera#near#far', fmt('Fog', 2)),
++            ('AmbientLight#r#g#b', light), ('UpdateWorld#elapsed=1', update_world),
++            ('%UpdateBlur#power', lambda p: out('Blur %08x' % word(one(p))) or 0),
++            ('UpdateEnemies', stand_in('UpdateEnemies', 1)), ('UpdateFloors', stand_in('UpdateFloors', 2)),
++            ('UpdateGlimpses', lambda: out('UpdateGlimpses')), ('Kill', kill)]
++
++    def rand(self, a, b):
++        self.it.rt.rng, v = bb_interp._vec.rand(self.it.rt.rng, a, b)
++        return v
++
++    def poke(self, sets):
++        for k, v in sets:
++            if k == len(self.slots):
++                floor = self.it.G[self.floor]
++                if 0 <= floor <= 210:
++                    self.it.get_array('FloorTimer')[floor] = v
++            else:
++                where, slot, _ = self.slots[k]
++                where[slot] = v
++
++    def state_line(self):
++        G = self.it.G
++        v = [f[k] for f, k in self.state_slots]
++        n = v[INDEX['DirListShift']]
++        arrays = [self.it.get_array(a)[n] for a in DIRLIST]
++        fl = v[:self.nfloat] + [G[k] for k in self.speeds] + arrays[1:]
++        words = struct.unpack('<%dI' % len(fl), struct.pack('<%df' % len(fl), *fl))
++        return 'STATE ' + ' '.join('%08x' % w for w in words) + ' ' + ' '.join(map(str, v[self.nfloat:])) + f' {arrays[0]}'
++
++    def run(self, script):
++        """The trace of a whole script (make_script), as a list of lines."""
++        for name in ('Brightness', 'InvertMouse', 'framelimit'):
++            self.it.set_global(name, script[name])
++        self.it.seed_rnd(script['seed'])
++        self.trace.append(self.state_line())  # the initial values of the Globals
++        for n, tick in enumerate(script['ticks']):
++            self.trace.append(f'TICK {n}')
++            self.tick, self.passes = tick, 0
++            self.poke(tick['set'][0])
++            for fn in self.loop:
++                fn(self.it.mainf)
++            self.trace.append(self.state_line())
++        return self.trace
++
++
++# --- the port ------------------------------------------------------------------------------------------------------
++
++def cut(text, name):
++    """The body of `void Run::Impl::<name>(...)` of run.cpp, as a member function of the harness."""
++    found = re.findall(r'^void Run::Impl::(%s\(.*?^\})' % name, text, re.S | re.M)
++    if len(found) != 1:
++        raise RuntimeError(f'run.cpp: {len(found)} definitions of Run::Impl::{name}')
++    return 'void ' + found[0] + '\n'
++
++
++HARNESS = r'''
++#include "core/blitz_primitives.h"
++#include "game/pause_blur.h"
++#include "game/player_loop.h"
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <string>
++#include <vector>
++
++namespace core {
++struct FakeSave { void NoteFloor(unsigned) {} void CountDeath() {} void Commit() {} };
++inline FakeSave &Save() { static FakeSave s; return s; }
++}
++
++namespace game {
++static std::string g_out;
++template <class... A> void Out(const char *format, A... a) { char b[600]; g_out.append(b, std::snprintf(b, sizeof b, format, a...)); }
++static unsigned Bits(float f) { unsigned u; std::memcpy(&u, &f, 4); return u; }
++static float FromBits(unsigned u) { float f; std::memcpy(&f, &u, 4); return f; }
++static int NextInt() { int v; if (std::scanf("%d", &v) != 1) std::abort(); return v; }
++static float NextFloat() { unsigned v; if (std::scanf("%x", &v) != 1) std::abort(); return FromBits(v); }
++
++struct Set { int name; int i; float f; };
++struct ScriptTick {
++    int passes, esc, playing;
++    GameInput in;
++    float mouse[2], pos[3], yaw;
++    std::vector<float> coll;
++    std::vector<Set> set[3];
++};
++
++// D-171 changes only the powers handed to the renderer: here the original's
++struct PlainBlur { bool BuildUpPass() { return true; } int Passes() { return 0; } void EndPause() {}
++    bool TailThisTick(float, int) { return false; } float TailPower() { return 0; } void BlockDone(bool, float) {} };
++
++struct Mini {
++    struct GameContext {};
++    struct Log { template <class... A> void Write(A...) {} } log;
++    struct Audio { void EndTick() {} void SetGamePaused(bool) {} } audio;
++    struct Floors { template <class S> void Follow(S &, int) {} } floors;
++    struct Scene { Mini &d; float EntityY(int) { return d.pos[1]; } void SetBlurTexelOffset(float) {}
++        void UpdateBlur(float p) { Out("Blur %08x\n", Bits(p)); } } sceneObj{*this}, *scene = &sceneObj;
++    struct World { Mini &d; void UpdateWorld() { Out("UpdateWorld\n");
++        for (int k = 0; k < 3; ++k) d.pos[k] = d.tick->pos[k];
++        d.yaw = d.tick->yaw; d.coll = d.tick->coll; } } worldObj{*this}, *world = &worldObj;
++    GameState state;
++    Sounds snd;
++    PlayerSettings cfg;
++    core::blitz::Random rng;
++    PlainBlur pauseBlur;
++    const ScriptTick *tick = nullptr;
++    float pos[3] = {}, yaw = 0;
++    std::vector<float> coll;
++    int nextChannel = 1, advance = 0, seqResumeFloor = 0, ticks = 0, everyNth = 1, pauseAccum = 0, deathAccum = 0, cantPauseGrey = 0;
++    bool introActive = false, seqActive = false, startHit = false, pauseLoopEntered = false, pauseQuitFromMenu = false,
++         pauseTitleShown = false, quitRequested = false, doRender = true, noclip = false, debugNoKill = false,
++         deathQuitArmed = false, cantPauseShown = false;
++
++    struct LoopHost {
++        Mini &d;
++        void E(const char *n, int e, float x, float y, float z) { Out("%s %d %08x %08x %08x\n", n, e, Bits(x), Bits(y), Bits(z)); }
++        int Rand(int a, int b) { const int v = d.rng.Rand(a, b); Out("Rand %d %d %d\n", a < b ? a : b, a < b ? b : a, v); return v; }
++        float ColliderX() { return d.pos[0]; }
++        float ColliderY() { return d.pos[1]; }
++        float ColliderZ() { return d.pos[2]; }
++        float ColliderYaw() { return d.yaw; }
++        void MoveCollider(float x, float y, float z) { E("Move", 2, x, y, z); d.pos[0] += x; d.pos[1] += y; d.pos[2] += z; }
++        void TurnCollider(float p, float y, float r) { E("Turn", 2, p, y, r); d.yaw += y; }
++        void RotateCollider(float p, float y, float r) { E("Rotate", 2, p, y, r); d.yaw = y; }
++        void PositionCamera(float x, float y, float z) { E("Position", 3, x, y, z); }
++        void MoveCamera(float x, float y, float z) { E("Move", 3, x, y, z); }
++        void TurnCamera(float x, float y, float z) { E("Turn", 3, x, y, z); }
++        void RotateCamera(float x, float y, float z) { E("Rotate", 3, x, y, z); }
++        void PositionSoundEmitter(float x, float y, float z) { E("Position", 4, x, y, z); }
++        void CameraZoom(float z) { Out("Zoom 3 %08x\n", Bits(z)); }
++        void CameraFogRange(float n, float f) { Out("Fog 3 %08x %08x\n", Bits(n), Bits(f)); }
++        void AmbientLight(float v) { Out("Light %08x\n", Bits(v)); }
++        void UpdateBlur(float p) { d.scene->UpdateBlur(p); }
++        int PlaySound(int s) { const int ch = s ? d.nextChannel++ : 0; Out("PlaySound %d %d\n", s, ch); return ch; }
++        bool ChannelPlaying(int) { return d.tick->playing != 0; }
++        void ChannelVolume(int ch, float v) { Out("Volume %d %08x\n", ch, Bits(v)); }
++        void LoopSound(int s) { Out("LoopSound %d\n", s); }
++        void EmitSoundCollider(int s) { Out("EmitSound %d 2\n", s); }
++        void EmitSoundAmbient(int s) { Out("EmitSound %d 4\n", s); }
++        int CountCollisions() { return static_cast<int>(d.coll.size()); }
++        float CollisionY(int i) { return d.coll[i - 1]; }
++    };
++
++    GameContext Context() { return {}; }
++    bool KeyHitStart() { const bool hit = startHit; startHit = false; return hit; }
++    void IntroTick(const GameInput &) {}
++    void CreditsMusicTick() {}
++    bool SequenceTick() { return true; }
++    void BeginSequence() {}
++    bool SequencePending(const GameState &) { return false; }
++    bool DeathPass(const GameInput &) { return true; }
++    void NoclipStep(const GameInput &) {}
++    void DebugAdvanceTick(GameContext &, int, bool) {}
++    void DebugTouchKills() {}
++    void PruneLeftoverEnemies(GameContext &) {}
++    void PublishFrame() {}
++    void UpdateEnemies(GameContext &) { Out("UpdateEnemies\n"); Poke(tick->set[1]); }
++    void UpdateFloors(GameContext &, int = 0) { Out("UpdateFloors\n"); Poke(tick->set[2]); }
++    void UpdateGlimpses(GameContext &) { Out("UpdateGlimpses\n"); }
++    void Kill(GameContext &) { Out("Kill\n"); state.KillTimer = state.KillTimer + 1 > @KILL@ ? 0 : state.KillTimer + 1; }
++    // the look stick's curve is the port's own (D-142): the script gives mouse speeds
++    static float LookStickToMouseSpeed(float v) { return v; }
++
++    void Poke(const std::vector<Set> &sets) {
++        GameState &s = state;
++        float *floats[] = {@FLOATS@};
++        int *ints[] = {@INTS@};
++        bool *bools[] = {@BOOLS@};
++        const int nf = @NF@, ni = @NI@, nb = @NB@;
++        for (const Set &v : sets) {
++            if (v.name < nf) *floats[v.name] = v.f;
++            else if (v.name < nf + ni) *ints[v.name - nf] = v.i;
++            else if (v.name < nf + ni + nb) *bools[v.name - nf - ni] = v.i != 0;
++            else if (s.PlayerFloor >= 0 && s.PlayerFloor <= kFloorAmount) s.FloorTimer(s.PlayerFloor) = v.i;
++        }
++    }
++    void StateLine() {
++        GameState &s = state;
++        g_out += "STATE";
++        const int n = s.DirListShift;
++        for (float f : {@FLOATVALUES@}) Out(" %08x", Bits(f));
++        for (float f : s.mouse_x_speed) Out(" %08x", Bits(f));
++        for (float f : s.mouse_y_speed) Out(" %08x", Bits(f));
++        for (float f : {s.DirListAngle[n], s.MemX[n], s.MemY[n], s.MemZ[n]}) Out(" %08x", Bits(f));
++        for (int v : {@INTVALUES@}) Out(" %d", v);
++        for (bool v : {@BOOLVALUES@}) Out(" %d", v ? 1 : 0);
++        Out(" %d\n", s.DirList[n]);
++    }
++    // One iteration of the original's loop: the passes of a pause are ticks of their own in the port.
++    void Iteration(const ScriptTick &t) {
++        tick = &t;
++        Poke(t.set[0]);
++        startHit = !state.IsPaused && t.esc;
++        int passes = 0;
++        do {
++            if (state.IsPaused && pauseAccum + 50 >= 60) startHit = ++passes == t.passes;
++            Tick(t.in);
++        } while (pauseLoopEntered);
++    }
++    @TICK@
++};
++} // namespace game
++
++int main() {
++    using namespace game;
++    static Mini m;
++    m.cfg.Brightness = NextInt();
++    m.cfg.InvertMouse = NextInt() != 0;
++    m.everyNth = NextInt() == 30 ? 2 : 1;
++    m.rng.Seed(NextInt());
++    Sounds &snd = m.snd;
++    snd.MusicIntro = 1; snd.MusicDeep = 2; snd.MusicSecondArea = 3; snd.Music = 4; snd.FireOn = 5; snd.FireOff = 6;
++    for (int i = 0; i < 4; ++i) snd.RunBreathSFX[i] = 10 + i;
++    for (int i = 0; i < 9; ++i) { snd.StepSFX[i] = 20 + i; snd.RunSFX[i] = 40 + i; }
++    for (int i = 0; i < 32; ++i) snd.AmbientSFX[i] = 100 + i;
++    const int count = NextInt();
++    m.StateLine();
++    for (int n = 0; n < count; ++n) {
++        ScriptTick t;
++        t.in.forward = NextInt(); t.in.back = NextInt(); t.in.left = NextInt(); t.in.right = NextInt(); t.in.sprint = NextInt();
++        t.playing = NextInt(); t.esc = NextInt(); t.passes = NextInt();
++        t.in.lookX = NextFloat(); t.in.lookY = NextFloat();
++        for (float &p : t.pos) p = NextFloat();
++        t.yaw = NextFloat();
++        for (int k = NextInt(); k > 0; --k) t.coll.push_back(NextFloat());
++        for (auto &set : t.set)
++            for (int k = NextInt(); k > 0; --k) {
++                Set v{NextInt(), 0, 0};
++                if (v.name < @NF@) v.f = NextFloat(); else v.i = NextInt();
++                set.push_back(v);
++            }
++        Out("TICK %d\n", n);
++        m.Iteration(t);
++        m.StateLine();
++        if (g_out.size() > 1000000) { std::fwrite(g_out.data(), 1, g_out.size(), stdout); g_out.clear(); }
++    }
++    std::fwrite(g_out.data(), 1, g_out.size(), stdout);
++}
++'''
++
++
++def harness_source(edit=None):
++    """The C++ harness with the real tick. `edit`: a function over the text of run.cpp (the test's own mutations)."""
++    run = (ROOT / 'src/game/run.cpp').read_text()
++    if edit:
++        run = edit(run)
++    tick = ''.join(cut(run, n) for n in ('Tick', 'AfterFloors', 'AfterKill', 'PauseStep', 'EndPauseBlur'))
++    out = HARNESS.replace('@TICK@', tick).replace('@KILL@', str(KILL_TICKS))
++    for mark, names in (('FLOAT', FLOATS), ('INT', INTS), ('BOOL', BOOLS)):
++        out = out.replace(f'@{mark}S@', ', '.join('&s.' + n for n in names))
++        out = out.replace(f'@{mark}VALUES@', ', '.join('s.' + n for n in names))
++    return out.replace('@NF@', str(len(FLOATS))).replace('@NI@', str(len(INTS))).replace('@NB@', str(len(BOOLS)))
++
++
++# --- the scripts ---------------------------------------------------------------------------------------------------
++
++# The values at which a comparison of the text turns, as the variable must stand BEFORE the tick's own step.
++EDGES = {
++    'Stamina': (0.0, 0.65, 1.0, 1.65, 24.65, 25.0, 25.65, 59.65, 60.0, 60.65, 150.0, 229.65, 230.0, -1.0),
++    'StaminaOverload': (0.0, 0.1, 0.15, 0.2, 49.85, 50.0, 50.15, 60.0, 99.85, 100.0, 138.85, 139.0, 139.15, 140.0),
++    'StaminaTimer': (0.0, 1.0, 28.0, 29.0, 30.0, 98.0, 99.0, 100.0, 368.0, 369.0, 370.0, 418.0, 419.0, 508.0, 509.0),
++    'BlurTimer': (0.0, 0.5, 1.0, 1.5, 2.0, 200.0, 250.0),
++    'FogTimer': (0.0, 0.2, 0.4, 0.8, 100.0, 300.0), 'MusicTimer': (0.0, 0.5, 1.0, 2.0, 100.0, 150.0),
++    'ZoomTimer': (0.0, -0.1, -0.3, -200.0, 200.0, 399.7, 399.8, 399.9, 400.0, -400.0, -399.9),
++    'shake': (0.0, -0.5, -0.85, 9.15, 9.5, 9.875, 10.0, -10.0), 'shakeZ': (1.0, -1.0, 0.95, -0.95, 0.0),
++    'shakeX': (-0.5, 0.0, 19.5, 19.0, -20.0), 'up': (0.095, 0.09, -0.005, 0.0), 'side': (0.0, 0.04, -0.04),
++    'user_camera_pitch': (0.0, 70.0, -70.0, 30.0, -50.0, 69.9),
++    'DropSpeed': (0.0, -0.006, -0.01, -0.106, -0.11, -0.176, -0.18, -0.2, 0.004, -0.004),
++    'SpeedLimit': (1.0, 1.0, 1.0, 0.5, 0.0, 0.001, 0.53, 0.9, 1.0 / 1.7), 'Sensitivity': (0.1, 0.75, 0.05, 10.0, 11.0),
++    'KillTimer': (0, 0, 1, 2, KILL_TICKS), 'steptimer': (0, 1, 2, 15), 'breathtimer': (0, 1, 53),
++    'crouchtimer': (0, 0, 1, 29, 30, 31), 'AmbientTimer': (0, 1, 2), 'introtimer': (0, 1, 79, 80, 81, 99, 100, 101, 150),
++    'MatchTimer': (2, 1, 0, -98, -99, -100, -288, -289, -290, -338, -339, 100000), 'DirListShift': (0, 58, 59),
++    'PauseTimer': (0, 1, 99, 100, 199, 200, 201, 150), 'SensTimer': (0, 1, 5), 'FloorTimer': (0, 1, 2, 500),
++    'MouseHit1': (0, 1), 'MouseHit2': (0, 1), 'CanMove': (1, 1, 1, 0), 'IsCrouched': (0, 0, 0, 1), 'isFlying': (0, 0, 0, 1),
++    'EndingSceneMod': (0, 1), 'GameStarted': (0, 1, 1), 'DeepMusicON': (0, 1), 'MUSIC_ON': (1, 1, 0),
++}
++FLAGS_AT_REST = {'CanMove': 1, 'IsCrouched': 0, 'isFlying': 0, 'EndingSceneMod': 0, 'SpeedLimit': 1.0}
++W, S, A, D, SHIFT = 17, 31, 30, 32, 42
++
++
++def make_script(seed, ticks):
++    """A run of `ticks` iterations: phases of 20-400 ticks, each with its own habits, over the whole depth of the map."""
++    r = random.Random(seed)
++    rnd = r.random
++
++    def edge(name):
++        v = r.choice(EDGES[name])
++        if name not in FLOATS:
++            return INDEX[name], v
++        return INDEX[name], ulps(v, r.choice((0, 0, 0, 1, -1, 2, -2, 3, -3)))
++    names = list(EDGES)
++    out, y, yaw, keys, phase, left = [], f32(-1.28), f32(-90.0), {}, 'walk', 0
++    while len(out) < ticks:
++        sets = ([], [], [])
++        if left == 0:
++            phase = r.choice(('walk', 'sprint', 'exhaust', 'tired', 'fall', 'edges', 'edges', 'ending', 'match', 'start', 'dead',
++                              'storm'))
++            left = r.randrange(400, 900) if phase == 'exhaust' else r.randrange(20, 400)
++            sets[0].extend((INDEX[n], f32(v) if n in FLOATS else v) for n, v in FLAGS_AT_REST.items())
++            sets[0].append((INDEX['GameStarted'], int(phase != 'start' and rnd() < 0.8)))
++            floor = r.choice((r.randrange(-1, 211), r.choice((0, 1, 138, 139, 140, 141, 209, 210))))
++            y = ulps(-(2.0 * floor + 1.1) if rnd() < 0.3 else -(2.0 * floor + rnd() * 2), r.randrange(-3, 4))
++            if phase == 'exhaust':
++                sets[0].append((INDEX['Stamina'], f32(rnd() * 40)))
++            elif phase == 'tired':
++                sets[0].append((INDEX['Stamina'], f32(rnd() * 70)))
++            elif phase == 'ending':
++                sets[0].append((INDEX['EndingSceneMod'], 1))
++                sets[0].append((INDEX['SpeedLimit'], f32(r.choice((0.5, 1.0)))))
++                yaw = f32(r.uniform(-60, 60))
++            elif phase == 'match':
++                sets[0].append((INDEX['MatchTimer'], r.choice((3, -95, -285, -335))))
++            elif phase == 'start':
++                sets[0].append((INDEX['introtimer'], r.choice((150, 102, 82))))
++            elif phase == 'dead':
++                sets[0].append((INDEX['KillTimer'], 1))
++        left -= 1
++        if not keys or rnd() < (0.5 if phase in ('edges', 'storm') else 0.03):
++            p = 0.1 if phase in ('walk', 'sprint', 'exhaust', 'tired') else 0.5
++            keys = {W: int(rnd() > p), S: int(rnd() < p), A: int(rnd() < p + 0.1), D: int(rnd() < p + 0.1),
++                    SHIFT: int(rnd() < {'sprint': 0.95, 'exhaust': 0.9, 'walk': 0.1}.get(phase, 0.5))}
++        if phase == 'edges':
++            for site in range(3):
++                sets[site].extend(edge(n) for n in r.sample(names, r.randrange(0, 5)))
++        elif phase == 'storm':  # only the Globals the events write, at the place where they write them
++            if rnd() < 0.1:
++                sets[2].append(edge(r.choice(('BlurTimer', 'FogTimer', 'CanMove', 'MusicTimer', 'SpeedLimit', 'DropSpeed',
++                                              'Stamina', 'KillTimer', 'MatchTimer', 'GameStarted', 'DeepMusicON'))))
++            if rnd() < 0.1:
++                sets[1].append(edge('ZoomTimer'))
++        elif rnd() < 0.01:
++            sets[2].append(edge(r.choice(('BlurTimer', 'FogTimer', 'KillTimer', 'FloorTimer', 'AmbientTimer'))))
++        coll = []
++        if rnd() < {'fall': 0.02, 'edges': 0.6, 'storm': 0.6}.get(phase, 0.93):
++            coll.append(f32(y - r.choice((0.3, 0.72, 0.72))))
++        if rnd() < 0.15:  # a wall, or a contact at the rule's own edge (EntityY - 0.1 after the gravity step)
++            coll.insert(r.randrange(len(coll) + 1),
++                        ulps(y - r.choice((0.1, 0.104, 0.108, 0.112, -0.05)), r.randrange(-3, 4)))
++        playing = int(rnd() < 0.98)
++        mouse = [f32(r.uniform(-20, 20) if rnd() < 0.6 else r.choice((0.0, 16.0, -16.0, 1.0))) for _ in range(2)]
++        # Esc: below floor 0 and above 210 the original reads outside FloorTimer, so not there
++        esc = int(rnd() < 0.01 and -420.0 < y < -1.2)
++        out.append(dict(keys=keys, playing=playing, esc=esc, passes=r.choice((1, 2, 3, 7, r.randrange(1, 260))),
++                        mouse=mouse, pos=(f32(r.uniform(0, 8)), y, f32(-rnd())), yaw=yaw, coll=coll, set=sets))
++        if phase == 'fall':
++            y = f32(y - rnd() * 0.2)
++        else:
++            y = f32(y + r.choice((0.0, 0.0, -0.01, 0.02, -0.03)))
++        if rnd() < 0.5:
++            yaw = f32(yaw + r.uniform(-6, 6)) if abs(yaw) < 400 else f32(r.uniform(-180, 180))
++        if phase in ('edges', 'ending') and rnd() < 0.05:
++            yaw = ulps(r.choice((-50.0, 50.0)), r.randrange(-2, 3))
++    return dict(seed=seed, Brightness=r.choice((80, 10, 150)), InvertMouse=r.randrange(2), framelimit=r.choice((0, 60, 30)),
++                ticks=out)
++
++
++def script_text(script):
++    """The script as the C++ harness reads it."""
++    lines = [f"{script['Brightness']} {script['InvertMouse']} {script['framelimit']} {script['seed']} {len(script['ticks'])}"]
++    for t in script['ticks']:
++        fl = [*t['mouse'], *t['pos'], t['yaw']]
++        part = [str(t['keys'][k]) for k in (W, S, A, D, SHIFT)] + [str(t['playing']), str(t['esc']), str(t['passes'])]
++        part += ['%x' % bits(f) for f in fl] + [str(len(t['coll']))] + ['%x' % bits(f) for f in t['coll']]
++        for sets in t['set']:
++            part.append(str(len(sets)))
++            for k, v in sets:
++                part += [str(k), '%x' % bits(v) if k < len(FLOATS) else str(v)]
++        lines.append(' '.join(part))
++    return '\n'.join(lines) + '\n'
+diff --git a/tests/test_player_text.py b/tests/test_player_text.py
+new file mode 100644
+index 0000000..518ba28
+--- /dev/null
++++ b/tests/test_player_text.py
+@@ -0,0 +1,117 @@
++"""The whole player tick against the original's own text, over random scripts (tests/player_text_twin.py says what is compared).
++
++Every command with its float bits, every Rand with its range and result, and every Global of the loop after every tick must
++be the same on both sides. The regular run is short; a long one:
++
++    python3 tests/test_player_text.py --ticks 1000000 [--chunk 5000] [--seed 1]
++
++It prints a line per million comparisons done, how often each rule of the text was reached, and stops at the first difference.
++"""
++import argparse
++import collections
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++import unittest
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++import player_text_twin as twin  # noqa: E402
++
++CXX = shutil.which('c++') or shutil.which('g++') or shutil.which('clang++')
++SRC = twin.ROOT / 'src'
++
++
++def build(folder, edit=None):
++    source, exe = Path(folder) / 'harness.cpp', Path(folder) / 'harness'
++    source.write_text(twin.harness_source(edit))
++    done = subprocess.run([CXX, '-std=c++17', '-O1', '-ffp-contract=off', f'-I{SRC}', str(source),
++                           str(SRC / 'core/blitz_primitives.cpp'), '-o', str(exe)], capture_output=True, text=True)
++    if done.returncode != 0:
++        raise RuntimeError('compiling the harness failed:\n' + done.stderr[:4000])
++    return exe
++
++
++def difference(original, port, script):
++    """None, or a readable account of the first line that differs."""
++    if original == port:
++        return None
++    for k, (a, b) in enumerate(zip(original + ['(end)'], port + ['(end)'])):
++        if a != b:
++            break
++    tick = next((x for x in reversed(original[:k + 1]) if x.startswith('TICK')), 'TICK 0')
++    if a.startswith('STATE') and b.startswith('STATE'):
++        names = (twin.FLOATS + [f'mouse_{c}_{n}' for c in 'xy' for n in range(1, 6)] + list(twin.DIRLIST)[1:] + twin.INTS
++                 + twin.BOOLS + ['dirlist'])
++        a, b = (' '.join(f'{n}={x}' for n, x, y in zip(names, s.split()[1:], o.split()[1:]) if x != y) for s, o in ((a, b), (b, a)))
++    return (f"seed {script['seed']}, {tick}:\n  original: {a}\n  port    : {b}\n  before it: {original[max(0, k - 6):k]}\n"
++            f"  script tick: {script['ticks'][int(tick.split()[1])]}")
++
++
++def compare(exe, seed, ticks):
++    script = twin.make_script(seed, ticks)
++    done = subprocess.run([str(exe)], input=twin.script_text(script), capture_output=True, text=True)
++    if done.returncode != 0:
++        raise RuntimeError(f'seed {seed}: the harness ended with {done.returncode}')
++    original = twin.Original().run(script)
++    return difference(original, done.stdout.splitlines(), script), original
++
++
++@unittest.skipIf(CXX is None, 'no host C++ compiler')
++class PlayerTickAgainstTheText(unittest.TestCase):
++    @classmethod
++    def setUpClass(cls):
++        cls.tmp = tempfile.mkdtemp(prefix='player_text_')
++        cls.exe = build(cls.tmp)
++
++    @classmethod
++    def tearDownClass(cls):
++        shutil.rmtree(cls.tmp, ignore_errors=True)
++
++    def test_random_runs(self):
++        for seed in (1, 2, 3):
++            found, _ = compare(self.exe, seed, 4000)
++            self.assertIsNone(found, found)
++
++    def test_a_wrong_order_is_seen(self):
++        """The comparison reaches run.cpp: gravity before the enemies must not pass."""
++        def swap(text):
++            a, b = '        UpdateEnemies(g);\n        // 1213-1262', 'GravityAndSounds(s, host, snd, speedMultiplier);\n    }'
++            self.assertEqual((text.count(a), text.count(b)), (1, 1))
++            return text.replace(a, '        // 1213-1262').replace(b, b.replace('\n    }', '\n        UpdateEnemies(g);\n    }'))
++        folder = Path(self.tmp) / 'swapped'
++        folder.mkdir()
++        found, _ = compare(build(folder, swap), 1, 400)
++        self.assertIsNotNone(found)
++
++
++def main():
++    ap = argparse.ArgumentParser()
++    ap.add_argument('--ticks', type=int, default=100000)
++    ap.add_argument('--chunk', type=int, default=5000)
++    ap.add_argument('--seed', type=int, default=1)
++    args = ap.parse_args()
++    seen, lines, done = collections.Counter(), 0, 0
++    with tempfile.TemporaryDirectory(prefix='player_text_') as tmp:
++        exe = build(tmp)
++        for n in range(-(-args.ticks // args.chunk)):
++            found, trace = compare(exe, args.seed + n, args.chunk)
++            if found:
++                sys.exit(found)
++            done, lines = done + args.chunk, lines + len(trace)
++            for x in trace:
++                if not x.startswith(('STATE', 'TICK')):
++                    seen[re.sub(r'( [0-9a-f]{8})+$', '', re.sub(r'^(PlaySound \d+) \d+|^(Rand \S+ \S+) .*|^(Volume) .*',
++                                                               lambda m: m[1] or m[2] or m[3], x))] += 1
++    print(f'{done} ticks, {lines} trace lines, seeds {args.seed}..{args.seed + n}: no difference')
++    for name, count in sorted(seen.items()):
++        print(f'  {count:9d}  {name}')
++
++
++if __name__ == '__main__':
++    if len(sys.argv) > 1 and sys.argv[1].startswith('--'):
++        main()
++    else:
++        unittest.main()

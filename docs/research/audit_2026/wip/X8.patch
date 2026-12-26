@@ -1,0 +1,264 @@
+diff --git a/tests/blitz_audit/run_engine_diff.py b/tests/blitz_audit/run_engine_diff.py
+new file mode 100644
+index 0000000..b41e196
+--- /dev/null
++++ b/tests/blitz_audit/run_engine_diff.py
+@@ -0,0 +1,153 @@
++#!/usr/bin/env python3
++"""The REAL Blitz3D entity engine against the port's scene and collision world (standard library only).
++
++    python3 tests/blitz_audit/run_engine_diff.py [--trees N] [--games N] [--seed N] [--strict] [--blitz-nan] [--keep DIR]
++
++Copies the unmodified entity engine of reference/blitz3d/blitz3d (entity, object, model, meshmodel, meshcollider, camera,
++frustum, sprite, world, the .b3d loader ...) into a temporary folder, takes the text of the commands the game uses from
++bbruntime/bbblitz3d.cpp, puts empty gxruntime classes under them (shim_engine/std.h) and compiles all that together with
++src/engine/scene, src/engine/collision and the game's own floor code. engine_diff.cpp then runs the same random command
++sequences on both and compares every number bit for bit:
++
++  trees   random entity trees of every kind (create, copy, free, hide, reparent, move, turn, scale, point, reset,
++          UpdateWorld, picks), all readouts after every command;
++  games   the real floor stack (CreateMap's plan with the real rooms), the player, the camera, enemies, glimpses, buttons
++          in the order game.bb uses them; the port hides floors with its floor window, Blitz never does.
++
++One comparison of the COPY of collision.cpp is changed as the port has it (D-139, a zero-area triangle's NaN normal);
++--blitz-nan leaves it as it is. --strict does not repeat the ResetEntity that Blitz's EntityParent(e, p, 0), CopyEntity and
++Create...(parent) do and the port leaves out (BA-17). tests/test_real_engine.py runs a short version of this."""
++
++import argparse
++import re
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++BLITZ = ROOT / 'reference' / 'blitz3d'
++SRC = ROOT / 'src'
++CXX = 'c++'
++
++ENGINE = ['geom', 'entity', 'object', 'animation', 'animator', 'collision', 'meshcollider', 'frustum', 'texture',
++          'cachedtexture', 'brush', 'model', 'surface', 'meshmodel', 'meshutil', 'meshloader', 'loader_b3d', 'pivot',
++          'mirror', 'camera', 'sprite', 'world']
++HEADERS_ONLY = ['rendercontext', 'light', 'listener']
++PORT = ['engine/collision/collision.cpp', 'engine/collision/mesh_collider.cpp', 'engine/collision/world.cpp',
++        'engine/scene/scene.cpp', 'engine/scene/brush.cpp', 'engine/scene/camera.cpp', 'engine/scene/frustum.cpp',
++        'engine/anim/anim_instance.cpp', 'engine/anim/skin_model.cpp', 'engine/assets/mesh_entry.cpp',
++        'game/floor_placement.cpp', 'game/generation.cpp', 'game/act.cpp', 'core/blitz_primitives.cpp']
++COMMANDS = '''insert insertEntity erase bbClearCollisions bbCollisions bbUpdateWorld bbCopyMesh bbCreateCube bbLoadAnimMesh
++bbCreateCamera bbCameraZoom bbCameraRange doPick bbLinePick bbEntityVisible bbEntityInView bbPickedX bbPickedY bbPickedZ
++bbPickedNX bbPickedNY bbPickedNZ bbPickedTime bbPickedTriangle bbCreatePivot bbCreateSprite bbScaleSprite bbCopyEntity
++bbFreeEntity bbHideEntity bbShowEntity bbEntityParent bbEntityX bbEntityY bbEntityZ bbEntityPitch bbEntityYaw bbEntityRoll
++bbResetEntity entityType bbEntityType bbEntityPickMode bbGetParent bbGetEntityType bbEntityRadius bbEntityCollided
++bbCountCollisions bbCollisionX bbCollisionY bbCollisionZ bbCollisionNX bbCollisionNY bbCollisionNZ bbCollisionTime
++bbCollisionEntity bbMoveEntity bbTurnEntity bbTranslateEntity bbPositionEntity bbScaleEntity bbRotateEntity
++bbPointEntity'''.split()
++
++
++def text_of(path):
++    return path.read_text(encoding='latin-1').replace('\r', '')
++
++
++def commands():
++    """The functions of bbblitz3d.cpp the game's commands are made of, as written."""
++    text, out = text_of(BLITZ / 'bbruntime' / 'bbblitz3d.cpp'), []
++    for name in COMMANDS:
++        found = re.search(r'^[A-Za-z].*[ *]' + name + r'\(.*\n(?:.*\n)*?\}\n', text, re.M)
++        out.append(found.group(0))
++    return '\n'.join(out)
++
++
++def between(text, start, end):
++    a = text.index(start)
++    return text[a:text.index(end, a)] + '\n'
++
++
++def dump_meshes(path):
++    """The rooms as tests/pick_cost_53.py writes them, and mental.b3d with its rest-pose vertices."""
++    sys.path[:0] = [str(ROOT / 'tools'), str(ROOT / 'tests')]
++    from assets import cli, plan, uses
++    import mesh_reader
++    items, report = plan.build_plan()
++    textures = {uses.entry_path(u.file, u.kind, u.flags) for found in report['uses'].values() for u in found
++                if u.kind == 'texture'}
++    todo = [i for i in items if plan.pack_type(i.path) == 'mesh' and 'spider' not in i.path]
++    results = cli._convert_meshes(todo, report, textures, 1, cli._media_files(plan.GAME_DIR))
++    with open(path, 'w') as out:
++        for it in todo:
++            (e,) = results[(it.pack, it.path)]
++            mesh = mesh_reader.read_entry(e['data'], (e['meta0'], e['meta1']), textures)
++            out.write(f"ROOM {it.path[:-2]} {len(mesh['surfaces'])}\n")
++            for s in mesh['surfaces']:
++                out.write(f"SURF {len(s['positions'])} {len(s['indices'])}\n")
++                out.writelines(' '.join(repr(float(c)) for c in p) + '\n' for p in s['positions'])
++                out.writelines(' '.join(str(int(i)) for i in t) + '\n' for t in s['indices'])
++
++
++def build(out, blitz_nan=False, optimize='-O1'):
++    """Compiles the harness in the folder `out`; returns the program."""
++    b3d, gx = out / 'blitz3d', out / 'gxruntime'
++    b3d.mkdir(parents=True, exist_ok=True)
++    gx.mkdir(exist_ok=True)
++    for name in ENGINE + HEADERS_ONLY:
++        for suffix in ('.h', '.cpp'):
++            src = BLITZ / 'blitz3d' / (name + suffix)
++            if src.exists() and not (suffix == '.cpp' and name in HEADERS_ONLY):
++                (b3d / (name + suffix)).write_bytes(src.read_bytes())
++    if not blitz_nan:
++        text = (b3d / 'collision.cpp').read_text(encoding='latin-1')
++        at = text.index('if( p.n.dot( line.d )>=0 ) return false;', text.index('bool Collision::triangleCollide',
++                                                                               text.index('// NEW VERSION')))
++        text = text[:at] + text[at:].replace('p.n.dot( line.d )>=0', '!( p.n.dot( line.d )<0 )', 1)
++        (b3d / 'collision.cpp').write_text(text, encoding='latin-1')
++    (b3d / 'std.h').write_text((HERE / 'shim_engine' / 'std.h').read_text())
++    (b3d / 'stats.h').write_text('')
++    for name in ('gxcanvas', 'gxgraphics', 'gxlight', 'gxmesh'):
++        (gx / (name + '.h')).write_text('')
++    (b3d / 'gx_scene_part.inc').write_text(
++        between(text_of(BLITZ / 'gxruntime' / 'gxscene.h'), '\tenum{\n\t\tMAX_TEXTURES', '//state'))
++    (b3d / 'gx_canvas_part.inc').write_text(
++        between(text_of(BLITZ / 'gxruntime' / 'gxcanvas.h'), '\tenum{\n\t\tCANVAS_TEX_RGB', '\t//MANIPULATORS'))
++    (b3d / 'bb_commands.inc').write_text(commands())
++    exe = out / 'engine_diff'
++    cmd = [CXX, '-std=c++17', optimize, '-ffp-contract=off', '-w', '-I', str(b3d), '-I', str(SRC),
++           str(HERE / 'engine_diff.cpp')]
++    cmd += [str(b3d / (n + '.cpp')) for n in ENGINE] + [str(SRC / p) for p in PORT] + ['-o', str(exe)]
++    subprocess.run(cmd, check=True)
++    return exe
++
++
++def run(exe, meshes, trees, games, seed=1, strict=False):
++    mental = ROOT / 'reference/original/scp087b-ee-v4.1/GFX/npc/mental.b3d'
++    r = subprocess.run([str(exe), str(meshes), str(mental), str(trees), str(games), str(seed), str(int(strict))],
++                       capture_output=True, text=True)
++    return r.returncode, r.stdout + r.stderr
++
++
++def main():
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument('--trees', type=int, default=2000)
++    ap.add_argument('--games', type=int, default=6)
++    ap.add_argument('--seed', type=int, default=1)
++    ap.add_argument('--strict', action='store_true')
++    ap.add_argument('--blitz-nan', action='store_true')
++    ap.add_argument('--keep')
++    args = ap.parse_args()
++    with tempfile.TemporaryDirectory(prefix='engine_diff_') as tmp:
++        out = Path(args.keep or tmp)
++        out.mkdir(parents=True, exist_ok=True)
++        exe = build(out, args.blitz_nan, '-O2')
++        meshes = out / 'meshes.txt'
++        if not meshes.exists():
++            dump_meshes(meshes)
++        code, text = run(exe, meshes, args.trees, args.games, args.seed, args.strict)
++        print(text, end='')
++        return code
++
++
++if __name__ == '__main__':
++    sys.exit(main())
+diff --git a/tests/blitz_audit/shim_engine/std.h b/tests/blitz_audit/shim_engine/std.h
+new file mode 100644
+index 0000000..a54e7da
+--- /dev/null
++++ b/tests/blitz_audit/shim_engine/std.h
+@@ -0,0 +1,99 @@
++// Stand-in for reference/blitz3d/blitz3d/std.h so that the unmodified Blitz3D engine (every file run_engine_diff.py
++// copies: entity, object, model, meshmodel, camera, sprite, world, loader_b3d ...) compiles on a plain host: the C++
++// library, a few stdutil functions and the gxruntime classes with empty bodies. The enums and structs of gxScene and
++// gxCanvas are the text of the real headers (gx_scene_part.inc, gx_canvas_part.inc, written by the script).
++#ifndef BLITZ_ENGINE_STD_H
++#define BLITZ_ENGINE_STD_H
++
++#include <algorithm>
++#include <cmath>
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <list>
++#include <map>
++#include <math.h>
++#include <new>
++#include <queue>
++#include <set>
++#include <string>
++#include <vector>
++
++#ifdef INFINITY
++#undef INFINITY // geom.h declares `const float INFINITY=10000000.0f`
++#endif
++
++using namespace std;
++
++#define d_new new
++
++inline string tolower(string s) {
++    for (char &c : s) c = (char)::tolower((unsigned char)c);
++    return s;
++}
++inline string fullfilename(const string &s) { return s; }
++inline string filenamefile(const string &s) {
++    const size_t n = s.find_last_of("/\\");
++    return n == string::npos ? s : s.substr(n + 1);
++}
++
++struct gxRuntime {
++    int getMilliSecs() { return 0; }
++};
++struct gxChannel {
++    bool isPlaying() { return false; }
++    void set3d(const float *, const float *) {}
++};
++struct gxSound {
++    gxChannel *play3d(const float *, const float *) { return 0; }
++};
++struct gxLight {};
++struct gxCanvas {
++#include "gx_canvas_part.inc"
++    int flags;
++    explicit gxCanvas(int f) : flags(f) {}
++    int getFlags() const { return flags; }
++    int getDepth() const { return 32; }
++    int getWidth() const { return 64; }
++    int getHeight() const { return 64; }
++    void setCubeFace(int) {}
++    // the game's window (options.ini): 800 x 600
++    void getViewport(int *x, int *y, int *w, int *h) const { *x = *y = 0, *w = 800, *h = 600; }
++};
++struct gxMesh {
++    bool dirty() const { return false; }
++    bool lock(bool) { return true; }
++    void unlock() {}
++    void setVertex(int, const void *) {}
++    void setVertex(int, const float *, const float *, const float (*)[2]) {}
++    void setVertex(int, const float *, const float *, unsigned, const float (*)[2]) {}
++    void setTriangle(int, int, int, int) {}
++};
++struct gxScene {
++#include "gx_scene_part.inc"
++    void setViewport(int, int, int, int) {}
++    void clear(const float *, float, float, bool, bool) {}
++    void setOrthoProj(float, float, float, float) {}
++    void setPerspProj(float, float, float, float) {}
++    void setFogRange(float, float) {}
++    void setFogColor(const float *) {}
++    void setFogMode(int) {}
++    void setFlippedTris(bool) {}
++    void setViewMatrix(const Matrix *) {}
++    void setWorldMatrix(const Matrix *) {}
++    void setZMode(int) {}
++    void setRenderState(const RenderState &) {}
++    bool begin(const vector<gxLight *> &) { return true; }
++    void render(gxMesh *, int, int, int, int) {}
++    void end() {}
++};
++struct gxGraphics {
++    gxCanvas *createCanvas(int, int, int flags) { return new gxCanvas(flags); }
++    gxCanvas *loadCanvas(const string &, int flags) { return new gxCanvas(flags); }
++    void freeCanvas(gxCanvas *c) { delete c; }
++    void copy(gxCanvas *, int, int, int, int, gxCanvas *, int, int, int, int) {}
++    gxMesh *createMesh(int, int, int) { return new gxMesh; }
++    void freeMesh(gxMesh *m) { delete m; }
++};
++
++#endif

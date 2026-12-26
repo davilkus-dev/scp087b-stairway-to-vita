@@ -1,0 +1,627 @@
+diff --git a/tests/blitz_audit/blitz_side.cpp b/tests/blitz_audit/blitz_side.cpp
+new file mode 100644
+index 0000000..1eaed99
+--- /dev/null
++++ b/tests/blitz_audit/blitz_side.cpp
+@@ -0,0 +1,121 @@
++// Blitz3D's own geom.cpp, entity.cpp, object.cpp, collision.cpp, meshcollider.cpp and the collision part of world.cpp,
++// copied by run_real_rooms.py, in one translation unit. With X87=1 it is compiled with -mfpmath=387 and every call runs
++// with the control word of bbruntime_dll.cpp:99 (round to nearest, 24-bit precision).
++#include "std.h"
++
++#include "blitz_side.h"
++#define private public // the test sets the stored transforms bit for bit
++#include "object.h"
++#include "world_decl.h"
++#undef private
++
++#include "animation.cpp"
++#include "animator.cpp"
++#include "collision.cpp"
++#include "entity.cpp"
++#include "geom.cpp"
++#include "meshcollider.cpp"
++#include "object.cpp"
++#include "world_part.cpp"
++
++float stats3d[10];
++gxRuntime *gx_runtime = 0;
++
++namespace {
++struct Fpu {
++#if X87
++    unsigned short old;
++    Fpu() {
++        const unsigned short cw = 0x007f;
++        __asm__ volatile("fnstcw %0" : "=m"(old));
++        __asm__ volatile("fldcw %0" : : "m"(cw));
++    }
++    ~Fpu() { __asm__ volatile("fldcw %0" : : "m"(old)); }
++#else
++    Fpu() {}
++#endif
++};
++
++struct Obj : Object {
++    MeshCollider *mesh = 0;
++    int id = 0;
++    bool collide(const Line &line, float radius, Collision *c, const Transform &t) override { return mesh && mesh->collide(line, radius, c, t); }
++};
++vector<MeshCollider *> meshes;
++vector<Obj *> objs;
++World world;
++
++void Put(const Transform &t, float *f) { memcpy(f, &t, 48); }
++blitz::Hit ToHit(const ObjCollision &c) {
++    const Vector &v = c.coords, &n = c.collision.normal;
++    return {{v.x, v.y, v.z, n.x, n.y, n.z, c.collision.time}, c.with ? ((Obj *)c.with)->id : -1, (int)(size_t)c.collision.surface - 1, c.collision.index};
++}
++} // namespace
++
++namespace blitz {
++int NewMesh(const float *p, int nv, const int *t, int nt) {
++    Fpu fpu;
++    vector<MeshCollider::Vertex> verts((size_t)nv);
++    vector<MeshCollider::Triangle> tris((size_t)nt);
++    for (int k = 0; k < nv; ++k) verts[k].coords = Vector(p[k * 3], p[k * 3 + 1], p[k * 3 + 2]);
++    for (int k = 0; k < nt; ++k) {
++        for (int j = 0; j < 3; ++j) tris[k].verts[j] = t[k * 5 + j];
++        tris[k].surface = (void *)(size_t)(t[k * 5 + 3] + 1);
++        tris[k].index = t[k * 5 + 4];
++    }
++    meshes.push_back(new MeshCollider(verts, tris));
++    return (int)meshes.size() - 1;
++}
++void Rule(int s, int d, int m, int r) { ::world.addCollision(s, d, m, r); }
++void Clear() {
++    while (Entity::orphans()) delete Entity::orphans();
++    objs.clear();
++}
++int NewObject(int parent) {
++    Fpu fpu;
++    Obj *o = new Obj;
++    o->id = (int)objs.size();
++    if (parent >= 0) o->setParent(objs[parent]);
++    objs.push_back(o);
++    return o->id;
++}
++void SetLocal(int o, const float *p, const float *s, const float *q) {
++    Obj &b = *objs[o];
++    b.local_pos = Vector(p[0], p[1], p[2]);
++    b.local_scl = Vector(s[0], s[1], s[2]);
++    b.local_rot = Quat(q[0], Vector(q[1], q[2], q[3]));
++    b.invalidateLocal();
++}
++void SetObject(int o, int type, const float *r, int pick, bool obscurer, bool enabled, int mesh) {
++    Obj &b = *objs[o];
++    b.setCollisionType(type);
++    b.setCollisionRadii(Vector(r[0], r[1], r[2]));
++    b.setPickGeometry(pick);
++    b.setObscurer(obscurer);
++    b.setEnabled(enabled);
++    b.mesh = mesh < 0 ? 0 : meshes[mesh];
++}
++void SetPrev(int o, const float *t) { memcpy(&objs[o]->prev_tform, t, 48); }
++void World(int o, float *t) {
++    Fpu fpu;
++    Put(objs[o]->getWorldTform(), t);
++}
++void Update() {
++    Fpu fpu;
++    ::world.update(1);
++}
++int Count(int o) { return (int)objs[o]->getCollisions().size(); }
++Hit Record(int o, int i) { return ToHit(*objs[o]->getCollisions()[i]); }
++int Trace(const float *l, float radius, Hit &hit) {
++    Fpu fpu;
++    ObjCollision c;
++    c.collision.time = 1;
++    Object *o = ::world.traceRay(Line(Vector(l[0], l[1], l[2]), Vector(l[3], l[4], l[5])), radius, &c);
++    if (o) hit = ToHit(c);
++    return o ? ((Obj *)o)->id : -1;
++}
++bool Los(int a, int b) {
++    Fpu fpu;
++    return ::world.checkLOS(objs[a], objs[b]);
++}
++} // namespace blitz
+diff --git a/tests/blitz_audit/blitz_side.h b/tests/blitz_audit/blitz_side.h
+new file mode 100644
+index 0000000..efa4ddf
+--- /dev/null
++++ b/tests/blitz_audit/blitz_side.h
+@@ -0,0 +1,26 @@
++// The unmodified Blitz3D collision code (tests/blitz_audit/blitz_side.cpp) behind a plain interface, so that the test
++// programs never see Blitz's headers and the compiler can build it apart, with x87 arithmetic (run_real_rooms.py).
++// Objects are numbers in the order of creation. A record is x y z, nx ny nz, time.
++#pragma once
++
++namespace blitz {
++struct Hit {
++    float f[7];
++    int with, surface;
++    unsigned index;
++};
++// `tris`: per triangle three vertex numbers, the surface and the number in the surface (MeshModel::getCollider).
++int NewMesh(const float *positions, int vertices, const int *tris, int triangles);
++void Rule(int src, int dst, int method, int response);
++void Clear(); // deletes every object
++int NewObject(int parent);
++void SetLocal(int o, const float pos[3], const float scale[3], const float quat[4]); // stored bit for bit
++void SetObject(int o, int type, const float radii[3], int pick, bool obscurer, bool enabled, int mesh);
++void SetPrev(int o, const float tform[12]); // the transform of the last UpdateWorld or ResetEntity
++void World(int o, float tform[12]);
++void Update();
++int Count(int o);
++Hit Record(int o, int i); // from 0
++int Trace(const float line[6], float radius, Hit &hit); // the object, or -1
++bool Los(int a, int b);
++} // namespace blitz
+diff --git a/tests/blitz_audit/mirror.h b/tests/blitz_audit/mirror.h
+new file mode 100644
+index 0000000..6836935
+--- /dev/null
++++ b/tests/blitz_audit/mirror.h
+@@ -0,0 +1,152 @@
++// Copies the state of the port's scene, bit for bit, into Blitz3D's own objects (blitz_side.h), lets both run one
++// UpdateWorld and compares every position and every collision record bit for bit.
++#pragma once
++#include <algorithm>
++#include <array>
++#include <cstdint>
++#include <cstdio>
++#include <cstring>
++#include <functional>
++#include <map>
++#include <string>
++#include <vector>
++#define private public
++#include "engine/collision/mesh_collider.h"
++#include "engine/collision/world.h"
++#include "engine/scene/scene.h"
++#undef private
++#include "blitz_side.h"
++
++struct Mirror {
++    long updates = 0, sweeps = 0, bad = 0, badTform = 0, checked = 0, nan = 0, picks = 0, badPicks = 0, los = 0, badLos = 0;
++    long hits[4] = {}, twoFloors = 0, panic = 0, mostHits = 0;
++    int shown = 0;
++    std::function<const char *()> where = [] { return ""; };
++
++    void Sync(scene::Scene &sc, collision::World &w, bool wholeTower) {
++        static scene::EntityId ids[scene::kMaxEntities];
++        const int n = sc.EnumAll(ids, scene::kMaxEntities);
++        std::vector<std::array<int, 2>> list((size_t)n);
++        for (int i = 0; i < n; ++i) list[i] = {ids[i], sc.GetParent(ids[i])};
++        if (list != list_) {
++            list_ = list;
++            blitz::Clear();
++            of_.assign(scene::kMaxEntities, -1);
++            for (auto &e : list_) of_[e[0]] = blitz::NewObject(e[1] < 0 ? -1 : of_[e[1]]);
++        }
++        for (auto &e : list_) {
++            const auto &s = sc.entities_[e[0]];
++            const auto &o = s.object;
++            const float q[4] = {s.localRot.w, s.localRot.v.x, s.localRot.v.y, s.localRot.v.z};
++            const int b = of_[e[0]];
++            blitz::SetLocal(b, &s.localPos.x, &s.localScl.x, q);
++            blitz::SetObject(b, o.collisionType, &o.radii.x, o.pickGeometry, o.obscurer,
++                             s.enabled || (wholeTower && w.PickWhenHidden(e[0])), MeshOf(o.geometry.collider));
++            // a floor the window hides has not moved since; the original's old transform is where it stands
++            const auto &prev = s.enabled || !w.PickWhenHidden(e[0]) ? o.prevTform : sc.WorldTransform(e[0]);
++            blitz::SetPrev(b, &prev.m.i.x);
++        }
++    }
++
++    // One UpdateWorld on both sides, then the comparison. `real` runs the port's.
++    void Update(scene::Scene &sc, collision::World &w, bool wholeTower, const std::function<void()> &real) {
++        Sync(sc, w, wholeTower);
++        for (auto &e : list_) {
++            float t[12];
++            blitz::World(of_[e[0]], t);
++            badTform += std::memcmp(t, &sc.WorldTransform(e[0]), 48) != 0;
++        }
++        std::vector<core::b3d::Transform> before, prev;
++        for (auto &e : list_) before.push_back(sc.WorldTransform(e[0])), prev.push_back(sc.entities_[e[0]].object.prevTform);
++        const auto s0 = w.PeekStats();
++        real();
++        blitz::Update();
++        ++updates;
++        sweeps += w.PeekStats().sweeps - s0.sweeps;
++        panic += w.PeekStats().hitLimit - s0.hitLimit;
++        for (size_t k = 0; k < list_.size(); ++k) {
++            const scene::EntityId id = list_[k][0];
++            const int b = of_[id], type = sc.GetEntityType(id);
++            if (!type) continue;
++            ++checked;
++            float t[12];
++            blitz::World(b, t);
++            const auto &p = sc.WorldTransform(id);
++            const int n = w.CountCollisions(id);
++            bool same = std::memcmp(t, &p, 48) == 0 && n == blitz::Count(b);
++            nan += !(p.v.x == p.v.x && p.v.y == p.v.y && p.v.z == p.v.z);
++            int partners = 0, last = -1;
++            for (int i = 0; same && i < n; ++i) {
++                const blitz::Hit h = blitz::Record(b, i);
++                const auto *r = w.RecordAt(id, i + 1);
++                same = Same(h, r->with, r->coords, r->collision);
++                if (r->with != last) ++partners, last = r->with;
++            }
++            if (type > 1) {
++                ++hits[std::min(n, 3)];
++                mostHits = std::max(mostHits, (long)n);
++                twoFloors += partners > 1;
++            }
++            if (same) continue;
++            ++bad;
++            if (shown++ < 5) {
++                std::printf("DIFF %s entity %d type %d radii %a %a from %a %a %a to %a %a %a: Blitz %a %a %a (%d hits), port %a %a %a (%d hits)\n", where(),
++                            id, type, sc.Object(id)->radii.x, sc.Object(id)->radii.y, prev[k].v.x, prev[k].v.y, prev[k].v.z, before[k].v.x,
++                            before[k].v.y, before[k].v.z, t[9], t[10], t[11], blitz::Count(b), p.v.x, p.v.y, p.v.z, n);
++                for (int i = 0; i < std::max(n, blitz::Count(b)); ++i) {
++                    if (i < blitz::Count(b)) {
++                        const blitz::Hit h = blitz::Record(b, i);
++                        std::printf("  Blitz with %d surface %d tri %u t %.9g n %.9g %.9g %.9g\n", list_[h.with][0], h.surface, h.index, h.f[6], h.f[3], h.f[4], h.f[5]);
++                    }
++                    if (i < n) {
++                        const auto *r = w.RecordAt(id, i + 1);
++                        std::printf("  port  with %d surface %d tri %u t %.9g n %.9g %.9g %.9g\n", r->with, r->collision.surface, r->collision.index, r->collision.time,
++                                    r->collision.normal.x, r->collision.normal.y, r->collision.normal.z);
++                    }
++                }
++            }
++        }
++    }
++
++    // After Sync: the answers of the port, compared with Blitz's.
++    void Pick(const float line[6], float radius, collision::World &w, scene::EntityId got) {
++        blitz::Hit h{};
++        const int o = blitz::Trace(line, radius, h);
++        ++picks;
++        const bool ok = (o < 0) == (got < 0) && (o < 0 || (Same(h, got, w.picked_.coords, w.picked_.collision)));
++        badPicks += !ok;
++        if (!ok && shown++ < 5) std::printf("DIFF %s LinePick: Blitz %d t %g, port %d t %g\n", where(), o < 0 ? -1 : list_[o][0], h.f[6], got, w.PickedTime());
++    }
++    void Los(scene::EntityId a, scene::EntityId b, bool got) {
++        ++los;
++        const bool ok = blitz::Los(of_[a], of_[b]) == got;
++        badLos += !ok;
++        if (!ok && shown++ < 5) std::printf("DIFF %s EntityVisible %d %d: port %d\n", where(), a, b, got);
++    }
++
++    bool Report(const char *name) const {
++        std::printf("%s: updates %ld sweeps %ld objects %ld mismatches %ld | transforms %ld | picks %ld mismatches %ld | sight %ld mismatches %ld\n", name, updates,
++                    sweeps, checked, bad, badTform, picks, badPicks, los, badLos);
++        std::printf("  movers by hits: none %ld, one %ld, two %ld, three or more %ld (most %ld); touching two objects %ld; put back %ld; NaN %ld\n", hits[0], hits[1],
++                    hits[2], hits[3], mostHits, twoFloors, panic, nan);
++        return bad + badTform + badPicks + badLos + nan == 0;
++    }
++
++  private:
++    std::vector<std::array<int, 2>> list_;
++    std::vector<int> of_;
++    std::map<const collision::MeshCollider *, int> meshes_;
++
++    bool Same(const blitz::Hit &h, scene::EntityId with, const core::b3d::Vec3 &at, const collision::Collision &c) const {
++        const float f[7] = {at.x, at.y, at.z, c.normal.x, c.normal.y, c.normal.z, c.time};
++        return std::memcmp(f, h.f, 28) == 0 && h.with >= 0 && list_[(size_t)h.with][0] == with && h.surface == c.surface && h.index == (c.index & 0xffff);
++    }
++    int MeshOf(const collision::MeshCollider *c) {
++        if (!c) return -1;
++        auto it = meshes_.find(c);
++        if (it != meshes_.end()) return it->second;
++        std::vector<int> t;
++        for (auto &k : c->tris_) t.insert(t.end(), {k.v[0], k.v[1], k.v[2], k.surface, (int)k.index});
++        return meshes_[c] = blitz::NewMesh(c->verts_.empty() ? nullptr : &c->verts_[0].x, (int)c->verts_.size(), t.data(), (int)c->tris_.size());
++    }
++};
+diff --git a/tests/blitz_audit/run_real_rooms.py b/tests/blitz_audit/run_real_rooms.py
+new file mode 100644
+index 0000000..bb50c10
+--- /dev/null
++++ b/tests/blitz_audit/run_real_rooms.py
+@@ -0,0 +1,116 @@
++#!/usr/bin/env python3
++"""The real Blitz3D collision code against src/engine/collision in the game's own rooms, bit for bit.
++
++    python3 tests/blitz_audit/run_real_rooms.py walk [--ticks N] [--seed N] [--variant V]     random walks (walk_real_rooms.cpp)
++    python3 tests/blitz_audit/run_real_rooms.py game SIM_OUT [--variant V] -- ARGS            the simulator's runs (game_real_rooms.cpp)
++
++`game` needs a built docs/research/balance/sim (SIM_OUT=... sim.sh build). Blitz's files are copied, never edited in
++reference/. Variants of the copy (comma separated; default x87,vc6):
++    x87     x87 arithmetic with 24-bit precision, like the original; without it SSE floats
++    vc6     `!a` of a NaN is true, as Visual C++ 6 compiles it (it tests only the x87 flag C3); without it a zero-area
++            triangle, whose plane is NaN, becomes a NaN hit (BA-02, D-139)
++    order   the three edges of a triangle in the opposite order (C++ leaves the order of `a|b|c` open)
++    sqrt53  sqrt() of collision.cpp keeps 53 bits (a runtime library call instead of the inline fsqrt); with x87 only
++"""
++import argparse
++import re
++import shutil
++import subprocess
++import sys
++import tempfile
++from pathlib import Path
++
++HERE = Path(__file__).resolve().parent
++ROOT = HERE.parents[1]
++sys.path.insert(0, str(HERE))
++sys.path.insert(0, str(HERE.parent))
++sys.path.insert(0, str(ROOT / 'tools'))
++import run_collision_audit as audit  # noqa: E402
++
++DEFAULT = 'x87,vc6'
++SOURCES = audit.PORT + ['game/floor_placement.cpp', 'core/blitz_primitives.cpp', 'engine/scene/view_cull.cpp']
++
++
++def run(cmd):
++    subprocess.run([str(c) for c in cmd], check=True)
++
++
++def patched(text, variants):
++    head, new = text.split('// NEW VERSION')
++    if 'vc6' in variants:
++        new, n = re.subn(r'if\( !a \) return false;', 'if( !(a<0 || a>0) ) return false;', new)
++        assert n == 3
++    if 'order' in variants:
++        edge = r'\tedgeTest\( (v\d),(v\d),p\.n,(p\d)\.n,line,radius,this \)'
++        new, n = re.subn(rf'{edge}\|\s+{edge}\|\s+{edge};\s+\}}\s+bool Collision::boxCollide',
++                         lambda m: 'e(%s,%s,%s)|e(%s,%s,%s)|e(%s,%s,%s);\n}\nbool Collision::boxCollide' % (m.group(*range(7, 10)) + m.group(*range(4, 7)) + m.group(*range(1, 4))), new)
++        assert n == 1
++        new = '\n#define e(a,b,c) edgeTest( a,b,p.n,c.n,line,radius,this )\n' + new
++    if 'sqrt53' in variants:
++        new = ('\nstatic double sqrt53( double d ){ unsigned short o,w=0x027f;__asm__ volatile("fnstcw %0; fldcw %1":"=m"(o):"m"(w));'
++               '__asm__ volatile("fsqrt":"+t"(d));__asm__ volatile("fldcw %0"::"m"(o));return d; }\n') + new.replace('sqrt(d)', 'sqrt53(d)')
++    return head + '// NEW VERSION' + new
++
++
++def build_blitz(out, variants):
++    """Blitz's side as one object file; returns its path."""
++    bl = out / 'bl'
++    bl.mkdir(exist_ok=True)
++    for name in audit.COPIES:
++        shutil.copyfile(audit.REF / name, bl / name)
++    for name in ('std.h', 'stats.h', 'world_decl.h'):
++        shutil.copyfile(HERE / 'shim' / name, bl / name)
++    (bl / 'collision.cpp').write_text(patched((bl / 'collision.cpp').read_text(encoding='latin-1'), variants), encoding='latin-1')
++    (bl / 'world_part.cpp').write_text(audit.world_part(), encoding='latin-1')
++    x87 = 'x87' in variants
++    run(['g++', '-std=c++17', '-O2', '-ffp-contract=off', '-w', f'-DX87={int(x87)}', f'-I{bl}', f'-I{HERE}']
++        + (['-mfpmath=387'] if x87 else []) + ['-c', HERE / 'blitz_side.cpp', '-o', out / 'blitz_side.o'])
++    return out / 'blitz_side.o'
++
++
++def build_walk(out, variants=(DEFAULT)):
++    side = build_blitz(out, variants)
++    run(['g++', '-std=c++17', '-O2', '-ffp-contract=off', '-w', f'-I{ROOT}/src', f'-I{HERE}', HERE / 'walk_real_rooms.cpp']
++        + [ROOT / 'src' / s for s in SOURCES] + [side, '-o', out / 'walk'])
++    return out / 'walk'
++
++
++def dump_rooms(path):
++    import pick_cost_53
++    return pick_cost_53.dump_rooms(path)
++
++
++def main():
++    argv, rest = sys.argv[1:], []
++    if '--' in argv:
++        rest = argv[argv.index('--') + 1:]
++        argv = argv[:argv.index('--')]
++    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
++    ap.add_argument('mode', choices=['walk', 'game'])
++    ap.add_argument('sim', nargs='?')
++    ap.add_argument('--ticks', type=int, default=100000)
++    ap.add_argument('--seed', type=int, default=1)
++    ap.add_argument('--variant', default=DEFAULT)
++    ap.add_argument('--rooms', type=Path, help='keep the converted rooms in this file')
++    args = ap.parse_args(argv)
++    variants = args.variant.split(',')
++    with tempfile.TemporaryDirectory() as tmp:
++        out = Path(tmp)
++        if args.mode == 'walk':
++            rooms = args.rooms or out / 'rooms.txt'
++            if not rooms.exists():
++                dump_rooms(rooms)
++            sys.exit(subprocess.run([str(build_walk(out, variants)), str(rooms), str(args.ticks), str(args.seed)]).returncode)
++        sim = Path(args.sim)
++        objs = [o for o in sorted((sim / 'obj').glob('*.o')) if not re.search(r'sim_(labmain|t_\w+)\.cpp\.o$', o.name)]
++        side = build_blitz(out, variants)
++        d = ROOT / 'docs/research/balance/sim'
++        wraps = ['UpdateWorldEf', '8LinePickEfffffff', '13EntityVisibleEii']
++        wraps = [f'-Wl,--wrap=_ZN9collision5World{w if w[0].isdigit() else "11" + w}' for w in wraps]
++        run(['g++', '-std=c++17', '-O2', '-march=native', '-ffp-contract=off', '-w', f'-I{sim}/overlay', f'-I{d}/shim', f'-I{d}', f'-I{ROOT}/src',
++             f'-I{HERE}', HERE / 'game_real_rooms.cpp'] + objs + [side] + wraps + ['-o', out / 'game', '-lpthread'])
++        sys.exit(subprocess.run([str(out / 'game'), str(sim / 'assets')] + rest).returncode)
++
++
++if __name__ == '__main__':
++    main()
+diff --git a/tests/blitz_audit/walk_real_rooms.cpp b/tests/blitz_audit/walk_real_rooms.cpp
+new file mode 100644
+index 0000000..22524d3
+--- /dev/null
++++ b/tests/blitz_audit/walk_real_rooms.cpp
+@@ -0,0 +1,182 @@
++// real_rooms <rooms.txt> <ticks> <seed>: eight movers with the game's radii and types walk at random through a tower of
++// the real rooms (run_real_rooms.py); Blitz3D's own code makes every step too (mirror.h).
++#include "mirror.h"
++
++#include "game/collision_types.h"
++#include "game/floor_placement.h"
++
++#include <cmath>
++#include <cstdlib>
++#include <fstream>
++#include <memory>
++#include <random>
++#include <set>
++
++using core::b3d::Vec3;
++static std::mt19937 rng;
++static float U(float a, float b) { return a + (b - a) * (float)((rng() >> 8) * (1.0 / 16777216.0)); }
++static int R(int n) { return (int)(rng() % (unsigned)n); }
++
++struct Room {
++    std::string name;
++    collision::MeshCollider col;
++};
++static std::vector<std::unique_ptr<Room>> rooms;
++
++static void Load(const char *path) {
++    std::ifstream in(path);
++    std::string tag;
++    int surfaces;
++    while (in >> tag) {
++        rooms.emplace_back(new Room);
++        in >> rooms.back()->name >> surfaces;
++        std::vector<std::vector<float>> pos((size_t)surfaces);
++        std::vector<std::vector<std::uint16_t>> idx((size_t)surfaces);
++        std::vector<collision::SurfaceSource> src((size_t)surfaces);
++        for (int s = 0; s < surfaces; ++s) {
++            int nv, nt, v;
++            in >> tag >> nv >> nt;
++            pos[s].resize(nv * 3);
++            for (float &f : pos[s]) in >> f;
++            for (int k = 0; k < nt * 3; ++k) in >> v, idx[s].push_back((std::uint16_t)v);
++            src[s] = {pos[s].data(), (std::uint32_t)nv, idx[s].data(), (std::uint32_t)nt};
++        }
++        rooms.back()->col.Build(src.data(), (unsigned)surfaces);
++        const std::string &n = rooms.back()->name; // floors only: not the props
++        if (!rooms.back()->col.TriangleCount() || n.find("radio") != std::string::npos || n.find("b3d") != std::string::npos) rooms.pop_back();
++    }
++}
++
++struct Mover {
++    scene::EntityId id;
++    float ry;
++    float yaw = 0, drop = 0, speed = 0.02f, side = 0;
++    int stuck = 0, life = 0;
++};
++
++int main(int, char **v) {
++    Load(v[1]);
++    const long ticks = std::atol(v[2]);
++    rng.seed((unsigned)std::atoi(v[3]));
++    static Mirror mirror;
++    static scene::Scene *scene;
++    static collision::World *world;
++    std::vector<scene::EntityId> floors;
++    std::vector<Room *> order;
++    std::vector<Mover> movers;
++    std::set<std::string> touched;
++    long tick = 0, spawns[4] = {}, falls = 0;
++    int base = 0;
++    static char text[100];
++    mirror.where = [&] { return std::snprintf(text, sizeof text, "tick %ld base %d", tick, base), text; };
++    for (auto &r : {std::array<int, 4>{2, 1, 2, 3}, {3, 1, 2, 2}, {6, 6, 1, 3}, {6, 1, 2, 2}, {3, 2, 1, 3}, {2, 3, 1, 3}, {2, 1, 2, 2}, {4, 1, 2, 2}})
++        blitz::Rule(r[0], r[1], r[2], r[3]); // game.bb:644-652
++
++    const auto spawn = [&](Mover &m) {
++        const int f = R((int)order.size()), kind = R(10) < 3 ? 0 : 1 + R(3), n = base + f;
++        const core::b3d::Transform &t = scene->WorldTransform(floors[(size_t)f]);
++        const collision::MeshCollider &c = order[(size_t)f]->col;
++        Vec3 p;
++        if (kind == 0) { // on the stairs' landing
++            p = n % 2 ? Vec3(0.78f, -2.0f * n + 0.724f, -0.3f) : Vec3(7.2f, -2.0f * n + 0.724f, -6.55f);
++        } else if (kind == 1) { // anywhere in the room's box, also inside its walls
++            const auto &b = c.VertexBox();
++            p = t * Vec3(U(b.a.x, b.b.x), U(b.a.y, b.b.y), U(b.a.z, b.b.z));
++        } else { // touching a triangle: its face, an edge or a corner, a hair outside, exactly on or inside the radius
++            const auto &q = c.tris_[(size_t)R((int)c.tris_.size())];
++            float a = U(0, 1), b = R(3) ? U(0, 1 - a) : 0;
++            if (R(4) == 0) a = b = 0;
++            const Vec3 v0 = t * c.verts_[(size_t)q.v[0]], v1 = t * c.verts_[(size_t)q.v[1]], v2 = t * c.verts_[(size_t)q.v[2]];
++            Vec3 nrm = (v1 - v0).cross(v2 - v0);
++            nrm = nrm.dot(nrm) > 0 ? nrm.normalized() : Vec3(0, 1, 0);
++            const float reach = std::sqrt(0.04f * (nrm.x * nrm.x + nrm.z * nrm.z) + m.ry * m.ry * nrm.y * nrm.y);
++            const float off[] = {0, 0.001f, -0.001f, 0.0001f, -0.0001f, 0.01f, -0.01f, U(-0.2f, 0.2f)};
++            p = v0 + (v1 - v0) * a + (v2 - v0) * b + nrm * (reach + off[R(8)]);
++            if (kind == 3) p.y += U(0, 6); // a fall onto it
++        }
++        ++spawns[kind];
++        scene->PositionEntity(m.id, p.x, p.y, p.z);
++        if (R(8)) scene->ResetEntity(m.id); // else one long sweep from the old place, like game.bb:5466
++        m.yaw = R(3) ? U(-180, 180) : 90.0f * R(4);
++        m.drop = kind == 3 && R(2) ? U(-0.5f, 0) : 0;
++        m.stuck = 0;
++        m.life = 200 + R(3000);
++    };
++
++    for (; tick < ticks; ++tick) {
++        if (tick % 20000 == 0) { // a new tower: another order of the rooms, another height
++            delete world;
++            delete scene;
++            scene = new scene::Scene;
++            world = new collision::World(*scene);
++            game::SetupCollisions(*world);
++            order.clear(), floors.clear(), movers.clear();
++            for (auto &r : rooms) order.push_back(r.get());
++            std::shuffle(order.begin(), order.end(), rng);
++            base = R(160);
++            for (size_t k = 0; k < order.size(); ++k) {
++                scene::ModelGeometry g;
++                g.collider = &order[k]->col;
++                g.restBox = order[k]->col.VertexBox();
++                g.hasRestBox = true;
++                floors.push_back(game::CreateFloorRoom(*scene, nullptr, g, base + (int)k));
++            }
++            const int types[] = {6, 6, 6, 6, 3, 2, 2, 4};
++            for (int k = 0; k < 8; ++k) {
++                Mover m;
++                m.id = scene->CreatePivot();
++                m.ry = k == 0 || k == 7 ? 0.72f : 0.5f; // the player, also while he is hit_invisible; the enemies
++                scene->EntityType(m.id, types[k]);
++                scene->EntityRadius(m.id, 0.2f, m.ry);
++                spawn(m);
++                movers.push_back(m);
++            }
++        }
++        for (Mover &m : movers) {
++            // game.bb:1042-1230: walk, step aside, turn, fall
++            const Vec3 at = scene->WorldTransform(m.id).v;
++            bool ground = false;
++            for (int i = 1; i <= world->CountCollisions(m.id); ++i) {
++                ground |= world->CollisionY(m.id, i) < at.y - 0.1f;
++                const int f = (int)(std::find(floors.begin(), floors.end(), world->CollisionEntity(m.id, i)) - floors.begin());
++                if (f < (int)order.size()) touched.insert(order[(size_t)f]->name);
++            }
++            if (ground) m.drop = 0;
++            if (--m.life < 0 || at.y < -2.0f * (base + (float)order.size()) - 8 || m.stuck > 120) {
++                falls += m.life >= 0 && m.stuck <= 120;
++                spawn(m);
++                continue;
++            }
++            const int dice = R(1000);
++            if (dice < 15) m.yaw += U(-120, 120);
++            else if (dice < 25) m.yaw = 90.0f * R(4);
++            else if (dice < 30) m.speed = R(5) ? 0.02f * U(0.5f, 2.6f) : U(0.05f, 0.4f);
++            else if (dice < 35) m.side = R(2) ? 0.012f * U(-2, 2) : 0;
++            else if (dice < 300) m.yaw += U(-6, 6);
++            if (m.stuck > 20 && R(25) == 0) m.yaw += U(-180, 180);
++            scene->RotateEntity(m.id, 0, m.yaw, 0);
++            scene->MoveEntity(m.id, 0, 0, m.speed);
++            if (m.side != 0) scene->MoveEntity(m.id, m.side, 0, 0);
++            m.drop -= 0.004f;
++            scene->MoveEntity(m.id, 0, m.drop, 0);
++        }
++        std::vector<Vec3> old;
++        for (Mover &m : movers) old.push_back(scene->Object(m.id)->prevTform.v);
++        mirror.Update(*scene, *world, false, [&] { world->UpdateWorld(); });
++        for (size_t k = 0; k < movers.size(); ++k) movers[k].stuck = scene->WorldTransform(movers[k].id).v.distance(old[k]) < 0.003f ? movers[k].stuck + 1 : 0;
++        if (tick % 4 == 0) {
++            mirror.Sync(*scene, *world, false);
++            const Vec3 o = scene->WorldTransform(movers[(size_t)R(8)].id).v;
++            const bool down = R(3) == 0;
++            const float line[6] = {o.x, o.y, o.z, down ? 0 : U(-8, 8), down ? -40.0f : U(-4, 4), down ? 0 : U(-8, 8)}; // game.bb:5467
++            const float radius = R(4) ? 0 : 0.2f;
++            mirror.Pick(line, radius, *world, world->LinePick(line[0], line[1], line[2], line[3], line[4], line[5], radius));
++            const scene::EntityId a = movers[(size_t)R(8)].id, b = movers[(size_t)R(8)].id;
++            mirror.Los(a, b, world->EntityVisible(a, b));
++        }
++    }
++    const bool ok = mirror.Report("walk");
++    std::printf("  rooms %zu, of them touched %zu; starts: landing %ld, anywhere %ld, touching %ld, falling onto %ld; fell out of the tower %ld\n", rooms.size(),
++                touched.size(), spawns[0], spawns[1], spawns[2], spawns[3], falls);
++    return ok ? 0 : 1;
++}
