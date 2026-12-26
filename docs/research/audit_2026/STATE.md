@@ -14,6 +14,14 @@ wf_7e1236c2-d2b (E01-E12), wf_f265a67e-484 (P01-P12), wf_1eee19fe-128 (running t
 
 `wip/X2.patch` to `X8.patch`: unfinished test code of the running agents, not reviewed, not run by the maintainer of this branch; apply with `git apply`.
 
+## Next step
+
+Paused from 16:00 UTC until the maintainer says resume (his order of 15:13). Then, in smaller waves: the unfinished and never started items, two skeptics
+for every finding, the running tests, the optimisation search. Work of the orchestrator alone, checked against both sources:
+- Done: R02-1, R02-2, R03-1, R04-1, R04-2, R04-3, R21-1, T02-2 (one fix, D-198 item 1); the balance simulator builds again (`PrepareMesh` / `UploadMesh`).
+- Read and agreed, not built: R06-1 = R07-1 (the snapshot needs the power in force at RenderWorld besides the one set after it).
+- To log with the numbers OB-046 on: R25-1 = T03-1 (loudstepsound not Global), R06-2 (sprint + right), R03-2 (fog colour after a death in the white-out).
+
 ## Findings so far (reports of the auditors)
 
 - E06-1 (docs_only, visible: no): Port and D-140 say Blitz makes no animator for spider.x; it does
