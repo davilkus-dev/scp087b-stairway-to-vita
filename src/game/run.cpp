@@ -2,6 +2,7 @@
 #include "game/run_start.h"
 
 #include "core/blitz_math.h"
+#include "core/run_save.h"
 #include "core/save_data.h"
 #include "engine/audio/audio.h"
 #include "engine/audio/sound_scene.h"
@@ -14,6 +15,8 @@
 #include "game/collision_types.h"
 #include "game/death.h"
 #include "game/death_loop.h"
+#include "game/run_snapshot.h"
+#include "game/safe_point.h"
 #include "game/debug_events.h"
 #include "game/enemies.h"
 #include "game/events/act_ending.h"
@@ -75,6 +78,7 @@ struct Run::Impl {
     Section section = Section::Upper;
     std::int32_t seed = 0;
     bool seedForced = false;
+    bool classicRun = false; // D-195, D-197: the balance column of the run, for its save
     scene::EntityId doorEntity = scene::kNoEntity, labelEntity = scene::kNoEntity; // CreateMap's door and label cubes
     std::uint32_t ticks = 0;
     bool doRender = true;
@@ -247,6 +251,15 @@ struct Run::Impl {
     void Tick(const GameInput &in);
     void StartRun(Section sec, std::int32_t sd, bool forced);
     void LogActs();
+
+    // --- D-197: saving between floors (safe_point.h, run_snapshot.h, core/run_save.h)
+    int savedFloor = 0;         // the deepest floor of this map that was saved, or its first floor
+    bool neverSave = false;     // a debug tool changed this run: it is played on, never saved
+    bool loadedHeld = false;    // the run was loaded and stands where it was saved: the save is still on the card
+    std::uint8_t snapshot[core::kRunPayloadCapacity];
+    void SaveTick();
+    bool ContinueSavedRun();
+    void PrepareRun();
 };
 
 // The Globals at their values at program start (game.bb:405-711), except the player's settings and the entities that
@@ -407,23 +420,14 @@ void Run::Impl::LogActs() {
     }
 }
 
-// --- game.bb:707-849 for one section
-void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
+// What a new run and a loaded one (D-197) do first: the old run goes, everything of this class is as at the first start.
+void Run::Impl::PrepareRun() {
     TearDown();
     ResetState();
     idle = false; // M6 step 6.1: a run is going from here
-    // D-195: the run's balance numbers, by the Settings row as it is now; nothing changes them until the next run (the
-    // row is grayed out during a run, and a death's RestartGame keeps them).
-    const bool classic = core::Save().Settings().classicBalance != 0;
-    state.balance = BalanceFor(classic);
-    section = sec;
-    state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
-    // M6 step 6.2: the run's statistics and the menu's default section, written once per run start (port only).
-    core::Save().CountRunStarted();
-    core::Save().SetLastSection(static_cast<unsigned>(sec));
-    core::Save().Commit();
-    seed = sd;
-    seedForced = forced;
+    savedFloor = 0;
+    neverSave = false;
+    loadedHeld = false;
     ticks = 0;
     // D-186 (port only): the blur history still holds the picture of the run before; the original starts a run in a new
     // program, with a black one
@@ -451,6 +455,25 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
     seqClock.Start();
     seqPasses = 0;
     introActive = false;
+}
+
+// --- game.bb:707-849 for one section
+void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
+    PrepareRun();
+    core::RunSave().Drop(); // D-197: a new game replaces the saved run (the menu has asked)
+    // D-195: the run's balance numbers, by the Settings row as it is now; nothing changes them until the next run (the
+    // row is grayed out during a run, and a death's RestartGame keeps them).
+    const bool classic = core::Save().Settings().classicBalance != 0;
+    state.balance = BalanceFor(classic);
+    classicRun = classic;
+    section = sec;
+    state.section = sec; // M5 step 5.4: the launcher's choice, which the events change (3646, 4040)
+    // M6 step 6.2: the run's statistics and the menu's default section, written once per run start (port only).
+    core::Save().CountRunStarted();
+    core::Save().SetLastSection(static_cast<unsigned>(sec));
+    core::Save().Commit();
+    seed = sd;
+    seedForced = forced;
     GameContext g = Context();
     audio.SetGamePaused(false);
 
@@ -484,6 +507,7 @@ void Run::Impl::StartRun(Section sec, std::int32_t sd, bool forced) {
                             state.DeepMusicON);
     state.PlayerFloor = PlayerFloorAtY(scene->EntityY(state.collider)); // 827
     state.collider_oldy = scene->EntityY(state.collider);
+    savedFloor = state.PlayerFloor; // D-197: the first save is one floor further
     // 847
     state.MatchTimer = rng.Rand(15600, 30000);
 
@@ -719,6 +743,8 @@ void Run::Impl::AfterFloors(const GameInput &in) {
     }
     // 1269
     if (s.KillTimer > 0) {
+        core::RunSave().Drop(); // D-197: at the hit, seconds before the death screen; nothing happens the next times
+        loadedHeld = false;
         Kill(g);
         if (s.DeathScreen) { // 5480-5482: the loop's first pass runs at once, the next ones every 20 ms
             core::Save().CountDeath(); // M6 step 6.2: one death per death screen; written with the statistics
@@ -809,6 +835,7 @@ bool Run::Impl::SequenceTick() {
     }
     seqActive = false;
     if (!state.QUIT) { // 4352: the credits are over, `While QUIT` of the main loop ends with this iteration
+        core::RunSave().Drop(); // D-197: the run is over
         core::Save().MarkEnding(1); // M6 step 6.2: ENDING_2 seen (port only; the original keeps nothing of it)
         core::Save().Commit();
         quitRequested = true;
@@ -938,6 +965,7 @@ bool Run::Impl::DeathPass(const GameInput &in) {
     }
     if (result == DeathStep::Restarted) {
         ++restarts;
+        savedFloor = state.PlayerFloor; // D-197: a new map
         deathAccum = 0;
         restartedThisTick = true;
         const std::uint64_t total = platform::MonotonicMicros() - restartT0;
@@ -1004,8 +1032,79 @@ void Run::Impl::AfterKill(const GameInput &in) {
     // 1856-1864
     if (renderedThisTick) {
         FollowCamera(s, host);
+        SaveTick();
     }
     audio.EndTick();
+}
+
+// D-197, at the end of a rendered tick of normal play (the last thing that changes the game's state): writes the run at the first
+// safe point of a floor deeper than the last one, and lets go of a loaded save once the run has left the place it was saved at.
+void Run::Impl::SaveTick() {
+    GameState &s = state;
+    const bool safe = IsSafePoint(s, audio.ChannelPlaying(s.SoundChannel));
+    if (loadedHeld && (s.PlayerFloor != savedFloor || s.enemies.Size() != 0 || s.KillTimer != 0)) {
+        loadedHeld = false;
+        core::RunSave().Drop();
+        log.Write("GAME: the loaded run has left floor %d: its save is removed", savedFloor);
+    }
+    if (neverSave || !safe || s.PlayerFloor <= savedFloor) {
+        return;
+    }
+    RunExtras extras;
+    extras.seed = seed;
+    extras.classic = classicRun;
+    extras.door = doorEntity;
+    extras.label = labelEntity;
+    GameContext g = Context();
+    savedFloor = s.PlayerFloor;
+    const std::size_t size = WriteRunSnapshot(g, extras, snapshot, sizeof snapshot);
+    if (size == 0) {
+        log.Write("GAME: FAIL the run could not be saved on floor %d (its state does not fit the format)", s.PlayerFloor);
+        return;
+    }
+    core::RunInfo info;
+    info.section = static_cast<std::uint8_t>(s.section);
+    info.classicBalance = classicRun ? 1 : 0;
+    info.floor = static_cast<std::uint16_t>(s.PlayerFloor);
+    core::RunSave().Store(info, snapshot, size);
+    log.Write("GAME: the run is saved on floor %d (%u bytes, tick %u)", s.PlayerFloor, static_cast<unsigned>(size),
+              static_cast<unsigned>(ticks));
+}
+
+bool Run::Impl::ContinueSavedRun() {
+    const core::RunSaveState &saved = core::RunSave();
+    if (!saved.HasRun()) {
+        return false;
+    }
+    PrepareRun();
+    GameContext g = Context();
+    audio.SetGamePaused(false);
+    RunSnapshotReader reader(saved.Payload(), saved.PayloadSize());
+    RunExtras extras;
+    bool ok = reader.ReadRunState(g, extras) && BuildFloors();
+    if (ok) {
+        extras.door = doorEntity;
+        extras.label = labelEntity;
+        ok = reader.ReadRunScene(g, extras);
+    }
+    if (!ok) {
+        TearDown();
+        ResetState();
+        idle = true;
+        core::RunSave().Drop();
+        log.Write("GAME: FAIL the saved run does not hold together: it is removed");
+        return false;
+    }
+    classicRun = extras.classic;
+    seed = extras.seed;
+    seedForced = false;
+    section = state.section;
+    savedFloor = state.PlayerFloor;
+    loadedHeld = true;
+    log.Write("GAME: run continued section=%s balance=%s floor=%d glimpses=%d entities=%d", SectionName(section),
+              BalanceName(classicRun), state.PlayerFloor, state.glimpses.Size(), scene->EntityCount());
+    PublishFrame();
+    return true;
 }
 
 // --- the public side
@@ -1112,6 +1211,10 @@ void Run::StartRun(Section section, std::int32_t seed, bool forced) {
     if (impl_->ready) {
         impl_->StartRun(section, seed, forced);
     }
+}
+
+bool Run::ContinueSavedRun() {
+    return impl_->ready && impl_->ContinueSavedRun();
 }
 
 void Run::Tick(const GameInput &input) {
@@ -1322,6 +1425,8 @@ DebugReply Run::Impl::Allowed(DebugAction action, const char *what) {
     reply.refusal = PhaseRefusal(action, Facts());
     if (!reply.Ok()) {
         log.Write("GAME: debug %s refused: %s", what, DebugRefusalKey(reply.refusal));
+    } else {
+        neverSave = true; // D-197: every debug tool that changes the run comes through here
     }
     return reply;
 }

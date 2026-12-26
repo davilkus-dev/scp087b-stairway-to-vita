@@ -112,7 +112,7 @@ template <class A> void Do(A &a, Transform &t) {
 }
 
 // --- the Globals. Every field of GameState is here or in the list of what is left out:
-//   left out, because a safe point fixes it: KillTimer 0, DeathScreen, IsPaused, GAME_END false, QUIT true, the enemies and the
+//   left out, because a safe point fixes it: KillTimer 0, DeathScreen, IsPaused false, QUIT true, the enemies and the
 //     variables that name them (Null), EndingSceneMod false, eventFloor / eventAct (outside a handler), the endings' loops, the
 //     events' own monsters (attention, goright, trick1, trick2);
 //   left out, because every tick or the settings write it: MouseDown1, Sensitivity;
@@ -151,6 +151,7 @@ template <class A> void Globals(A &a, GameState &s) {
     a.Do(s.EndingFogLight);
     a.Do(s.SpeedLimit);
     a.Do(s.GameStarted);
+    a.Do(s.GAME_END); // ACT_ENDING sets it on every tick, from any floor (3825)
     a.Do(s.PauseTimer);
     a.Do(s.PauseBool);
     a.Do(s.steptimer);

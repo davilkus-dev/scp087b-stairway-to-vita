@@ -220,11 +220,11 @@ class TestRealTree(unittest.TestCase):
         # own menu font (M6 step 6.1, D-148 item 2: one item, two entries f30 and f24) = 199, plus the credits card's emblem drawn
         # from the owner's SVG (M6 step 6.6, D-154) = 200, plus the main menu's background render and its streamed music (M7, D-159) = 202, plus the calibration screen's Smiler, the original's glimpse1.png over black
         # (post-port batch 2, D-170) = 203, plus the two normal maps the original ships but never loads, drawn by the port's bump
-        # shader (OB-002, D-183; still counted in 'unused' below) = 205; 26 of
+        # shader (OB-002, D-183; still counted in 'unused' below) = 205, plus the save icon = 206; 26 of
         # them also exist in the Russian overlay (35 minus 7 launcher images minus scp.jpg and scpdone.jpg: the
         # logo ships once, from the English file, in game.pak).
-        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 205)
-        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (6, 26, 26))   # menu: button.ogg, the menu font, the emblem, the background, the music, the calibration Smiler
+        self.assertEqual(len(by['menu']) + len(by['game']) + len(by['en']), 206)
+        self.assertEqual((len(by['menu']), len(by['en']), len(by['ru'])), (7, 26, 26))   # menu: button.ogg, the menu font, the emblem, the background, the music, the calibration Smiler, the save icon
         self.assertEqual(len(self.report['unused']), 33)
         self.assertEqual(len(self.report['excluded']), 9)
         self.assertEqual(len([i for i in by['game'] if i.path.endswith('.x')]), 47)

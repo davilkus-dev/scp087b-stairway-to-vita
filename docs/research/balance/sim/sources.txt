@@ -1,5 +1,6 @@
 src/core/blitz_primitives.cpp
 src/core/fixed_tick.cpp
+src/core/run_save.cpp
 src/core/save_data.cpp
 src/core/string_table.cpp
 src/engine/anim/anim_instance.cpp
@@ -80,6 +81,7 @@ src/game/glimpses.cpp
 src/game/objects.cpp
 src/game/progress.cpp
 src/game/resources.cpp
+src/game/run_snapshot.cpp
 src/game/sounds.cpp
 src/game/teleport.cpp
 src/game/update_floors.cpp
