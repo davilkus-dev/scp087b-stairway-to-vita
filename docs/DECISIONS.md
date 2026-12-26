@@ -1955,8 +1955,11 @@ If a rights holder ever asks, the file is credited or replaced, as `radioMusic.o
 ### D-205 The save icon is a turning 3D SCP emblem
 **Accepted 2026-12-26 (owner). Not built.** While the game saves, a small SCP emblem turns in the corner, sideways like a coin (about its upright
 axis), as a real 3D model with thickness and light, so that one sees it is 3D.
-1. The shape is the round emblem of the loading screen's logo (`reference/original/scp087b-ee-v4.1/GFX/scp.jpg`: outer ring with three notches, inner ring,
-   three arrows), as a small low-polygon mesh made by a script in the repository. No lettering.
+1. **Shape:** the owner's reference picture, [ideas/scp_emblem/reference.png](ideas/scp_emblem/reference.png) (2026-12-26): the outer ring with its three notches, the inner ring
+   and the three arrows pointing to the middle; the same emblem as in the loading screen's logo. A small low-polygon mesh, the flat shape given thickness,
+   made by a script in the repository. No lettering. Before it ships, check that the emblem's source and licence are named in the credits.
+   **Look:** white faces, silver sides with a bright metallic shine that moves as it turns. The light is faked in the shader (a fixed light and
+   highlight made to look good), independent of the game's own lights and fog.
 2. Drawn over the finished picture in the menu's 2D layer, readable at about 64 x 64, with baked shaders only (D-101). It costs next to nothing and never delays a frame.
 3. The launch notice ("do not turn off the console while this icon is shown") shows the same turning emblem.
 4. The first icon (a figure on the stairs) is kept in [ideas/save_icon_stairs](ideas/save_icon_stairs/README.md).
