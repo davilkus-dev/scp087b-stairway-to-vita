@@ -59,6 +59,10 @@ class Run {
     // `forced` is only for the debug display. Main thread before the first Tick, simulation thread afterwards.
     void StartRun(Section section, std::int32_t seed, bool forced);
     static std::int32_t MilliSecs(); // game.bb:402: the system clock, milliseconds
+    // D-197 (game/run_snapshot.h): continues the run of core::RunSave() at the place where it was saved: the same map,
+    // the same random numbers. Replaces the run in progress, as StartRun; no intro. False if the payload does not hold
+    // together (then no run is going and the saved run has been removed). The thread rules are StartRun's.
+    bool ContinueSavedRun();
 
     // M5 step 5.4: the "SCP done" screen and the intro sequence of game.bb:742-801, which the original runs after the
     // map is made and before the first tick: call it right after StartRun (the host's start flow; M6's menu owns it
