@@ -66,6 +66,33 @@ bubble first: the Vita deletes your settings and progress together with it.
 
 **Removing:** delete the bubble from the home screen (hold it, then *Delete*). Your settings and progress go with it.
 
+## Questions and answers
+
+**Is there a PS Vita port of SCP-087-B?**
+Yes, this is it: a native PS Vita port of SCP-087-B Extended Edition, free to download as a VPK from the
+[latest release](https://github.com/davilkus-dev/scp087b-stairway-to-vita/releases/latest). It is homebrew, so it is not on the PlayStation Store.
+
+**Do I need the PC game or any extra files?**
+No. Everything is in the VPK.
+
+**Is this a remake?**
+No. It is the original game's logic rewritten for the Vita, with its own rooms, events, monsters and sounds. It does not use Unity or an emulator.
+
+**Can I finish it?**
+Yes, both endings can be reached. The new balance is fairer than the original's; *Classic balance* in the settings brings the old numbers back.
+
+**Does it run on the PS Vita 1000 and the PS TV?**
+It should, but only the PS Vita Slim (PCH-2000) has been tested. Reports are welcome.
+
+**Does it save my progress?**
+It saves your settings, the sections you have reached and the endings you have seen. A run in progress is not saved yet.
+
+**Is there multiplayer?**
+Not yet.
+
+**Is this SCP – Containment Breach?**
+No. SCP-087-B is an earlier, much smaller game by the same author, Regalis: you walk down an endless, dark stairwell, and you are not alone.
+
 ## Controls
 
 | Button | Action |
@@ -138,6 +165,9 @@ VitaShell. Скачайте `.vpk` из [последнего релиза](http
 скопируйте его на Vita (например, в `ux0:data/`) через USB или FTP в VitaShell, выберите файл,
 нажмите **X** и подтвердите установку. Обновление ставьте поверх старой версии и не удаляйте её
 заранее: вместе с игрой Vita удаляет настройки и прогресс.
+
+**Есть ли порт SCP-087-B на PS Vita?** Да, это он: бесплатный нативный порт SCP-087-B Extended Edition, один файл `.vpk`, версия для ПК
+не нужна. Обе концовки можно пройти. Мультиплеера и сохранения посреди забега пока нет. Проверено на PS Vita Slim (PCH-2000).
 
 **Управление:** левый стик или крестовина — ходьба, правый стик — обзор, L (удерживать) — бег,
 R или Cross (удерживать) — нажать кнопку в мире, START — пауза.
